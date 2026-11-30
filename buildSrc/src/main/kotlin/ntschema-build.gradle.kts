@@ -14,7 +14,7 @@ plugins {
     id("io.github.ben-manes.versions")
 }
 
-val baseGroup = "re.neotamia.kotlintemplate"
+val baseGroup = "re.neotamia.schema"
 group = when {
     project.path.startsWith(":modules:core") -> "$baseGroup.core"
     else -> baseGroup
@@ -22,7 +22,7 @@ group = when {
 version = findProperty("version")!!
 
 val moduleName = project.path.removePrefix(":modules").replace(":", "-")
-val baseName = if (moduleName == "-" || moduleName.isEmpty()) "kotlin-template" else "kotlin-template$moduleName"
+val baseName = if (moduleName == "-" || moduleName.isEmpty()) "NTSchema" else "NTSchema$moduleName"
 base {
     archivesName.set(baseName)
 }
@@ -160,9 +160,9 @@ project.afterEvaluate {
                     val kebabName = baseName.replace(Regex("(?<=[a-z])(?=[A-Z])"), "-").lowercase()
                     artifactId = kebabName
                     pom {
-                        name = "KotlinTemplate ${project.name}"
-                        description = "Kotlin Template, ${project.name} module."
-                        url = "https://github.com/NeoTamia/kotlin-template"
+                        name = "NTSchema ${project.name}"
+                        description = "NTSchema, ${project.name} module."
+                        url = "https://github.com/NeoTamia/NTSchema"
                         developers {
                             developer {
                                 id = "NeoTamia"
@@ -170,9 +170,9 @@ project.afterEvaluate {
                             }
                         }
                         scm {
-                            connection = "scm:git:https://github.com/NeoTamia/kotlin-template.git"
-                            developerConnection = "scm:git:ssh://git@github.com:NeoTamia/kotlin-template.git"
-                            url = "https://github.com/NeoTamia/kotlin-template"
+                            connection = "scm:git:https://github.com/NeoTamia/NTSchema.git"
+                            developerConnection = "scm:git:ssh://git@github.com:NeoTamia/NTSchema.git"
+                            url = "https://github.com/NeoTamia/NTSchema"
                         }
                     }
                     // javadoc & sources jars already added with `components["java"]`

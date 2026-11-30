@@ -1,5 +1,5 @@
 plugins {
-    id("neotamia-build")
+    id("ntschema-build")
 }
 
 extra["localJarRepo"] = true
