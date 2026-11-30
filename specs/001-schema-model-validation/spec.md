@@ -12,6 +12,16 @@
 
 Cette spec définit le **contrat partagé** utilisé par NTConfig : le modèle de schéma et le format du rapport de validation. Les specs NTConfig `001-editor-schema` et `002-config-validation` y renvoient sans le redéfinir. Toute évolution de ce contrat se fait ici.
 
+## Clarifications
+
+### Session 2026-12-01
+
+- Q: Qui fixe la gravité d'une anomalie (notamment « clé inconnue ») ? → A: Des gravités par défaut alignées sur JSON Schema (clé inconnue = erreur, entier attendu/décimal trouvé = avertissement), modifiables par catégorie via les options de validation.
+- Q: La liste des catégories d'anomalie est-elle fermée ou ouverte aux intégrateurs ? → A: Ouverte : une catégorie est un code texte stable ; le core fournit ses constantes, les intégrateurs déclarent les leurs ; plus de catégorie générique « personnalisée ».
+- Q: Comment décrire une date-heure ou une heure sans décalage horaire ? → A: Formats « date-heure locale » et « heure locale » du modèle, écrits en `pattern` strict et validés par ce même motif (catégorie « format invalide ») ; `date-time` et `time` restent RFC 3339 stricts.
+- Q: Quand une forme est-elle écrite en définition partagée plutôt qu'en ligne ? → A: Toujours pour une définition nommée (même utilisée une seule fois) ; automatiquement, sous un nom généré déterministe, pour une même instance anonyme utilisée au moins deux fois ; jamais par simple égalité structurelle.
+- Q: Comment s'écrit le chemin d'une anomalie sous forme de texte ? → A: En JSONPath RFC 9535 par défaut, forme pointée quand elle est permise (`$.servers[2].port`, `$['view-distance']`, `$['a.b'].port`, racine `$`), plus un rendu en chemin normalisé RFC 9535 (`$['servers'][2]['port']`).
+
 ## Acteurs
 
 - **Développeur intégrateur** (NTConfig en premier lieu) : produit un modèle de schéma à partir de ses propres métadonnées, l'écrit pour l'éditeur et l'utilise pour valider des données.
@@ -49,13 +59,13 @@ Un développeur valide une donnée arborescente générique (dictionnaires, list
 
 **Acceptance Scenarios**:
 
-1. **Given** une donnée où l'élément d'index 2 de `servers` a `port: "abc"`, **When** elle est validée contre un modèle exigeant un entier, **Then** le rapport contient une anomalie « type incorrect » au chemin `servers[2].port`, attendu « entier », trouvé `"abc"`.
+1. **Given** une donnée où l'élément d'index 2 de `servers` a `port: "abc"`, **When** elle est validée contre un modèle exigeant un entier, **Then** le rapport contient une anomalie « type incorrect » au chemin `$.servers[2].port`, attendu « entier », trouvé `"abc"`.
 2. **Given** une donnée comportant N anomalies indépendantes, **When** elle est validée, **Then** le rapport en contient exactement N.
 3. **Given** une donnée conforme, **When** elle est validée, **Then** le rapport est vide et indique un succès.
 4. **Given** une valeur hors énumération, **When** elle est validée, **Then** l'anomalie liste les valeurs autorisées.
 5. **Given** une propriété texte au format date et la valeur `"2026-13-01"`, **When** elle est validée, **Then** le rapport contient une anomalie « format invalide » indiquant le format attendu.
 6. **Given** la valeur décimale `25565.0` pour une propriété entière, **When** elle est validée, **Then** le rapport contient un **avertissement** (et non une erreur) « entier attendu, décimal trouvé », et le rapport reste globalement en succès si c'est la seule anomalie.
-7. **Given** une clé contenant un point ou un crochet (ex. `a.b`), **When** une anomalie est rapportée sous cette clé, **Then** le chemin affiché la distingue sans ambiguïté d'une imbrication (ex. `root["a.b"].port`).
+7. **Given** une clé contenant un point ou un crochet (ex. `a.b`), **When** une anomalie est rapportée sous cette clé, **Then** le chemin affiché la distingue sans ambiguïté d'une imbrication : `$['a.b'].port` (clé de premier niveau nommée `a.b`), et non `$.a.b.port` (clés `a`, puis `b`, puis `port`).
 8. **Given** une propriété absente d'une donnée, **When** elle est validée, **Then** aucune anomalie n'est produite ; seule une valeur **présente et nulle** pour une propriété qui n'accepte pas l'absence produit l'anomalie « valeur manquante ».
 
 ---
@@ -87,6 +97,8 @@ Un développeur réutilise une même forme à plusieurs endroits et décrit des 
 **Acceptance Scenarios**:
 
 1. **Given** une forme utilisée à trois endroits, **When** le modèle est écrit, **Then** elle apparaît une seule fois en définition et trois fois en référence.
+3. **Given** une définition nommée utilisée une seule fois, **When** le modèle est écrit, **Then** elle apparaît en définition et est référencée.
+4. **Given** deux formes anonymes distinctes mais identiques, **When** le modèle est écrit, **Then** chacune est écrite en ligne.
 2. **Given** une forme récursive, **When** le modèle est écrit puis utilisé pour valider une donnée imbriquée, **Then** l'écriture et la validation se terminent et les anomalies portent leur chemin complet.
 
 ---
@@ -116,7 +128,8 @@ Un développeur Kotlin décrit un schéma avec une syntaxe déclarative concise 
 - Valeur par défaut qui ne respecte pas la forme déclarée : rejetée à la construction du modèle.
 - Données contenant des types hors du modèle générique (objet arbitraire) : rapportées comme « type incorrect » avec le nom du type trouvé, sans exception.
 - Donnée cyclique (une liste qui se contient elle-même) : détectée, rapportée, sans boucle infinie.
-- Clés vides, clés contenant `.`, `[`, `]` ou des guillemets dans les chemins.
+- Date-heure locale `2026-02-31T10:00:00` : acceptée (le motif ne vérifie pas le calendrier), comme par un validateur tiers ; `2026-13-01T10:00:00` est un « format invalide ». Une date-heure standard sans décalage est un « format invalide ».
+- Clés vides, clés contenant `.`, `[`, `]`, `-`, des apostrophes ou des guillemets dans les chemins : notation entre crochets avec échappement RFC 9535 (`$['']`, `$['it\'s']`).
 - Très grand nombre d'anomalies : le rapport reste complet.
 
 ## Requirements *(mandatory)*
@@ -128,11 +141,12 @@ Un développeur Kotlin décrit un schéma avec une syntaxe déclarative concise 
 - **FR-001**: La bibliothèque DOIT permettre de décrire : texte, entier, décimal, booléen, nul, énumération de valeurs, objet (propriétés nommées et ordonnées), liste (forme des éléments), ensemble (liste sans doublons), tuple (formes positionnelles), dictionnaire à clés textuelles (forme des valeurs), et forme libre (« n'importe quelle valeur »).
 - **FR-002**: Chaque forme DOIT pouvoir porter : titre, description texte, description formatée, valeur par défaut, exemples, indication « valeur nulle acceptée » et indication « obsolète ».
 - **FR-003**: Un objet DOIT pouvoir être déclaré fermé (propriétés non déclarées interdites), ouvert, ou typé (propriétés non déclarées soumises à une forme), et lister des noms de propriétés autorisés en plus lorsqu'il est fermé.
-- **FR-004**: Les contraintes suivantes DOIVENT être exprimables : bornes numériques inclusives et exclusives (exactes jusqu'aux limites des entiers 64 bits et au-delà), multiple de, format de texte (date, heure, date-heure, adresse, adresse électronique, identifiant unique), motif de texte, longueur minimale/maximale de texte, taille minimale/maximale de liste.
+- **FR-004**: Les contraintes suivantes DOIVENT être exprimables : bornes numériques inclusives et exclusives (exactes jusqu'aux limites des entiers 64 bits et au-delà), multiple de, format de texte (date, heure, date-heure, adresse, adresse électronique, identifiant unique, au sens strict de leur RFC : heure et date-heure avec décalage horaire ; plus date-heure locale et heure locale, sans décalage), motif de texte, longueur minimale/maximale de texte, taille minimale/maximale de liste.
 - **FR-005**: Le modèle DOIT prendre en charge des définitions nommées réutilisables et des références vers elles, y compris récursives.
 - **FR-006**: La construction DOIT rejeter, avec un message explicite, un modèle incohérent : motif invalide, bornes inversées, valeur par défaut non conforme, référence vers une définition inexistante.
 - **FR-007**: Le modèle construit DOIT être immuable.
 - **FR-008**: Le modèle DOIT permettre d'attacher des mots-clés d'extension nommés (ex. métadonnées propres à un éditeur) qui sont recopiés tels quels à l'écriture.
+- **FR-009**: Les formats « date-heure locale » et « heure locale » DOIVENT être écrits sous forme de motif de texte strict (champs bornés : mois 01–12, jour 01–31, heure 00–23, etc.), et validés par ce même motif, sans contrôle calendaire supplémentaire ; une valeur non conforme est rapportée en « format invalide » avec le format attendu. Les formats standard restent validés selon leur RFC.
 
 **Écriture**
 
@@ -141,7 +155,7 @@ Un développeur Kotlin décrit un schéma avec une syntaxe déclarative concise 
 - **FR-012**: L'écriture DOIT produire au choix un texte JSON indenté ou un arbre générique (dictionnaires, listes, scalaires).
 - **FR-013**: La description formatée DOIT être écrite sous le mot-clé reconnu par VS Code pour l'affichage formaté au survol, en plus de la description texte.
 - **FR-014**: La sortie DOIT être déterministe : même modèle, même dialecte, même texte.
-- **FR-015**: Les formes utilisées plusieurs fois ou récursives DOIVENT être écrites une fois en définition et référencées.
+- **FR-015**: Toute définition nommée DOIT être écrite en définition et référencée à chaque usage, même si elle n'est utilisée qu'une fois. Une même instance de forme anonyme utilisée au moins deux fois DOIT être extraite automatiquement en définition, sous un nom généré de façon déterministe (même modèle, même nom) et sans collision avec les noms explicites ; deux formes anonymes distinctes mais structurellement identiques restent écrites en ligne.
 - **FR-016**: L'indication « obsolète » DOIT être écrite en draft-07 sous le mot-clé d'extension reconnu par VS Code pour afficher un message d'obsolescence, et en 2020-12 sous le mot-clé standard en plus de ce message.
 
 **Validation et rapport (contrat partagé)**
@@ -149,12 +163,13 @@ Un développeur Kotlin décrit un schéma avec une syntaxe déclarative concise 
 - **FR-020**: La bibliothèque DOIT valider une donnée générique (dictionnaires à clés textuelles, listes, textes, nombres, booléens, nul) contre un modèle et retourner un rapport, sans lever d'exception pour une donnée non conforme.
 - **FR-021**: Le rapport DOIT contenir toutes les anomalies détectées, dans l'ordre de parcours de la donnée.
 - **FR-022**: Chaque anomalie DOIT porter : un chemin (suite de segments, chacun clé ou index), une catégorie, une gravité (erreur ou avertissement), la valeur attendue (texte lisible), la valeur trouvée, et un message lisible en anglais.
-- **FR-023**: Les catégories DOIVENT être au minimum : valeur manquante (nul pour une forme qui ne l'accepte pas), clé inconnue, type incorrect, hors bornes, format invalide, motif non respecté, longueur incorrecte, taille incorrecte, doublon, valeur hors énumération, entier attendu/décimal trouvé (avertissement), et anomalie personnalisée (pour les intégrateurs qui ajoutent leurs propres règles).
-- **FR-024**: Le chemin DOIT avoir une représentation textuelle sans ambiguïté : `a.b[2].c` en cas courant, et une notation entre crochets et guillemets pour les clés contenant des caractères spéciaux.
+- **FR-023**: Les catégories DOIVENT former un ensemble ouvert : une catégorie est identifiée par un code texte stable, le core fournit au minimum valeur manquante (nul pour une forme qui ne l'accepte pas), clé inconnue, type incorrect, hors bornes, format invalide, motif non respecté, longueur incorrecte, taille incorrecte, doublon, valeur hors énumération et entier attendu/décimal trouvé (avertissement), et un intégrateur DOIT pouvoir déclarer ses propres catégories (ex. `ntconfig:precision-loss`) sans modification du core. Ajouter une catégorie au core n'est pas une rupture du contrat.
+- **FR-024**: Le chemin DOIT avoir une représentation textuelle par défaut qui est une expression JSONPath valide (RFC 9535) désignant exactement la valeur : racine `$`, index `[2]`, forme pointée `.nom` lorsque le nom respecte la syntaxe abrégée de RFC 9535 (lettres, chiffres et `_`, sans chiffre en tête ; non-ASCII permis), sinon notation entre crochets et apostrophes avec l'échappement de RFC 9535 (ex. `$.servers[2].port`, `$['view-distance']`, `$['a.b'].port`, `$['']`). Le chemin DOIT aussi fournir sa forme normalisée RFC 9535 (crochets partout : `$['servers'][2]['port']`).
 - **FR-025**: Une propriété absente de la donnée NE DOIT PAS produire d'anomalie ; l'obligation de présence n'est pas une notion du modèle.
 - **FR-026**: Le rapport DOIT indiquer un succès global si et seulement s'il ne contient aucune anomalie de gravité « erreur ».
 - **FR-027**: Les intégrateurs DOIVENT pouvoir construire eux-mêmes des anomalies et des rapports au même format, et fusionner plusieurs rapports, pour y ajouter leurs propres vérifications.
 - **FR-028**: La validation DOIT se terminer sur les modèles récursifs et sur les données cycliques.
+- **FR-029**: Chaque catégorie DOIT avoir une gravité par défaut alignée sur le verdict JSON Schema du schéma écrit : erreur pour toute anomalie qui rend la donnée invalide selon JSON Schema (dont « clé inconnue »), avertissement pour « entier attendu, décimal trouvé » (que JSON Schema accepte comme entier). Les options de validation DOIVENT permettre de remplacer la gravité d'une catégorie donnée (ex. « clé inconnue » en avertissement), sans modifier le modèle ; SC-002 se mesure avec les gravités par défaut.
 
 **Distribution**
 
@@ -164,9 +179,10 @@ Un développeur Kotlin décrit un schéma avec une syntaxe déclarative concise 
 ### Key Entities
 
 - **Forme (nœud de schéma)** : description d'une valeur attendue (type, contraintes, métadonnées). Immuable.
-- **Définition** : forme nommée, réutilisable, cible de références.
+- **Définition** : forme nommée (explicitement, ou automatiquement pour une instance anonyme réutilisée), réutilisable, cible de références.
 - **Dialecte** : version JSON Schema visée à l'écriture (draft-07, 2020-12).
-- **Chemin** : suite de segments clé/index menant à une valeur dans la donnée.
+- **Chemin** : suite de segments clé/index menant à une valeur dans la donnée ; rendu texte en JSONPath RFC 9535 (forme abrégée par défaut, forme normalisée sur demande).
+- **Catégorie** : code texte stable identifiant la nature d'une anomalie ; ensemble ouvert (catégories du core + catégories déclarées par les intégrateurs), chacune avec une gravité par défaut.
 - **Anomalie** : chemin, catégorie, gravité, attendu, trouvé, message.
 - **Rapport de validation** : liste ordonnée d'anomalies, succès global, fusionnable.
 
