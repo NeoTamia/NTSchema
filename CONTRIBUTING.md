@@ -28,19 +28,27 @@ This document describes our development process. Following these guidelines show
 6. [Contributing Code](#contributing-code)
     1. [Legal Notice](#legal-notice)
     2. [Getting Started](#getting-started)
-    3. [Finding an Issue!](#finding-an-issue)
+    3. [Finding an Issue](#finding-an-issue)
     4. [Development Process](#development-process)
        1. [Branches Usage](#branches-usage)
        2. [CLI Commands](#cli-commands)
     5. [Building the Project](#building-the-project)
-    6. [Testing](#testing)
-    7. [Style Guidelines](#style-guidelines)
-       1. [Code Formatting Rules](#code-formatting)
+       1. [Convention Plugins](#convention-plugins)
+       2. [Creating a module](#creating-a-module)
+       3. [Local JAR Repository](#local-jar-repository)
+    6. [Publishing](#publishing)
+       1. [Publishing Configuration](#publishing-configuration)
+       2. [Maven Central](#maven-central)
+    7. [Migrating a generated project](#migrating-a-generated-project)
+    8. [Testing](#testing)
+       1. [Run tests](#run-tests)
+    9. [Style Guidelines](#style-guidelines)
+       1. [Code Formatting Rules](#code-formatting-rules)
        2. [AI Agent Guidelines](#ai-agent-guidelines)
        3. [Branch Names](#branch-names)
        4. [Whitespace Cleanup](#whitespace-cleanup)
        5. [Git Commit Guidelines](#git-commit-guidelines)
-7. [Pull Request Guidelines](#pull-request-process)
+7. [Pull Request Guidelines](#pull-request-guidelines)
     1. [Addressing Feedback](#addressing-feedback)
 
 ## Code of Conduct
@@ -73,7 +81,7 @@ If you want to add a feature, feel free to create the [issue][issues] before and
 
 Major Changes that you wish to contribute to the project should be discussed first in a [GitHub issue][issues] that clearly outlines the changes and benefits of the feature.
 
-Small Changes can directly be crafted and submitted to the GitHub Repository as a [Pull Request][pr]. See the section about [Pull Request Submission Guidelines](#pull-request-process), and for detailed information the core development documentation.
+Small Changes can directly be crafted and submitted to the GitHub Repository as a [Pull Request][pr]. See the section about [Pull Request Submission Guidelines](#pull-request-guidelines), and for detailed information the core development documentation.
 
 > **Note**
 > Please use the issue template when submitting an issue.
@@ -288,9 +296,85 @@ If you want to build the project, clone the **main** or **dev** branch
 
 The artifacts will be available in the `build/libs` and `modules/*/build/libs` directories.
 
+#### Convention Plugins
+
+Build logic lives in `buildSrc` and is split per concern. Each module picks the plugins it needs in
+its own `plugins {}` block:
+
+| Module | Plugin | Use it for |
+| --- | --- | --- |
+| Plain Java | `ntschema-java` | The shared base: coordinates, repositories, test setup, `spotless`, `copyJars`. |
+| Java with tests in Kotlin | `ntschema-kotlin-tests` | Production code stays Java, enforced by `checkNoKotlinInMain`. |
+| Kotlin application, or a JVM library that ships its runtime | `ntschema-kotlin` | Applies `kotlin("jvm")` before `ntschema-java` and declares the stdlib as `implementation`, so it is published as a runtime dependency. |
+| Kotlin extensions, or a Kotlin library for an environment that provides the stdlib | `ntschema-kotlin-provided` | Same Kotlin support, stdlib as `compileOnly` + `testImplementation`. |
+| Runnable module, on top of a language convention | `ntschema-application` | Gradle's `application` plugin and Shadow: `run`, and a `-all` fat JAR copied to `build/repo`. |
+| Any module that must be published | `ntschema-publish` | An opt-in Maven publication for that module. |
+
+Language support comes from the plugin, never from autodetection: `ntschema-java` and
+`ntschema-kotlin-tests` fail `check` when `src/main` contains a `.kt` file.
+
+The two Kotlin conventions differ only by who provides the Kotlin runtime.
+`ntschema-kotlin-provided` is right for the extensions of a Java library, or for a Kotlin library
+running inside a loader that already ships Kotlin (Fabric, NeoForge). Used where nothing provides
+it, consumers fail with `NoClassDefFoundError: kotlin/jvm/internal/Intrinsics`; a
+`checkNoKotlinRuntime` task therefore fails `check` and every `publish*` task of the module when the
+Kotlin runtime would still be published, naming the module and the offending dependency. It is
+doubled by a build-wide gate: `<slug>-publish` makes every publication wait for the aggregator of the
+root build script, which depends on the check of every module, so a leaking module also blocks the
+publications of the others. That aggregator is what the root build script registers; keep it if you
+replace that script. It reads the
+`apiElements` / `runtimeElements` declarations, the generated POM and module metadata, and the
+resolved `runtimeClasspath`, so neither `implementation(kotlin("stdlib"))`, nor a
+`kotlin-reflect`, nor a dependency that brings the stdlib in transitively can slip through.
+Never use it for an application or a standalone library: apply `ntschema-kotlin` there.
+
+The one convention that shades is `ntschema-application`, which packages the runtime of a runnable
+module: it applies the `application` plugin and Shadow, names the fat JAR `-all`, and makes
+`copyJars` copy it. It is never applied by a library convention, it takes the language convention
+from the module (in any order in the `plugins {}` block), and it fails the build with the plugin to add when no `ntschema-java`/`ntschema-kotlin` is applied, or
+when `ntschema-kotlin-provided` is, since that stdlib is `compileOnly` and would be missing from the
+fat JAR. Should an application also be published, the publication still carries the thin JAR: the
+convention disconnects Shadow's `shadowRuntimeElements` variant from the `java` component that
+`ntschema-publish` publishes.
+
+#### Creating a module
+
+A new project starts with two example modules, `modules/core` (Kotlin, `ntschema-kotlin`) and
+`modules/core-java` (Java, `ntschema-java`). They are examples: delete the one you do not use,
+directory included, and `settings.gradle.kts` stops including it — it includes every directory
+under `modules/` that has a `build.gradle.kts`, so there is no per-module line to remove.
+
+A new module is a directory, a `build.gradle.kts` with the convention that matches it, and the
+sources in the directory that language uses:
+
+```
+modules/<name>/
+  build.gradle.kts
+  src/main/java/re/…        # Java sources, or
+  src/main/kotlin/re/…      # Kotlin sources, or both for a mixed module
+  src/test/java/re/…        # tests, or src/test/kotlin/re/… for Kotlin tests
+```
+
+```kotlin
+plugins {
+    id("ntschema-kotlin")
+}
+
+extra["localJarRepo"] = true
+```
+
+- A Java module applies `ntschema-java` and keeps its sources in `src/main/java`.
+- A Kotlin module applies `ntschema-kotlin` (`src/main/kotlin`), or `ntschema-kotlin-provided`
+  when its consumers provide the runtime.
+- A mixed module applies `ntschema-kotlin` and uses both `src/main/java` and `src/main/kotlin`;
+  `ntschema-java` is not enough, since `compileJava` ignores `.kt` files.
+- A Java module whose tests are Kotlin applies `ntschema-kotlin-tests` and puts them in
+  `src/test/kotlin`.
+- A runnable module adds `ntschema-application` and sets `application { mainClass.set("re.…") }`.
+
 #### Local JAR Repository
 
-The project allows modules to opt-in to copying their built JARs to a common local repository (at the root `build/repo` directory).
+The project allows modules to opt-in to copying their built JAR to a common local repository (at the root `build/repo` directory).
 This is useful for testing modules in other projects locally or to export built artifacts without publishing them to a remote repository.
 
 To enable this for a module, add the following to its `build.gradle.kts`:
@@ -299,21 +383,30 @@ To enable this for a module, add the following to its `build.gradle.kts`:
 extra["localJarRepo"] = true
 ```
 
-When enabled, running `./gradlew build` will automatically copy the module's JAR to the root `build/repo` directory.
+When enabled, running `./gradlew build` copies the module's plain JAR (the `tasks.jar` output, which is
+also the module's published artifact) to the root `build/repo` directory. A module that also applies
+`ntschema-application` exports its `-all` fat JAR there as well.
 
 ### Publishing
 
-The project supports publishing to a Maven repository. To enable publishing for a module, add the following to its `build.gradle.kts`:
+Publishing is opt-in and nothing is published by default: with no opt-in there is no `publish`
+task at all, so Gradle fails with `Task 'publish' not found`. To make a module publishable, apply
+`ntschema-publish` next to its language convention:
 
 ```kotlin
-extra["publish"] = true
+plugins {
+    id("ntschema-java")   // or id("ntschema-kotlin")
+    id("ntschema-publish")
+}
 ```
 
-When enabled, you can run the `publish` task:
+Then run the `publish` task:
 
 ```bash
 ./gradlew publish -Drepository.name=snapshots
 ```
+
+`./gradlew build` is never affected.
 
 #### Publishing Configuration
 
@@ -321,6 +414,106 @@ When enabled, you can run the `publish` task:
 - **Credentials**: The publishing task requires credentials for the `neotamia` repository. These can be provided via:
     - Gradle properties: `neotamia<RepositoryName>Username` and `neotamia<RepositoryName>Password` (e.g., `neotamiaSnapshotsUsername`).
     - Environment variables: `MAVEN_USERNAME` and `MAVEN_PASSWORD`.
+
+#### Maven Central
+
+`ntschema-publish` also publishes to [Maven Central](https://central.sonatype.com/) through the new
+Central Portal, next to `repo.neotamia.re`. Nothing changes for the projects that do not ask for it:
+the Central target is registered only when the project opts in with `-PmavenCentral=true`.
+
+```bash
+./gradlew publishToMavenLocal                        # check the artifacts, no credentials needed
+./gradlew publishToMavenCentral -PmavenCentral=true  # upload, the deployment is released automatically
+```
+
+- **Opt-in**: `-PmavenCentral=true` on the command line, nothing else. Do not put `mavenCentral` in
+  `gradle.properties`: every build of the project would then carry it, including the CI snapshots,
+  which Central must never receive. CI passes the flag in its Central step only, a tag-only step that
+  runs before the `repo.neotamia.re` publish. Until the flag is set, `publishToMavenCentral` does not
+  exist and `publish` only reaches `repo.neotamia.re`. Credentials never enable Central on their own:
+  a token in `~/.gradle/gradle.properties` cannot turn a local `publish` into a Central upload.
+- **Releases only**: with `-PmavenCentral=true`, a version ending in `-SNAPSHOT` fails the build with
+  the module path and the version, instead of being staged for the Central snapshot repository.
+- **Credentials**: user token and signing key, as Gradle properties or `ORG_GRADLE_PROJECT_*`
+  environment variables. The organisation provides them as the `MAVEN_CENTRAL_USERNAME`,
+  `MAVEN_CENTRAL_PASSWORD`, `SIGNING_KEY` and `SIGNING_PASSWORD` secrets:
+
+  | Property | Environment variable | Secret |
+  | --- | --- | --- |
+  | `mavenCentralUsername` | `ORG_GRADLE_PROJECT_mavenCentralUsername` | `MAVEN_CENTRAL_USERNAME` |
+  | `mavenCentralPassword` | `ORG_GRADLE_PROJECT_mavenCentralPassword` | `MAVEN_CENTRAL_PASSWORD` |
+  | `signingInMemoryKey` | `ORG_GRADLE_PROJECT_signingInMemoryKey` | `SIGNING_KEY` (armored private key) |
+  | `signingInMemoryKeyPassword` | `ORG_GRADLE_PROJECT_signingInMemoryKeyPassword` | `SIGNING_PASSWORD` |
+
+- **Signing**: every publication is signed, snapshots included, as soon as `signingInMemoryKey` is
+  present and not blank; without a key nothing is signed and a `publishToMavenLocal` or a `publish`
+  keeps working. An empty `ORG_GRADLE_PROJECT_signingInMemoryKey` counts as no key: CI exports the
+  signing key to both publish steps (the Central one and the `repo.neotamia.re` one, snapshots
+  included), and an unset secret is an empty variable. The Central credentials only reach the
+  Central step. The plugin's own switches (`RELEASE_SIGNING_ENABLED`, `signAllPublications`,
+  `SONATYPE_HOST`, `mavenCentralPublishing`) do nothing: `ntschema-publish` applies
+  `com.vanniktech.maven.publish.base`, which ignores them.
+- **License**: the POM publishes `TEMPLATE_LICENSE_NAME`/`TEMPLATE_LICENSE_URL` from
+  `buildSrc/src/main/kotlin/TemplateCoordinates.kt`. This repository is GPL-3.0; a generated project
+  which keeps another license changes both constants together with its `LICENSE` file, like the other
+  template constants. `template-sync` merges `TemplateCoordinates.kt` (`three_way` in
+  `.github/template-sync.yml`), and the sync that first brings the two constants brings them with the
+  GPL-3.0 values: a project under another license checks `TEMPLATE_LICENSE_*` in every sync PR
+  before merging it. A Central release is immutable, so a wrong license in its POM stays there.
+- **CI of a generated repository**: `.github/workflows/**` is excluded from `template-sync`
+  (`exclude` in `.github/template-sync.yml`), so a generated repository never receives the
+  `maven-central:` line of `.github/workflows/build.yml`. Add it to its own `build.yml` by hand, with
+  `publish` and `release` (see the comments in this repository's `build.yml`) and `secrets: inherit`,
+  and pin a `NeoTamia/actions` revision whose `jvm-build-and-publish.yml` has the `maven-central`
+  input. Then set the `MAVEN_CENTRAL` Actions variable to `true`.
+- **Gate**: the tasks that stage the Central bundle (`publishMavenPublicationToMavenCentralRepository`)
+  wait for `checkNoKotlinRuntime` like the `repo.neotamia.re` ones, and the plugin uploads the bundle
+  only at the end of a build where no task failed, so a leaking module cannot reach Central either.
+- **No Java, no publication**: the publication is created when the `java` plugin shows up, like the
+  `repo.neotamia.re` repository, so a module that applies `ntschema-publish` alone (`java-platform`, an
+  aggregator) gets no publication and no `publish` task at all.
+
+### Migrating a generated project
+
+`template-sync` only updates the build logic: `modules/**` and `README.md` are excluded, so a sync
+bump reaches a generated repository without the module scripts and the README that go with it. The
+build then fails with `Plugin [id: '<slug>-build'] was not found`. Three manual steps remain, in
+each generated repository:
+
+1. Replace `id("<slug>-build")` with the convention that matches the module. The old convention
+   declared the Kotlin stdlib as `compileOnly` and Kotlin as `jvmToolchain(21)`, so:
+   - a published Kotlin library keeps its behaviour with `id("<slug>-kotlin-provided")`: the
+     stdlib stays `compileOnly` and the POM still does not carry it;
+   - an application, or a module that must ship the Kotlin runtime, uses `id("<slug>-kotlin")`;
+   - a plain Java module uses `id("<slug>-java")`, and `id("<slug>-kotlin-tests")` if only its
+     tests are Kotlin;
+   - a runnable module adds `id("<slug>-application")` to get `run` and the `-all` fat JAR.
+2. Remove `extra["publish"] = true` from the modules that had it. The flag is no longer read, so
+   the module would silently stop publishing: publication is now the plugin below.
+3. Apply `id("<slug>-publish")` to the modules that must be published; nothing is published
+   otherwise.
+
+The library modules no longer shade anything. `copyJars` kept its behaviour, but what it copies
+changed: it takes the thin `tasks.jar` output to the root `build/repo` directory, and that directory
+is what the CI uploads as an artifact. Only an application produces a `-all` JAR, and Shadow is back
+in `gradle/libs.versions.toml`, so `template-sync` keeps its version up to date.
+
+A generated application that needs a fat JAR adds the convention, next to the language one:
+
+```kotlin
+plugins {
+    id("<slug>-kotlin")   // or id("<slug>-java")
+    id("<slug>-application")
+}
+
+application {
+    mainClass.set("re.…")
+}
+```
+
+Shadow is now on the `buildSrc` classpath, so a module that still applies it directly must drop the
+version: `id("com.gradleup.shadow") version "…"` fails with "plugin is already on the classpath".
+Then run `./gradlew build` to confirm the project builds again.
 
 ### Testing
 
@@ -336,7 +529,9 @@ If your pull request reduces our test coverage because it lacks tests then it wi
 
 #### Code Formatting Rules
 
-Please follow the **Kotlin Official Convention** and **Spotless** (which uses **ktlint**). </br>
+Please follow the **Kotlin Official Convention** for Kotlin and the **Java Best Practices** for
+Java, and **Spotless**, which runs **ktlint** on Kotlin and the Gradle scripts, and
+`removeUnusedImports`, `cleanthat`, `formatAnnotations` and **Palantir Java Format** on Java. </br>
 You can run it with: 
 
 ```bash
