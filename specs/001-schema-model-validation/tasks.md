@@ -430,7 +430,7 @@ réalisation » 2 et 3). Les tests sont en Java dans `modules/core/src/test/java
     `NullSchema.nullable()` vaut toujours `true` (data-model.md `NullSchema`) ;
   - métadonnées (data-model.md `Metadata.title`, `Metadata.description`,
     `Metadata.markdownDescription`, `Metadata.defaultValue`, `Metadata.examples`,
-    `Metadata.extensions`, `Metadata.deprecation` ; écart E11) : `defaultValue(null)` donne `hasDefault() == true` et
+    `Metadata.extensions`, `Metadata.deprecated` et `Metadata.deprecationMessage` ; écart E11) : `defaultValue(null)` donne `hasDefault() == true` et
     `defaultValue() == null` ; sans appel, `hasDefault() == false` ; `deprecated()` donne
     `deprecationMessage() == Optional.of("Deprecated.")` ; extensions dans l'ordre d'ajout ;
   - immuabilité : collections rendues non modifiables ; une `List` ou une `Map` passée en argument
@@ -471,7 +471,7 @@ réalisation » 2 et 3). Les tests sont en Java dans `modules/core/src/test/java
   scellée auto-typée, méthodes `final` de métadonnées et `nullable`, écart E12),
   `modules/core/src/main/java/re/neotamia/schema/Metadata.java` (data-model.md `Metadata.title`,
   `Metadata.description`, `Metadata.markdownDescription`, `Metadata.defaultValue`,
-  `Metadata.examples`, `Metadata.deprecation`, `Metadata.extensions` ; copie profonde par
+  `Metadata.examples`, `Metadata.deprecated`, `Metadata.deprecationMessage`, `Metadata.extensions` ; copie profonde par
   `JsonValues`), `modules/core/src/main/java/re/neotamia/schema/InvalidSchemaException.java`
   (`location()`), `modules/core/src/main/java/re/neotamia/schema/Schemas.java` (fabriques).
   Ne compile qu'avec T026 et T027. Dépend de T019, T023 et T024.
@@ -577,6 +577,8 @@ méta-schéma draft-07 :
 - [ ] T032 [US1] Écrire `modules/core/src/test/java/re/neotamia/schema/write/SchemaWriterTest.java`,
   qui doit être rouge :
   - chaque cas de T030 : `SchemaWriter.draft07().toJson(doc)` == golden (`Golden.assertMatches`) ;
+    la liste parcourue est celle des cas qui ont un golden, pas `SampleModels.all()` en entier (le
+    cas `formats` de T050 n'a pas de golden) ;
   - US1 sc. 6 et FR-014 : deux écritures, et deux modèles construits deux fois, donnent le même
     texte ;
   - `writeJson(doc, new StringBuilder())` == `toJson(doc)` ;
@@ -622,7 +624,7 @@ d'exception pour une donnée (FR-020 à FR-029) ; le contrôle des défauts au `
 
 **Independent Test** (spec.md) : une donnée avec une anomalie de chaque catégorie à des profondeurs
 variées, dont dans des éléments de liste, comparée à une liste attendue :
-`./gradlew :modules:core:test --tests '*ValidatorTest*' --tests '*ValidationReportTest*'`.
+`./gradlew :modules:core:test --tests '*Validator*' --tests '*ValidationReportTest*'`.
 N'a pas besoin de US1, sauf T050 (verdicts comparés à networknt sur le schéma écrit).
 
 - [ ] T036 [US2] Écrire `modules/core/src/test/java/re/neotamia/schema/validate/CategoryTest.java`
@@ -965,7 +967,8 @@ sortie ; un projet qui n'utilise que le core n'a pas le runtime Kotlin :
 
   Si le test échoue, profiler `Traversal` avant de toucher au seuil. **Fait quand** :
   `./gradlew :modules:core:performanceTest` sort avec le code 0, et
-  `./gradlew :modules:core:test --tests '*ValidationPerformanceTest*'` ne l'exécute pas. Dépend de
+  `./gradlew :modules:core:test --tests '*ValidationPerformanceTest*'` ne l'exécute pas (Gradle
+  échoue alors avec « No tests found for given includes » : c'est le résultat attendu). Dépend de
   T059 (file du core).
   **Commit** : `test(core): measure validation time on 10 000 values`.
 - [ ] T065 [P] Réécrire `README.md` (fichier exclu de la synchronisation ; aujourd'hui le texte du
