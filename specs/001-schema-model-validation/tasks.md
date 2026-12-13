@@ -135,7 +135,7 @@ d'exécution, un module Kotlin vide, `AGENTS.md` cohérent avec la constitution 
 les documents source réconciliés (T010). Plan, « Build :
 étapes » 1 à 7, et R1, R13.
 
-- [ ] T001 Baser la branche sur la synchronisation du template (PR NeoTamia/NTSchema#3, branche
+- [X] T001 Baser la branche sur la synchronisation du template (PR NeoTamia/NTSchema#3, branche
   `chore/template-sync`) avant toute modification du build. **Ne pas fusionner #3 seule** : elle rend
   `main` rouge (écart E4), et les workflows tournent à chaque push vers `main`. La PR de cette branche
   emporte les commits de #3 avec le correctif de T004 et T005 ; fermer #3 quand elle est fusionnée.
