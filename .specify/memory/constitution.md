@@ -48,8 +48,15 @@ Le modèle de schéma et le format du rapport de validation sont le contrat cons
 ## Contraintes techniques
 
 - Java 21 via les toolchains Gradle ; projet Gradle multi-module (`modules/`), logique de build dans
-  `buildSrc` (plugin de convention `ntschema-build`).
-- Spotless est obligatoire : Cleanthat et formatage Java, ktlint pour Kotlin ; fins de ligne LF.
+  `buildSrc`, sous forme de plugins de convention synchronisés depuis `NeoTamia/kotlin-template` :
+  `ntschema-java` (module Java, base commune), `ntschema-kotlin` (Kotlin de production, stdlib
+  livrée), `ntschema-kotlin-provided`, `ntschema-kotlin-tests`, `ntschema-application` (fat JAR,
+  applications seulement) et `ntschema-publish` (publication opt-in). Le core applique
+  `ntschema-java`, le module Kotlin `ntschema-kotlin`, et les deux `ntschema-publish`. Les réglages
+  propres à NTSchema vont dans les scripts de module, pas dans les conventions synchronisées.
+- Spotless est obligatoire, avec les étapes configurées par `ntschema-java` : pour Java
+  `removeUnusedImports`, `cleanthat`, `formatAnnotations` et `palantirJavaFormat` ; `ktlint` pour
+  Kotlin et les scripts `*.gradle.kts` ; fins de ligne LF.
 - Variables `final` partout où c'est possible ; Javadoc (KDoc pour le module Kotlin) sur toute API
   publique.
 - Toute dépendance DOIT être déclarée dans `gradle/libs.versions.toml`.
@@ -74,4 +81,4 @@ SemVer (MAJOR : principe retiré ou redéfini de façon incompatible ; MINOR : p
 ajouté, ou règle notablement étendue ; PATCH : clarification). `AGENTS.md` DOIT rester cohérent avec
 cette constitution.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01
+**Version**: 1.0.1 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-13
