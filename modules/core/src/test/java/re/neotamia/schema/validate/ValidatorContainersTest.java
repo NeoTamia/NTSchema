@@ -124,6 +124,21 @@ class ValidatorContainersTest {
     }
 
     @Test
+    void rendersTheSizeOfADictionaryAndOfASetAsTheContractStates() {
+        final ValidationReport dictionary = validate(
+                SchemaDocument.of(Schemas.map(Schemas.integer()).maxEntries(1).build()), mapOf("a", 1, "b", 2));
+
+        assertEquals("size <= 1", dictionary.anomalies().get(0).expected());
+        assertEquals("object (2 entries)", dictionary.anomalies().get(0).found());
+
+        final ValidationReport set = validate(
+                SchemaDocument.of(Schemas.set(Schemas.integer()).maxItems(1).build()), List.of(1, 2));
+
+        assertEquals("size <= 1", set.anomalies().get(0).expected());
+        assertEquals("list (2 items)", set.anomalies().get(0).found(), "a set is a list in the report");
+    }
+
+    @Test
     void validatesTheItemsOfAListAfterItsSize() {
         final SchemaDocument document =
                 SchemaDocument.of(Schemas.list(Schemas.integer()).maxItems(1).build());

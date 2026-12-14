@@ -321,10 +321,10 @@ public final class Traversal {
         }
         final Path first = containers.get(value);
         if (first != null) {
-            anomalies.add(cyclic(path, kind, first));
+            anomalies.add(cyclic(path, "list", first));
             return;
         }
-        checkSize(path, kind, list.size(), schema.minItems(), schema.maxItems(), anomalies);
+        checkSize(path, value, list.size(), schema.minItems(), schema.maxItems(), anomalies);
         if (schema.unique()) checkDuplicates(list, path, anomalies);
         final List<Task> children = new ArrayList<>();
         for (int index = 0; index < list.size(); index++) {
@@ -353,7 +353,7 @@ public final class Traversal {
             return;
         }
         if (list.size() != shapes.size()) {
-            anomalies.add(sized(path, "size == " + shapes.size(), "list (" + list.size() + " items)"));
+            anomalies.add(sized(path, "size == " + shapes.size(), Anomaly.render(value)));
         }
         final List<Task> children = new ArrayList<>();
         for (int index = 0; index < Math.min(list.size(), shapes.size()); index++) {
@@ -380,7 +380,7 @@ public final class Traversal {
             anomalies.add(cyclic(path, "object", first));
             return;
         }
-        checkSize(path, "object", map.size(), schema.minEntries(), schema.maxEntries(), anomalies);
+        checkSize(path, value, map.size(), schema.minEntries(), schema.maxEntries(), anomalies);
         final List<Task> children = new ArrayList<>();
         for (Map.Entry<?, ?> entry : map.entrySet()) {
             if (!(entry.getKey() instanceof String name)) {
@@ -394,15 +394,17 @@ public final class Traversal {
         containers.put(value, path);
     }
 
-    /** The size of a container: one anomaly per bound, {@code found} rendered as the contract states it. */
+    /**
+     * The size of a container: one anomaly per bound, {@code found} being the rendering of the value itself
+     * ({@code list (6 items)}, {@code object (2 entries)}).
+     */
     private void checkSize(
-            Path path, String kind, int size, OptionalInt minimum, OptionalInt maximum, List<Anomaly> anomalies) {
-        final String found = kind + " (" + size + " items)";
+            Path path, Object value, int size, OptionalInt minimum, OptionalInt maximum, List<Anomaly> anomalies) {
         if (minimum.isPresent() && size < minimum.getAsInt()) {
-            anomalies.add(sized(path, "size >= " + minimum.getAsInt(), found));
+            anomalies.add(sized(path, "size >= " + minimum.getAsInt(), Anomaly.render(value)));
         }
         if (maximum.isPresent() && size > maximum.getAsInt()) {
-            anomalies.add(sized(path, "size <= " + maximum.getAsInt(), found));
+            anomalies.add(sized(path, "size <= " + maximum.getAsInt(), Anomaly.render(value)));
         }
     }
 
