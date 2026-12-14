@@ -3,8 +3,10 @@ package re.neotamia.schema;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -117,6 +119,38 @@ class SchemaDocumentTest {
                         .root(Schemas.ref("A"))
                         .build(),
                 "a reference to itself");
+    }
+
+    @Test
+    void namesTheReferencesOfACycleInTheOrderItWalkedThem() {
+        final InvalidSchemaException failure = assertThrows(
+                InvalidSchemaException.class,
+                () -> SchemaDocument.builder()
+                        .define("A", Schemas.ref("B"))
+                        .define("B", Schemas.ref("A"))
+                        .root(Schemas.ref("A"))
+                        .build());
+
+        assertTrue(
+                failure.getMessage().contains("[B, A] -> B"),
+                "the cycle is listed in the order of the walk, not in a hash order: " + failure.getMessage());
+    }
+
+    @Test
+    void walksASharedShapeOnce() {
+        Schema shared = Schemas.string().build();
+        for (int level = 0; level < 24; level++) {
+            shared = Schemas.object()
+                    .property("left", shared)
+                    .property("right", shared)
+                    .build();
+        }
+        final Schema root = shared;
+
+        assertTimeout(
+                Duration.ofSeconds(5),
+                () -> SchemaDocument.of(root),
+                "a shared shape is walked once per instance, not once per path");
     }
 
     @Test

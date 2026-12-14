@@ -4,8 +4,9 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
-import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -265,7 +266,7 @@ public final class SchemaDocument {
 
         private void refuseReferenceCycles() {
             for (String name : definitions.keySet()) {
-                final Set<String> seen = new HashSet<>();
+                final Set<String> seen = new LinkedHashSet<>();
                 Schema current = definitions.get(name);
                 while (current instanceof RefSchema ref) {
                     if (!seen.add(ref.name())) {
@@ -288,8 +289,10 @@ public final class SchemaDocument {
                 pending.addFirst(
                         new SchemaLocation("definitions." + names.get(index), definitions.get(names.get(index))));
             }
+            final Set<Schema> visited = Collections.newSetFromMap(new IdentityHashMap<>());
             while (!pending.isEmpty()) {
                 final SchemaLocation location = pending.removeFirst();
+                if (!visited.add(location.schema())) continue;
                 found.add(location);
                 children(location, pending);
             }
