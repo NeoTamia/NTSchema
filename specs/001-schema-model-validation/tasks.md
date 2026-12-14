@@ -571,7 +571,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
 and every constraint, write it, compare it to a golden and validate it against the draft-07 meta-schema:
 `./gradlew :modules:core:test --tests '*SchemaWriterTest*' --tests '*MetaSchemaConformanceTest*'`.
 
-- [ ] T030 [US1] Create `modules/core/src/test/java/re/neotamia/schema/fixtures/SampleModels.java`: one static
+- [X] T030 [US1] Create `modules/core/src/test/java/re/neotamia/schema/fixtures/SampleModels.java`: one static
   method per case, returning a `SchemaDocument`, and a registry `SampleModels.all()`
   (`SequencedMap<String, SchemaDocument>`, case name → document, in the order below), used by T033, T050 and
   T053. The case name serves as golden name. Rules:
@@ -603,7 +603,7 @@ and every constraint, write it, compare it to a golden and validate it against t
     root that is a reference.
 
   **Done when**: `./gradlew :modules:core:compileTestJava`. Depends on Phase 2.
-- [ ] T031 [P] [US1] Write by hand the draft-07 golden files, one per case of T030, in
+- [X] T031 [P] [US1] Write by hand the draft-07 golden files, one per case of T030, in
   `modules/core/src/test/resources/golden/{example,all-shapes,metadata,numbers,escaping,local-formats,ref-neighbors}.draft-07.json`,
   applying the json-schema-output contract: mapping of the shapes, `nullable` table (accepted null value and
   exclusion of `null`), metadata, keyword order, JSON text, patterns of R7 for the local formats, rules
@@ -611,7 +611,7 @@ and every constraint, write it, compare it to a golden and validate it against t
   `metadata.draft-07.json` carries `$id` right after `$schema`. **Done when**:
   `for f in modules/core/src/test/resources/golden/*.draft-07.json; do jq empty "$f"; done` exits with code 0.
   Depends on T030.
-- [ ] T032 [US1] Write `modules/core/src/test/java/re/neotamia/schema/write/SchemaWriterTest.java`, which must
+- [X] T032 [US1] Write `modules/core/src/test/java/re/neotamia/schema/write/SchemaWriterTest.java`, which must
   be red:
   - each case of T030: `SchemaWriter.draft07().toJson(doc)` == golden (`Golden.assertMatches`); the list
     traversed is the one of the cases that have a golden, not `SampleModels.all()` in full (the `formats` case
@@ -626,16 +626,16 @@ and every constraint, write it, compare it to a golden and validate it against t
 
   **Expected red**: does not compile (`SchemaWriter`, `Dialect` absent). Depends on T030; only runs usefully
   with the golden files of T031.
-- [ ] T033 [US1] Write `modules/core/src/test/java/re/neotamia/schema/write/MetaSchemaConformanceTest.java`
+- [X] T033 [US1] Write `modules/core/src/test/java/re/neotamia/schema/write/MetaSchemaConformanceTest.java`
   (SC-001): each `golden/*.draft-07.json` and each document of `SampleModels.all()` written in draft-07 is
   accepted by `ReferenceValidator.validateSchema`. Parameterized test (`@MethodSource`) that discovers the
   golden files by listing the folder, so that the cases added later (US3, US4) are covered without
   modification. **Expected red**: does not compile (`SchemaWriter` absent). Depends on T032 and T015.
-- [ ] T034 [US1] Create `modules/core/src/main/java/re/neotamia/schema/write/Dialect.java` (data-model.md
+- [X] T034 [US1] Create `modules/core/src/main/java/re/neotamia/schema/write/Dialect.java` (data-model.md
   `Dialect`; `DRAFT_07` and `DRAFT_2020_12`, `defaultDialect()`, `metaSchemaUri()`) and
   `modules/core/src/main/java/re/neotamia/schema/write/package-info.java`. **Done when**:
   `./gradlew :modules:core:compileJava`. Depends on T032.
-- [ ] T035 [US1] Create `modules/core/src/main/java/re/neotamia/schema/internal/TreeWriter.java` (model →
+- [X] T035 [US1] Create `modules/core/src/main/java/re/neotamia/schema/internal/TreeWriter.java` (model →
   ordered tree, draft-07 only for now: `DRAFT_2020_12` throws `UnsupportedOperationException` until T053;
   named definitions in declaration order under `definitions`, references `#/definitions/<name>`; local formats
   written by `LocalPatterns`; no automatic extraction before T058) and

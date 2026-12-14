@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "quotes": {
+      "description": "a \"quoted\" text",
+      "type": "string"
+    },
+    "backslash": {
+      "description": "a \\ backslash",
+      "type": "string"
+    },
+    "lines": {
+      "description": "first\nsecond",
+      "type": "string"
+    },
+    "control": {
+      "description": "a \u0001 control",
+      "type": "string"
+    },
+    "emoji": {
+      "description": "an 😀 emoji",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

@@ -157,6 +157,46 @@ public final class JsonValues {
     }
 
     /**
+     * Renders a value of the model as a value of the generic tree: whole numbers as {@link Long} (or
+     * {@link BigInteger} beyond 64 bits), non-whole numbers as {@link BigDecimal}.
+     *
+     * <p>The rule is the one of the contract "Generic tree (<code>toTree</code>)": the tree never carries an
+     * {@link Integer} where a {@link Long} is expected, so that a consumer does not have to guess.
+     *
+     * @param value a value of the model
+     * @return the value, with its numbers normalised
+     */
+    public static Object toTreeValue(Object value) {
+        if (value == null || value instanceof String || value instanceof Boolean) return value;
+        if (value instanceof Number number) return toTreeNumber(number);
+        if (value instanceof Map<?, ?> map) {
+            final Map<String, Object> copy = new LinkedHashMap<>();
+            map.forEach((key, element) -> copy.put((String) key, toTreeValue(element)));
+            return copy;
+        }
+        if (value instanceof List<?> list) {
+            final List<Object> copy = new ArrayList<>(list.size());
+            list.forEach(element -> copy.add(toTreeValue(element)));
+            return copy;
+        }
+        throw new IllegalArgumentException(
+                "Not a value of the generic model: " + value.getClass().getName() + ".");
+    }
+
+    private static Object toTreeNumber(Number value) {
+        if (isIntegerNumber(value)) {
+            final BigInteger whole = value instanceof BigInteger big ? big : BigInteger.valueOf(value.longValue());
+            return whole.bitLength() < 64 ? (Object) whole.longValue() : whole;
+        }
+        final BigDecimal decimal = toBigDecimal(value);
+        if (decimal.stripTrailingZeros().scale() <= 0) {
+            final BigInteger whole = decimal.toBigIntegerExact();
+            return whole.bitLength() < 64 ? (Object) whole.longValue() : whole;
+        }
+        return decimal;
+    }
+
+    /**
      * Compares two generic values with the JSON equality of the model.
      *
      * <p>Numbers are compared by mathematical value ({@code 1} equals {@code 1.0} and {@code 1.00}), texts

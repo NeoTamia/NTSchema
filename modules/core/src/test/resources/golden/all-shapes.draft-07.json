@@ -1,0 +1,186 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "pattern": "^[a-z]+$",
+      "minLength": 1,
+      "maxLength": 10
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "time": {
+      "type": "string",
+      "format": "time"
+    },
+    "date-time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "uri": {
+      "type": "string",
+      "format": "uri"
+    },
+    "email": {
+      "type": "string",
+      "format": "email"
+    },
+    "uuid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 1,
+      "exclusiveMinimum": 0,
+      "maximum": 10,
+      "exclusiveMaximum": 11,
+      "multipleOf": 2
+    },
+    "ratio": {
+      "type": "number",
+      "minimum": 0.5,
+      "maximum": 1.5
+    },
+    "flag": {
+      "type": "boolean"
+    },
+    "nothing": {
+      "type": "null"
+    },
+    "level": {
+      "enum": [
+        "easy",
+        "normal",
+        "hard"
+      ]
+    },
+    "closed": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "string"
+        },
+        "$schema": true
+      },
+      "additionalProperties": false
+    },
+    "open": {
+      "type": "object",
+      "properties": {
+        "b": {
+          "type": "integer"
+        }
+      }
+    },
+    "typed": {
+      "type": "object",
+      "properties": {
+        "c": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": {
+        "type": "integer"
+      }
+    },
+    "list": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "maxItems": 3
+    },
+    "set": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "tuple": {
+      "type": "array",
+      "items": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        }
+      ],
+      "additionalItems": false,
+      "minItems": 2
+    },
+    "dictionary": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "minProperties": 1,
+      "maxProperties": 2
+    },
+    "free": {},
+    "nullable-text": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "nullable-level": {
+      "enum": [
+        "high",
+        "low",
+        null
+      ]
+    },
+    "server": {
+      "$ref": "#/definitions/Server"
+    },
+    "loose": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/Loose"
+        },
+        {
+          "not": {
+            "type": "null"
+          }
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "Server": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "type": "string",
+          "minLength": 1
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        }
+      },
+      "additionalProperties": false
+    },
+    "Loose": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "note": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
