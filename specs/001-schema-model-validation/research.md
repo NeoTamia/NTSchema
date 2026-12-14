@@ -7,8 +7,9 @@ dans le Technical Context du [plan](plan.md).
 
 - **Décision** : remplacer `ntschema-build` par deux plugins de convention : `ntschema-java`
   (java-library, Spotless Java, jacoco, publication, JUnit) et `ntschema-kotlin` (applique
-  `ntschema-java` + `kotlin("jvm")`, `explicitApi()`, ktlint). Shadow est retiré de `buildSrc` et du
-  catalogue. `modules/core` passe en Java pur ; `modules/kotlin` est créé.
+  `ntschema-java` + `kotlin("jvm")`, `explicitApi()`, ktlint). Shadow reste dans `buildSrc` et au
+  catalogue : seule la convention `ntschema-application` l'applique, aucune bibliothèque, donc aucun
+  fat JAR. `modules/core` passe en Java pur ; `modules/kotlin` est créé.
 - **Justification** : la constitution impose un core Java sans runtime Kotlin, Kotlin seulement là où il
   y a du Kotlin, et pas de fat JAR. Un seul plugin paramétré par des drapeaux serait plus opaque que deux
   conventions composées. C'est le même découpage que `ntconfig-build` / `ntconfig-kotlin` dans NTConfig.
@@ -86,9 +87,10 @@ dans le Technical Context du [plan](plan.md).
 ## R6. Nombres : représentation exacte et classification
 
 - **Décision** :
-  - les bornes, `multipleOf` et les comparaisons sont en `BigDecimal` (exact au-delà de 64 bits) ; une
-    valeur `double`/`float` est convertie par `BigDecimal.valueOf` (représentation décimale la plus
-    courte, celle qu'un analyseur JSON a lue) ;
+  - les bornes, `multipleOf` et les comparaisons sont en `BigDecimal` (exact au-delà de 64 bits) ; un
+    `Double` est converti par `BigDecimal.valueOf` (représentation décimale la plus courte, celle qu'un
+    analyseur JSON a lue), un `Float` par `new BigDecimal(Float.toString(f))` : l'élargissement en
+    `double` donnerait `0.30000001192092896` pour `0.3f` et `multipleOf(0.1)` le refuserait à tort ;
   - écriture, selon la **valeur** et non le type Java : une valeur entière (y compris `25565.0` ou
     `BigDecimal("1E+3")`) est écrite en entier plein (`9223372036854775807`, `1000`, jamais
     `9.223372036854776E18` ni `1E+3`) ; une valeur non entière est écrite après `stripTrailingZeros()`,
@@ -96,8 +98,10 @@ dans le Technical Context du [plan](plan.md).
     `1.5E+300` (syntaxe JSON valide). Les bornes d'une forme entière sont stockées en `BigInteger`,
     celles d'une forme décimale en `BigDecimal` ;
   - données validées : sont des nombres `Byte`, `Short`, `Integer`, `Long`, `BigInteger` (entiers) et
-    `Float`, `Double`, `BigDecimal` (décimaux). Toute autre sous-classe de `Number`, `NaN` et les infinis
-    sont rapportés en « type incorrect » ;
+    `Float`, `Double`, `BigDecimal` (décimaux finis). Un `NaN` ou un infini (`Float` ou `Double`) est
+    classé « type incorrect » **avant** toute conversion en `BigDecimal` et n'est donc jamais converti
+    (`BigDecimal.valueOf` lèverait `NumberFormatException`) ; il en va de même de toute autre
+    sous-classe de `Number` ;
   - forme entière : une valeur décimale à partie fractionnaire nulle donne `decimal-for-integer`
     (avertissement), puis les autres contraintes sont vérifiées sur sa valeur ; une partie fractionnaire
     non nulle donne `wrong-type`.
@@ -167,6 +171,12 @@ dans le Technical Context du [plan](plan.md).
     écrite `{"description": …, "allOf": [{"$ref": …}]}`, ou `anyOf: [{"$ref": …}, {"type": "null"}]`
     pour `null`. En 2020-12, les voisins sont permis : `{"$ref": …, "description": …}`, `null` passe par
     `anyOf` dans les deux dialectes. Une racine qui est une référence suit la même règle.
+  - Une référence non `nullable` dont la définition cible accepte `null` exclut `null` à la référence :
+    `{"description": …, "allOf": [{"$ref": …}, {"not": {"type": "null"}}]}`, dans les deux dialectes. Un
+    `$ref` nu accepterait `null`, alors que le validateur rapporte `missing-value` pour une valeur non
+    `nullable` (FR-023). L'item `{"not": {"type": "null"}}` rejoint l'`allOf` qui porte déjà les
+    voisins, au lieu d'imbriquer un `allOf` dans un autre ; les métadonnées restent à côté de `allOf`.
+    Une référence `nullable` garde la forme `anyOf` ci-dessus.
   - Construction du document : toute référence vers une définition inexistante est refusée ; un cycle de
     références qui ne traverse aucun conteneur (objet, liste, tuple, dictionnaire), comme `A = ref(B)` et
     `B = ref(A)`, est refusé (il ferait boucler la validation sans consommer de donnée).

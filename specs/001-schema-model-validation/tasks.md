@@ -81,7 +81,8 @@ reporte dans les documents source ceux qui y sont faux ou muets.
   `re.neotamia.schema.core` pour `:modules:core`, stdlib en `implementation`, Shadow gardé pour
   `ntschema-application` (qu'aucune bibliothèque n'applique), publication opt-in. Décision :
   conventions du template inchangées, réglages NTSchema dans les scripts de module (T005, T008),
-  Shadow conservé (aucun fat JAR pour les bibliothèques, constitution respectée).
+  Shadow conservé (aucun fat JAR pour les bibliothèques, constitution respectée) ; le plan et R1 le
+  disent désormais comme ici.
 - **E2 — Formatage des tests.** R13 et le plan incluent les tests dans Spotless ; `ntschema-java`
   les exclut (`targetExclude("**/src/test/**")`). Décision : `spotless { java { targetExclude() } }`
   et `spotless { kotlin { targetExclude() } }` dans les scripts de module ; `targetExclude(...)`
@@ -385,7 +386,11 @@ réalisation » 2 et 3). Les tests sont en Java dans `modules/core/src/test/java
 - [ ] T018 Écrire `modules/core/src/test/java/re/neotamia/schema/internal/JsonValuesTest.java`
   (data-model.md « Valeur JSON générique » ; R6) :
   - classification : `Byte`, `Short`, `Integer`, `Long`, `BigInteger` entiers ; `Float`, `Double`,
-    `BigDecimal` décimaux ; `AtomicInteger`, `NaN`, `Double.POSITIVE_INFINITY` hors modèle ;
+    `BigDecimal` décimaux ; `AtomicInteger`, `NaN`, `Double.POSITIVE_INFINITY` hors modèle ; un
+    `NaN` ou un infini est classé hors modèle avant toute conversion en `BigDecimal` ;
+  - conversion en `BigDecimal` : `0.3f` donne `0.3` (et non `0.30000001192092896`), et `0.3f` est un
+    multiple de `0.1` ; `0.1` (`Double`) donne `0.1` ; un non-fini n'est jamais converti (la
+    conversion le refuse) ;
   - copie profonde pour le modèle : `Map` et `List` non modifiables, ordre d'itération conservé ;
     refus (`IllegalArgumentException`) d'une clé non textuelle, d'une valeur hors modèle, d'un
     `NaN`, d'une structure cyclique ;
@@ -396,8 +401,10 @@ réalisation » 2 et 3). Les tests sont en Java dans `modules/core/src/test/java
 
   **Rouge attendu** : ne compile pas. Dépend de T011.
 - [ ] T019 Créer `modules/core/src/main/java/re/neotamia/schema/internal/JsonValues.java`
-  (classification, copie défensive, égalité JSON itérative, conversion exacte en `BigDecimal` par
-  `BigDecimal.valueOf` pour `Float`/`Double`). **Fait quand** :
+  (classification, copie défensive, égalité JSON itérative ; conversion exacte en `BigDecimal` :
+  `BigDecimal.valueOf` pour un `Double`, `new BigDecimal(Float.toString(f))` pour un `Float` ; `NaN`
+  et les infinis sont classés hors modèle **avant** toute conversion et ne sont jamais convertis).
+  **Fait quand** :
   `./gradlew :modules:core:test --tests '*JsonValuesTest*'`. Dépend de T018.
 - [ ] T020 Écrire `modules/core/src/test/java/re/neotamia/schema/validate/PathTest.java`
   (contrat report-format « Chemin » ; R10 ; data-model.md `Path.segments` et `PathSegment`) :
@@ -557,7 +564,8 @@ méta-schéma draft-07 :
     avec bornes inclusives et exclusives et `multipleOf`, décimal, booléen, nul, énumération, objet
     fermé avec `allowExtra("$schema")` (US1 sc. 2), objet ouvert, objet typé, liste, ensemble, tuple,
     dictionnaire avec `minEntries`/`maxEntries`, forme libre ; une variante `nullable` de chaque forme
-    typée, de l'énumération et d'une référence ;
+    typée, de l'énumération et d'une référence ; une définition `nullable` ciblée par une référence
+    non `nullable` (règle `allOf` plus `not null` de R9) ;
   - `metadata` : `id("https://example.com/metadata.schema.json")` (data-model.md
     `SchemaDocument.id`, écrit en `$id`), titre, description seule, description formatée seule, les
     deux (US1 sc. 4 ; FR-013), défaut `null` sur une forme `nullable`, défaut objet conforme,
@@ -567,15 +575,17 @@ méta-schéma draft-07 :
   - `escaping` : descriptions avec guillemets, `\`, retour à la ligne, U+0001, 😀, surrogate isolé ;
   - `local-formats` : `LOCAL_DATE_TIME` et `LOCAL_TIME` (FR-009) ;
   - `ref-neighbors` : référence avec description (règle `allOf` de R9), référence `nullable`,
-    racine qui est une référence.
+    référence non `nullable` vers une définition `nullable` (`allOf` plus `{"not": {"type": "null"}}`,
+    règle R9), racine qui est une référence.
 
   **Fait quand** : `./gradlew :modules:core:compileTestJava`. Dépend de la Phase 2.
 - [ ] T031 [P] [US1] Écrire à la main les golden draft-07, un par cas de T030, dans
   `modules/core/src/test/resources/golden/{example,all-shapes,metadata,numbers,escaping,local-formats,ref-neighbors}.draft-07.json`,
   en appliquant le contrat json-schema-output : correspondance des formes, tableau `nullable`,
-  métadonnées, ordre des mots-clés, texte JSON, motifs de R7 pour les formats locaux, règle `allOf` /
-  `anyOf` de R9. `example.draft-07.json` est la copie exacte de l'exemple du contrat ;
-  `metadata.draft-07.json` porte `$id` juste après `$schema`. **Fait quand** :
+  métadonnées, tableau `nullable`, ordre des mots-clés, texte JSON, motifs de R7 pour les formats
+  locaux, règles `allOf` / `anyOf` / exclusion de `null` de R9. `example.draft-07.json` est la copie
+  exacte de l'exemple du contrat ; `metadata.draft-07.json` porte `$id` juste après `$schema`.
+  **Fait quand** :
   `for f in modules/core/src/test/resources/golden/*.draft-07.json; do jq empty "$f"; done` sort
   avec le code 0. Dépend de T030.
 - [ ] T032 [US1] Écrire `modules/core/src/test/java/re/neotamia/schema/write/SchemaWriterTest.java`,
@@ -735,12 +745,15 @@ N'a pas besoin de US1, sauf T050 (verdicts comparés à networknt sur le schéma
     liste et de dictionnaire ; ensemble : `duplicate` sur le second élément, égalité JSON (`1` et
     `1.0`) ; dictionnaire ; clé de `Map` non textuelle → `wrong-type` au chemin du dictionnaire
     (écart E10) ; références : un document construit dans le test, `define("Server", …)` et une liste
-    de `ref("Server")`, valide chaque serveur contre la définition ;
+    de `ref("Server")`, valide chaque serveur contre la définition ; une référence non `nullable` vers
+    une définition `nullable`, avec la donnée `null` → `missing-value` (règle d'écriture de R9) ;
   - `modules/core/src/test/java/re/neotamia/schema/validate/ValidatorEdgeCaseTest.java` : liste qui
     se contient elle-même → une anomalie `cyclic-value`, `found` = `list (cycle to $.a)`, sous
     `assertTimeoutPreemptively` ; même chose pour une `Map` ; liste et objet imbriqués sur 100 000
     niveaux → pas de `StackOverflowError`, rapport correct ; 10 000 anomalies indépendantes → toutes
-    rapportées ; `validate(null)` sur une racine non `nullable` → `missing-value` en `$` ;
+    rapportées ; un `NaN` et un infini dans la donnée (`Double.NaN`, `Double.POSITIVE_INFINITY`) →
+    `wrong-type` avec `found` `NaN` / `Infinity`, sans `NumberFormatException` ; `validate(null)` sur
+    une racine non `nullable` → `missing-value` en `$` ;
     `Validator.of(null)` lève `NullPointerException` ; un même `Validator` utilisé par 8 fils en
     parallèle donne 8 rapports égaux.
 
@@ -781,7 +794,8 @@ N'a pas besoin de US1, sauf T050 (verdicts comparés à networknt sur le schéma
     `all-shapes`, `numbers`, `formats` et `local-formats` : au moins trois fichiers valides par cas
     (dont `numbers/valid/decimal-for-integer.json`, valide avec un avertissement), et dans
     `invalid/` un fichier par catégorie que le modèle peut déclencher, nommé par son code
-    (`wrong-type.json`, …).
+    (`wrong-type.json`, …), dont `all-shapes/invalid/missing-value.json` : `null` sur la référence
+    non `nullable` vers la définition `nullable`, que networknt refuse sur le schéma écrit.
   - Écrire `modules/core/src/test/java/re/neotamia/schema/validate/ReferenceVerdictTest.java` : pour
     chaque cas de `SampleModels.all()` qui a un dossier de données, et chaque fichier, `Validator.of(doc).validate(JsonFixtures.read(…)).isSuccess()` == verdict de
     networknt sur `SchemaWriter.draft07().toJson(doc)` et le texte du fichier ; contrôle de cohérence :

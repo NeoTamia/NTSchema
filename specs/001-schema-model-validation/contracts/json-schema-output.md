@@ -35,7 +35,7 @@ Le dialecte ne change jamais les contraintes exprimées (FR-011).
 | `TupleSchema` | `type: "array"`, forme tuple du dialecte, `minItems: N` |
 | `MapSchema` | `type: "object"`, `additionalProperties: {…}`, `minProperties`, `maxProperties` |
 | `AnySchema` | `{}` (plus les métadonnées éventuelles) |
-| `RefSchema` sans voisin | `{"$ref": "<référence>"}` |
+| `RefSchema` sans voisin ni exclusion de `null` | `{"$ref": "<référence>"}` |
 
 `properties` vide n'est pas écrit. Une borne, une longueur ou une taille absente n'est pas écrite.
 
@@ -47,6 +47,20 @@ Le dialecte ne change jamais les contraintes exprimées (FR-011).
 | `EnumSchema` | `null` ajouté en fin de `enum` |
 | `AnySchema`, `NullSchema` | inchangée |
 | `RefSchema` | `anyOf: [{"$ref": …}, {"type": "null"}]` (les métadonnées restent à côté de `anyOf`) |
+
+## Référence vers une définition qui accepte `null`
+
+Un `RefSchema` non `nullable` dont la définition cible accepte `null` exclut `null` à la référence :
+`allOf: [{"$ref": …}, {"not": {"type": "null"}}]`. Un `$ref` nu accepterait `null`, puisque la cible
+l'accepte, alors que le validateur rapporte `missing-value` pour une valeur non `nullable`.
+
+- L'item `{"not": {"type": "null"}}` rejoint l'`allOf` qui porte déjà les voisins de la référence
+  (`description`, `default`…), au lieu d'être imbriqué dans un second `allOf` ; les métadonnées restent
+  à côté de `allOf`, comme le veut la règle des voisins de `$ref` ([research.md](../research.md) R9).
+- La forme est la même dans les deux dialectes : le dialecte ne change que ses propres mots-clés
+  (FR-011), et `not` sous `allOf` est valide partout.
+- Un `RefSchema` `nullable` garde la forme `anyOf` du tableau ci-dessus ; une référence dont la cible
+  refuse déjà `null` reste un `$ref` nu.
 
 ## Métadonnées
 
@@ -80,7 +94,7 @@ type, enum, format, pattern, minLength, maxLength,
 minimum, exclusiveMinimum, maximum, exclusiveMaximum, multipleOf,
 properties, additionalProperties, minProperties, maxProperties,
 prefixItems, items, additionalItems, minItems, maxItems, uniqueItems,
-allOf, anyOf,
+allOf, anyOf, not,
 default, examples,
 <extensions dans l'ordre d'ajout>,
 definitions | $defs                             (racine seulement)

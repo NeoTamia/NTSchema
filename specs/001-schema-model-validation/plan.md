@@ -65,8 +65,8 @@ de forme ; 2 dialectes ; ~13 catégories core.
 | Java 21 toolchain, multi-module, conventions dans `buildSrc` | Deux conventions dans `buildSrc`, toolchain 21. | ✅ |
 | Spotless (Cleanthat + formatage Java, ktlint, LF) | `ntschema-java` : `removeUnusedImports`, `cleanthat`, `palantirJavaFormat`, `formatAnnotations`, LF. `ntschema-kotlin` ajoute ktlint. Tests inclus dans le formatage. | ✅ |
 | `final` partout, Javadoc/KDoc sur toute API publique | `-Xdoclint:all` sur `javadoc` ; KDoc obligatoire via `explicitApi()` + revue. | ✅ |
-| Dépendances dans `gradle/libs.versions.toml` | JUnit BOM, networknt, Jackson (si utilisé directement), Palantir via Spotless : tous au catalogue. Shadow retiré du catalogue. | ✅ |
-| Pas de fat JAR pour les bibliothèques | Shadow retiré de `buildSrc` ; `copyJars` copie le `jar` standard. | ✅ |
+| Dépendances dans `gradle/libs.versions.toml` | JUnit BOM, networknt, Jackson (si utilisé directement), Palantir via Spotless : tous au catalogue. Shadow reste au catalogue (convention `ntschema-application`). | ✅ |
+| Pas de fat JAR pour les bibliothèques | Shadow reste dans `buildSrc`, appliqué par `ntschema-application` seulement : aucune bibliothèque ne l'applique ; `copyJars` copie le `jar` standard. | ✅ |
 | `AGENTS.md` cohérent avec la constitution | Réécrit (stack Java + surcouche Kotlin, modules, conventions, tests). | ✅ (à faire en implémentation) |
 
 Aucun écart : la section Complexity Tracking reste vide.
@@ -100,7 +100,7 @@ specs/001-schema-model-validation/
 
 ```text
 buildSrc/
-├── build.gradle.kts                 # retire shadow ; garde kotlin-gradle-plugin, spotless, versions
+├── build.gradle.kts                 # garde shadow (ntschema-application), kotlin-gradle-plugin, spotless
 └── src/main/kotlin/
     ├── ntschema-java.gradle.kts     # java-library, jacoco, maven-publish, spotless (java), tests, publication
     └── ntschema-kotlin.gradle.kts   # applique ntschema-java + kotlin("jvm"), explicitApi, ktlint
@@ -137,7 +137,7 @@ modules/
         └── test/kotlin/re/neotamia/schema/kotlin/   # équivalence DSL ↔ Java
 
 AGENTS.md                            # réécrit
-gradle/libs.versions.toml            # + junit-bom, networknt, (jackson), palantir ; − shadow
+gradle/libs.versions.toml            # + junit-bom, networknt, (jackson), palantir ; shadow gardé
 ```
 
 **Structure Decision** : deux modules de bibliothèque sous `modules/` (déjà inclus automatiquement par
@@ -150,8 +150,8 @@ API : il est documenté comme tel dans son `package-info` et exclu de la Javadoc
 
 1. **Catalogue** : ajouter `junit = 6.x` (BOM `org.junit:junit-bom`), `junit-jupiter`,
    `junit-platform-launcher`, `networknt-json-schema-validator = 3.x` (dernière stable vérifiée au moment
-   de l'implémentation, épinglée), `palantir-java-format` (si Spotless l'exige au catalogue) ; retirer
-   `shadow`.
+   de l'implémentation, épinglée), `palantir-java-format` (si Spotless l'exige au catalogue) ; garder
+   `shadow` (seule `ntschema-application` l'applique, aucune bibliothèque).
 2. **`ntschema-java`** : reprend de `ntschema-build` les dépôts, le groupe, la version, le nom d'archive,
    jacoco, Spotless et la publication. Ajoute `java-library`, `toolchain 21`, `options.release = 21`,
    `-Xlint:all -Werror` pour `compileJava`, `-Xdoclint:all` pour `javadoc`, `withSourcesJar/withJavadocJar`,

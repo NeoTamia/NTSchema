@@ -26,7 +26,7 @@ Catégories core. Les constantes Java portent le nom indiqué dans `Category`.
 |---|---|---|---|---|---|
 | `missing-value` | `MISSING_VALUE` | ERROR | valeur `null` présente pour une forme non `nullable` | `integer` | `null` |
 | `unknown-key` | `UNKNOWN_KEY` | ERROR | clé non déclarée dans un objet fermé | `one of: host, port` | `"prot"` |
-| `wrong-type` | `WRONG_TYPE` | ERROR | type JSON incorrect, type Java hors du modèle générique, décimal non entier pour un entier, clé de `Map` non textuelle | `integer` | `"abc"`, `<java.time.LocalDate>` |
+| `wrong-type` | `WRONG_TYPE` | ERROR | type JSON incorrect, type Java hors du modèle générique, `NaN` ou infini, décimal non entier pour un entier, clé de `Map` non textuelle | `integer` | `"abc"`, `<java.time.LocalDate>`, `NaN` |
 | `out-of-range` | `OUT_OF_RANGE` | ERROR | borne numérique non respectée | `>= 1 and <= 65535` | `70000` |
 | `not-multiple-of` | `NOT_MULTIPLE_OF` | ERROR | `multipleOf` non respecté | `multiple of 5` | `12` |
 | `invalid-format` | `INVALID_FORMAT` | ERROR | format de texte non respecté (formats standard et locaux) | `date (RFC 3339 full-date)` | `"2026-13-01"` |
@@ -93,7 +93,8 @@ Forme normalisée (`Path.toNormalizedPath()`) : chaque clé en `['…']`, chaque
 | `null` | `null` |
 | `Boolean` | `true` / `false` |
 | entier (`Byte` … `BigInteger`) | chiffres décimaux (`9223372036854775807`) |
-| `Float`, `Double` | `BigDecimal.valueOf(v).toString()` (`25565.0`, `1.0E+20`) |
+| `Float`, `Double` finis | `BigDecimal.valueOf(v).toString()` (`25565.0`, `1.0E+20`) pour un `Double` ; `new BigDecimal(Float.toString(v)).toString()` pour un `Float`, pour que `0.3f` donne `0.3` et non `0.30000001192092896` |
+| `Float`, `Double` non finis | `NaN`, `Infinity`, `-Infinity` (la valeur est classée `wrong-type` avant toute conversion, jamais convertie en `BigDecimal`) |
 | `BigDecimal` | `toString()` |
 | `String` | littéral JSON entre guillemets, échappé comme la sortie JSON ; au-delà de 64 points de code, tronqué à 64 suivis de `…` avant le guillemet fermant |
 | `Map` | `object (N entries)` |

@@ -23,7 +23,9 @@ Ce n'est pas une classe : c'est la convention partagée par les valeurs du modè
   une clé non textuelle ou une structure cyclique fait échouer la construction. La valeur est copiée en
   profondeur dans des `Map` (ordre d'itération d'origine conservé) et `List` non modifiables.
 - **Dans les données validées** : toute autre valeur donne une anomalie `wrong-type` (trouvé : nom de
-  la classe), jamais une exception.
+  la classe), jamais une exception. Un `NaN` ou un infini (`Float`, `Double`) est classé `wrong-type`
+  avant toute conversion en `BigDecimal`, donc jamais converti ; la valeur trouvée est rendue `NaN`,
+  `Infinity` ou `-Infinity`.
 - **Égalité JSON** (énumération, doublons, contrôle des défauts) : nombres égaux par valeur
   mathématique (`1` == `1.0` == `BigDecimal("1.00")`), textes par égalité exacte (casse comprise), objets
   par ensemble de clés et valeurs, listes par ordre et valeurs.
