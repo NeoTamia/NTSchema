@@ -21,7 +21,7 @@ règle 3) a besoin du validateur : il est livré avec US2.
 
 ## Conventions (à lire avant toute tâche)
 
-- **JDK** : un JDK 17 ou plus suffit pour lancer `./gradlew` (Gradle 9.7.1). Le démon tourne sur le
+- **JDK** : un JDK 17 ou plus suffit pour lancer `./gradlew` (Gradle 9.9.4). Le démon tourne sur le
   JDK 21 décrit par `gradle/gradle-daemon-jvm.properties`, et les modules compilent avec la toolchain
   21 ; les deux sont provisionnés par Foojay. Ajouter `--console=plain` pour des journaux lisibles.
 - **Cache de configuration** : il est activé (`gradle.properties`). Toute tâche Gradle écrite dans un
@@ -89,10 +89,13 @@ reporte dans les documents source ceux qui y sont faux ou muets.
 - **E3 — Constitution.** « Contraintes techniques » citait le plugin `ntschema-build`, supprimé par la
   synchronisation. La constitution n'existe que dans cette branche (commit `184073f`) : l'amendement
   PATCH 1.0.1 y est déjà fait (commit `3e22d64`). Aucune tâche.
-- **E4 — PR #3 seule rend `main` rouge.** `modules/core/build.gradle.kts` y applique encore
-  `ntschema-build`, supprimé, et `Main.kt` (Kotlin) échouerait à `checkNoKotlinInMain` ; les
-  workflows tournent à chaque push vers `main`. Décision : ne pas fusionner #3 seule ; la branche
-  d'implémentation part de #3 et sa PR emporte #3 avec le correctif de T004 et T005 (T001).
+- **E4 — PR #3 et `main`.** #3 appliquait `ntschema-build`, supprimé, dans
+  `modules/core/build.gradle.kts`, et `Main.kt` (Kotlin) aurait échoué à `checkNoKotlinInMain` sous
+  `ntschema-java` : fusionnée seule, elle rendait `main` rouge, alors que les workflows tournent à
+  chaque push vers `main`. #3 porte désormais le correctif (commit `76c0d53`, `ntschema-kotlin`
+  appliqué par `modules/core`) et se fusionne donc seule. Cette branche est rebasée dessus, puis sur
+  `main` une fois #3 fusionnée (T001). T004 et T005 passent `modules/core` en Java
+  (`ntschema-java`), en remplacement de `ntschema-kotlin`.
 - **E5 — Chemins du JSON-Schema-Test-Suite.** R3 cite `tests/draft7/optional/format/*.json` ; la
   branche `main` du dépôt a été réorganisée (`validation/tests/format-*.json`). L'ancienne
   organisation existe au tag `Test-JSON-Schema-Acceptance-1.041` (objet de tag annoté `5bef592…`,
@@ -136,21 +139,23 @@ les documents source réconciliés (T010). Plan, « Build :
 étapes » 1 à 7, et R1, R13.
 
 - [X] T001 Baser la branche sur la synchronisation du template (PR NeoTamia/NTSchema#3, branche
-  `chore/template-sync`) avant toute modification du build. **Ne pas fusionner #3 seule** : elle rend
-  `main` rouge (écart E4), et les workflows tournent à chaque push vers `main`. La PR de cette branche
-  emporte les commits de #3 avec le correctif de T004 et T005 ; fermer #3 quand elle est fusionnée.
+  `chore/template-sync`) avant toute modification du build ; #3 se fusionne seule depuis le commit
+  `76c0d53` (écart E4).
   1. `git fetch origin`.
-  2. `git rebase origin/chore/template-sync` (branche locale, non poussée : sans risque). Si #3 reçoit
-     de nouveaux commits avant la fin du travail, rebaser de nouveau dessus.
-  3. Aucun conflit attendu : la branche n'ajoute que `specs/`, `.specify/`, `.claude/` et `.agents/`.
-  4. Relire `git diff main origin/chore/template-sync --stat` : les chemins des tâches suivantes
-     supposent cette organisation.
+  2. Tant que #3 n'est pas fusionnée : `git rebase origin/chore/template-sync` (la branche est
+     poussée : `git push --force-with-lease` après le rebase). Si #3 reçoit de nouveaux commits
+     avant la fin du travail, rebaser de nouveau dessus.
+  3. Une fois #3 fusionnée : `git rebase origin/main`.
+  4. Aucun conflit attendu : la branche n'ajoute que `specs/`, `.specify/`, `.claude/` et `.agents/`.
+  5. Avant la fusion de #3, relire `git diff main origin/chore/template-sync --stat` : les chemins
+     des tâches suivantes supposent cette organisation.
 
-  **Fait quand** : `git merge-base --is-ancestor origin/chore/template-sync HEAD`, et
+  **Fait quand** : `git merge-base --is-ancestor 76c0d53 HEAD` (la base porte le correctif de #3, que
+  ce soit `chore/template-sync` ou `main`), et
   `test -f buildSrc/src/main/kotlin/ntschema-publish.gradle.kts && test ! -e buildSrc/src/main/kotlin/ntschema-build.gradle.kts`.
-  État attendu, à ne pas corriger ici : `./gradlew help` échoue sur
-  `Plugin [id: 'ntschema-build'] was not found` (écart E4, corrigé par T005).
-- [ ] T002 Vérifier l'environnement : `./gradlew --version` affiche `Gradle 9.7.1` et une ligne
+  État attendu : `./gradlew help` réussit (plus de `Plugin [id: 'ntschema-build'] was not found`,
+  écart E4 réglé par `76c0d53`).
+- [ ] T002 Vérifier l'environnement : `./gradlew --version` affiche `Gradle 9.9.4` et une ligne
   `Daemon JVM` qui exige Java 21 (`gradle/gradle-daemon-jvm.properties`). **Fait quand** : les deux valeurs sont constatées.
   Dépend de T001.
 - [ ] T003 Compléter `gradle/libs.versions.toml` (plan, étape 1 ; R2, R13), en gardant les noms en
@@ -185,7 +190,8 @@ les documents source réconciliés (T010). Plan, « Build :
   Garder `modules/core/src/main/resources/.gitkeep` et `modules/core/src/test/resources/.gitkeep`.
   **Fait quand** : `find modules/core -name '*.kt' | wc -l` affiche `0`. Dépend de T001.
 - [ ] T005 Réécrire `modules/core/build.gradle.kts` (plan, étapes 2 et 4 ; écarts E1, E2) :
-  - `plugins { id("ntschema-java"); id("ntschema-publish") }` ; garder `extra["localJarRepo"] = true` ;
+  - `plugins { id("ntschema-java"); id("ntschema-publish") }`, en remplacement de
+    `id("ntschema-kotlin")` qu'applique #3 ; garder `extra["localJarRepo"] = true` ;
   - `group = "re.neotamia.schema"` (groupe uniforme du plan ; la convention donne `….core`) ;
   - dépendances : `testImplementation(platform(libs.junitBom))` (prend le pas sur le BOM 5.14.5 de la
     convention par résolution de version), `testImplementation(libs.junitJupiter)`,
@@ -1088,5 +1094,5 @@ Agent C (documents)     : T065, T068 (après T063)
   que les « Rouge attendu » ont bien été constatés (journal de la tâche).
 - T064 mesure un temps, hors JaCoCo : sur une CI lente, le seuil de SC-006 peut être dépassé sans
   régression. Ne pas assouplir le seuil sans décision ; le signaler.
-- Rien n'est poussé. La PR vers `main` est une décision séparée ; elle emporte #3 (T001), qui est
-  fermée une fois cette PR fusionnée.
+- La PR vers `main` est une décision séparée ; #3 est fusionnée seule avant elle (E4), puis la
+  branche est rebasée sur `origin/main` (T001).
