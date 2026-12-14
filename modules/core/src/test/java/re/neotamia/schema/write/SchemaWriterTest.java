@@ -147,6 +147,25 @@ class SchemaWriterTest {
     }
 
     @Test
+    void normalisesTheNumbersOfAnEnumeration() {
+        final SchemaDocument document = SchemaDocument.of(
+                Schemas.object().property("level", Schemas.enumOf(1, 2.5f, "a")).build());
+        final Map<?, ?> properties = assertInstanceOf(
+                Map.class, SchemaWriter.draft07().toTree(document).get("properties"));
+        final Map<?, ?> level = assertInstanceOf(Map.class, properties.get("level"));
+
+        assertEquals(
+                List.of(1L, new BigDecimal("2.5"), "a"),
+                level.get("enum"),
+                "the values are normalised like every other number of the tree");
+        assertTrue(
+                SchemaWriter.draft07()
+                        .toJson(document)
+                        .contains("\"enum\": [\n        1,\n        2.5,\n        \"a\"\n      ]"),
+                "and written in digits");
+    }
+
+    @Test
     void writesARootReferenceWithItsNeighboursAsAllOf() {
         final SchemaDocument document = SchemaDocument.builder()
                 .id("https://example.com/root.schema.json")

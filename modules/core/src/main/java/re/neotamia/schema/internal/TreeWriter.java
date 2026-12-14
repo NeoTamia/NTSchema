@@ -179,7 +179,8 @@ public final class TreeWriter {
     }
 
     private static void enumeration(EnumSchema schema, Map<String, Object> out) {
-        final List<Object> values = new ArrayList<>(schema.values());
+        final List<Object> values = new ArrayList<>(schema.values().size() + 1);
+        schema.values().forEach(value -> values.add(JsonValues.toTreeValue(value)));
         if (schema.nullable()) {
             values.add(null);
         }
