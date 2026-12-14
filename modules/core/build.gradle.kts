@@ -1,5 +1,5 @@
 plugins {
-    id("ntschema-build")
+    id("ntschema-kotlin")
 }
 
 extra["localJarRepo"] = true
