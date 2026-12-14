@@ -8,6 +8,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -238,16 +239,49 @@ public final class JsonValues {
     /**
      * Compares two generic values with the JSON equality of the model.
      *
-     * <p>
-     * Numbers are compared by mathematical value ({@code 1} equals {@code 1.0} and {@code 1.00}), texts exactly, objects by their set of keys and values
-     * whatever the order, lists by order and values. The comparison is iterative, so a deeply nested value never overflows the stack.
+     * <p>Numbers are compared by mathematical value ({@code 1} equals {@code 1.0} and {@code 1.00}), texts
+     * exactly, objects by their set of keys and values whatever the order, lists by order and values. The
+     * comparison is iterative, so a deeply nested value never overflows the stack, and it terminates on a
+     * cyclic value: a value is equal to itself by identity, and a pair of containers met again while it is
+     * being compared is taken as equal, since inequality aborts the whole comparison at once.
      *
      * @param left a value
      * @param right a value
      * @return {@code true} if the two values are equal in the sense of JSON
      */
     public static boolean equalsJson(Object left, Object right) {
-        return equals(left, right, false);
+        final Deque<Object[]> pending = new ArrayDeque<>();
+        final Set<Pair> compared = new HashSet<>();
+        pending.push(new Object[] {left, right});
+        while (!pending.isEmpty()) {
+            final Object[] frame = pending.pop();
+            final Object first = frame[0];
+            final Object second = frame[1];
+            if (first == second) continue;
+            if (first instanceof Number && second instanceof Number) {
+                if (!numbersEqual((Number) first, (Number) second)) return false;
+                continue;
+            }
+            if (first instanceof Map<?, ?> firstMap && second instanceof Map<?, ?> secondMap) {
+                if (firstMap.size() != secondMap.size()) return false;
+                if (!compared.add(new Pair(first, second))) continue;
+                for (Map.Entry<?, ?> entry : firstMap.entrySet()) {
+                    if (!secondMap.containsKey(entry.getKey())) return false;
+                    pending.push(new Object[]{entry.getValue(), secondMap.get(entry.getKey())});
+                }
+                continue;
+            }
+            if (first instanceof List<?> firstList && second instanceof List<?> secondList) {
+                if (firstList.size() != secondList.size()) return false;
+                if (!compared.add(new Pair(first, second))) continue;
+                for (int index = 0; index < firstList.size(); index++) {
+                    pending.push(new Object[]{firstList.get(index), secondList.get(index)});
+                }
+                continue;
+            }
+            if (!Objects.equals(first, second)) return false;
+        }
+        return true;
     }
 
     /**
@@ -265,48 +299,34 @@ public final class JsonValues {
      * @see #hashWritten(Object)
      */
     public static boolean equalsWritten(Object left, Object right) {
-        return equals(left, right, true);
-    }
-
-    // The walk both comparisons share: only the branch of the objects differs, between a lookup of
-    // their keys whatever the order and a walk of their entries in iteration order.
-    private static boolean equals(Object left, Object right, boolean orderedKeys) {
         final Deque<Object[]> pending = new ArrayDeque<>();
         pending.push(new Object[]{left, right});
         while (!pending.isEmpty()) {
             final Object[] pair = pending.pop();
             final Object first = pair[0];
             final Object second = pair[1];
-            if (first instanceof Number number && second instanceof Number other) {
-                if (!numbersEqual(number, other)) return false;
-            } else if (first instanceof Map<?, ?> firstMap && second instanceof Map<?, ?> secondMap) {
-                if (!equalsMap(firstMap, secondMap, orderedKeys, pending)) return false;
-            } else if (first instanceof List<?> firstList && second instanceof List<?> secondList) {
+            if (first instanceof Number number && second instanceof Number number1) {
+                if (!numbersEqual(number, number1)) return false;
+                continue;
+            }
+            if (first instanceof Map<?, ?> firstMap && second instanceof Map<?, ?> secondMap) {
+                if (firstMap.size() != secondMap.size()) return false;
+                final Iterator<? extends Map.Entry<?, ?>> others = secondMap.entrySet().iterator();
+                for (Map.Entry<?, ?> entry : firstMap.entrySet()) {
+                    final Map.Entry<?, ?> other = others.next();
+                    if (!Objects.equals(entry.getKey(), other.getKey())) return false;
+                    pending.push(new Object[]{entry.getValue(), other.getValue()});
+                }
+                continue;
+            }
+            if (first instanceof List<?> firstList && second instanceof List<?> secondList) {
                 if (firstList.size() != secondList.size()) return false;
                 for (int index = 0; index < firstList.size(); index++) {
                     pending.push(new Object[]{firstList.get(index), secondList.get(index)});
                 }
-            } else if (!Objects.equals(first, second)) {
-                return false;
+                continue;
             }
-        }
-        return true;
-    }
-
-    private static boolean equalsMap(Map<?, ?> first, Map<?, ?> second, boolean orderedKeys, Deque<Object[]> pending) {
-        if (first.size() != second.size()) return false;
-        if (orderedKeys) {
-            final Iterator<? extends Map.Entry<?, ?>> others = second.entrySet().iterator();
-            for (Map.Entry<?, ?> entry : first.entrySet()) {
-                final Map.Entry<?, ?> other = others.next();
-                if (!Objects.equals(entry.getKey(), other.getKey())) return false;
-                pending.push(new Object[]{entry.getValue(), other.getValue()});
-            }
-            return true;
-        }
-        for (Map.Entry<?, ?> entry : first.entrySet()) {
-            if (!second.containsKey(entry.getKey())) return false;
-            pending.push(new Object[]{entry.getValue(), second.get(entry.getKey())});
+            if (!Objects.equals(first, second)) return false;
         }
         return true;
     }
@@ -351,6 +371,23 @@ public final class JsonValues {
     private static void pushInOrder(Deque<Object> pending, List<Object[]> items) {
         for (int index = items.size() - 1; index >= 0; index--) {
             pending.push(items.get(index));
+        }
+    }
+
+    /**
+     * A pair of containers, compared by identity: two distinct but equal containers are two different pairs, so
+     * that a shared container is compared once per pair and a cycle closes instead of looping.
+     */
+    private record Pair(Object left, Object right) {
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Pair pair && pair.left == left && pair.right == right;
+        }
+
+        @Override
+        public int hashCode() {
+            return System.identityHashCode(left) * 31 + System.identityHashCode(right);
         }
     }
 
