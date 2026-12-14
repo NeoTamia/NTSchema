@@ -176,6 +176,23 @@ class ValidatorEdgeCaseTest {
     }
 
     @Test
+    void rendersACyclicSetAsAList() {
+        final SchemaDocument document = SchemaDocument.builder()
+                .define("Loop", Schemas.set(Schemas.ref("Loop")))
+                .root(Schemas.object().property("a", Schemas.ref("Loop")))
+                .build();
+        final List<Object> cyclic = new ArrayList<>();
+        cyclic.add(cyclic);
+
+        final ValidationReport report =
+                assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(document, mapOf("a", cyclic)));
+
+        assertEquals(1, report.anomalies().size());
+        assertEquals(Category.CYCLIC_VALUE, report.anomalies().get(0).category());
+        assertEquals("list (cycle to $.a)", report.anomalies().get(0).found());
+    }
+
+    @Test
     void reportsTenThousandIndependentAnomalies() {
         final SchemaDocument document =
                 SchemaDocument.of(Schemas.list(Schemas.integer()).build());
