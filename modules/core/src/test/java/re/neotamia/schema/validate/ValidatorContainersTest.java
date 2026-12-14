@@ -246,9 +246,12 @@ class ValidatorContainersTest {
         final ValidationReport report = validate(document, data);
 
         assertEquals(1, report.anomalies().size());
-        assertEquals(Path.root(), report.anomalies().get(0).path(), "the dictionary holds no segment for it");
-        assertEquals(Category.WRONG_TYPE, report.anomalies().get(0).category());
-        assertEquals("2", report.anomalies().get(0).found());
+        final Anomaly anomaly = report.anomalies().get(0);
+        assertEquals(Path.root(), anomaly.path(), "the dictionary holds no segment for it");
+        assertEquals(Category.WRONG_TYPE, anomaly.category());
+        assertEquals(Severity.ERROR, anomaly.severity());
+        assertEquals("text key", anomaly.expected());
+        assertEquals("2", anomaly.found());
     }
 
     @Test
