@@ -241,7 +241,7 @@ reconciled (T010). Plan, "Build: steps" 1 to 7, and R1, R13.
   (`modules/core/build/publications/maven/pom-default.xml`) has the group `re.neotamia.schema` and the
   artifact `ntschema-core`. Depends on T007.
   **Commit**: `build(kotlin): add the Kotlin DSL module`.
-- [ ] T009 [P] Update `AGENTS.md` (plan, step 6), keeping the synchronized structure (file in three-way
+- [X] T009 [P] Update `AGENTS.md` (plan, step 6), keeping the synchronized structure (file in three-way
   merge): "Technical Context" describes NTSchema and not the template (remove the sentences about
   `modules/core` in Kotlin and `modules/core-java`); `modules/core` in plain Java (`ntschema-java` +
   `ntschema-publish`, `verifyNoRuntimeDependencies`), `modules/kotlin` (`ntschema-kotlin` +

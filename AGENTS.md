@@ -1,14 +1,30 @@
 # AI Agent Guidelines
 
-All AI agents (Claude, Gemini, Codex, Junie, etc.) working on this project must follow these rules:
+All AI agents (Claude, Gemini, Codex, Junie, etc.) working on this project must follow these rules.
+The constitution (`.specify/memory/constitution.md`) prevails over this file; the specs of the features
+live in `specs/`.
 
 ## Technical Context
-- **Stack**: Kotlin 2.4 and Java 21, Gradle, Multi-module project.
+- **Stack**: Java 21 (the core), Kotlin 2.4 (`modules/kotlin` only), Gradle, Multi-module project.
 - **Project Structure**: 
-  - Modules are located in the `modules/` directory. A new project starts with two example modules,
-    `modules/core` (Kotlin) and `modules/core-java` (Java): keep the one you use and delete the
-    other, directory included, since `settings.gradle.kts` includes every directory under
-    `modules/` that has a `build.gradle.kts`.
+  - Modules are located in the `modules/` directory; `settings.gradle.kts` includes every directory
+    under `modules/` that has a `build.gradle.kts`. NTSchema has two of them:
+    - `modules/core` (artifact `ntschema-core`) - the schema model, the JSON Schema writer and the
+      validator of generic data. Plain Java through `ntschema-java` plus `ntschema-publish`, no Kotlin
+      and no fat JAR, and a `verifyNoRuntimeDependencies` task wired to `check` that fails when the
+      resolved runtime graph or the generated POM carries a dependency (constitution I, FR-030). Its
+      tests are in Java, in `src/test/java`.
+    - `modules/kotlin` (artifact `ntschema-kotlin`) - the Kotlin DSL, a layer over the core:
+      `ntschema-kotlin` plus `ntschema-publish`, with the core and the Kotlin stdlib declared as `api`
+      so the POM publishes both in `compile` scope. Its tests are in Kotlin, in `src/test/kotlin`.
+  - Kotlin only lives in the modules that contain it: `modules/core` applies `ntschema-java` (no Kotlin
+    plugin at all), `modules/kotlin` applies `ntschema-kotlin`.
+  - Settings specific to NTSchema go into the module scripts (`modules/<module>/build.gradle.kts`) or
+    into `gradle/libs.versions.toml`; the conventions of `buildSrc` are synchronized word for word from
+    the template and stay untouched.
+  - Nothing is published as a fat JAR: the two modules are plain libraries, and no convention applied
+    here shades anything. `com.networknt:json-schema-validator` and Jackson are **test** dependencies of
+    the core only (reference validator and JSON reader); they never reach the runtime classpath.
   - Build logic lives in `buildSrc` as one convention plugin per concern, chosen by each module in
     its `plugins {}` block:
     - `ntschema-java` - plain Java module (the shared base: coordinates, repositories, test setup,
