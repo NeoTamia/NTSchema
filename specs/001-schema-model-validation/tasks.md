@@ -442,24 +442,35 @@ réalisation » 2 et 3). Les tests sont en Java dans `modules/core/src/test/java
      construction hors de la liste (`InvalidSchemaException` à `location`, message nommant la
      construction) — puis traduit `$` et `.` non échappés et hors classe (`\z` et
      `[^\n\r\u2028\u2029]`), `\s` et `\S` en l'ensemble WhiteSpace + LineTerminator d'ECMA-262 et son
-     complément (dans et hors classe), `\u{…}` en `\x{…}`, et délègue à `java.util.regex.Pattern`.
+     complément (dans et hors classe), `\b` et `\B` en `(?:(?<=\w)(?!\w)|(?<!\w)(?=\w))` et
+     `(?:(?<=\w)(?=\w)|(?<!\w)(?!\w))`, `\u{…}` en `\x{…}`, et délègue à `java.util.regex.Pattern`.
+     Un `PatternSyntaxException` levé par `Pattern.compile` sur un motif pourtant accepté par la liste
+     blanche — nom de groupe refusé par Java (`(?<n_1>a)`), noms de groupe dupliqués, certains
+     lookbehinds — est enveloppé dans `InvalidSchemaException` à `location`.
   4. Créer `modules/core/src/main/java/re/neotamia/schema/internal/LocalPatterns.java` : seulement les
      deux motifs de R7, à l'octet près, en constantes `String` (aucun `Pattern`), partagés par
      l'écriture (US1) et la validation (US2) ; la compilation est faite par `Formats` (T042).
 
   Cas de `PatternsTest` :
   - une famille refusée par cas, chacune levant `InvalidSchemaException` dont le message contient la
-    construction : `a]`, `a}`, `[]a]`, `\-` hors classe, `\1`, `\k<n>`, `\ca`, `(?=a)*a`, `[\w-a]`,
-    `\N{DIGIT ONE}`, `\b{g}`, octal `\01`, `++`, `a*+`, `(?>a)`, `(?i)a`, `(?i:a)`, `\Qa\E`, `\p{L}`,
-    `\p{Alpha}`, `\P{L}`, `[a-z&&[^e]]`, `[a[b]]`, `\h`, `\H`, `\v`, `\V`, `\R`, `\X`, `\e`, `\a`,
-    `\x{41}`, `\A`, `\z`, `\Z`, `\G`, `a{` ;
+    construction : `a]`, `a}`, `[]a]`, `\-` hors classe, `\1`, `\k<n>`, `\ca`, `\0`, `(?=a)*a`, `^*a`,
+    `$*`, `\b+a`, `(?<=a)*b`, `a{2}{3}`, `[\w-a]`, `\N{DIGIT ONE}`, `\b{g}`, octal `\01`, `++`,
+    `a*+`, `(?>a)`, `(?i)a`, `(?i:a)`, `\Qa\E`, `\p{L}`, `\p{Alpha}`, `\P{L}`, `[a-z&&[^e]]`, `[a[b]]`,
+    `\h`, `\H`, `\v`, `\V`, `\R`, `\X`, `\e`, `\a`, `\x{41}`, `\A`, `\z`, `\Z`, `\G`, `a{` ; et
+    `(?<n_1>a)`, accepté par la liste blanche mais refusé par `Pattern.compile` (nom de groupe Java),
+    que `Patterns.compile` enveloppe dans `InvalidSchemaException` à `location` ;
+  - liste blanche acceptée : `a/b` reconnaît `"a/b"` ; `\/` reconnaît `"/"` ; `^https?://x` reconnaît
+    `"http://x"` ; `(?<n>a)` reconnaît `"a"` ; `(?<=a)b` reconnaît `"ab"` ; `[\d-]` reconnaît `"-"` ;
+    `[(.$^]` reconnaît `"."` ; `a{2,3}?` reconnaît `"aaa"` ;
   - traductions : `^abc$` refuse `"abc\n"` et accepte `"abc"` ; `\$` et `[$]` reconnaissent `"$"` ;
     `[.]` ne reconnaît que `"."` ; `^.$` accepte `"\u0085"` ; `\s` reconnaît `"\u00a0"` et `"\ufeff"` ;
-    `[^\S]` et `[\S\d]` se comportent comme en ECMA-262 ; `\u{1F600}` reconnaît l'émoji ;
+    `[^\S]` et `[\S\d]` se comportent comme en ECMA-262 ; `\u{1F600}` reconnaît l'émoji ; `\bcafe\b`
+    reconnaît `"cafe\u0301"` et `e\B` ne reconnaît pas `"e\u0301"` (le `\b` de Java compte la marque
+    combinante comme un caractère de mot, celui d'ECMA-262 non) ;
   - corpus `optional/ecmascript-regex.json` des deux dialectes (T014, commit `245a45a` : 20 groupes,
     74 tests par dialecte) : pour chaque groupe dont le schéma porte `pattern`,
-    `Patterns.compile(motif).matcher(donnée).find()` doit donner le verdict de la suite ; les 5
-    groupes qui passent par `patternProperties` sur des données objet sont hors périmètre ; les
+    `Patterns.compile(motif, "$.pattern").matcher(donnée).find()` doit donner le verdict de la suite ;
+    les 5 groupes qui passent par `patternProperties` sur des données objet sont hors périmètre ; les
     groupes dont le motif est refusé par R8 (`\p{Letter}`, `\p{digit}`, `\cC`, `\cc`) doivent faire
     lever `InvalidSchemaException` à `Patterns.compile`, listés en refus attendus avec un commentaire
     (même forme que les exclusions de SC-002).
@@ -534,8 +545,8 @@ réalisation » 2 et 3). Les tests sont en Java dans `modules/core/src/test/java
   `IntegerSchema.maximum`, `IntegerSchema.exclusiveMinimum`, `IntegerSchema.exclusiveMaximum`,
   `IntegerSchema.multipleOf`, les mêmes champs de `NumberSchema`, `EnumSchema.values`,
   `NullSchema.nullable`. La Javadoc de `StringSchema.Builder.pattern` porte la règle de R8 (liste
-  blanche de constructions lues en ECMA-262 avec `u`, traductions de `$`, `.`, `\s` et `\u{…}`) et
-  renvoie à `internal/Patterns` (T022), qui compile le motif. Dépend de T022 et T025.
+  blanche de constructions lues en ECMA-262 avec `u`, traductions de `$`, `.`, `\s`, `\b`, `\B` et
+  `\u{…}`) et renvoie à `internal/Patterns` (T022), qui compile le motif. Dépend de T022 et T025.
 - [ ] T027 Créer les formes conteneurs et la référence :
   `modules/core/src/main/java/re/neotamia/schema/ObjectSchema.java` (avec `sealed interface Additional`
   et ses records `Closed`, `Open`, `Typed`), `modules/core/src/main/java/re/neotamia/schema/ArraySchema.java`,
@@ -786,7 +797,9 @@ N'a pas besoin de US1, sauf T050 (verdicts comparés à networknt sur le schéma
     `1.0`) ; dictionnaire ; clé de `Map` non textuelle → `wrong-type` au chemin du dictionnaire
     (écart E10) ; références : un document construit dans le test, `define("Server", …)` et une liste
     de `ref("Server")`, valide chaque serveur contre la définition ; une référence non `nullable` vers
-    une définition `nullable`, avec la donnée `null` → `missing-value` (règle d'écriture de R9) ;
+    une définition `nullable`, avec la donnée `null` → `missing-value` (règle d'écriture de R9) ; une
+    référence non `nullable` vers une définition `AnySchema`, avec la donnée `null` → `missing-value` à
+    la référence (contrat json-schema-output, « Référence vers une définition qui accepte `null` ») ;
   - `modules/core/src/test/java/re/neotamia/schema/validate/ValidatorEdgeCaseTest.java` : liste qui
     se contient elle-même → une anomalie `cyclic-value`, `found` = `list (cycle to $.a)`, sous
     `assertTimeoutPreemptively` ; même chose pour une `Map` ; liste et objet imbriqués sur 100 000

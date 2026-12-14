@@ -39,7 +39,8 @@ Le dialecte ne change jamais les contraintes exprimées (FR-011).
 
 `properties` vide n'est pas écrit. Une borne, une longueur ou une taille absente n'est pas écrite.
 Un `pattern` est écrit tel que déclaré dans le modèle, jamais réécrit : les traductions de
-[research.md](../research.md) R8 (`$`, `.`, `\s`, `\u{…}`) ne servent qu'à la compilation interne.
+[research.md](../research.md) R8 (`$`, `.`, `\s`, `\b`, `\B`, `\u{…}`) ne servent qu'à la compilation
+interne.
 
 ## Valeur nulle acceptée (`nullable`)
 
@@ -52,8 +53,9 @@ Un `pattern` est écrit tel que déclaré dans le modèle, jamais réécrit : le
 
 ## Référence vers une définition qui accepte `null`
 
-Une définition **accepte `null`** si elle est `nullable()`, si c'est un `NullSchema` ou un `AnySchema`,
-ou si c'est un `RefSchema` dont la cible accepte `null` (transitivement).
+Une définition **accepte `null`** si elle est `nullable()`, ou si c'est un `NullSchema` ou un
+`AnySchema`. Une `RefSchema` n'accepte `null` que si elle est `nullable()` : sa cible a beau
+l'accepter, le validateur rapporte `missing-value` à la référence elle-même (FR-023).
 
 Un `RefSchema` non `nullable` dont la définition cible accepte `null` exclut `null` à la référence :
 `allOf: [{"$ref": …}, {"not": {"type": "null"}}]`. Un `$ref` nu accepterait `null`, puisque la cible

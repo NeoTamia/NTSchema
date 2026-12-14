@@ -151,24 +151,32 @@ dans le Technical Context du [plan](plan.md).
     la construction (`InvalidSchemaException` à l'emplacement du motif, message nommant la
     construction). Règle générale : quand un sens commun n'est pas démontré, la construction est
     refusée.
-    - hors classe : les littéraux, sauf les caractères de syntaxe (`^ $ \ . * + ? ( ) [ ] { } | /`),
-      qui s'écrivent échappés ; les échappements `\d`, `\D`, `\w`, `\W`, `\s`, `\S`, `\b`, `\B`,
-      `\t`, `\n`, `\r`, `\f`, `\xHH`, `\uHHHH`, `\u{…}` ; et les échappements d'identité des seuls
-      caractères de syntaxe (`\$` est un `$` littéral) ;
-    - dans une classe : les mêmes échappements sauf `\b` et `\B`, plus `\-` ; les plages (`a-z`) ; la
-      négation `[^…]` ;
+    - hors classe : les littéraux, sauf les caractères de syntaxe (`^ $ \ . * + ? ( ) [ ] { } |`), qui
+      s'écrivent échappés ; `/` n'en est pas un : un `/` nu est un littéral (`^https?://x` est accepté) ;
+      les échappements `\d`, `\D`, `\w`, `\W`, `\s`, `\S`, `\t`, `\n`, `\r`, `\f`, `\xHH`, `\uHHHH`,
+      `\u{…}` ; et les échappements d'identité des caractères de syntaxe et de `/` (`\$` est un `$`
+      littéral, `\/` une barre oblique). Sont acceptées en outre les assertions `^` et `$`, `\b` et
+      `\B` (traduites plus bas), le joker `.` et l'alternance `|` ;
+    - dans une classe : les mêmes échappements, plus `\-` ; les assertions `\b` et `\B` n'y sont pas
+      admises (elles y valent un caractère en ECMA-262) ; les plages (`a-z`) ; la négation `[^…]`.
+      Tout autre caractère y est littéral : seuls `\`, `]` et `[` doivent être échappés, `-` y est
+      l'opérateur de plage et `^` la négation en tête de classe ; `&&` est refusé, donc `[(.$^]` est
+      accepté ;
     - groupes : `(…)`, `(?:…)`, `(?=…)`, `(?!…)`, `(?<=…)`, `(?<!…)`, `(?<name>…)` ;
-    - quantificateurs : `*`, `+`, `?`, `{n}`, `{n,}`, `{n,m}` et leurs formes paresseuses (`*?`,
-      `+?`, `??`, `{n,m}?`), jamais sur une assertion (`(?=a)*` est refusé).
+    - quantificateurs : `*`, `+`, `?`, `{n}`, `{n,}`, `{n,m}` et leurs formes paresseuses (`*?`, `+?`,
+      `??`, `{n,m}?`) ; un quantificateur suit un atome (littéral, échappement, classe, groupe), jamais
+      une assertion (`^`, `$`, `\b`, `\B`, lookahead, lookbehind) ni un autre quantificateur, le `?`
+      paresseux excepté.
   - **refus explicites**, qui doublent ce que la liste blanche écarte déjà : `]` ou `}` non échappé
     hors classe ; `]` juste après `[` ou `[^` ; une plage dont une borne est une classe abrégée
     (`[\w-a]`) ; les références arrière `\1`…`\9` et `\k<name>` (décision : refusées, parce qu'un
     groupe non participé vaut la chaîne vide en ECMA-262 et fait échouer Java) ; `\cX` (refusé par
-    choix) ; `\p{…}` et `\P{…}` ; les drapeaux en ligne, dont `(?i)`, `(?x)` et `(?i:…)` (valides en
-    ES2025, refusés **par choix**) ; `\N{…}`, `\b{g}`, les échappements octaux (`\01`) ; `\A`, `\z`,
-    `\Z`, `\G` ; les quantificateurs possessifs (`*+`, `++`, `?+`, `{n,m}+`) et les groupes atomiques
-    (`(?>…)`) ; `\Q…\E` ; l'intersection et les classes imbriquées (`[a-z&&[^e]]`, `[a[b]]`) ; `\h`,
-    `\H`, `\v`, `\V`, `\R`, `\X`, `\e`, `\a` ; `\x{…}`.
+    choix) ; `\p{…}` et `\P{…}` (`\p{L}` est valide et quasi identique dans les deux moteurs : refusés
+    **par choix**) ; les drapeaux en ligne, dont `(?i)`, `(?x)` et `(?i:…)` (valides en ES2025, refusés
+    **par choix**) ; `\N{…}`, `\b{g}`, les échappements octaux (`\01`) et `\0` (NUL en ECMA-262,
+    refusé **par choix**) ; `\A`, `\z`, `\Z`, `\G` ; les quantificateurs possessifs (`*+`, `++`, `?+`,
+    `{n,m}+`) et les groupes atomiques (`(?>…)`) ; `\Q…\E` ; l'intersection et les classes imbriquées
+    (`[a-z&&[^e]]`, `[a[b]]`) ; `\h`, `\H`, `\v`, `\V`, `\R`, `\X`, `\e`, `\a` ; `\x{…}`.
   - **traduction** des constructions communes dont le sens diffère : `$` et `.` non échappés et hors
     classe. `$` devient la fin de texte stricte (`\z` en Java, soit `(?![\s\S])`) ; `.` devient
     `[^\n\r\u2028\u2029]` (le `.` de Java exclut aussi U+0085, ECMA-262 non) ; `\$`, `[$]` et `[.]`
@@ -176,8 +184,12 @@ dans le Technical Context du [plan](plan.md).
     et son complément, **y compris dans une classe** (la forme de classe imbriquée est correcte sur
     JDK 21, `[^…]` compris) : `\t`, `\n`, `\u000B`, `\f`, `\r`, espace, `\u00A0`, `\u1680`,
     `\u2000`–`\u200A`, `\u2028`, `\u2029`, `\u202F`, `\u205F`, `\u3000`, `\uFEFF` ; `\u{…}` devient
-    `\x{…}`. `^` sans multiligne a le même sens des deux côtés, et `\b`/`\w` s'accordent : depuis
-    JDK 19, `\b` est aligné sur `\w` (toolchain 21).
+    `\x{…}`. `\b` et `\B` deviennent les assertions construites sur le `\w` d'ECMA-262 (`[A-Za-z0-9_]`,
+    qui est aussi celui de Java par défaut) : `\b` → `(?:(?<=\w)(?!\w)|(?<!\w)(?=\w))`, `\B` →
+    `(?:(?<=\w)(?=\w)|(?<!\w)(?!\w))`. Java traite en effet une marque combinante comme la suite du
+    mot : `\bcafe\b` ne reconnaît pas `cafe` suivi de U+0301 alors qu'ECMA-262 le reconnaît, et `e\B`
+    reconnaît `e` suivi de U+0301 alors qu'ECMA-262 ne le reconnaît pas. `^` sans multiligne et `\w`
+    ont le même sens des deux côtés.
   - Un lookbehind est accepté si `java.util.regex` le compile : le verdict est alors le même que
     celui d'ECMA-262 tant que le motif ne porte pas de référence arrière, et celles-ci sont refusées.
   - Les longueurs de texte sont comptées en points de code (`codePointCount`), comme JSON Schema, et
@@ -216,8 +228,8 @@ dans le Technical Context du [plan](plan.md).
     pour `null`. En 2020-12, les voisins sont permis tant qu'il n'y a pas d'exclusion de `null` :
     `{"$ref": …, "description": …}`, `null` passe par `anyOf` dans les deux dialectes. Une racine qui
     est une référence suit la même règle.
-  - Une définition **accepte `null`** si elle est `nullable()`, si c'est un `NullSchema` ou un
-    `AnySchema`, ou si c'est un `RefSchema` dont la cible accepte `null` (transitivement).
+  - Une définition **accepte `null`** si elle est `nullable()`, ou si c'est un `NullSchema` ou un
+    `AnySchema`.
   - Une référence non `nullable` dont la définition cible accepte `null` exclut `null` à la référence,
     dans les deux dialectes : `{"description": …, "allOf": [{"$ref": …}, {"not": {"type": "null"}}]}`.
     Un `$ref` nu accepterait `null`, alors que le validateur rapporte `missing-value` pour une valeur
