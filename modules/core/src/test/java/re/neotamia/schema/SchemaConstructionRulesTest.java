@@ -1,0 +1,197 @@
+package re.neotamia.schema;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The construction rules of the data model: one case per rule, refused at {@code build()} with an
+ * {@link InvalidSchemaException} whose message says why (FR-006 and the edge cases of the specification).
+ */
+class SchemaConstructionRulesTest {
+
+    @Test
+    void refusesAnInconsistentTextShape() {
+        assertRefused(() -> Schemas.string().minLength(-1).build(), "a negative minimum length");
+        assertRefused(() -> Schemas.string().maxLength(-1).build(), "a negative maximum length");
+        assertRefused(() -> Schemas.string().minLength(5).maxLength(4).build(), "min > max");
+        assertRefused(() -> Schemas.string().pattern("[a-").build(), "an invalid pattern");
+    }
+
+    @Test
+    void refusesAPatternOutsideTheWhitelistAndNamesTheConstruct() {
+        final InvalidSchemaException unsupported = assertThrows(
+                InvalidSchemaException.class,
+                () -> Schemas.string().pattern("\\A").build());
+        assertTrue(unsupported.getMessage().contains("\\A"), "the message names the construct: " + unsupported);
+
+        final InvalidSchemaException possessive = assertThrows(
+                InvalidSchemaException.class,
+                () -> Schemas.string().pattern("a*+").build());
+        assertTrue(possessive.getMessage().contains("+"), "the message names the construct: " + possessive);
+
+        assertEquals("pattern", unsupported.location(), "the location designates the pattern");
+    }
+
+    @Test
+    void refusesALocalFormatWithAnExplicitPattern() {
+        assertRefused(
+                () -> Schemas.string()
+                        .format(StringFormat.LOCAL_DATE_TIME)
+                        .pattern("^x$")
+                        .build(),
+                "a local format and a pattern");
+        assertRefused(
+                () -> Schemas.string()
+                        .pattern("^x$")
+                        .format(StringFormat.LOCAL_TIME)
+                        .build(),
+                "a pattern and a local format");
+    }
+
+    @Test
+    void refusesAnEmptyIntervalOfIntegers() {
+        assertRefused(() -> Schemas.integer().minimum(5).exclusiveMaximum(5).build(), "min 5, exclusiveMax 5");
+        assertRefused(() -> Schemas.integer().minimum(6).maximum(5).build(), "min 6, max 5");
+        assertRefused(() -> Schemas.integer().exclusiveMinimum(5).maximum(5).build(), "exclusiveMin 5, max 5");
+        assertRefused(
+                () -> Schemas.integer().exclusiveMinimum(5).exclusiveMaximum(6).build(),
+                "exclusiveMin 5, exclusiveMax 6: no integer between them");
+    }
+
+    @Test
+    void refusesAnInvalidMultiplierOfAnInteger() {
+        assertRefused(() -> Schemas.integer().multipleOf(0).build(), "a multiple of zero");
+        assertRefused(() -> Schemas.integer().multipleOf(-3).build(), "a negative multiple");
+    }
+
+    @Test
+    void refusesTheSameRulesForADecimalShape() {
+        assertRefused(
+                () -> Schemas.number().minimum(5.0d).exclusiveMaximum(5.0d).build(), "min 5, exclusiveMax 5");
+        assertRefused(() -> Schemas.number().minimum(6.0d).maximum(5.0d).build(), "min 6, max 5");
+        assertRefused(() -> Schemas.number().multipleOf(0.0d).build(), "a multiple of zero");
+        assertRefused(() -> Schemas.number().multipleOf(-0.5d).build(), "a negative multiple");
+        assertRefused(() -> Schemas.number().minimum(Double.NaN).build(), "NaN as a bound");
+        assertRefused(() -> Schemas.number().maximum(Double.POSITIVE_INFINITY).build(), "an infinity as a bound");
+    }
+
+    @Test
+    void refusesAnInconsistentEnumeration() {
+        assertRefused(() -> Schemas.enumOf().build(), "no value");
+        assertRefused(() -> Schemas.enumOf(List.of()).build(), "an empty list of values");
+        assertRefused(() -> Schemas.enumOf(1, 1.0d).build(), "two values equal in the sense of JSON");
+        assertRefused(() -> Schemas.enumOf(listOf("a", null)).build(), "a null value");
+        assertRefused(() -> Schemas.enumOf(Map.of("a", 1)).build(), "a non-scalar value");
+        assertRefused(() -> Schemas.enumOf((Object) List.of(1)).build(), "a non-scalar value, in a list");
+    }
+
+    @Test
+    void refusesAnInconsistentObject() {
+        assertRefused(
+                () -> Schemas.object()
+                        .property("a", Schemas.string())
+                        .property("a", Schemas.integer())
+                        .build(),
+                "the same property name twice");
+        assertRefused(() -> Schemas.object().open().allowExtra("$schema").build(), "an extra name on an open object");
+        assertRefused(
+                () -> Schemas.object()
+                        .additional(Schemas.string().build())
+                        .allowExtra("x")
+                        .build(),
+                "an extra name on a typed object");
+        assertRefused(
+                () -> Schemas.object()
+                        .property("a", Schemas.string())
+                        .allowExtra("a")
+                        .build(),
+                "an extra name that is already a property");
+    }
+
+    @Test
+    void refusesAnInconsistentContainer() {
+        assertRefused(
+                () -> Schemas.list(Schemas.string()).minItems(5).maxItems(4).build(), "minItems > maxItems");
+        assertRefused(() -> Schemas.list(Schemas.string()).minItems(-1).build(), "a negative minItems");
+        assertRefused(() -> Schemas.list(Schemas.string()).maxItems(-1).build(), "a negative maxItems");
+        assertRefused(
+                () -> Schemas.map(Schemas.string()).minEntries(5).maxEntries(4).build(), "minEntries > maxEntries");
+        assertRefused(() -> Schemas.map(Schemas.string()).minEntries(-1).build(), "a negative minEntries");
+        assertRefused(() -> Schemas.tuple().build(), "a tuple without any item");
+    }
+
+    @Test
+    void refusesAnInvalidDefinitionName() {
+        assertRefused(() -> Schemas.ref("a/b").build(), "a slash in a definition name");
+        assertRefused(() -> Schemas.ref("").build(), "an empty definition name");
+        assertRefused(() -> Schemas.ref("a b").build(), "a space in a definition name");
+    }
+
+    @Test
+    void refusesAnInconsistentExtension() {
+        assertRefused(() -> Schemas.string().extension("$foo", 1).build(), "an extension that starts with `$`");
+        assertRefused(() -> Schemas.string().extension("type", "string").build(), "a reserved keyword");
+        assertRefused(() -> Schemas.string().extension("definitions", Map.of()).build(), "a reserved keyword");
+        assertRefused(() -> Schemas.string().extension("x-vendor", new Object()).build(), "a value outside the model");
+    }
+
+    @Test
+    void refusesAValueOutsideTheModelInTheMetadata() {
+        assertRefused(() -> Schemas.string().defaultValue(new Object()).build(), "an arbitrary object");
+        assertRefused(() -> Schemas.string().defaultValue(Double.NaN).build(), "NaN");
+        assertRefused(() -> Schemas.string().examples(new Object()).build(), "an arbitrary object in the examples");
+
+        final List<Object> cyclic = new ArrayList<>();
+        cyclic.add(cyclic);
+        assertRefused(() -> Schemas.string().defaultValue(cyclic).build(), "a cyclic value");
+        assertRefused(() -> Schemas.string().examples(cyclic).build(), "a cyclic value in the examples");
+    }
+
+    @Test
+    void acceptsAConsistentModel() {
+        final SchemaDocument document = SchemaDocument.builder()
+                .define(
+                        "Server",
+                        Schemas.object()
+                                .property("host", Schemas.string().minLength(1))
+                                .property("port", Schemas.integer().range(1, 65535)))
+                .root(Schemas.object()
+                        .property("servers", Schemas.list(Schemas.ref("Server")))
+                        .property("difficulty", Schemas.enumOf("easy", "normal"))
+                        .property("ratio", Schemas.number().minimum(new BigDecimal("0.5")))
+                        .property("toggles", Schemas.set(Schemas.bool()))
+                        .property(
+                                "pair",
+                                Schemas.tuple(
+                                        Schemas.string().build(),
+                                        Schemas.integer().build()))
+                        .property("labels", Schemas.map(Schemas.string()))
+                        .property("anything", Schemas.any())
+                        .property("nothing", Schemas.nul())
+                        .allowExtra("$schema"))
+                .build();
+
+        assertTrue(document.definitions().containsKey("Server"));
+    }
+
+    private static void assertRefused(Runnable build, String reason) {
+        final InvalidSchemaException failure = assertThrows(InvalidSchemaException.class, build::run, reason);
+        assertTrue(
+                failure.getMessage() != null && failure.getMessage().contains(": "),
+                reason + " -> the message says where and why: " + failure.getMessage());
+        assertTrue(failure.location() != null && !failure.location().isEmpty(), reason + " -> a location");
+    }
+
+    private static List<Object> listOf(Object... values) {
+        final List<Object> list = new ArrayList<>();
+        for (Object value : values) list.add(value);
+        return list;
+    }
+}

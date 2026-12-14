@@ -39,6 +39,22 @@ public final class JsonFixtures {
     }
 
     /**
+     * Reads a JSON array of the test resources as a list of generic values.
+     *
+     * @param resource path of the resource, relative to the root of the test resources
+     * @return the items, in the order of the file
+     */
+    public static List<Object> readList(String resource) {
+        final JsonNode root = MAPPER.readTree(readText(resource));
+        if (!root.isArray()) {
+            throw new IllegalArgumentException("The test resource \"" + resource + "\" is not a JSON array.");
+        }
+        final List<Object> items = new ArrayList<>();
+        root.values().forEach(element -> items.add(asValue(element)));
+        return items;
+    }
+
+    /**
      * Reads a JSON file of the test resources as a text, without interpreting it.
      *
      * @param resource path of the resource, relative to the root of the test resources

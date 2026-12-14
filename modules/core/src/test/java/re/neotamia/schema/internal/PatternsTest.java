@@ -1,0 +1,218 @@
+package re.neotamia.schema.internal;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
+import re.neotamia.schema.InvalidSchemaException;
+import re.neotamia.schema.testing.JsonFixtures;
+
+/**
+ * The patterns of the model: the whitelist of research.md R8, the translations of the constructs whose
+ * meaning differs between ECMA-262 and {@code java.util.regex}, and the corpus
+ * {@code optional/ecmascript-regex.json} of the JSON-Schema-Test-Suite.
+ */
+class PatternsTest {
+
+    private static final String LOCATION = "$.pattern";
+
+    /** A pattern refused by the whitelist, and the construct the message must name. */
+    private static final List<String[]> REFUSED = List.of(
+            new String[] {"a]", "]"},
+            new String[] {"a}", "}"},
+            new String[] {"[]a]", "[]"},
+            new String[] {"\\-", "\\-"},
+            new String[] {"\\1", "\\1"},
+            new String[] {"\\k<n>", "\\k"},
+            new String[] {"\\ca", "\\c"},
+            new String[] {"\\0", "\\0"},
+            new String[] {"\\01", "\\0"},
+            new String[] {"(?=a)*a", "*"},
+            new String[] {"^*a", "*"},
+            new String[] {"$*", "*"},
+            new String[] {"\\b+a", "+"},
+            new String[] {"(?<=a)*b", "*"},
+            new String[] {"a{2}{3}", "{3}"},
+            new String[] {"[\\w-a]", "range"},
+            new String[] {"[a-\\d]", "range"},
+            new String[] {"[\\b]", "\\b"},
+            new String[] {"\\N{DIGIT ONE}", "\\N"},
+            new String[] {"\\b{g}", "\\b"},
+            new String[] {"++", "+"},
+            new String[] {"a*+", "+"},
+            new String[] {"(?>a)", "(?>"},
+            new String[] {"(?i)a", "(?i"},
+            new String[] {"(?i:a)", "(?i:"},
+            new String[] {"\\Qa\\E", "\\Q"},
+            new String[] {"\\p{L}", "\\p"},
+            new String[] {"\\p{Alpha}", "\\p"},
+            new String[] {"\\P{L}", "\\P"},
+            new String[] {"[a-z&&[^e]]", "&&"},
+            new String[] {"[a[b]]", "["},
+            new String[] {"\\h", "\\h"},
+            new String[] {"\\H", "\\H"},
+            new String[] {"\\v", "\\v"},
+            new String[] {"\\V", "\\V"},
+            new String[] {"\\R", "\\R"},
+            new String[] {"\\X", "\\X"},
+            new String[] {"\\e", "\\e"},
+            new String[] {"\\a", "\\a"},
+            new String[] {"\\x{41}", "\\x{"},
+            new String[] {"\\A", "\\A"},
+            new String[] {"\\z", "\\z"},
+            new String[] {"\\Z", "\\Z"},
+            new String[] {"\\G", "\\G"},
+            new String[] {"a{", "{"});
+
+    @Test
+    void refusesEveryConstructOutsideTheWhitelist() {
+        final List<String> failures = new ArrayList<>();
+        for (String[] refused : REFUSED) {
+            final String pattern = refused[0];
+            final InvalidSchemaException failure = assertThrows(
+                    InvalidSchemaException.class, () -> Patterns.compile(pattern, LOCATION), "refused: " + pattern);
+            if (!failure.getMessage().contains(refused[1])) {
+                failures.add(
+                        pattern + " -> expected the message to name " + refused[1] + ", got " + failure.getMessage());
+            }
+            if (!LOCATION.equals(failure.location())) {
+                failures.add(pattern + " -> expected the location " + LOCATION + ", got " + failure.location());
+            }
+        }
+        assertEquals(List.of(), failures, "each refusal names its construct at the location of the pattern");
+    }
+
+    @Test
+    void wrapsThePatternsThatTheWhitelistAcceptsButJavaRefuses() {
+        assertThrows(
+                InvalidSchemaException.class,
+                () -> Patterns.compile("(?<n_1>a)", LOCATION),
+                "Java group names do not allow `_`");
+    }
+
+    @Test
+    void acceptsTheConstructsOfTheWhitelist() {
+        assertTrue(Patterns.compile("a/b", LOCATION).matcher("a/b").find(), "a bare `/` is a literal");
+        assertTrue(Patterns.compile("\\/", LOCATION).matcher("/").find(), "an escaped slash");
+        assertTrue(Patterns.compile("^https?://x", LOCATION).matcher("http://x").find(), "a URI-like pattern");
+        assertTrue(Patterns.compile("(?<n>a)", LOCATION).matcher("a").find(), "a named group");
+        assertTrue(Patterns.compile("(?<=a)b", LOCATION).matcher("ab").find(), "a lookbehind");
+        assertTrue(Patterns.compile("[\\d-]", LOCATION).matcher("-").find(), "a hyphen at the end of a class");
+        assertTrue(Patterns.compile("[(.$^]", LOCATION).matcher(".").find(), "syntax characters in a class");
+        assertTrue(Patterns.compile("a{2,3}?", LOCATION).matcher("aaa").find(), "a lazy quantifier");
+        assertTrue(Patterns.compile("(?:a|b)+", LOCATION).matcher("ab").find(), "a non-capturing group");
+        assertTrue(Patterns.compile("(?!a)b", LOCATION).matcher("b").find(), "a negative lookahead");
+    }
+
+    @Test
+    void translatesTheStrictEndOfText() {
+        assertFalse(Patterns.compile("^abc$", LOCATION).matcher("abc\n").find(), "a trailing line break");
+        assertTrue(Patterns.compile("^abc$", LOCATION).matcher("abc").find(), "the text itself");
+    }
+
+    @Test
+    void keepsTheEscapedDollarAndTheDotAsLiterals() {
+        assertTrue(Patterns.compile("\\$", LOCATION).matcher("$").find(), "an escaped dollar");
+        assertTrue(Patterns.compile("[$]", LOCATION).matcher("$").find(), "a dollar in a class");
+        assertTrue(Patterns.compile("[.]", LOCATION).matcher(".").find(), "a dot in a class");
+        assertFalse(Patterns.compile("[.]", LOCATION).matcher("a").find(), "a dot in a class stays a dot");
+    }
+
+    @Test
+    void translatesTheDotToTheEcma262LineTerminators() {
+        assertTrue(
+                Patterns.compile("^.$", LOCATION).matcher("\u0085").find(),
+                "U+0085 is a line terminator in Java but not in ECMA-262");
+        assertFalse(Patterns.compile("^.$", LOCATION).matcher("\n").find(), "a line feed");
+        assertFalse(Patterns.compile("^.$", LOCATION).matcher("\u2028").find(), "a line separator");
+    }
+
+    @Test
+    void translatesTheWhiteSpaceSet() {
+        assertTrue(Patterns.compile("\\s", LOCATION).matcher("\u00a0").find(), "a non-breaking space");
+        assertTrue(Patterns.compile("\\s", LOCATION).matcher("\ufeff").find(), "a zero-width no-break space");
+        assertTrue(Patterns.compile("\\s", LOCATION).matcher("\u2003").find(), "an em space");
+        assertFalse(Patterns.compile("\\s", LOCATION).matcher("\u2013").find(), "an en dash");
+        assertTrue(Patterns.compile("[^\\S]", LOCATION).matcher(" ").find(), "the double negation of a class");
+        assertTrue(Patterns.compile("[\\S\\d]", LOCATION).matcher("a").find(), "a complement and a digit");
+        assertTrue(Patterns.compile("[\\S\\d]", LOCATION).matcher("1").find(), "a digit");
+        assertFalse(Patterns.compile("[\\S\\d]", LOCATION).matcher(" ").find(), "a space in neither");
+    }
+
+    @Test
+    void translatesTheCodePointEscape() {
+        assertTrue(
+                Patterns.compile("^\\u{1F600}$", LOCATION)
+                        .matcher("\ud83d\ude00")
+                        .find(),
+                "an emoji");
+    }
+
+    @Test
+    void translatesTheWordBoundariesOfEcma262() {
+        assertTrue(
+                Patterns.compile("\\bcafe\\b", LOCATION).matcher("cafe\u0301").find(),
+                "ECMA-262 does not count a combining mark as a word character");
+        assertFalse(
+                Patterns.compile("e\\B", LOCATION).matcher("e\u0301").find(),
+                "so `e` followed by a combining mark is a boundary");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void agreesWithTheCorpusOfEachDialect() {
+        final List<String> failures = new ArrayList<>();
+        for (String dialect : List.of("draft7", "draft2020-12")) {
+            final List<Map<String, Object>> groups = (List<Map<String, Object>>)
+                    (List<?>) JsonFixtures.readList("test-suite/" + dialect + "/optional/ecmascript-regex.json");
+            for (Map<String, Object> group : groups) {
+                check(dialect, group, failures);
+            }
+        }
+        assertEquals(List.of(), failures, "the verdicts of the corpus of ECMA-262 patterns");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void check(String dialect, Map<String, Object> group, List<String> failures) {
+        final Map<String, Object> schema = (Map<String, Object>) group.get("schema");
+        final String pattern = (String) schema.get("pattern");
+        if (pattern == null) return; // the patternProperties groups are out of scope
+        final String description = dialect + ": " + group.get("description");
+        if (EXPECTED_REFUSALS.contains(pattern)) {
+            try {
+                Patterns.compile(pattern, LOCATION);
+                failures.add(description + " -> " + pattern + " should have been refused");
+            } catch (InvalidSchemaException expected) {
+                // The whitelist of R8 refuses these constructs on purpose, see the list below.
+            }
+            return;
+        }
+        final Pattern compiled;
+        try {
+            compiled = Patterns.compile(pattern, LOCATION);
+        } catch (InvalidSchemaException e) {
+            failures.add(description + " -> refused: " + e.getMessage());
+            return;
+        }
+        for (Map<String, Object> test : (List<Map<String, Object>>) group.get("tests")) {
+            final String data = (String) test.get("data");
+            final boolean valid = (Boolean) test.get("valid");
+            if (compiled.matcher(data).find() != valid) {
+                failures.add(description + " -> " + pattern + " on \"" + data + "\": expected " + valid);
+            }
+        }
+    }
+
+    /**
+     * The four groups of the corpus whose pattern the whitelist of R8 refuses on purpose: a control escape
+     * and a Unicode property, which have no equivalent in the common subset of ECMA-262 and Java.
+     */
+    private static final List<String> EXPECTED_REFUSALS =
+            List.of("^\\cC$", "^\\cc$", "\\p{Letter}cole", "^\\p{digit}+$");
+}

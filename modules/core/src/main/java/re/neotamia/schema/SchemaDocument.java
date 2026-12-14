@@ -1,0 +1,331 @@
+package re.neotamia.schema;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.SequencedMap;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+/**
+ * A whole schema: one root shape, named definitions and an optional identifier.
+ *
+ * <p>The definitions are kept in their declaration order, and every one of them is written, even when it is
+ * used only once or never. The construction refuses an inconsistent model, and says where:
+ *
+ * <ol>
+ *   <li>a reference to a definition that does not exist;
+ *   <li>a cycle of references that crosses no container ({@code A = ref(B)} and {@code B = ref(A)}), which
+ *       would make the validation loop without consuming any data.
+ * </ol>
+ *
+ * <p>The location of the inconsistency is the path of the shape in the model, for example
+ * {@code definitions.Server.properties.port} or {@code properties.servers.items}.
+ */
+public final class SchemaDocument {
+
+    private static final Pattern DEFINITION_NAME = Pattern.compile("[A-Za-z0-9._-]+");
+
+    private final Schema root;
+    private final SequencedMap<String, Schema> definitions;
+    private final Optional<String> id;
+
+    private SchemaDocument(Schema root, SequencedMap<String, Schema> definitions, String id) {
+        this.root = root;
+        this.definitions = Collections.unmodifiableSequencedMap(new LinkedHashMap<>(definitions));
+        this.id = Optional.ofNullable(id);
+    }
+
+    /**
+     * A document without any definition.
+     *
+     * @param root the root shape, never {@code null}
+     * @return the document
+     */
+    public static SchemaDocument of(Schema root) {
+        return builder().root(root).build();
+    }
+
+    /**
+     * A builder of document.
+     *
+     * @return a new builder
+     */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /**
+     * The root shape of the document.
+     *
+     * @return the root, never {@code null}
+     */
+    public Schema root() {
+        return root;
+    }
+
+    /**
+     * The named definitions, in their declaration order.
+     *
+     * @return an unmodifiable map
+     */
+    public SequencedMap<String, Schema> definitions() {
+        return definitions;
+    }
+
+    /**
+     * The identifier of the schema, written as {@code $id}.
+     *
+     * @return the identifier, or an empty {@link Optional}
+     */
+    public Optional<String> id() {
+        return id;
+    }
+
+    /**
+     * The definition a reference designates.
+     *
+     * <p>After {@code build()} every reference targets an existing definition, so this never fails on a built
+     * document.
+     *
+     * @param ref the reference
+     * @return the shape of the definition
+     * @throws IllegalArgumentException if the name is not a definition of this document
+     */
+    public Schema resolve(RefSchema ref) {
+        Objects.requireNonNull(ref, "The reference must not be null.");
+        final Schema target = definitions.get(ref.name());
+        if (target == null) {
+            throw new IllegalArgumentException("No definition named \"" + ref.name() + "\" in this document.");
+        }
+        return target;
+    }
+
+    /**
+     * A builder holding the values of this document.
+     *
+     * @return a new builder
+     */
+    public Builder toBuilder() {
+        final Builder builder = new Builder();
+        builder.root = root;
+        builder.definitions.putAll(definitions);
+        builder.definitionNames.addAll(definitions.keySet());
+        builder.id = id.orElse(null);
+        return builder;
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        if (this == other) return true;
+        if (!(other instanceof SchemaDocument that)) return false;
+        return root.equals(that.root) && definitions.equals(that.definitions) && id.equals(that.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(root, definitions, id);
+    }
+
+    @Override
+    public String toString() {
+        return "SchemaDocument{root=" + root + ", definitions=" + definitions.keySet() + ", id=" + id + '}';
+    }
+
+    /**
+     * Tells whether a name is a valid name of definition: {@code [A-Za-z0-9._-]+}.
+     *
+     * @param name the name
+     * @return {@code true} if it is valid
+     */
+    static boolean isValidDefinitionName(String name) {
+        return DEFINITION_NAME.matcher(name).matches();
+    }
+
+    /**
+     * The builder of a document.
+     */
+    public static final class Builder {
+
+        private Schema root;
+        private final SequencedMap<String, Schema> definitions = new LinkedHashMap<>();
+        private final List<String> definitionNames = new ArrayList<>();
+        private final List<String> duplicates = new ArrayList<>();
+        private String id;
+
+        private Builder() {}
+
+        /**
+         * Sets the root shape.
+         *
+         * @param root the root, never {@code null}
+         * @return this builder
+         */
+        public Builder root(Schema root) {
+            this.root = Objects.requireNonNull(root, "The root must not be null.");
+            return this;
+        }
+
+        /**
+         * Sets the root shape, built now.
+         *
+         * @param root the builder of the root, never {@code null}
+         * @return this builder
+         */
+        public Builder root(SchemaBuilder<?, ?> root) {
+            return root(
+                    Objects.requireNonNull(root, "The root must not be null.").build());
+        }
+
+        /**
+         * Declares a named definition.
+         *
+         * @param name the name, {@code [A-Za-z0-9._-]+}, never declared twice
+         * @param schema the shape, never {@code null}
+         * @return this builder
+         */
+        public Builder define(String name, Schema schema) {
+            Objects.requireNonNull(name, "The name of a definition must not be null.");
+            Objects.requireNonNull(schema, "The shape of a definition must not be null.");
+            if (definitionNames.contains(name)) {
+                duplicates.add(name);
+            }
+            definitionNames.add(name);
+            definitions.put(name, schema);
+            return this;
+        }
+
+        /**
+         * Declares a named definition, its shape being built now.
+         *
+         * @param name the name, {@code [A-Za-z0-9._-]+}, never declared twice
+         * @param schema the builder of the shape, never {@code null}
+         * @return this builder
+         */
+        public Builder define(String name, SchemaBuilder<?, ?> schema) {
+            return define(
+                    name,
+                    Objects.requireNonNull(schema, "The shape of a definition must not be null.")
+                            .build());
+        }
+
+        /**
+         * Sets the identifier of the schema.
+         *
+         * @param id the identifier, never {@code null}
+         * @return this builder
+         */
+        public Builder id(String id) {
+            this.id = Objects.requireNonNull(id, "The identifier must not be null.");
+            return this;
+        }
+
+        /**
+         * Builds the document.
+         *
+         * @return the document
+         * @throws InvalidSchemaException if the model is inconsistent
+         */
+        public SchemaDocument build() {
+            if (root == null) {
+                throw new InvalidSchemaException("root", "a document needs a root shape");
+            }
+            for (String name : definitionNames) {
+                if (!isValidDefinitionName(name)) {
+                    throw new InvalidSchemaException(
+                            "definitions." + name, "the name of a definition is `[A-Za-z0-9._-]+`");
+                }
+            }
+            if (!duplicates.isEmpty()) {
+                throw new InvalidSchemaException(
+                        "definitions." + duplicates.get(0), "this definition is declared twice");
+            }
+            refuseMissingReferences();
+            refuseReferenceCycles();
+            return new SchemaDocument(root, definitions, id);
+        }
+
+        private void refuseMissingReferences() {
+            for (SchemaLocation location : shapes()) {
+                if (location.schema() instanceof RefSchema ref && !definitions.containsKey(ref.name())) {
+                    throw new InvalidSchemaException(
+                            location.path(), "no definition named \"" + ref.name() + "\" in this document");
+                }
+            }
+        }
+
+        private void refuseReferenceCycles() {
+            for (String name : definitions.keySet()) {
+                final Set<String> seen = new HashSet<>();
+                Schema current = definitions.get(name);
+                while (current instanceof RefSchema ref) {
+                    if (!seen.add(ref.name())) {
+                        throw new InvalidSchemaException(
+                                "definitions." + name,
+                                "the references form a cycle without a container: " + seen + " -> " + ref.name());
+                    }
+                    current = definitions.get(ref.name());
+                    if (current == null) break;
+                }
+            }
+        }
+
+        private List<SchemaLocation> shapes() {
+            final List<SchemaLocation> found = new ArrayList<>();
+            final Deque<SchemaLocation> pending = new ArrayDeque<>();
+            pending.add(new SchemaLocation("", root));
+            final List<String> names = new ArrayList<>(definitions.keySet());
+            for (int index = names.size() - 1; index >= 0; index--) {
+                pending.addFirst(
+                        new SchemaLocation("definitions." + names.get(index), definitions.get(names.get(index))));
+            }
+            while (!pending.isEmpty()) {
+                final SchemaLocation location = pending.removeFirst();
+                found.add(location);
+                children(location, pending);
+            }
+            return found;
+        }
+
+        private static void children(SchemaLocation location, Deque<SchemaLocation> pending) {
+            final String path = location.path();
+            if (location.schema() instanceof ObjectSchema object) {
+                for (Map.Entry<String, Schema> property : object.properties().entrySet()) {
+                    pending.addLast(
+                            new SchemaLocation(join(path, "properties." + property.getKey()), property.getValue()));
+                }
+                if (object.additional() instanceof ObjectSchema.Additional.Typed typed) {
+                    pending.addLast(new SchemaLocation(join(path, "additionalProperties"), typed.schema()));
+                }
+            } else if (location.schema() instanceof ArraySchema array) {
+                pending.addLast(new SchemaLocation(join(path, "items"), array.items()));
+            } else if (location.schema() instanceof MapSchema dictionary) {
+                pending.addLast(new SchemaLocation(join(path, "values"), dictionary.values()));
+            } else if (location.schema() instanceof TupleSchema tuple) {
+                for (int item = 0; item < tuple.items().size(); item++) {
+                    pending.addLast(new SchemaLocation(
+                            join(path, "items[" + item + "]"), tuple.items().get(item)));
+                }
+            }
+        }
+
+        private static String join(String path, String segment) {
+            return path.isEmpty() ? segment : path + "." + segment;
+        }
+    }
+
+    /**
+     * A shape and its location in the model, used while the document is checked.
+     *
+     * @param path the location, for example {@code properties.servers.items}
+     * @param schema the shape
+     */
+    private record SchemaLocation(String path, Schema schema) {}
+}

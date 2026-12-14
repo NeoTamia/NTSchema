@@ -1,0 +1,180 @@
+package re.neotamia.schema;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The document: a root shape, named definitions and an optional identifier, with the rules of its
+ * construction (data-model.md "SchemaDocument", rules 1 and 2; research.md R9).
+ */
+class SchemaDocumentTest {
+
+    @Test
+    void requiresARoot() {
+        final InvalidSchemaException failure = assertThrows(
+                InvalidSchemaException.class, () -> SchemaDocument.builder().build());
+
+        assertEquals("root", failure.location());
+        assertTrue(failure.getMessage().contains("root"), "the message names the missing root");
+    }
+
+    @Test
+    void keepsTheDefinitionsInDeclarationOrder() {
+        final SchemaDocument document = SchemaDocument.builder()
+                .define("Second", Schemas.string())
+                .define("First", Schemas.integer())
+                .root(Schemas.any())
+                .build();
+
+        assertEquals(
+                new ArrayList<>(document.definitions().keySet()),
+                new ArrayList<>(java.util.List.of("Second", "First")));
+    }
+
+    @Test
+    void refusesANameOutsideTheSyntaxOrDeclaredTwice() {
+        assertThrows(
+                InvalidSchemaException.class,
+                () -> SchemaDocument.builder()
+                        .define("a/b", Schemas.string())
+                        .root(Schemas.any())
+                        .build(),
+                "a slash");
+        assertThrows(
+                InvalidSchemaException.class,
+                () -> SchemaDocument.builder()
+                        .define("", Schemas.string())
+                        .root(Schemas.any())
+                        .build(),
+                "an empty name");
+        assertThrows(
+                InvalidSchemaException.class,
+                () -> SchemaDocument.builder()
+                        .define("A", Schemas.string())
+                        .define("A", Schemas.integer())
+                        .root(Schemas.any())
+                        .build(),
+                "a name declared twice");
+    }
+
+    @Test
+    void acceptsADefinitionThatIsNeverReferenced() {
+        final SchemaDocument document = SchemaDocument.builder()
+                .define("Unused", Schemas.string())
+                .root(Schemas.any())
+                .build();
+
+        assertTrue(document.definitions().containsKey("Unused"));
+    }
+
+    @Test
+    void refusesAReferenceToAMissingDefinitionAndLocatesItUnderADefinition() {
+        final InvalidSchemaException failure = assertThrows(
+                InvalidSchemaException.class,
+                () -> SchemaDocument.builder()
+                        .define(
+                                "Server",
+                                Schemas.object()
+                                        .property("host", Schemas.string())
+                                        .property("port", Schemas.ref("Missing")))
+                        .root(Schemas.object().property("servers", Schemas.list(Schemas.ref("Server"))))
+                        .build());
+
+        assertEquals("definitions.Server.properties.port", failure.location());
+    }
+
+    @Test
+    void refusesAReferenceToAMissingDefinitionAndLocatesItAtTheRoot() {
+        final InvalidSchemaException failure = assertThrows(
+                InvalidSchemaException.class,
+                () -> SchemaDocument.builder()
+                        .root(Schemas.object().property("servers", Schemas.list(Schemas.ref("Missing"))))
+                        .build());
+
+        assertEquals("properties.servers.items", failure.location());
+    }
+
+    @Test
+    void refusesACycleOfReferencesWithoutAContainer() {
+        assertThrows(
+                InvalidSchemaException.class,
+                () -> SchemaDocument.builder()
+                        .define("A", Schemas.ref("B"))
+                        .define("B", Schemas.ref("A"))
+                        .root(Schemas.ref("A"))
+                        .build(),
+                "a cycle of two references");
+        assertThrows(
+                InvalidSchemaException.class,
+                () -> SchemaDocument.builder()
+                        .define("A", Schemas.ref("A"))
+                        .root(Schemas.ref("A"))
+                        .build(),
+                "a reference to itself");
+    }
+
+    @Test
+    void acceptsARecursiveShapeThroughAContainer() {
+        final SchemaDocument document = SchemaDocument.builder()
+                .define(
+                        "Node",
+                        Schemas.object()
+                                .property("name", Schemas.string())
+                                .property("children", Schemas.list(Schemas.ref("Node"))))
+                .root(Schemas.ref("Node"))
+                .build();
+
+        assertEquals(
+                Optional.of("Node"),
+                document.root() instanceof RefSchema ref ? Optional.of(ref.name()) : Optional.empty());
+    }
+
+    @Test
+    void carriesAnIdentifier() {
+        final SchemaDocument document = SchemaDocument.builder()
+                .id("https://example.com/metadata.schema.json")
+                .root(Schemas.any())
+                .build();
+
+        assertEquals(Optional.of("https://example.com/metadata.schema.json"), document.id());
+        assertEquals(Optional.empty(), SchemaDocument.of(Schemas.any().build()).id(), "no identifier by default");
+    }
+
+    @Test
+    void buildsADocumentWithoutDefinitions() {
+        final SchemaDocument document = SchemaDocument.of(Schemas.string().build());
+
+        assertTrue(document.definitions().isEmpty(), "no definitions");
+        assertEquals(Schemas.string().build(), document.root());
+    }
+
+    @Test
+    void resolvesAReferenceToItsDefinition() {
+        final SchemaDocument document = SchemaDocument.builder()
+                .define("Server", Schemas.object().property("host", Schemas.string()))
+                .root(Schemas.list(Schemas.ref("Server")))
+                .build();
+
+        assertSame(
+                document.definitions().get("Server"),
+                document.resolve(Schemas.ref("Server").build()));
+    }
+
+    @Test
+    void roundTripsThroughToBuilder() {
+        final SchemaDocument document = SchemaDocument.builder()
+                .id("https://example.com/x.json")
+                .define("Server", Schemas.object().property("host", Schemas.string()))
+                .root(Schemas.list(Schemas.ref("Server")))
+                .build();
+
+        assertEquals(document, document.toBuilder().build());
+        assertEquals(document.hashCode(), document.toBuilder().build().hashCode());
+    }
+}

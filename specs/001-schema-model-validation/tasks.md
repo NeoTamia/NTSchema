@@ -409,7 +409,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
 
 ### Model, builders and document (java-api contract, data-model)
 
-- [ ] T022 Create the pattern tooling (R8), test first:
+- [X] T022 Create the pattern tooling (R8), test first:
   1. `modules/core/src/main/java/re/neotamia/schema/InvalidSchemaException.java` (`location()`,
      `serialVersionUID` — note of T005 — and Javadoc, since the class is public): created here, T025 no longer
      depends on it.
@@ -454,7 +454,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
     SC-002).
 
   **Done when**: `./gradlew :modules:core:test --tests '*PatternsTest*'`. Depends on T014 and T021.
-- [ ] T023 Write `modules/core/src/test/java/re/neotamia/schema/SchemaBuildersTest.java` (java-api contract
+- [X] T023 Write `modules/core/src/test/java/re/neotamia/schema/SchemaBuildersTest.java` (java-api contract
   "Shapes" and "Package `re.neotamia.schema`"):
   - for each shape, each builder method is found again in the matching accessor;
   - default values: data-model.md `Schema.nullable` (`false`), `ObjectSchema.additional` (`Closed`),
@@ -475,7 +475,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
   - a forbidden `null` argument throws `NullPointerException`.
 
   **Expected red**: does not compile. Depends on T022.
-- [ ] T024 Write `modules/core/src/test/java/re/neotamia/schema/SchemaConstructionRulesTest.java`: one
+- [X] T024 Write `modules/core/src/test/java/re/neotamia/schema/SchemaConstructionRulesTest.java`: one
   construction rule of data-model.md per case, each one throwing `InvalidSchemaException` at `build()` with
   an explicit message (FR-006, edge cases of spec.md):
   - data-model.md `StringSchema.minLength`, `StringSchema.maxLength` (negative; min > max),
@@ -499,7 +499,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
     an extension (`new Object()`, `Double.NaN`, cyclic list).
 
   **Expected red**: does not compile. Depends on T022.
-- [ ] T025 Create the base of the model, conforming to the java-api contract:
+- [X] T025 Create the base of the model, conforming to the java-api contract:
   `modules/core/src/main/java/re/neotamia/schema/Schema.java` (`sealed interface`, `permits` of the twelve
   shapes), `modules/core/src/main/java/re/neotamia/schema/SchemaBuilder.java` (self-typed sealed abstract
   class, `final` methods of metadata and `nullable`, gap E12),
@@ -508,7 +508,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
   `Metadata.deprecated`, `Metadata.deprecationMessage`, `Metadata.extensions`; deep copy by `JsonValues`),
   `modules/core/src/main/java/re/neotamia/schema/Schemas.java` (factories). Compiles only with T026 and T027.
   Depends on T019, T023 and T024.
-- [ ] T026 Create the scalar and free shapes, each one `final` with a private constructor, accessors,
+- [X] T026 Create the scalar and free shapes, each one `final` with a private constructor, accessors,
   `toBuilder()`, `equals`/`hashCode`/`toString`, and its nested `Builder`:
   `modules/core/src/main/java/re/neotamia/schema/StringSchema.java`,
   `modules/core/src/main/java/re/neotamia/schema/IntegerSchema.java` (bounds in `BigInteger`),
@@ -524,7 +524,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
   `StringSchema.Builder.pattern` carries the rule of R8 (whitelist of constructs read in ECMA-262 with `u`,
   translations of `$`, `.`, `\s`, `\b`, `\B` and `\u{…}`) and refers to `internal/Patterns` (T022), which
   compiles the pattern. Depends on T022 and T025.
-- [ ] T027 Create the container shapes and the reference:
+- [X] T027 Create the container shapes and the reference:
   `modules/core/src/main/java/re/neotamia/schema/ObjectSchema.java` (with `sealed interface Additional` and
   its records `Closed`, `Open`, `Typed`),
   `modules/core/src/main/java/re/neotamia/schema/ArraySchema.java`,
@@ -537,7 +537,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
   `[A-Za-z0-9._-]+`, existence checked by the document). **Done when** (T025 to T027):
   `./gradlew :modules:core:test --tests '*SchemaBuildersTest*' --tests '*SchemaConstructionRulesTest*' --tests '*PatternsTest*'`.
   Depends on T025.
-- [ ] T028 Write `modules/core/src/test/java/re/neotamia/schema/SchemaDocumentTest.java`, which must be red
+- [X] T028 Write `modules/core/src/test/java/re/neotamia/schema/SchemaDocumentTest.java`, which must be red
   (data-model.md `SchemaDocument`, rules 1 and 2; R9):
   - data-model.md `SchemaDocument.root`: `build()` without root throws `InvalidSchemaException`;
   - data-model.md `SchemaDocument.definitions`: declaration order preserved; name outside `[A-Za-z0-9._-]+`
@@ -551,7 +551,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
     the definition; `toBuilder().build()` equal.
 
   **Expected red**: does not compile (`SchemaDocument` absent). Depends on T027 and T010.
-- [ ] T029 Create `modules/core/src/main/java/re/neotamia/schema/SchemaDocument.java` (rules 1 and 2 of
+- [X] T029 Create `modules/core/src/main/java/re/neotamia/schema/SchemaDocument.java` (rules 1 and 2 of
   data-model.md `SchemaDocument`; rule 3 arrives with T048). Remove
   `modules/core/src/test/java/re/neotamia/schema/BuildSmokeTest.java`. **Done when**:
   `./gradlew :modules:core:test` exits with code 0. Depends on T028.

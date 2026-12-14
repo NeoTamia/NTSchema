@@ -1,0 +1,319 @@
+package re.neotamia.schema;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.SequencedMap;
+import java.util.Set;
+import re.neotamia.schema.internal.JsonValues;
+
+/**
+ * The common base of the builders: the metadata, the {@code nullable} flag and the self-typed return.
+ *
+ * <p>A builder is mutable and not thread-safe; the shape it builds is immutable. The values given to a
+ * builder are deep-copied when the shape is built, so that modifying a list or a map afterwards does not
+ * change the shape. An inconsistent model is refused by {@code build()} with an
+ * {@link InvalidSchemaException} that says where the inconsistency is.
+ *
+ * @param <B> the type of the builder itself, for a fluent API that keeps the concrete type
+ * @param <S> the shape this builder builds
+ */
+public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S extends Schema>
+        permits StringSchema.Builder,
+                IntegerSchema.Builder,
+                NumberSchema.Builder,
+                BooleanSchema.Builder,
+                NullSchema.Builder,
+                EnumSchema.Builder,
+                ObjectSchema.Builder,
+                ArraySchema.Builder,
+                TupleSchema.Builder,
+                MapSchema.Builder,
+                AnySchema.Builder,
+                RefSchema.Builder {
+
+    /** The default message of {@link #deprecated()}. */
+    static final String DEFAULT_DEPRECATION_MESSAGE = "Deprecated.";
+
+    /**
+     * The keywords that NTSchema writes itself, and that an extension may therefore not use.
+     *
+     * <p>The list is the one of {@code contracts/json-schema-output.md} ("Reserved keywords").
+     */
+    static final Set<String> RESERVED_KEYWORDS = Set.of(
+            "$schema",
+            "$id",
+            "$ref",
+            "$defs",
+            "additionalItems",
+            "additionalProperties",
+            "allOf",
+            "anyOf",
+            "definitions",
+            "default",
+            "deprecated",
+            "deprecationMessage",
+            "description",
+            "enum",
+            "examples",
+            "exclusiveMaximum",
+            "exclusiveMinimum",
+            "format",
+            "items",
+            "markdownDescription",
+            "maxItems",
+            "maxLength",
+            "maxProperties",
+            "maximum",
+            "minItems",
+            "minLength",
+            "minProperties",
+            "minimum",
+            "multipleOf",
+            "not",
+            "pattern",
+            "prefixItems",
+            "properties",
+            "title",
+            "type",
+            "uniqueItems");
+
+    private String title;
+    private String description;
+    private String markdownDescription;
+    private boolean hasDefault;
+    private Object defaultValue;
+    private final List<Object> examples = new ArrayList<>();
+    private boolean deprecated;
+    private String deprecationMessage;
+    private final SequencedMap<String, Object> extensions = new LinkedHashMap<>();
+    private boolean nullable;
+    private InvalidSchemaException deferred;
+
+    /** Creates a builder without any value: the factories of {@link Schemas} are the entry point. */
+    SchemaBuilder() {}
+
+    /**
+     * Sets the title of the shape.
+     *
+     * @param title the title, never {@code null}
+     * @return this builder
+     */
+    public final B title(String title) {
+        this.title = Objects.requireNonNull(title, "The title must not be null.");
+        return self();
+    }
+
+    /**
+     * Sets the text description of the shape.
+     *
+     * @param description the description, never {@code null}
+     * @return this builder
+     */
+    public final B description(String description) {
+        this.description = Objects.requireNonNull(description, "The description must not be null.");
+        return self();
+    }
+
+    /**
+     * Sets the formatted description of the shape, for the hover of an editor.
+     *
+     * @param markdown the formatted description, never {@code null}
+     * @return this builder
+     */
+    public final B markdownDescription(String markdown) {
+        this.markdownDescription = Objects.requireNonNull(markdown, "The formatted description must not be null.");
+        return self();
+    }
+
+    /**
+     * Sets the default value of the shape.
+     *
+     * <p>A {@code null} value is a default value, as long as the shape accepts {@code null}: it is not the
+     * same as giving no default at all.
+     *
+     * @param value a generic JSON value, possibly {@code null}
+     * @return this builder
+     */
+    public final B defaultValue(Object value) {
+        this.hasDefault = true;
+        this.defaultValue = value;
+        return self();
+    }
+
+    /**
+     * Adds examples to the shape.
+     *
+     * @param values generic JSON values, none of them {@code null} as an array
+     * @return this builder
+     */
+    public final B examples(Object... values) {
+        Objects.requireNonNull(values, "The examples must not be null.");
+        for (Object value : values) {
+            examples.add(value);
+        }
+        return self();
+    }
+
+    /**
+     * Marks the shape as deprecated, with the default message {@code "Deprecated."}.
+     *
+     * @return this builder
+     */
+    public final B deprecated() {
+        return deprecated(DEFAULT_DEPRECATION_MESSAGE);
+    }
+
+    /**
+     * Marks the shape as deprecated, with a message.
+     *
+     * @param message the message shown by an editor, never {@code null}
+     * @return this builder
+     */
+    public final B deprecated(String message) {
+        this.deprecated = true;
+        this.deprecationMessage = Objects.requireNonNull(message, "The deprecation message must not be null.");
+        return self();
+    }
+
+    /**
+     * Decides whether {@code null} is an accepted value of the shape.
+     *
+     * @param nullable {@code true} to accept {@code null}
+     * @return this builder
+     */
+    public final B nullable(boolean nullable) {
+        this.nullable = nullable;
+        return self();
+    }
+
+    /**
+     * Adds an extension keyword to the shape, copied as it is when writing.
+     *
+     * <p>The name may not start with {@code $} and may not be a keyword that NTSchema writes itself; the
+     * value is a generic JSON value.
+     *
+     * @param keyword the keyword, never {@code null}
+     * @param value the value, possibly {@code null}
+     * @return this builder
+     */
+    public final B extension(String keyword, Object value) {
+        extensions.put(Objects.requireNonNull(keyword, "The keyword must not be null."), value);
+        return self();
+    }
+
+    /**
+     * Builds the shape.
+     *
+     * @return a new instance, never shared with a previous call
+     * @throws InvalidSchemaException if the model is inconsistent
+     */
+    public abstract S build();
+
+    @SuppressWarnings("unchecked")
+    private B self() {
+        return (B) this;
+    }
+
+    /**
+     * The flag of the builder.
+     *
+     * @return {@code true} if {@code null} is accepted
+     */
+    final boolean isNullable() {
+        return nullable;
+    }
+
+    /**
+     * Refuses the build later, at {@code build()}, with an {@link InvalidSchemaException}.
+     *
+     * <p>It is how a setter keeps the error at the construction of the shape even when it detects the problem
+     * itself, for example {@code minimum(Double.NaN)}.
+     *
+     * @param location the location of the inconsistency
+     * @param reason why the model is inconsistent
+     */
+    final void defer(String location, String reason) {
+        if (deferred == null) {
+            deferred = new InvalidSchemaException(location, reason);
+        }
+    }
+
+    /**
+     * Throws the inconsistency recorded by a setter, if any.
+     *
+     * @throws InvalidSchemaException if a setter recorded an inconsistency
+     */
+    final void throwIfDeferred() {
+        if (deferred != null) throw deferred;
+    }
+
+    /**
+     * Builds the metadata of the shape, with the values of the model deep-copied.
+     *
+     * @return the immutable metadata
+     * @throws InvalidSchemaException if a value is outside the generic model, or an extension name is refused
+     */
+    final Metadata buildMetadata() {
+        throwIfDeferred();
+        for (String keyword : extensions.keySet()) {
+            if (keyword.startsWith("$")) {
+                throw new InvalidSchemaException(
+                        "extension." + keyword, "an extension keyword must not start with `$`");
+            }
+            if (RESERVED_KEYWORDS.contains(keyword)) {
+                throw new InvalidSchemaException(
+                        "extension." + keyword, "`" + keyword + "` is a keyword that NTSchema writes itself");
+            }
+        }
+        final Object copiedDefault = hasDefault ? copy(defaultValue, "defaultValue") : null;
+        final List<Object> copiedExamples = new ArrayList<>(examples.size());
+        for (Object example : examples) {
+            copiedExamples.add(copy(example, "examples"));
+        }
+        final SequencedMap<String, Object> copiedExtensions = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> entry : extensions.entrySet()) {
+            copiedExtensions.put(entry.getKey(), copy(entry.getValue(), "extension." + entry.getKey()));
+        }
+        return new Metadata(
+                title,
+                description,
+                markdownDescription,
+                hasDefault,
+                copiedDefault,
+                copiedExamples,
+                deprecated,
+                deprecationMessage,
+                copiedExtensions);
+    }
+
+    private static Object copy(Object value, String location) {
+        try {
+            return JsonValues.copy(value, location);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidSchemaException(location, e.getMessage());
+        }
+    }
+
+    /**
+     * Copies the metadata and the {@code nullable} flag of an existing shape into this builder, for
+     * {@code toBuilder()}.
+     *
+     * @param schema the shape to copy from
+     */
+    final void copyOf(Schema schema) {
+        final Metadata source = schema.metadata();
+        this.title = source.title().orElse(null);
+        this.description = source.description().orElse(null);
+        this.markdownDescription = source.markdownDescription().orElse(null);
+        this.hasDefault = source.hasDefault();
+        this.defaultValue = source.defaultValue();
+        this.examples.addAll(source.examples());
+        this.deprecated = source.deprecated();
+        this.deprecationMessage = source.deprecationMessage().orElse(null);
+        this.extensions.putAll(source.extensions());
+        this.nullable = schema.nullable();
+    }
+}
