@@ -110,7 +110,7 @@ modules/
 │   ├── build.gradle.kts             # id("ntschema-java") + verifyNoRuntimeDependencies
 │   └── src/
 │       ├── main/java/re/neotamia/schema/
-│       │   ├── Schema.java, Schemas.java, SchemaDocument.java, Metadata.java,
+│       │   ├── Schema.java, SchemaBuilder.java, Schemas.java, SchemaDocument.java, Metadata.java,
 │       │   ├── StringSchema.java, IntegerSchema.java, NumberSchema.java, BooleanSchema.java,
 │       │   ├── NullSchema.java, EnumSchema.java, ObjectSchema.java, ArraySchema.java,
 │       │   ├── TupleSchema.java, MapSchema.java, AnySchema.java, RefSchema.java,

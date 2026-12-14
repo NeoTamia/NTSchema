@@ -122,8 +122,9 @@ An extension name cannot be a keyword of the list above, nor start with `$`.
 - Text escaping: `\"`, `\\`, `\b`, `\f`, `\n`, `\r`, `\t`, other U+0000-U+001F and isolated surrogates as
   `\u00xx` / `\uxxxx` (lowercase hexadecimal); everything else as is (UTF-8 expected when writing the file).
 - Numbers, according to the value: a whole value is written in digits, without exponent nor `.0`
-  (`9223372036854775807`, `25565`). A non-whole value is written without trailing zeros, in decimal
-  notation if its decimal exponent is in [-6, 21], otherwise in scientific notation (`1.5E+300`).
+  (`9223372036854775807`, `25565`), whatever its exponent: a whole value of 301 digits stays written in
+  301 digits, never in an exponent form. A non-whole value is written without trailing zeros, in decimal
+  notation if its decimal exponent is in [-6, 21], otherwise in scientific notation (`1.5E-7`).
 
 ## Generic tree (`toTree`)
 

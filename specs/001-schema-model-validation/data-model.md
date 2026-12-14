@@ -38,7 +38,9 @@ extensions), the written tree and the validated data.
 | `id` | `Optional<String>` | written as `$id` if present |
 
 Rules checked by `SchemaDocument.Builder.build()` (`InvalidSchemaException`, with the location in the
-model, e.g. `definitions.Server.properties.port`):
+model): the location is the path of the faulty shape in the model, prefixed `definitions.<name>.` under a
+definition and without prefix at the root, for example `definitions.Server.properties.port` or
+`properties.servers.items`.
 
 1. Each `RefSchema` targets an existing definition.
 2. No cycle of references without an intermediate container (`A → ref B → ref A`).
@@ -90,7 +92,8 @@ Remarks:
 | `markdownDescription` | `Optional<String>` | `markdownDescription` (and `description` if the latter is absent) |
 | `defaultValue` | `hasDefault()` + `defaultValue()` (may be `null`) | `default` |
 | `examples` | `List<Object>` | `examples` |
-| `deprecation` | `Optional<String>` (message; present = deprecated) | draft-07: `deprecationMessage`; 2020-12: `deprecated: true` + `deprecationMessage` |
+| `deprecated` | `boolean` | draft-07: `deprecationMessage`; 2020-12: `deprecated: true` + `deprecationMessage` |
+| `deprecationMessage` | `Optional<String>` (`Deprecated.` when `deprecated()` is set without a message) | `deprecationMessage` |
 | `extensions` | `SequencedMap<String, Object>` | copied as is, after the standard keywords |
 
 Rules: an extension name does not start with `$` and is not a keyword NTSchema writes (list in

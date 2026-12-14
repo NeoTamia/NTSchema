@@ -252,7 +252,7 @@ reconciled (T010). Plan, "Build: steps" 1 to 7, and R1, R13.
   `grep -q 'verifyNoRuntimeDependencies' AGENTS.md && grep -q 'constitution' AGENTS.md && ! grep -q 'core-java' AGENTS.md`.
   Depends on T008.
   **Commit**: `docs(agents): describe the Java core and the Kotlin module`.
-- [ ] T010 [P] Carry over into the source documents the decisions of gaps E7 to E12, without changing
+- [X] T010 [P] Carry over into the source documents the decisions of gaps E7 to E12, without changing
   anything else:
   - `specs/001-schema-model-validation/research.md` R11: the order becomes the one of the report-format
     contract (unknown keys and children mixed in the order of the data) (E7);
