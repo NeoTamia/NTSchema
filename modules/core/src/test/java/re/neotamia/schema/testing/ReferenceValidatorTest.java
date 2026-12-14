@@ -71,6 +71,30 @@ class ReferenceValidatorTest {
     }
 
     @Test
+    void refusesAnUriOnlyInASchemaPosition() {
+        assertThrows(
+                RuntimeException.class,
+                () -> validator.validateSchema("{\"$schema\": \"" + DRAFT_07
+                        + "\", \"properties\": {\"a\": {\"$ref\": \"http://example.com/x.json\"}}}"),
+                "a reference held by a sub-schema is refused too");
+
+        assertDoesNotThrow(
+                () -> validator.validateSchema("{\"$schema\": \"" + DRAFT_07
+                        + "\", \"default\": {\"$ref\": \"http://example.com/x.json\"},"
+                        + " \"examples\": [{\"$ref\": \"http://example.com/y.json\"}],"
+                        + " \"const\": {\"$ref\": \"http://example.com/z.json\"},"
+                        + " \"enum\": [{\"$ref\": \"http://example.com/w.json\"}],"
+                        + " \"x-vendor\": {\"$ref\": \"http://example.com/v.json\"}}"),
+                "a `$ref` inside data is data, not a reference of the schema");
+
+        assertDoesNotThrow(
+                () -> validator.validateSchema("{\"$schema\": \"" + DRAFT_07
+                        + "\", \"definitions\": {\"x\": {\"type\": \"string\"}},"
+                        + " \"items\": {\"$ref\": \"#/definitions/x\"}}"),
+                "a fragment reference stays local and is accepted");
+    }
+
+    @Test
     void keepsTheMetaSchemasUsableWithoutNetworkAccess() {
         assertDoesNotThrow(() -> validator.validateSchema("{\"$schema\": \"" + DRAFT_2020_12 + "\"}"));
     }

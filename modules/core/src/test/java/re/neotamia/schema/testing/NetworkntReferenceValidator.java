@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -72,28 +73,65 @@ public final class NetworkntReferenceValidator implements ReferenceValidator {
      * <p>networknt would fetch it, or fail later, depending on when it needs the target: refusing it up
      * front is what makes "no network access" a property of this adapter and not of the patience of the
      * library. A fragment reference ({@code #/definitions/x}) is not concerned.
+     *
+     * <p>Only the schema positions are walked: a {@code $ref} inside {@code default}, {@code examples},
+     * {@code const}, {@code enum} or an extension is data, and the validator never resolves it.
      */
     private static void refuseUnknownReferences(JsonNode root) {
         final ArrayDeque<JsonNode> pending = new ArrayDeque<>();
         pending.add(root);
         while (!pending.isEmpty()) {
             final JsonNode node = pending.removeFirst();
-            if (node.isObject()) {
-                node.properties().forEach(entry -> {
-                    if ("$ref".equals(entry.getKey()) && entry.getValue().isString()) {
-                        final String uri = withoutFragment(entry.getValue().asString());
-                        if (uri.contains("://") && !DOCUMENTS.containsKey(uri)) {
-                            throw new IllegalArgumentException(
-                                    "The reference \"" + uri + "\" is not in the test resources.");
-                        }
+            if (!node.isObject()) continue;
+            node.properties().forEach(entry -> {
+                final String keyword = entry.getKey();
+                final JsonNode value = entry.getValue();
+                if ("$ref".equals(keyword) && value.isString()) {
+                    final String uri = withoutFragment(value.asString());
+                    if (uri.contains("://") && !DOCUMENTS.containsKey(uri)) {
+                        throw new IllegalArgumentException(
+                                "The reference \"" + uri + "\" is not in the test resources.");
                     }
-                    pending.add(entry.getValue());
-                });
-            } else if (node.isArray()) {
-                node.values().forEach(pending::add);
-            }
+                } else if (SCHEMA_KEYWORDS.contains(keyword)) {
+                    pending.add(value);
+                } else if (SCHEMA_MAPS.contains(keyword) && value.isObject()) {
+                    value.properties().forEach(inner -> pending.add(inner.getValue()));
+                } else if (SCHEMA_LISTS.contains(keyword) && value.isArray()) {
+                    value.values().forEach(pending::add);
+                } else if (SCHEMA_OR_LIST.contains(keyword)) {
+                    if (value.isArray()) {
+                        value.values().forEach(pending::add);
+                    } else {
+                        pending.add(value);
+                    }
+                }
+            });
         }
     }
+
+    /** The keywords whose value is a schema. */
+    private static final Set<String> SCHEMA_KEYWORDS = Set.of(
+            "not",
+            "if",
+            "then",
+            "else",
+            "contains",
+            "additionalProperties",
+            "additionalItems",
+            "unevaluatedItems",
+            "unevaluatedProperties",
+            "propertyNames",
+            "contentSchema");
+
+    /** The keywords whose value is an object of schemas, by name. */
+    private static final Set<String> SCHEMA_MAPS =
+            Set.of("properties", "patternProperties", "definitions", "$defs", "dependentSchemas");
+
+    /** The keywords whose value is an array of schemas. */
+    private static final Set<String> SCHEMA_LISTS = Set.of("allOf", "anyOf", "oneOf", "prefixItems");
+
+    /** The keywords whose value is a schema or an array of schemas. */
+    private static final Set<String> SCHEMA_OR_LIST = Set.of("items", "dependencies");
 
     private static String metaSchemaText(JsonNode schemaNode) {
         final JsonNode declared = schemaNode.get("$schema");
