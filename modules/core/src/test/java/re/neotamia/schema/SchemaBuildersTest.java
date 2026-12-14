@@ -249,6 +249,25 @@ class SchemaBuildersTest {
     }
 
     @Test
+    void hashesTheFreeAndTheNullShapeLikeTheirEquality() {
+        final AnySchema any = Schemas.any().build();
+        final NullSchema nul = Schemas.nul().build();
+
+        assertEquals(any, any.toBuilder().build(), "toBuilder() then build() gives an equal free shape");
+        assertEquals(
+                any.hashCode(),
+                any.toBuilder().build().hashCode(),
+                "the hash code hashes what equality compares, not a flag equality ignores");
+        assertEquals(nul, nul.toBuilder().build(), "toBuilder() then build() gives an equal null shape");
+        assertEquals(nul.hashCode(), nul.toBuilder().build().hashCode(), "so the hash codes of the null shape agree");
+
+        final SchemaDocument first = SchemaDocument.of(any);
+        final SchemaDocument second = SchemaDocument.of(any.toBuilder().build());
+        assertEquals(first, second, "the two documents are equal");
+        assertEquals(first.hashCode(), second.hashCode(), "and so are their hash codes");
+    }
+
+    @Test
     void refusesANullArgument() {
         assertThrows(NullPointerException.class, () -> Schemas.string().title(null));
         assertThrows(NullPointerException.class, () -> Schemas.string().description(null));

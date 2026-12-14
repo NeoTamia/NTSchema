@@ -45,7 +45,7 @@ public final class AnySchema implements Schema {
 
     @Override
     public int hashCode() {
-        return Objects.hash(metadata, nullable);
+        return Objects.hash(metadata);
     }
 
     @Override
