@@ -160,7 +160,7 @@ dans le Technical Context du [plan](plan.md).
     - dans une classe : les mêmes échappements, plus `\-` ; les assertions `\b` et `\B` n'y sont pas
       admises (elles y valent un caractère en ECMA-262) ; les plages (`a-z`) ; la négation `[^…]`.
       Tout autre caractère y est littéral : seuls `\`, `]` et `[` doivent être échappés, `-` y est
-      l'opérateur de plage et `^` la négation en tête de classe ; `&&` est refusé, donc `[(.$^]` est
+      l'opérateur de plage et `^` la négation en tête de classe. `&&` est refusé. `[(.$^]` est
       accepté ;
     - groupes : `(…)`, `(?:…)`, `(?=…)`, `(?!…)`, `(?<=…)`, `(?<!…)`, `(?<name>…)` ;
     - quantificateurs : `*`, `+`, `?`, `{n}`, `{n,}`, `{n,m}` et leurs formes paresseuses (`*?`, `+?`,
@@ -168,13 +168,14 @@ dans le Technical Context du [plan](plan.md).
       une assertion (`^`, `$`, `\b`, `\B`, lookahead, lookbehind) ni un autre quantificateur, le `?`
       paresseux excepté.
   - **refus explicites**, qui doublent ce que la liste blanche écarte déjà : `]` ou `}` non échappé
-    hors classe ; `]` juste après `[` ou `[^` ; une plage dont une borne est une classe abrégée
-    (`[\w-a]`) ; les références arrière `\1`…`\9` et `\k<name>` (décision : refusées, parce qu'un
-    groupe non participé vaut la chaîne vide en ECMA-262 et fait échouer Java) ; `\cX` (refusé par
-    choix) ; `\p{…}` et `\P{…}` (`\p{L}` est valide et quasi identique dans les deux moteurs : refusés
-    **par choix**) ; les drapeaux en ligne, dont `(?i)`, `(?x)` et `(?i:…)` (valides en ES2025, refusés
-    **par choix**) ; `\N{…}`, `\b{g}`, les échappements octaux (`\01`) et `\0` (NUL en ECMA-262,
-    refusé **par choix**) ; `\A`, `\z`, `\Z`, `\G` ; les quantificateurs possessifs (`*+`, `++`, `?+`,
+    hors classe ; `]` juste après `[` ou `[^`, donc `[]` et `[^]` (classe vide et tout caractère en
+    ECMA-262), refusés **par choix** — Java les refuse de toute façon ; une plage dont une borne est une
+    classe abrégée (`[\w-a]`) ; les références arrière `\1`…`\9` et `\k<name>` (décision : refusées,
+    parce qu'un groupe non participé vaut la chaîne vide en ECMA-262 et fait échouer Java) ; `\cX`
+    (refusé par choix) ; `\p{…}` et `\P{…}` (`\p{L}` est valide et quasi identique dans les deux
+    moteurs : refusés **par choix**) ; les drapeaux en ligne, dont `(?i)`, `(?x)` et `(?i:…)` (valides
+    en ES2025, refusés **par choix**) ; `\N{…}`, `\b{g}`, les échappements octaux (`\01`) et `\0` (NUL
+    en ECMA-262, refusé **par choix**) ; `\A`, `\z`, `\Z`, `\G` ; les quantificateurs possessifs (`*+`,
     `{n,m}+`) et les groupes atomiques (`(?>…)`) ; `\Q…\E` ; l'intersection et les classes imbriquées
     (`[a-z&&[^e]]`, `[a[b]]`) ; `\h`, `\H`, `\v`, `\V`, `\R`, `\X`, `\e`, `\a` ; `\x{…}`.
   - **traduction** des constructions communes dont le sens diffère : `$` et `.` non échappés et hors

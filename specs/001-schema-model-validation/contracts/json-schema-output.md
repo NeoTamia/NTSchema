@@ -54,7 +54,7 @@ interne.
 ## Référence vers une définition qui accepte `null`
 
 Une définition **accepte `null`** si elle est `nullable()`, ou si c'est un `NullSchema` ou un
-`AnySchema`. Une `RefSchema` n'accepte `null` que si elle est `nullable()` : sa cible a beau
+`AnySchema`. Un `RefSchema` n'accepte `null` que s'il est `nullable()` : sa cible a beau
 l'accepter, le validateur rapporte `missing-value` à la référence elle-même (FR-023).
 
 Un `RefSchema` non `nullable` dont la définition cible accepte `null` exclut `null` à la référence :

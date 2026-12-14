@@ -454,7 +454,7 @@ réalisation » 2 et 3). Les tests sont en Java dans `modules/core/src/test/java
   Cas de `PatternsTest` :
   - une famille refusée par cas, chacune levant `InvalidSchemaException` dont le message contient la
     construction : `a]`, `a}`, `[]a]`, `\-` hors classe, `\1`, `\k<n>`, `\ca`, `\0`, `(?=a)*a`, `^*a`,
-    `$*`, `\b+a`, `(?<=a)*b`, `a{2}{3}`, `[\w-a]`, `\N{DIGIT ONE}`, `\b{g}`, octal `\01`, `++`,
+    `$*`, `\b+a`, `(?<=a)*b`, `a{2}{3}`, `[\w-a]`, `[\b]`, `\N{DIGIT ONE}`, `\b{g}`, octal `\01`, `++`,
     `a*+`, `(?>a)`, `(?i)a`, `(?i:a)`, `\Qa\E`, `\p{L}`, `\p{Alpha}`, `\P{L}`, `[a-z&&[^e]]`, `[a[b]]`,
     `\h`, `\H`, `\v`, `\V`, `\R`, `\X`, `\e`, `\a`, `\x{41}`, `\A`, `\z`, `\Z`, `\G`, `a{` ; et
     `(?<n_1>a)`, accepté par la liste blanche mais refusé par `Pattern.compile` (nom de groupe Java),
