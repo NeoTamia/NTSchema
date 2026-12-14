@@ -71,6 +71,7 @@ class IntegratorReportTest {
     @Test
     void aReportOfIntegratorWarningsIsASuccess() {
         final ValidationReport mine = ValidationReport.of(List.of(Anomaly.builder(Path.root(), PRECISION)
+                .foundValue("the value of the adapter")
                 .message("The adapter replaced the value.")
                 .build()));
 
@@ -90,6 +91,7 @@ class IntegratorReportTest {
                 "without an option, the category declares its own severity");
 
         final ValidationReport strict = ValidationReport.of(List.of(Anomaly.builder(Path.root(), PRECISION)
+                        .foundValue(1.23456)
                         .message("Too precise.")
                         .build()))
                 .withSeverity(PRECISION, Severity.ERROR);

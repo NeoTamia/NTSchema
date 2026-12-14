@@ -44,6 +44,7 @@ class AnomalyTest {
                 .build();
         final Anomaly forced = Anomaly.builder(Path.of("port"), Category.DECIMAL_FOR_INTEGER)
                 .severity(Severity.ERROR)
+                .foundValue(25565.0)
                 .build();
 
         assertEquals(Severity.WARNING, warning.severity(), "the severity of the category");
@@ -69,9 +70,20 @@ class AnomalyTest {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> Anomaly.builder(Path.root(), Category.WRONG_TYPE)
+                        .found("\"\"")
                         .message("")
                         .build(),
                 "an empty message");
+    }
+
+    @Test
+    void refusesAnAnomalyWithoutAFoundValue() {
+        assertThrows(
+                IllegalStateException.class,
+                () -> Anomaly.builder(Path.root(), Category.WRONG_TYPE)
+                        .expected("integer")
+                        .build(),
+                "the found value is mandatory in the report format");
     }
 
     @Test

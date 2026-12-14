@@ -267,10 +267,29 @@ class ValidatorTest {
 
         assertTrue(validate(document, mapOf("$schema", "./schema.json", "servers", List.of()))
                 .isSuccess());
-        assertEquals(
-                Category.UNKNOWN_KEY,
-                validate(document, mapOf("$id", "x")).anomalies().get(0).category(),
-                "the other keys stay unknown");
+
+        final ValidationReport report = validate(document, mapOf("$id", "x"));
+        assertEquals(1, report.anomalies().size(), "the other keys stay unknown");
+        final Anomaly anomaly = report.anomalies().get(0);
+        assertEquals(Path.of("$id"), anomaly.path());
+        assertEquals(Category.UNKNOWN_KEY, anomaly.category());
+        assertEquals(Severity.ERROR, anomaly.severity());
+        assertEquals("one of: servers, $schema", anomaly.expected(), "the extra names are admitted keys too");
+        assertEquals("\"$id\"", anomaly.found());
+    }
+
+    @Test
+    void reportsAnUnknownKeyOfAClosedObjectWithoutProperties() {
+        final SchemaDocument document = SchemaDocument.of(Schemas.object().build());
+
+        final ValidationReport report = validate(document, mapOf("a", 1));
+
+        assertEquals(1, report.anomalies().size());
+        final Anomaly anomaly = report.anomalies().get(0);
+        assertEquals(Category.UNKNOWN_KEY, anomaly.category());
+        assertEquals(Path.of("a"), anomaly.path());
+        assertEquals("no key", anomaly.expected(), "a closed object that declares nothing admits no key");
+        assertEquals("\"a\"", anomaly.found());
     }
 
     @Test
