@@ -72,16 +72,16 @@ règle 3) a besoin du validateur : il est livré avec US2.
 Constatés en préparant cette liste et tranchés à la relecture : aucun n'attend de décision. T010
 reporte dans les documents source ceux qui y sont faux ou muets.
 
-- **E1 — Build du plan contre synchronisation du template (PR #3).** Le plan remplace
+- **E1 — Build du plan contre synchronisation du template (PR #3, fusionnée).** Le plan remplace
   `ntschema-build` par deux conventions et y place JUnit 6, `-Xlint:all -Werror`, `-Xdoclint:all`,
   `Automatic-Module-Name`, un groupe uniforme, `api(kotlin("stdlib"))`, et retire Shadow du catalogue
-  et de `buildSrc`. La synchronisation apporte six conventions partagées mot pour mot avec le template
-  (`ntschema-java`, `-kotlin`, `-kotlin-provided`, `-kotlin-tests`, `-application`, `-publish`) :
-  BOM JUnit 5.14.5 en dur, groupe `re.neotamia.schema.core` pour `:modules:core`, stdlib en
-  `implementation`, Shadow gardé pour `ntschema-application` (qu'aucune bibliothèque n'applique),
-  publication opt-in. Décision : conventions du template inchangées, réglages NTSchema dans les
-  scripts de module (T005, T008), Shadow conservé (aucun fat JAR pour les bibliothèques,
-  constitution respectée).
+  et de `buildSrc`. La synchronisation est dans `main` (commit de squash `fd8d8ae`, T001) et apporte
+  six conventions partagées mot pour mot avec le template (`ntschema-java`, `-kotlin`,
+  `-kotlin-provided`, `-kotlin-tests`, `-application`, `-publish`) : BOM JUnit 5.14.5 en dur, groupe
+  `re.neotamia.schema.core` pour `:modules:core`, stdlib en `implementation`, Shadow gardé pour
+  `ntschema-application` (qu'aucune bibliothèque n'applique), publication opt-in. Décision :
+  conventions du template inchangées, réglages NTSchema dans les scripts de module (T005, T008),
+  Shadow conservé (aucun fat JAR pour les bibliothèques, constitution respectée).
 - **E2 — Formatage des tests.** R13 et le plan incluent les tests dans Spotless ; `ntschema-java`
   les exclut (`targetExclude("**/src/test/**")`). Décision : `spotless { java { targetExclude() } }`
   et `spotless { kotlin { targetExclude() } }` dans les scripts de module ; `targetExclude(...)`
@@ -92,9 +92,9 @@ reporte dans les documents source ceux qui y sont faux ou muets.
 - **E4 — PR #3 et `main`.** #3 appliquait `ntschema-build`, supprimé, dans
   `modules/core/build.gradle.kts`, et `Main.kt` (Kotlin) aurait échoué à `checkNoKotlinInMain` sous
   `ntschema-java` : fusionnée seule, elle rendait `main` rouge, alors que les workflows tournent à
-  chaque push vers `main`. #3 porte désormais le correctif (commit `76c0d53`, `ntschema-kotlin`
-  appliqué par `modules/core`) et se fusionne donc seule. Cette branche est rebasée dessus, puis sur
-  `main` une fois #3 fusionnée (T001). T004 et T005 passent `modules/core` en Java
+  chaque push vers `main`. #3 porte le correctif (commit `76c0d53`, `ntschema-kotlin` appliqué par
+  `modules/core`) et elle est fusionnée dans `main` (commit de squash `fd8d8ae`), donc cette
+  branche est basée sur ce `main` (T001). T004 et T005 passent `modules/core` en Java
   (`ntschema-java`), en remplacement de `ntschema-kotlin`.
 - **E5 — Chemins du JSON-Schema-Test-Suite.** R3 cite `tests/draft7/optional/format/*.json` ; la
   branche `main` du dépôt a été réorganisée (`validation/tests/format-*.json`). L'ancienne
@@ -138,23 +138,20 @@ d'exécution, un module Kotlin vide, `AGENTS.md` cohérent avec la constitution 
 les documents source réconciliés (T010). Plan, « Build :
 étapes » 1 à 7, et R1, R13.
 
-- [X] T001 Baser la branche sur la synchronisation du template (PR NeoTamia/NTSchema#3, branche
-  `chore/template-sync`) avant toute modification du build ; #3 se fusionne seule depuis le commit
-  `76c0d53` (écart E4).
-  1. `git fetch origin`.
-  2. Tant que #3 n'est pas fusionnée : `git rebase origin/chore/template-sync` (la branche est
-     poussée : `git push --force-with-lease` après le rebase). Si #3 reçoit de nouveaux commits
-     avant la fin du travail, rebaser de nouveau dessus.
-  3. Une fois #3 fusionnée : `git rebase origin/main`.
-  4. Aucun conflit attendu : la branche n'ajoute que `specs/`, `.specify/`, `.claude/` et `.agents/`.
-  5. Avant la fusion de #3, relire `git diff main origin/chore/template-sync --stat` : les chemins
-     des tâches suivantes supposent cette organisation.
+- [X] T001 Baser la branche sur `main`, qui contient la synchronisation du template de la PR
+  NeoTamia/NTSchema#3 (fusionnée au commit de squash `fd8d8ae`, écart E4), avant toute
+  modification du build.
+  1. `git fetch origin` ; la branche est déjà rebasée sur `origin/main` et poussée avec
+     `git push --force-with-lease`.
+  2. Aucun conflit attendu : la branche n'ajoute que `specs/`, `.specify/`, `.claude/` et `.agents/`.
+  3. Relire `git show --stat fd8d8ae` : les chemins des tâches suivantes supposent cette
+     organisation (six conventions dans `buildSrc/src/main/kotlin/`).
 
-  **Fait quand** : `git merge-base --is-ancestor 76c0d53 HEAD` (la base porte le correctif de #3, que
-  ce soit `chore/template-sync` ou `main`), et
+  **Fait quand** : `git merge-base --is-ancestor fd8d8ae HEAD`, c'est-à-dire que la base porte la
+  synchronisation du template, et
   `test -f buildSrc/src/main/kotlin/ntschema-publish.gradle.kts && test ! -e buildSrc/src/main/kotlin/ntschema-build.gradle.kts`.
   État attendu : `./gradlew help` réussit (plus de `Plugin [id: 'ntschema-build'] was not found`,
-  écart E4 réglé par `76c0d53`).
+  écart E4 réglé par `76c0d53`, fusionné dans `fd8d8ae`).
 - [ ] T002 Vérifier l'environnement : `./gradlew --version` affiche `Gradle 9.9.4` et une ligne
   `Daemon JVM` qui exige Java 21 (`gradle/gradle-daemon-jvm.properties`). **Fait quand** : les deux valeurs sont constatées.
   Dépend de T001.
@@ -191,7 +188,8 @@ les documents source réconciliés (T010). Plan, « Build :
   **Fait quand** : `find modules/core -name '*.kt' | wc -l` affiche `0`. Dépend de T001.
 - [ ] T005 Réécrire `modules/core/build.gradle.kts` (plan, étapes 2 et 4 ; écarts E1, E2) :
   - `plugins { id("ntschema-java"); id("ntschema-publish") }`, en remplacement de
-    `id("ntschema-kotlin")` qu'applique #3 ; garder `extra["localJarRepo"] = true` ;
+    `id("ntschema-kotlin")` que `main` applique déjà (depuis #3) ;
+    garder `extra["localJarRepo"] = true` ;
   - `group = "re.neotamia.schema"` (groupe uniforme du plan ; la convention donne `….core`) ;
   - dépendances : `testImplementation(platform(libs.junitBom))` (prend le pas sur le BOM 5.14.5 de la
     convention par résolution de version), `testImplementation(libs.junitJupiter)`,
@@ -1015,7 +1013,7 @@ sortie ; un projet qui n'utilise que le core n'a pas le runtime Kotlin :
 
 | Phase | Dépend de | Bloque |
 |---|---|---|
-| 1 Setup (T001 à T011) | PR #3 (T001) | tout |
+| 1 Setup (T001 à T011) | #3 déjà dans `main` (T001) | tout |
 | 2 Foundational (T012 à T029) | 1 ; T010 avant T016 et T028 | 3 à 7 |
 | 3 US1 (T030 à T035) | 2 | 4 (même source set), T050, 5, 6, 7 |
 | 4 US2 (T036 à T050) | 3 (file du core) ; T050 utilise l'écrivain de T035 | 5, 6, 7, 8 |
@@ -1094,5 +1092,5 @@ Agent C (documents)     : T065, T068 (après T063)
   que les « Rouge attendu » ont bien été constatés (journal de la tâche).
 - T064 mesure un temps, hors JaCoCo : sur une CI lente, le seuil de SC-006 peut être dépassé sans
   régression. Ne pas assouplir le seuil sans décision ; le signaler.
-- La PR vers `main` est une décision séparée ; #3 est fusionnée seule avant elle (E4), puis la
-  branche est rebasée sur `origin/main` (T001).
+- La PR vers `main` est une décision séparée ; #3 y est déjà fusionnée (commit de squash
+  `fd8d8ae`, E4) et la branche est basée sur ce `main` (T001).
