@@ -1,6 +1,7 @@
 package re.neotamia.schema.internal;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -224,11 +225,37 @@ public final class Traversal {
         }
         if (bounds.multipleOf() != null) {
             final BigDecimal multiple = JsonValues.toBigDecimal(bounds.multipleOf());
-            if (decimal.remainder(multiple).compareTo(BigDecimal.ZERO) != 0) {
+            if (!isMultiple(decimal, multiple)) {
                 anomalies.add(anomaly(
                         path, Category.NOT_MULTIPLE_OF, "multiple of " + Anomaly.render(bounds.multipleOf()), value));
             }
         }
+    }
+
+    /**
+     * Tells whether a value is an integral multiple of another without ever expanding them: a huge exponent makes
+     * {@link BigDecimal#remainder(BigDecimal)} allocate a number of the size of the exponent.
+     *
+     * <p>With {@code v = a·10^-s} and {@code m = b·10^-t} (unscaled values and scales, trailing zeros stripped),
+     * {@code v/m = (a/b)·10^(t-s)}. When {@code s > t} the divisor carries a power of ten that a stripped
+     * {@code a} never has, so the value is not a multiple; otherwise {@code b} must divide {@code a·10^(t-s)},
+     * which {@code modPow} decides in a logarithmic number of steps, whatever the exponent.
+     */
+    private static boolean isMultiple(BigDecimal value, BigDecimal multiple) {
+        final BigDecimal stripped = value.stripTrailingZeros();
+        final BigInteger unscaled = stripped.unscaledValue();
+        if (unscaled.signum() == 0) return true;
+        final BigDecimal divisor = multiple.stripTrailingZeros();
+        final BigInteger factor = divisor.unscaledValue();
+        final long shift = (long) stripped.scale() - divisor.scale();
+        if (shift > 0) return false;
+        final BigInteger remainder = unscaled.mod(factor);
+        if (shift == 0) return remainder.signum() == 0;
+        return remainder
+                        .multiply(BigInteger.TEN.modPow(BigInteger.valueOf(-shift), factor))
+                        .mod(factor)
+                        .signum()
+                == 0;
     }
 
     private void checkEnumeration(EnumSchema schema, Object value, Path path, List<Anomaly> anomalies) {
