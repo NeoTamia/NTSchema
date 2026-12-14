@@ -2,83 +2,81 @@
 
 ## Core Principles
 
-### I. Zéro dépendance d'exécution dans le core (NON NÉGOCIABLE)
+### I. Zero runtime dependency in the core (NON-NEGOTIABLE)
 
-Le module `core` NE DOIT exiger aucune bibliothèque à l'exécution, y compris le runtime d'un autre
-langage que Java. Les dépendances de test (validateur de référence, méta-schémas) sont autorisées et
-NE DOIVENT jamais fuir dans le classpath d'exécution.
+The `core` module MUST NOT require any library at run time, including the runtime of a language other than
+Java. The test dependencies (reference validator, meta-schemas) are allowed and MUST never leak into the
+runtime classpath.
 
-**Rationale** : la bibliothèque est destinée à tourner partout, y compris dans Minecraft, sans
-conflit de versions.
+**Rationale**: the library is meant to run everywhere, including in Minecraft, without version conflicts.
 
-### II. Java pour le core, Kotlin en surcouche
+### II. Java for the core, Kotlin as a layer
 
-- Le module `core` DOIT être écrit en Java et n'exposer qu'une API Java.
-- L'API idiomatique Kotlin DOIT vivre dans un module séparé qui dépend du core, sans jamais ajouter
-  de comportement que le core ne fournit pas.
-- Le plugin Kotlin NE DOIT être appliqué qu'aux modules qui contiennent du Kotlin de production ou de
-  test.
+- The `core` module MUST be written in Java and expose only a Java API.
+- The idiomatic Kotlin API MUST live in a separate module that depends on the core, without ever adding
+  behavior that the core does not provide.
+- The Kotlin plugin MUST only be applied to the modules that contain production or test Kotlin.
 
-### III. Un contrat stable et partagé
+### III. A stable and shared contract
 
-Le modèle de schéma et le format du rapport de validation sont le contrat consommé par NTConfig.
+The schema model and the format of the validation report are the contract consumed by NTConfig.
 
-- Le modèle construit DOIT être immuable.
-- Toute modification incompatible du contrat DOIT être marquée `!` et décrite dans le changelog ;
-  tout ajout DOIT préserver la compatibilité des intégrateurs existants.
-- Les intégrateurs DOIVENT pouvoir produire leurs propres anomalies et rapports au même format.
+- The built model MUST be immutable.
+- Any incompatible change of the contract MUST be marked `!` and described in the changelog; any addition
+  MUST preserve the compatibility of the existing integrators.
+- Integrators MUST be able to produce their own anomalies and reports in the same format.
 
-### IV. Sortie conforme et déterministe
+### IV. Conforming and deterministic output
 
-- Tout schéma écrit DOIT être valide selon le méta-schéma officiel de son dialecte, vérifié par les
+- Every written schema MUST be valid according to the official meta-schema of its dialect, checked by the
   tests.
-- La même entrée DOIT produire exactement le même texte.
-- La validation NE DOIT jamais lever d'exception pour une donnée non conforme : elle retourne un
-  rapport complet, chaque anomalie avec son chemin, sa catégorie, sa gravité, l'attendu et le trouvé.
-- La bibliothèque ne lit aucune annotation ni classe : la traduction d'un modèle métier en schéma est
-  le rôle des intégrateurs.
+- The same input MUST produce exactly the same text.
+- The validation MUST never throw an exception for a non-conforming value: it returns a complete report,
+  each anomaly with its path, its category, its severity, the expected and the found value.
+- The library reads no annotation and no class: the translation of a business model into a schema is the
+  role of the integrators.
 
-### V. Tests d'abord (NON NÉGOCIABLE)
+### V. Tests first (NON-NEGOTIABLE)
 
-- Un comportement nouveau commence par un test qui échoue (JUnit Platform).
-- Le verdict de validation DOIT être comparé à celui d'un validateur tiers de référence sur les jeux
-  de données de test.
-- Chaque bug corrigé DOIT avoir un test de régression.
+- A new behavior starts with a test that fails (JUnit Platform).
+- The validation verdict MUST be compared to the one of a third-party reference validator on the test data
+  sets.
+- Each bug fixed MUST have a regression test.
 
-## Contraintes techniques
+## Technical constraints
 
-- Java 21 via les toolchains Gradle ; projet Gradle multi-module (`modules/`), logique de build dans
-  `buildSrc`, sous forme de plugins de convention synchronisés depuis `NeoTamia/kotlin-template` :
-  `ntschema-java` (module Java, base commune), `ntschema-kotlin` (Kotlin de production, stdlib
-  livrée), `ntschema-kotlin-provided`, `ntschema-kotlin-tests`, `ntschema-application` (fat JAR,
-  applications seulement) et `ntschema-publish` (publication opt-in). Le core applique
-  `ntschema-java`, le module Kotlin `ntschema-kotlin`, et les deux `ntschema-publish`. Les réglages
-  propres à NTSchema vont dans les scripts de module, pas dans les conventions synchronisées.
-- Spotless est obligatoire, avec les étapes configurées par `ntschema-java` : pour Java
-  `removeUnusedImports`, `cleanthat`, `formatAnnotations` et `palantirJavaFormat` ; `ktlint` pour
-  Kotlin et les scripts `*.gradle.kts` ; fins de ligne LF.
-- Variables `final` partout où c'est possible ; Javadoc (KDoc pour le module Kotlin) sur toute API
-  publique.
-- Toute dépendance DOIT être déclarée dans `gradle/libs.versions.toml`.
-- Les modules de bibliothèque NE DOIVENT PAS publier de fat JAR.
+- Java 21 through the Gradle toolchains; Gradle multi-module project (`modules/`), build logic in `buildSrc`,
+  as convention plugins synchronized from `NeoTamia/kotlin-template`: `ntschema-java` (Java module, common
+  base), `ntschema-kotlin` (production Kotlin, stdlib shipped), `ntschema-kotlin-provided`,
+  `ntschema-kotlin-tests`, `ntschema-application` (fat JAR, applications only) and `ntschema-publish`
+  (opt-in publication). The core applies `ntschema-java`, the Kotlin module `ntschema-kotlin`, and both
+  `ntschema-publish`. The settings specific to NTSchema go into the module scripts, not into the
+  synchronized conventions.
+- Spotless is mandatory, with the steps configured by `ntschema-java`: for Java `removeUnusedImports`,
+  `cleanthat`, `formatAnnotations` and `palantirJavaFormat`; `ktlint` for Kotlin and the `*.gradle.kts`
+  scripts; LF line endings.
+- `final` variables wherever possible; Javadoc (KDoc for the Kotlin module) on every public API.
+- Any dependency MUST be declared in `gradle/libs.versions.toml`.
+- The library modules MUST NOT publish a fat JAR.
 
-## Flux de développement
+## Development flow
 
-- Une branche par spec, partant de `main` ; commits conventionnels.
-- En 0.x, une rupture du contrat est permise si elle est marquée `!` et annoncée aux intégrateurs
-  (NTConfig) par une mise à jour de leur spec ou de leur feuille de route.
-- Les specs vivent dans `specs/`. La feuille de route qui relie NTSchema, NTConfig et night-config
-  est `NTConfig/docs/roadmap.md`.
+- One branch per spec, starting from `main`; conventional commits.
+- In 0.x, a break of the contract is allowed if it is marked `!` and announced to the integrators (NTConfig)
+  by an update of their spec or of their roadmap.
+- The specs live in `specs/`. The roadmap that links NTSchema, NTConfig and night-config is
+  `NTConfig/docs/roadmap.md`.
 
 ## Governance
 
-Cette constitution prime sur les autres pratiques du dépôt. Toute spec, tout plan et toute revue
-DOIVENT vérifier leur conformité ; un écart DOIT être justifié dans la section « Complexity
-Tracking » du plan.
+This constitution prevails over the other practices of the repository. Every spec, every plan and every
+review MUST check their conformity; a gap MUST be justified in the "Complexity Tracking" section of the
+plan.
 
-Amendement : modification de ce fichier par une PR dédiée, avec mise à jour de la version selon
-SemVer (MAJOR : principe retiré ou redéfini de façon incompatible ; MINOR : principe ou section
-ajouté, ou règle notablement étendue ; PATCH : clarification). `AGENTS.md` DOIT rester cohérent avec
-cette constitution.
+Documentation: specifications, plans, task lists and the constitution are written in English.
 
-**Version**: 1.0.1 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-13
+Amendment: modification of this file through a dedicated PR, with an update of the version according to
+SemVer (MAJOR: principle removed or redefined in an incompatible way; MINOR: principle or section added, or
+rule notably extended; PATCH: clarification). `AGENTS.md` MUST stay consistent with this constitution.
+
+**Version**: 1.0.2 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-14

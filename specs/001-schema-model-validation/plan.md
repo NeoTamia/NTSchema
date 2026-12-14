@@ -1,4 +1,4 @@
-# Implementation Plan: Modèle de schéma, écriture JSON Schema et validation de données génériques
+# Implementation Plan: Schema model, JSON Schema writing and generic data validation
 
 **Branch**: `spec/001-schema-model-validation` | **Date**: 2026-12-01 | **Spec**: [spec.md](spec.md)
 
@@ -6,75 +6,74 @@
 
 ## Summary
 
-NTSchema fournit trois choses, sans aucune dépendance d'exécution : un modèle de schéma immuable construit
-par une API Java (builders), un écrivain JSON Schema (draft-07 par défaut, 2020-12) qui produit un texte
-JSON déterministe ou un arbre générique, et un validateur de données génériques qui retourne un rapport
-complet (chemin JSONPath, catégorie ouverte, gravité réglable, attendu, trouvé, message). Une surcouche
-Kotlin (DSL) vit dans un module séparé.
+NTSchema provides three things, without any runtime dependency: an immutable schema model built by a Java
+API (builders), a JSON Schema writer (draft-07 by default, 2020-12) that produces a deterministic JSON
+text or a generic tree, and a validator of generic data that returns a complete report (JSONPath path,
+open category, adjustable severity, expected, found, message). A Kotlin layer (DSL) lives in a separate
+module.
 
-Le travail commence par le build : aujourd'hui tout est Kotlin et chaque module produit un fat JAR. Le
-plan remplace le plugin unique `ntschema-build` par deux conventions (`ntschema-java`, `ntschema-kotlin`),
-passe `modules/core` en Java pur (`java-library`, sans Shadow), crée `modules/kotlin`, et met
-`AGENTS.md` en cohérence avec la constitution.
+The work starts with the build: today everything is Kotlin and each module produces a fat JAR. The plan
+replaces the single `ntschema-build` plugin with two conventions (`ntschema-java`, `ntschema-kotlin`),
+turns `modules/core` into plain Java (`java-library`, without Shadow), creates `modules/kotlin`, and
+brings `AGENTS.md` in line with the constitution.
 
-Les tests s'appuient, en dépendance de test uniquement, sur `com.networknt:json-schema-validator` (ligne
-3.x) comme validateur de référence, et sur les méta-schémas officiels et des extraits du
-JSON-Schema-Test-Suite copiés dans les ressources de test (voir [research.md](research.md), R2-R3).
+The tests rely, as a test dependency only, on `com.networknt:json-schema-validator` (3.x line) as the
+reference validator, and on the official meta-schemas and excerpts of the JSON-Schema-Test-Suite copied
+into the test resources (see [research.md](research.md), R2-R3).
 
 ## Technical Context
 
-**Language/Version**: Java 21 (core, via toolchain Gradle) ; Kotlin 2.4.x (module `kotlin` uniquement,
-version du catalogue).
+**Language/Version**: Java 21 (core, through the Gradle toolchain); Kotlin 2.4.x (`kotlin` module only,
+version from the catalog).
 
-**Primary Dependencies**: aucune à l'exécution pour `core`. `kotlin` : `core` + `kotlin-stdlib` (déclarée
-en `api`, visible dans le POM). Test : JUnit Jupiter (BOM JUnit), `com.networknt:json-schema-validator`
-3.x (amène Jackson 3, test seulement).
+**Primary Dependencies**: none at runtime for `core`. `kotlin`: `core` + `kotlin-stdlib` (declared as
+`api`, visible in the POM). Test: JUnit Jupiter (JUnit BOM), `com.networknt:json-schema-validator` 3.x
+(brings Jackson 3, test only).
 
-**Storage**: N/A (bibliothèque ; la sortie est une `String`, un `Appendable` ou un arbre en mémoire).
+**Storage**: N/A (library; the output is a `String`, an `Appendable` or an in-memory tree).
 
-**Testing**: JUnit Platform. Tests du core en Java (le plugin Kotlin n'est pas appliqué au core),
-tests du module Kotlin en Kotlin. Fichiers de référence (golden), méta-schémas officiels, verdicts
-comparés à networknt.
+**Testing**: JUnit Platform. Core tests in Java (the Kotlin plugin is not applied to the core), Kotlin
+module tests in Kotlin. Reference files (golden), official meta-schemas, verdicts compared to networknt.
 
-**Target Platform**: toute JVM 21+, y compris environnements Minecraft (Paper, Fabric, NeoForge) : pas
-de réflexion, pas de `ServiceLoader`, pas de journalisation, pas de dépendance.
+**Target Platform**: any JVM 21+, including Minecraft environments (Paper, Fabric, NeoForge): no
+reflection, no `ServiceLoader`, no logging, no dependency.
 
-**Project Type**: bibliothèque multi-module (Gradle).
+**Project Type**: multi-module library (Gradle).
 
-**Performance Goals**: validation de 10 000 valeurs < 100 ms (SC-006) ; écriture d'un schéma de quelques
-centaines de nœuds en quelques millisecondes (non contractuel).
+**Performance Goals**: validation of 10 000 values < 100 ms (SC-006); writing of a schema of a few
+hundred nodes in a few milliseconds (non-contractual).
 
-**Constraints**: zéro dépendance d'exécution (FR-030) ; sortie déterministe octet pour octet (FR-014) ;
-aucune exception pour une donnée non conforme (FR-020), y compris donnée cyclique ou très profonde
-(parcours itératif) ; bornes exactes au-delà de 64 bits (`BigDecimal`).
+**Constraints**: zero runtime dependency (FR-030); deterministic output byte for byte (FR-014); no
+exception for a non-conforming value (FR-020), including cyclic or very deep data (iterative traversal);
+exact bounds beyond 64 bits (`BigDecimal`).
 
-**Scale/Scope**: modèles de configuration de quelques dizaines à quelques centaines de clés ; ~12 types
-de forme ; 2 dialectes ; ~13 catégories core.
+**Scale/Scope**: configuration models of a few dozen to a few hundred keys; ~12 shape types; 2 dialects;
+~13 core categories.
 
 ## Constitution Check
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-| Principe / contrainte | Vérification dans ce plan | Statut |
+| Principle / constraint | Check in this plan | Status |
 |---|---|---|
-| I. Zéro dépendance d'exécution dans le core | `core` applique `ntschema-java` (java-library, sans Kotlin ni Shadow) ; dépendances de test en `testImplementation` ; tâche `verifyNoRuntimeDependencies` dans `check` qui échoue si `runtimeClasspath` contient un module externe, et test du POM généré (US5 sc. 2). | ✅ |
-| II. Java pour le core, Kotlin en surcouche | `core` en Java, API Java seulement. DSL dans `modules/kotlin`, qui ne fait que construire des objets du core. Plugin Kotlin appliqué par `ntschema-kotlin` au seul module `kotlin`. | ✅ |
-| III. Contrat stable et partagé | Contrat dans [contracts/](contracts/). Modèle immuable (classes `final`, copies défensives). Pas de `record` public pour les entités qui peuvent évoluer (ajouter un composant casserait le constructeur canonique) ; seuls des marqueurs à composant unique et figé (`PathSegment.Key`, `ObjectSchema.Additional.Typed`…) en sont. Catégories ouvertes (ajout sans rupture). Anomalies et rapports constructibles et fusionnables par les intégrateurs. Règles de compatibilité dans [contracts/java-api.md](contracts/java-api.md#compatibilité). | ✅ |
-| IV. Sortie conforme et déterministe | Chaque sortie de test validée contre le méta-schéma officiel de son dialecte (SC-001). Ordre des mots-clés fixe, ordre du modèle conservé, nombres normalisés, échappement fixe, `\n` partout. Validation sans exception, rapport complet. Aucune lecture d'annotation ni de classe. | ✅ |
-| V. Tests d'abord | Chaque comportement démarre par un test rouge ; verdicts comparés à networknt sur tous les jeux de données (SC-002) ; régression par bug. | ✅ |
-| Java 21 toolchain, multi-module, conventions dans `buildSrc` | Deux conventions dans `buildSrc`, toolchain 21. | ✅ |
-| Spotless (Cleanthat + formatage Java, ktlint, LF) | `ntschema-java` : `removeUnusedImports`, `cleanthat`, `palantirJavaFormat`, `formatAnnotations`, LF. `ntschema-kotlin` ajoute ktlint. Tests inclus dans le formatage. | ✅ |
-| `final` partout, Javadoc/KDoc sur toute API publique | `-Xdoclint:all` sur `javadoc` ; KDoc obligatoire via `explicitApi()` + revue. | ✅ |
-| Dépendances dans `gradle/libs.versions.toml` | JUnit BOM, networknt, Jackson (si utilisé directement), Palantir via Spotless : tous au catalogue. Shadow reste au catalogue (convention `ntschema-application`). | ✅ |
-| Pas de fat JAR pour les bibliothèques | Shadow reste dans `buildSrc`, appliqué par `ntschema-application` seulement : aucune bibliothèque ne l'applique ; `copyJars` copie le `jar` standard. | ✅ |
-| `AGENTS.md` cohérent avec la constitution | Réécrit (stack Java + surcouche Kotlin, modules, conventions, tests). | ✅ (à faire en implémentation) |
+| I. Zero runtime dependency in the core | `core` applies `ntschema-java` (java-library, without Kotlin or Shadow); test dependencies in `testImplementation`; `verifyNoRuntimeDependencies` task in `check` that fails if `runtimeClasspath` contains an external module, and test of the generated POM (US5 sc. 2). | ✅ |
+| II. Java for the core, Kotlin as a layer | `core` in Java, Java API only. DSL in `modules/kotlin`, which only builds objects of the core. Kotlin plugin applied by `ntschema-kotlin` to the `kotlin` module only. | ✅ |
+| III. Stable and shared contract | Contract in [contracts/](contracts/). Immutable model (`final` classes, defensive copies). No public `record` for the entities that may evolve (adding a component would break the canonical constructor); only single-component, frozen markers (`PathSegment.Key`, `ObjectSchema.Additional.Typed`…) are. Open categories (addition without break). Anomalies and reports buildable and mergeable by integrators. Compatibility rules in [contracts/java-api.md](contracts/java-api.md#compatibility). | ✅ |
+| IV. Conforming and deterministic output | Every test output validated against the official meta-schema of its dialect (SC-001). Fixed keyword order, model order preserved, normalized numbers, fixed escaping, `\n` everywhere. Validation without exception, complete report. No annotation or class reading. | ✅ |
+| V. Tests first | Every behavior starts with a red test; verdicts compared to networknt on all data sets (SC-002); regression per bug. | ✅ |
+| Java 21 toolchain, multi-module, conventions in `buildSrc` | Two conventions in `buildSrc`, toolchain 21. | ✅ |
+| Spotless (Cleanthat + Java formatting, ktlint, LF) | `ntschema-java`: `removeUnusedImports`, `cleanthat`, `palantirJavaFormat`, `formatAnnotations`, LF. `ntschema-kotlin` adds ktlint. Tests included in the formatting. | ✅ |
+| `final` everywhere, Javadoc/KDoc on every public API | `-Xdoclint:all` on `javadoc`; mandatory KDoc through `explicitApi()` + review. | ✅ |
+| Dependencies in `gradle/libs.versions.toml` | JUnit BOM, networknt, Jackson (if used directly), Palantir through Spotless: all in the catalog. Shadow stays in the catalog (`ntschema-application` convention). | ✅ |
+| No fat JAR for libraries | Shadow stays in `buildSrc`, applied by `ntschema-application` only: no library applies it; `copyJars` copies the standard `jar`. | ✅ |
+| `AGENTS.md` consistent with the constitution | Rewritten (Java stack + Kotlin layer, modules, conventions, tests). | ✅ (to do during implementation) |
 
-Aucun écart : la section Complexity Tracking reste vide.
+No gap: the Complexity Tracking section stays empty.
 
-**Re-check post-design (Phase 1)** : les contrats ([contracts/](contracts/)) n'introduisent ni dépendance,
-ni réflexion, ni `record` public ; le seul point sensible est le `sealed interface Schema` (ajouter un type
-de forme casserait les `switch` exhaustifs des intégrateurs). Il est traité comme une rupture `!`, ce qui
-est conforme au principe III (la liste des formes est fermée par FR-001). ✅
+**Post-design re-check (Phase 1)**: the contracts ([contracts/](contracts/)) introduce neither a
+dependency, nor reflection, nor a public `record`; the only sensitive point is the
+`sealed interface Schema` (adding a shape type would break the exhaustive `switch` of integrators). It is
+treated as a `!` break, which conforms to principle III (the list of shapes is closed by FR-001). ✅
 
 ## Project Structure
 
@@ -83,31 +82,31 @@ est conforme au principe III (la liste des formes est fermée par FR-001). ✅
 ```text
 specs/001-schema-model-validation/
 ├── spec.md
-├── plan.md              # ce fichier
-├── research.md          # Phase 0 : décisions techniques
-├── data-model.md        # Phase 1 : entités, champs, règles de construction
-├── quickstart.md        # Phase 1 : scénarios de vérification
+├── plan.md              # this file
+├── research.md          # Phase 0: technical decisions
+├── data-model.md        # Phase 1: entities, fields, construction rules
+├── quickstart.md        # Phase 1: verification scenarios
 ├── contracts/
-│   ├── java-api.md          # API publique du core (modèle, builders, écrivain, validateur, rapport)
-│   ├── report-format.md     # format du rapport : chemin, catégories, gravités, rendus texte
-│   ├── json-schema-output.md# correspondance modèle → mots-clés par dialecte, déterminisme
-│   └── kotlin-dsl.md        # surface du DSL Kotlin
+│   ├── java-api.md          # public API of the core (model, builders, writer, validator, report)
+│   ├── report-format.md     # report format: path, categories, severities, text renderings
+│   ├── json-schema-output.md# model → keywords mapping per dialect, determinism
+│   └── kotlin-dsl.md        # surface of the Kotlin DSL
 ├── checklists/requirements.md
-└── tasks.md             # Phase 2 (/speckit-tasks, pas créé ici)
+└── tasks.md             # Phase 2 (/speckit-tasks, not created here)
 ```
 
 ### Source Code (repository root)
 
 ```text
 buildSrc/
-├── build.gradle.kts                 # garde shadow (ntschema-application), kotlin-gradle-plugin, spotless
+├── build.gradle.kts                 # keeps shadow (ntschema-application), kotlin-gradle-plugin, spotless
 └── src/main/kotlin/
     ├── ntschema-java.gradle.kts     # java-library, jacoco, maven-publish, spotless (java), tests, publication
-    └── ntschema-kotlin.gradle.kts   # applique ntschema-java + kotlin("jvm"), explicitApi, ktlint
-                                     # (ntschema-build.gradle.kts supprimé)
+    └── ntschema-kotlin.gradle.kts   # applies ntschema-java + kotlin("jvm"), explicitApi, ktlint
+                                     # (ntschema-build.gradle.kts removed)
 
 modules/
-├── core/                            # Java pur, artefact ntschema-core
+├── core/                            # plain Java, artifact ntschema-core
 │   ├── build.gradle.kts             # id("ntschema-java") + verifyNoRuntimeDependencies
 │   └── src/
 │       ├── main/java/re/neotamia/schema/
@@ -119,88 +118,85 @@ modules/
 │       │   ├── write/       Dialect, SchemaWriter, package-info
 │       │   ├── validate/    Validator, ValidationOptions, ValidationReport, Anomaly, Category,
 │       │   │                Severity, Path, PathSegment, package-info
-│       │   └── internal/    JsonText (écriture + échappement), JsonValues (copie, égalité, nombres),
+│       │   └── internal/    JsonText (writing + escaping), JsonValues (copy, equality, numbers),
 │       │                    TreeWriter, DefinitionPlanner, Traversal, Patterns, Formats,
-│       │                    LocalPatterns, Suggestions (non API, documenté comme tel)
+│       │                    LocalPatterns, Suggestions (not API, documented as such)
 │       └── test/
-│           ├── java/re/neotamia/schema/...      # tests unitaires, golden, méta-schéma, verdicts
+│           ├── java/re/neotamia/schema/...      # unit tests, golden, meta-schema, verdicts
 │           └── resources/
 │               ├── metaschemas/draft-07/schema.json
 │               ├── metaschemas/2020-12/schema.json + meta/*.json
-│               ├── test-suite/{draft7,draft2020-12}/optional/format/*.json  # extraits officiels
+│               ├── test-suite/{draft7,draft2020-12}/optional/format/*.json  # official excerpts
 │               ├── test-suite/{draft7,draft2020-12}/optional/ecmascript-regex.json  # R8
-│               ├── golden/<cas>.<dialecte>.json
-│               └── datasets/<cas>/{valid,invalid}/*.json
-└── kotlin/                          # Kotlin, artefact ntschema-kotlin
-    ├── build.gradle.kts             # id("ntschema-kotlin") ; api(projects.modules.core) ; api(kotlin("stdlib"))
+│               ├── golden/<case>.<dialect>.json
+│               └── datasets/<case>/{valid,invalid}/*.json
+└── kotlin/                          # Kotlin, artifact ntschema-kotlin
+    ├── build.gradle.kts             # id("ntschema-kotlin"); api(projects.modules.core); api(kotlin("stdlib"))
     └── src/
         ├── main/kotlin/re/neotamia/schema/kotlin/   # SchemaDsl.kt, Builders.kt, Extensions.kt
-        └── test/kotlin/re/neotamia/schema/kotlin/   # équivalence DSL ↔ Java
+        └── test/kotlin/re/neotamia/schema/kotlin/   # DSL ↔ Java equivalence
 
-AGENTS.md                            # réécrit
-gradle/libs.versions.toml            # + junit-bom, networknt, (jackson), palantir ; shadow gardé
+AGENTS.md                            # rewritten
+gradle/libs.versions.toml            # + junit-bom, networknt, (jackson), palantir; shadow kept
 ```
 
-**Structure Decision** : deux modules de bibliothèque sous `modules/` (déjà inclus automatiquement par
-`settings.gradle.kts`), deux plugins de convention dans `buildSrc`. Le paquet `internal` n'est pas une
-API : il est documenté comme tel dans son `package-info` et exclu de la Javadoc publiée. Pas de
-`module-info.java` (le manifeste porte `Automatic-Module-Name: re.neotamia.schema` et
-`re.neotamia.schema.kotlin`).
+**Structure Decision**: two library modules under `modules/` (already included automatically by
+`settings.gradle.kts`), two convention plugins in `buildSrc`. The `internal` package is not an API: it is
+documented as such in its `package-info` and excluded from the published Javadoc. No `module-info.java`
+(the manifest carries `Automatic-Module-Name: re.neotamia.schema` and `re.neotamia.schema.kotlin`).
 
-## Build : étapes (à faire avant tout code de bibliothèque)
+## Build: steps (to do before any library code)
 
-1. **Catalogue** : ajouter `junit = 6.x` (BOM `org.junit:junit-bom`), `junit-jupiter`,
-   `junit-platform-launcher`, `networknt-json-schema-validator = 3.x` (dernière stable vérifiée au moment
-   de l'implémentation, épinglée), `palantir-java-format` (si Spotless l'exige au catalogue) ; garder
-   `shadow` (seule `ntschema-application` l'applique, aucune bibliothèque).
-2. **`ntschema-java`** : reprend de `ntschema-build` les dépôts, le groupe, la version, le nom d'archive,
-   jacoco, Spotless et la publication. Ajoute `java-library`, `toolchain 21`, `options.release = 21`,
-   `-Xlint:all -Werror` pour `compileJava`, `-Xdoclint:all` pour `javadoc`, `withSourcesJar/withJavadocJar`,
-   `Automatic-Module-Name`, `useJUnitPlatform()`, dépendances de test JUnit. Pas de Kotlin, pas de Shadow.
-   `copyJars` copie `tasks.jar`. Groupe uniforme `re.neotamia.schema` pour tous les modules ; artefacts
-   `ntschema-core`, `ntschema-kotlin`.
-3. **`ntschema-kotlin`** : applique `ntschema-java`, puis `kotlin("jvm")`, `jvmToolchain(21)`,
-   `explicitApi()`, ktlint ; `kotlin-test-junit5` en test. La stdlib est déclarée explicitement
-   (`kotlin.stdlib.default.dependency=false` reste dans `gradle.properties`).
-4. **`modules/core`** : `id("ntschema-java")`, supprime `Main.kt` et les dossiers `kotlin/`, crée
-   `src/main/java` et `src/test/java`. Tâche `verifyNoRuntimeDependencies` (branchée sur `check`) :
-   échoue si le graphe résolu de `runtimeClasspath` contient autre chose que le projet lui-même.
-5. **`modules/kotlin`** : nouveau module, `id("ntschema-kotlin")`, `api(projects.modules.core)`,
+1. **Catalog**: add `junit = 6.x` (BOM `org.junit:junit-bom`), `junit-jupiter`, `junit-platform-launcher`,
+   `networknt-json-schema-validator = 3.x` (latest stable verified at the time of implementation, pinned),
+   `palantir-java-format` (if Spotless requires it in the catalog); keep `shadow` (only
+   `ntschema-application` applies it, no library).
+2. **`ntschema-java`**: takes from `ntschema-build` the repositories, the group, the version, the archive
+   name, jacoco, Spotless and the publication. Adds `java-library`, `toolchain 21`, `options.release = 21`,
+   `-Xlint:all -Werror` for `compileJava`, `-Xdoclint:all` for `javadoc`, `withSourcesJar/withJavadocJar`,
+   `Automatic-Module-Name`, `useJUnitPlatform()`, JUnit test dependencies. No Kotlin, no Shadow. `copyJars`
+   copies `tasks.jar`. Uniform group `re.neotamia.schema` for all modules; artifacts `ntschema-core`,
+   `ntschema-kotlin`.
+3. **`ntschema-kotlin`**: applies `ntschema-java`, then `kotlin("jvm")`, `jvmToolchain(21)`,
+   `explicitApi()`, ktlint; `kotlin-test-junit5` in test. The stdlib is declared explicitly
+   (`kotlin.stdlib.default.dependency=false` stays in `gradle.properties`).
+4. **`modules/core`**: `id("ntschema-java")`, removes `Main.kt` and the `kotlin/` directories, creates
+   `src/main/java` and `src/test/java`. `verifyNoRuntimeDependencies` task (wired to `check`): fails if the
+   resolved graph of `runtimeClasspath` contains anything other than the project itself.
+5. **`modules/kotlin`**: new module, `id("ntschema-kotlin")`, `api(projects.modules.core)`,
    `api(kotlin("stdlib"))`.
-6. **`AGENTS.md`** : stack Java 21 (core) + surcouche Kotlin (module `kotlin`), les deux conventions, la
-   règle « Kotlin seulement dans les modules qui en contiennent », tests du core en Java, pas de fat
-   JAR, dépendances de test uniquement pour le validateur de référence, renvoi à la constitution.
-7. Vérification : `./gradlew spotlessApply build` vert sur un core vide (un test de fumée), et
-   `./gradlew :modules:core:dependencies --configuration runtimeClasspath` vide.
+6. **`AGENTS.md`**: Java 21 stack (core) + Kotlin layer (`kotlin` module), the two conventions, the rule
+   "Kotlin only in the modules that contain it", core tests in Java, no fat JAR, test dependencies only for
+   the reference validator, pointer to the constitution.
+7. Verification: `./gradlew spotlessApply build` green on an empty core (one smoke test), and
+   `./gradlew :modules:core:dependencies --configuration runtimeClasspath` empty.
 
-## Ordre de réalisation (indicatif, détaillé par /speckit-tasks)
+## Implementation order (indicative, detailed by /speckit-tasks)
 
-1. Build (ci-dessus).
-2. Utilitaires internes testés seuls : `JsonText` (échappement, nombres), `JsonValues` (copie
-   défensive, égalité JSON, classification des nombres), `Path` (rendus RFC 9535).
-3. Modèle + builders + `SchemaDocument` (règles de construction de [data-model.md](data-model.md)).
-4. Écrivain draft-07 (US1), golden + méta-schéma ; puis 2020-12 (US3) et extraction des définitions
-   (US4).
-5. Validateur + rapport (US2), verdicts comparés à networknt ; formats ; cycles ; options de gravité.
+1. Build (above).
+2. Internal utilities tested on their own: `JsonText` (escaping, numbers), `JsonValues` (defensive copy,
+   JSON equality, number classification), `Path` (RFC 9535 renderings).
+3. Model + builders + `SchemaDocument` (construction rules of [data-model.md](data-model.md)).
+4. draft-07 writer (US1), golden + meta-schema; then 2020-12 (US3) and definition extraction (US4).
+5. Validator + report (US2), verdicts compared to networknt; formats; cycles; severity options.
 6. Performance (SC-006).
-7. Module Kotlin (US5).
+7. Kotlin module (US5).
 
-## Points ouverts
+## Open points
 
-- **Specs NTConfig à aligner** (hors de ce dépôt, ne pas modifier ici) : les specs `001-editor-schema` et
-  `002-config-validation` écrivent les chemins `servers[2].port` (désormais `$.servers[2].port`) ; la
-  002 prévoit des catégories propres à NTConfig (perte de précision, nombre attendu/texte trouvé,
-  adaptateur, assertion) qui deviennent des catégories d'intégrateur `ntconfig:*` ; le mode strict se
-  règle par les options de gravité (`unknown-key`, `decimal-for-integer`). À reporter dans la feuille de
-  route ou les specs NTConfig.
-- **Date-heure locale sans secondes** : `LocalDateTime.toString()` omet les secondes nulles
-  (`2026-01-01T10:00`). Les motifs locaux acceptent donc les secondes optionnelles (R7). À confirmer côté
-  NTConfig selon le format réellement écrit par night-config.
-- **Version exacte de networknt 3.x et de JUnit 6** : à épingler au moment de l'implémentation
-  (vérifier la dernière stable et la compatibilité Java 21).
-- **KDoc publiée** : le JAR Javadoc du module Kotlin sera vide sans Dokka ; ajouter Dokka plus tard si
-  la publication l'exige (dépendance de build seulement).
+- **NTConfig specs to align** (outside this repository, do not modify here): the specs `001-editor-schema`
+  and `002-config-validation` write the paths `servers[2].port` (now `$.servers[2].port`); 002 plans
+  categories specific to NTConfig (precision loss, number expected/text found, adapter, assertion) that
+  become integrator categories `ntconfig:*`; the strict mode is set by the severity options
+  (`unknown-key`, `decimal-for-integer`). To carry over into the roadmap or the NTConfig specs.
+- **Local date-time without seconds**: `LocalDateTime.toString()` omits null seconds
+  (`2026-01-01T10:00`). The local patterns therefore accept optional seconds (R7). To confirm on the
+  NTConfig side according to the format actually written by night-config.
+- **Exact version of networknt 3.x and of JUnit 6**: to pin at the time of implementation (check the
+  latest stable and the Java 21 compatibility).
+- **Published KDoc**: the Javadoc JAR of the Kotlin module will be empty without Dokka; add Dokka later if
+  the publication requires it (build dependency only).
 
 ## Complexity Tracking
 
-Aucun écart à la constitution.
+No gap to the constitution.

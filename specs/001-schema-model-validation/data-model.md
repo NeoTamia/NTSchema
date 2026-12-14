@@ -1,129 +1,129 @@
-# Data Model: Modèle de schéma, écriture et validation
+# Data Model: schema model, writing and validation
 
-Entités du core (paquet `re.neotamia.schema` et sous-paquets). Les signatures exactes sont dans
-[contracts/java-api.md](contracts/java-api.md) ; ce document fixe les champs, les relations et les
-règles vérifiées à la construction. Tous les objets construits sont immuables et sûrs entre threads.
+Entities of the core (package `re.neotamia.schema` and sub-packages). The exact signatures are in
+[contracts/java-api.md](contracts/java-api.md); this document fixes the fields, the relations and the rules
+checked at construction. All the built objects are immutable and thread-safe.
 
-## Valeur JSON générique
+## Generic JSON value
 
-Ce n'est pas une classe : c'est la convention partagée par les valeurs du modèle (défauts, exemples,
-énumérations, extensions), l'arbre écrit et les données validées.
+It is not a class: it is the convention shared by the values of the model (defaults, examples, enumerations,
+extensions), the written tree and the validated data.
 
-| Nature | Types Java acceptés |
+| Nature | Accepted Java types |
 |---|---|
-| objet | `Map<String, ?>` (toute implémentation ; clés `String` non nulles) |
-| liste | `List<?>` |
-| texte | `String` |
-| entier | `Byte`, `Short`, `Integer`, `Long`, `BigInteger` |
-| décimal | `Float`, `Double`, `BigDecimal` (finis) |
-| booléen | `Boolean` |
-| nul | `null` |
+| object | `Map<String, ?>` (any implementation; non-null `String` keys) |
+| list | `List<?>` |
+| text | `String` |
+| integer | `Byte`, `Short`, `Integer`, `Long`, `BigInteger` |
+| decimal | `Float`, `Double`, `BigDecimal` (finite) |
+| boolean | `Boolean` |
+| null | `null` |
 
-- **Dans le modèle** (défaut, exemples, énumération, extensions) : toute autre valeur, un `NaN`/infini,
-  une clé non textuelle ou une structure cyclique fait échouer la construction. La valeur est copiée en
-  profondeur dans des `Map` (ordre d'itération d'origine conservé) et `List` non modifiables.
-- **Dans les données validées** : toute autre valeur donne une anomalie `wrong-type` (trouvé : nom de
-  la classe), jamais une exception. Un `NaN` ou un infini (`Float`, `Double`) est classé `wrong-type`
-  avant toute conversion en `BigDecimal`, donc jamais converti ; la valeur trouvée est rendue `NaN`,
-  `Infinity` ou `-Infinity`.
-- **Égalité JSON** (énumération, doublons, contrôle des défauts) : nombres égaux par valeur
-  mathématique (`1` == `1.0` == `BigDecimal("1.00")`), textes par égalité exacte (casse comprise), objets
-  par ensemble de clés et valeurs, listes par ordre et valeurs.
+- **In the model** (default, examples, enumeration, extensions): any other value, a `NaN`/infinity, a
+  non-text key or a cyclic structure makes the construction fail. The value is copied deeply into
+  unmodifiable `Map` (original iteration order preserved) and `List`.
+- **In the validated data**: any other value gives a `wrong-type` anomaly (found: name of the class), never
+  an exception. A `NaN` or an infinity (`Float`, `Double`) is classified `wrong-type` before any conversion
+  to `BigDecimal`, hence never converted; the found value is rendered `NaN`, `Infinity` or `-Infinity`.
+- **JSON equality** (enumeration, duplicates, check of the defaults): numbers equal by mathematical value
+  (`1` == `1.0` == `BigDecimal("1.00")`), texts by exact equality (case included), objects by set of keys
+  and values, lists by order and values.
 
 ## SchemaDocument
 
-| Champ | Type | Règles |
+| Field | Type | Rules |
 |---|---|---|
-| `root` | `Schema` | obligatoire |
-| `definitions` | `SequencedMap<String, Schema>` | ordre de déclaration ; noms `[A-Za-z0-9._-]+`, uniques |
-| `id` | `Optional<String>` | écrit en `$id` s'il est présent |
+| `root` | `Schema` | mandatory |
+| `definitions` | `SequencedMap<String, Schema>` | declaration order; names `[A-Za-z0-9._-]+`, unique |
+| `id` | `Optional<String>` | written as `$id` if present |
 
-Règles vérifiées par `SchemaDocument.Builder.build()` (`InvalidSchemaException`, avec l'emplacement
-dans le modèle, ex. `definitions.Server.properties.port`) :
+Rules checked by `SchemaDocument.Builder.build()` (`InvalidSchemaException`, with the location in the
+model, e.g. `definitions.Server.properties.port`):
 
-1. Chaque `RefSchema` vise une définition existante.
-2. Aucun cycle de références sans conteneur intermédiaire (`A → ref B → ref A`).
-3. Chaque valeur par défaut est conforme à sa forme (validation avec les gravités par défaut ; un
-   avertissement est toléré, une erreur est refusée). Ce contrôle est fait ici, et non au `build()` de la
-   forme, parce qu'une forme peut contenir des références qui ne se résolvent que dans le document.
+1. Each `RefSchema` targets an existing definition.
+2. No cycle of references without an intermediate container (`A → ref B → ref A`).
+3. Each default value conforms to its shape (validation with the default severities; a warning is
+   tolerated, an error is refused). This check is done here, and not at the `build()` of the shape,
+   because a shape may contain references that only resolve in the document.
 
-`SchemaDocument.of(Schema)` crée un document sans définitions.
+`SchemaDocument.of(Schema)` creates a document without definitions.
 
-## Schema (forme) — `sealed interface`
+## Schema (shape) — `sealed interface`
 
-Champs communs à toutes les formes :
+Fields common to all shapes:
 
-| Champ | Type | Règles |
+| Field | Type | Rules |
 |---|---|---|
-| `metadata` | `Metadata` | voir ci-dessous |
-| `nullable` | `boolean` | défaut `false` ; `true` : `null` accepté |
+| `metadata` | `Metadata` | see below |
+| `nullable` | `boolean` | default `false`; `true`: `null` accepted |
 
-Formes (classes `final`) et champs propres :
+Shapes (`final` classes) and their own fields:
 
-| Forme | Champs | Règles de construction |
+| Shape | Fields | Construction rules |
 |---|---|---|
-| `StringSchema` | `minLength`, `maxLength` (`OptionalInt`, ≥ 0), `pattern` (`Optional<String>`), `format` (`Optional<StringFormat>`) | min ≤ max ; motif lu en ECMA-262 (`u`) et compilable après contrôle et traduction (R8) ; format local et `pattern` exclusifs |
-| `IntegerSchema` | `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum` (`Optional<BigInteger>`), `multipleOf` (`Optional<BigInteger>`, > 0) | intervalle non vide (ex. min 5 / exclusiveMax 5 refusé) |
-| `NumberSchema` | mêmes bornes en `Optional<BigDecimal>`, `multipleOf` (`Optional<BigDecimal>`, > 0) | intervalle non vide |
+| `StringSchema` | `minLength`, `maxLength` (`OptionalInt`, ≥ 0), `pattern` (`Optional<String>`), `format` (`Optional<StringFormat>`) | min ≤ max; pattern read in ECMA-262 (`u`) and compilable after check and translation (R8); local format and `pattern` mutually exclusive |
+| `IntegerSchema` | `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum` (`Optional<BigInteger>`), `multipleOf` (`Optional<BigInteger>`, > 0) | non-empty interval (e.g. min 5 / exclusiveMax 5 refused) |
+| `NumberSchema` | same bounds as `Optional<BigDecimal>`, `multipleOf` (`Optional<BigDecimal>`, > 0) | non-empty interval |
 | `BooleanSchema` | — | — |
-| `NullSchema` | — | `nullable` sans effet (toujours vrai) |
-| `EnumSchema` | `values` (`List<Object>`, scalaires JSON, ordre conservé) | au moins une valeur ; pas de doublon (égalité JSON) ; `null` interdit dans la liste (passer par `nullable`) |
-| `ObjectSchema` | `properties` (`SequencedMap<String, Schema>`), `additional` (`Additional` : `CLOSED`, `OPEN` ou `TYPED(Schema)`), `extraNames` (`SequencedSet<String>`) | noms uniques ; `extraNames` seulement si `CLOSED`, sans recouvrement avec `properties` ; défaut : `CLOSED` |
-| `ArraySchema` | `items` (`Schema`), `unique` (`boolean` ; vrai = ensemble), `minItems`, `maxItems` (`OptionalInt`) | min ≤ max |
-| `TupleSchema` | `items` (`List<Schema>`, ≥ 1) | taille exacte = nombre de formes |
+| `NullSchema` | — | `nullable` has no effect (always true) |
+| `EnumSchema` | `values` (`List<Object>`, JSON scalars, order preserved) | at least one value; no duplicate (JSON equality); `null` forbidden in the list (go through `nullable`) |
+| `ObjectSchema` | `properties` (`SequencedMap<String, Schema>`), `additional` (`Additional`: `CLOSED`, `OPEN` or `TYPED(Schema)`), `extraNames` (`SequencedSet<String>`) | unique names; `extraNames` only if `CLOSED`, without overlap with `properties`; default: `CLOSED` |
+| `ArraySchema` | `items` (`Schema`), `unique` (`boolean`; true = set), `minItems`, `maxItems` (`OptionalInt`) | min ≤ max |
+| `TupleSchema` | `items` (`List<Schema>`, ≥ 1) | exact size = number of shapes |
 | `MapSchema` | `values` (`Schema`), `minEntries`, `maxEntries` (`OptionalInt`) | min ≤ max |
-| `AnySchema` | — | toute valeur générique, `null` compris |
-| `RefSchema` | `name` (`String`) | nom syntaxiquement valide ; existence vérifiée par le document |
+| `AnySchema` | — | any generic value, `null` included |
+| `RefSchema` | `name` (`String`) | syntactically valid name; existence checked by the document |
 
-Remarques :
+Remarks:
 
-- Objet par défaut **fermé** : c'est le cas courant de NTConfig (FR-003 de la spec NTConfig 001) ;
-  `open()` et `additional(Schema)` sont explicites.
-- Un objet n'a jamais de propriété obligatoire (FR-025).
-- `TupleSchema` exige exactement autant d'éléments que de formes (`taille incorrecte` sinon).
+- Object **closed** by default: it is the common case of NTConfig (FR-003 of the NTConfig spec 001); `open()`
+  and `additional(Schema)` are explicit.
+- An object never has a mandatory property (FR-025).
+- `TupleSchema` requires exactly as many items as shapes (`wrong size` otherwise).
 
 ## Metadata
 
-| Champ | Type | Écrit sous |
+| Field | Type | Written as |
 |---|---|---|
 | `title` | `Optional<String>` | `title` |
 | `description` | `Optional<String>` | `description` |
-| `markdownDescription` | `Optional<String>` | `markdownDescription` (et `description` si celle-ci est absente) |
-| `defaultValue` | `hasDefault()` + `defaultValue()` (peut valoir `null`) | `default` |
+| `markdownDescription` | `Optional<String>` | `markdownDescription` (and `description` if the latter is absent) |
+| `defaultValue` | `hasDefault()` + `defaultValue()` (may be `null`) | `default` |
 | `examples` | `List<Object>` | `examples` |
-| `deprecation` | `Optional<String>` (message ; présent = obsolète) | draft-07 : `deprecationMessage` ; 2020-12 : `deprecated: true` + `deprecationMessage` |
-| `extensions` | `SequencedMap<String, Object>` | recopiées telles quelles, après les mots-clés standard |
+| `deprecation` | `Optional<String>` (message; present = deprecated) | draft-07: `deprecationMessage`; 2020-12: `deprecated: true` + `deprecationMessage` |
+| `extensions` | `SequencedMap<String, Object>` | copied as is, after the standard keywords |
 
-Règles : un nom d'extension ne commence pas par `$` et n'est pas un mot-clé que NTSchema écrit (liste
-dans [json-schema-output.md](contracts/json-schema-output.md#mots-clés-réservés)) ; ses valeurs sont des
-valeurs JSON génériques.
+Rules: an extension name does not start with `$` and is not a keyword NTSchema writes (list in
+[json-schema-output.md](contracts/json-schema-output.md#reserved-keywords)); its values are generic JSON
+values.
 
 ## StringFormat — `enum`
 
-`DATE`, `TIME`, `DATE_TIME`, `URI`, `EMAIL`, `UUID`, `LOCAL_DATE_TIME`, `LOCAL_TIME`. Écriture et
-vérification : [research.md](research.md) R7.
+`DATE`, `TIME`, `DATE_TIME`, `URI`, `EMAIL`, `UUID`, `LOCAL_DATE_TIME`, `LOCAL_TIME`. Writing and check:
+[research.md](research.md) R7.
 
 ## Dialect — `enum`
 
-`DRAFT_07` (défaut), `DRAFT_2020_12`. Ne change que les mots-clés écrits (FR-011).
+`DRAFT_07` (default), `DRAFT_2020_12`. Changes only the written keywords (FR-011).
 
-## Path et PathSegment
+## Path and PathSegment
 
-| Entité | Champs | Règles |
+| Entity | Fields | Rules |
 |---|---|---|
-| `Path` | segments (liste chaînée persistante) | `Path.root()` ; `key(String)`, `index(int ≥ 0)` créent un enfant ; égalité par segments |
-| `PathSegment` | `sealed` : `Key(String name)`, `Index(int index)` | — |
+| `Path` | segments (persistent linked list) | `Path.root()`; `key(String)`, `index(int ≥ 0)` create a child; equality by segments |
+| `PathSegment` | `sealed`: `Key(String name)`, `Index(int index)` | — |
 
-Rendus texte : [report-format.md](contracts/report-format.md#chemin).
+Text renderings: [report-format.md](contracts/report-format.md#path).
 
 ## Category
 
-| Champ | Type | Règles |
+| Field | Type | Rules |
 |---|---|---|
-| `code` | `String` | core : `[a-z0-9-]+` ; intégrateur : `[a-z0-9-]+:[a-z0-9-]+` (espace de noms obligatoire) |
+| `code` | `String` | core: `[a-z0-9-]+`; integrator: `[a-z0-9-]+:[a-z0-9-]+` (mandatory namespace) |
 | `defaultSeverity` | `Severity` | — |
 
-Égalité et `hashCode` par `code`. Liste des catégories core : [report-format.md](contracts/report-format.md#catégories).
+Equality and `hashCode` by `code`. List of the core categories:
+[report-format.md](contracts/report-format.md#categories).
 
 ## Severity — `enum`
 
@@ -131,54 +131,53 @@ Rendus texte : [report-format.md](contracts/report-format.md#chemin).
 
 ## Anomaly
 
-| Champ | Type | Règles |
+| Field | Type | Rules |
 |---|---|---|
-| `path` | `Path` | obligatoire |
-| `category` | `Category` | obligatoire |
-| `severity` | `Severity` | obligatoire (celle de la catégorie après options, ou fixée par l'intégrateur) |
-| `expected` | `String` | texte lisible, non nul (peut être vide) |
-| `found` | `String` | rendu de la valeur trouvée (voir report-format) |
-| `message` | `String` | anglais, non vide |
+| `path` | `Path` | mandatory |
+| `category` | `Category` | mandatory |
+| `severity` | `Severity` | mandatory (the one of the category after options, or fixed by the integrator) |
+| `expected` | `String` | readable text, non-null (may be empty) |
+| `found` | `String` | rendering of the found value (see report-format) |
+| `message` | `String` | English, non-empty |
 
-Construite par le validateur, ou par un intégrateur via `Anomaly.builder()`. `withSeverity(Severity)` et
-`prefixed(Path)` renvoient une copie.
+Built by the validator, or by an integrator through `Anomaly.builder()`. `withSeverity(Severity)` and
+`prefixed(Path)` return a copy.
 
 ## ValidationReport
 
-| Champ | Type | Règles |
+| Field | Type | Rules |
 |---|---|---|
-| `anomalies` | `List<Anomaly>` | ordre de parcours de la donnée ; ordre d'ajout pour un rapport construit à la main |
+| `anomalies` | `List<Anomaly>` | traversal order of the value; addition order for a report built by hand |
 
-Dérivés : `isSuccess()` ⇔ aucune anomalie `ERROR` (FR-026) ; `errors()`, `warnings()`. Opérations :
-`ValidationReport.of(...)`, `empty()`, `merge(ValidationReport...)` (concaténation dans l'ordre des
-arguments), `prefixed(Path)` (rebase toutes les anomalies sous un chemin), `format()` (une ligne par
-anomalie).
+Derived: `isSuccess()` ⇔ no `ERROR` anomaly (FR-026); `errors()`, `warnings()`. Operations:
+`ValidationReport.of(...)`, `empty()`, `merge(ValidationReport...)` (concatenation in the order of the
+arguments), `prefixed(Path)` (rebases all the anomalies under a path), `format()` (one line per anomaly).
 
 ## ValidationOptions
 
-| Champ | Type | Règles |
+| Field | Type | Rules |
 |---|---|---|
-| `severityOverrides` | `Map<Category, Severity>` | toute catégorie, core ou intégrateur |
+| `severityOverrides` | `Map<Category, Severity>` | any category, core or integrator |
 
-`ValidationOptions.defaults()` : aucun remplacement (base de SC-002).
+`ValidationOptions.defaults()`: no replacement (basis of SC-002).
 
 ## Validator
 
-Préparé une fois à partir d'un `SchemaDocument` et d'options (`Validator.of(document, options)`),
-réutilisable et sûr entre threads. `validate(Object data)` → `ValidationReport`, ne lève rien pour une
-donnée quelconque (seul un argument `document` nul est une erreur de programmation).
+Prepared once from a `SchemaDocument` and options (`Validator.of(document, options)`), reusable and
+thread-safe. `validate(Object data)` → `ValidationReport`, raises nothing for any value (only a null
+`document` argument is a programming error).
 
 ## Relations
 
 ```text
 SchemaDocument 1 ── root ──> Schema
-SchemaDocument 1 ── definitions ──> * Schema (par nom)
+SchemaDocument 1 ── definitions ──> * Schema (by name)
 ObjectSchema ── properties ──> * Schema ; ── additional(TYPED) ──> Schema
 ArraySchema / MapSchema ──> Schema ; TupleSchema ──> * Schema
-RefSchema ··· nom ···> définition du document
-Validator ──> SchemaDocument + ValidationOptions ──produit──> ValidationReport ──> * Anomaly ──> Path, Category, Severity
-SchemaWriter ──> Dialect ──lit──> SchemaDocument ──produit──> texte JSON | arbre générique
+RefSchema ··· name ···> definition of the document
+Validator ──> SchemaDocument + ValidationOptions ──produces──> ValidationReport ──> * Anomaly ──> Path, Category, Severity
+SchemaWriter ──> Dialect ──reads──> SchemaDocument ──produces──> JSON text | generic tree
 ```
 
-Pas de cycle de vie : tout objet construit est figé ; « modifier » passe par `toBuilder()` et produit
-un nouvel objet.
+No life cycle: every built object is frozen; "modifying" goes through `toBuilder()` and produces a new
+object.

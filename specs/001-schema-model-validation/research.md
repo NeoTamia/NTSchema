@@ -1,303 +1,291 @@
-# Research: Modèle de schéma, écriture JSON Schema et validation
+# Research: Schema model, JSON Schema writing and validation
 
-Chaque entrée : décision, justification, alternatives écartées. Aucune clarification ne reste ouverte
-dans le Technical Context du [plan](plan.md).
+Each entry: decision, rationale, discarded alternatives. No clarification stays open in the Technical
+Context of the [plan](plan.md).
 
-## R1. Organisation du build
+## R1. Build organization
 
-- **Décision** : remplacer `ntschema-build` par deux plugins de convention : `ntschema-java`
-  (java-library, Spotless Java, jacoco, publication, JUnit) et `ntschema-kotlin` (applique
-  `ntschema-java` + `kotlin("jvm")`, `explicitApi()`, ktlint). Shadow reste dans `buildSrc` et au
-  catalogue : seule la convention `ntschema-application` l'applique, aucune bibliothèque, donc aucun
-  fat JAR. `modules/core` passe en Java pur ; `modules/kotlin` est créé.
-- **Justification** : la constitution impose un core Java sans runtime Kotlin, Kotlin seulement là où il
-  y a du Kotlin, et pas de fat JAR. Un seul plugin paramétré par des drapeaux serait plus opaque que deux
-  conventions composées. C'est le même découpage que `ntconfig-build` / `ntconfig-kotlin` dans NTConfig.
-- **Alternatives** : garder `ntschema-build` et désactiver Kotlin par module (fragile, le plugin
-  Kotlin s'applique avant la configuration du module) ; plugins binaires dans un `build-logic` inclus
-  (inutile pour deux conventions).
+- **Decision**: replace `ntschema-build` with two convention plugins: `ntschema-java` (java-library,
+  Spotless Java, jacoco, publication, JUnit) and `ntschema-kotlin` (applies `ntschema-java` +
+  `kotlin("jvm")`, `explicitApi()`, ktlint). Shadow stays in `buildSrc` and in the catalog: only the
+  `ntschema-application` convention applies it, no library, hence no fat JAR. `modules/core` becomes
+  plain Java; `modules/kotlin` is created.
+- **Rationale**: the constitution requires a Java core without Kotlin runtime, Kotlin only where there is
+  Kotlin, and no fat JAR. A single plugin parameterized by flags would be more opaque than two composed
+  conventions. It is the same split as `ntconfig-build` / `ntconfig-kotlin` in NTConfig.
+- **Alternatives**: keep `ntschema-build` and disable Kotlin per module (fragile, the Kotlin plugin
+  applies before the configuration of the module); binary plugins in an included `build-logic` (useless
+  for two conventions).
 
-## R2. Validateur de référence (tests uniquement)
+## R2. Reference validator (tests only)
 
-- **Décision** : `com.networknt:json-schema-validator`, ligne 3.x (Java 17+, Jackson 3), en
-  `testImplementation`, avec l'assertion de `format` activée par configuration.
-- **Justification** :
-  - il gère draft-07 **et** 2020-12 dans une même bibliothèque, ce que demandent SC-001 et US3 sc. 3 ;
-  - c'est l'implémentation Java la plus utilisée, et elle est suivie par Bowtie (conformité au
-    JSON-Schema-Test-Suite publiée par dialecte) ;
-  - `format` est une annotation par défaut en 2020-12 : networknt permet de l'activer en assertion, ce
-    qui est nécessaire pour comparer nos verdicts « format invalide » ;
-  - ses dépendances (Jackson 3) restent en test et ne touchent pas le classpath d'exécution
-    (constitution I, vérifié par `verifyNoRuntimeDependencies`).
-- **Alternatives** :
-  - `dev.harrel:json-schema` : très bonne conformité Bowtie et léger, mais adoption plus faible ; c'est
-    le repli si networknt diverge du JSON-Schema-Test-Suite sur un cas utile (on garde l'adaptateur de
-    test derrière une petite interface `ReferenceValidator` pour pouvoir changer) ;
-  - everit `org.everit.json.schema` : draft-07 maximum, pas de 2020-12 ;
-  - Justify (leadpony) : pas de 2020-12, projet peu actif ;
-  - `erosb/json-sKema` : 2020-12 seulement, en Kotlin.
+- **Decision**: `com.networknt:json-schema-validator`, 3.x line (Java 17+, Jackson 3), as
+  `testImplementation`, with the assertion of `format` enabled through configuration.
+- **Rationale**:
+  - it handles draft-07 **and** 2020-12 in one same library, which SC-001 and US3 sc. 3 ask for;
+  - it is the most used Java implementation, and it is tracked by Bowtie (conformance to the
+    JSON-Schema-Test-Suite published per dialect);
+  - `format` is an annotation by default in 2020-12: networknt allows enabling it as an assertion, which
+    is necessary to compare our "invalid format" verdicts;
+  - its dependencies (Jackson 3) stay in test and do not touch the runtime classpath (constitution I,
+    verified by `verifyNoRuntimeDependencies`).
+- **Alternatives**:
+  - `dev.harrel:json-schema`: very good Bowtie conformance and lightweight, but lower adoption; it is the
+    fallback if networknt diverges from the JSON-Schema-Test-Suite on a useful case (the test adapter is
+    kept behind a small `ReferenceValidator` interface so it can be swapped);
+  - everit `org.everit.json.schema`: draft-07 maximum, no 2020-12;
+  - Justify (leadpony): no 2020-12, little active project;
+  - `erosb/json-sKema`: 2020-12 only, in Kotlin.
 
-## R3. Méta-schémas officiels et jeux de tests
+## R3. Official meta-schemas and test suites
 
-- **Décision** : copier dans `modules/core/src/test/resources/metaschemas/` les méta-schémas officiels
-  (`http://json-schema.org/draft-07/schema`, `https://json-schema.org/draft/2020-12/schema` et ses
-  vocabulaires `meta/*`), avec leur URL d'origine et leur licence en en-tête de dossier. Le chargeur de
-  networknt fait correspondre ces URI aux fichiers locaux. Copier aussi les fichiers
-  `optional/format/{date,time,date-time,uri,email,uuid}.json` du JSON-Schema-Test-Suite (draft7 et
-  draft2020-12) pour tester nos vérifications de format, et `optional/ecmascript-regex.json` de chaque
-  dialecte, qui fait référence pour la sémantique des motifs (R8) ; il est lu par `PatternsTest` (T022).
-- **Justification** : tests hors ligne et reproductibles ; la validation contre le méta-schéma ne dépend
-  pas de la copie interne d'un outil tiers ; le test suite officiel sert d'arbitre si networknt et nous
-  divergeons sur un format.
-- **Alternatives** : méta-schémas embarqués par networknt (copie non contrôlée) ; téléchargement à
-  l'exécution des tests (réseau, non reproductible).
+- **Decision**: copy into `modules/core/src/test/resources/metaschemas/` the official meta-schemas
+  (`http://json-schema.org/draft-07/schema`, `https://json-schema.org/draft/2020-12/schema` and its
+  `meta/*` vocabularies), with their original URL and their license at the head of the folder. The
+  networknt loader maps those URIs to the local files. Also copy the
+  `optional/format/{date,time,date-time,uri,email,uuid}.json` files of the JSON-Schema-Test-Suite (draft7
+  and draft2020-12) to test our format checks, and `optional/ecmascript-regex.json` of each dialect, which
+  is the reference for the semantics of patterns (R8); it is read by `PatternsTest` (T022).
+- **Rationale**: offline and reproducible tests; validation against the meta-schema does not depend on the
+  internal copy of a third-party tool; the official test suite serves as arbiter if networknt and we
+  diverge on a format.
+- **Alternatives**: meta-schemas bundled by networknt (uncontrolled copy); download at test runtime
+  (network, not reproducible).
 
-## R4. Style d'API du core (contrat)
+## R4. Core API style (contract)
 
-- **Décision** : `sealed interface Schema` permettant des classes `final` immuables (une par forme),
-  construites par des builders mutables (`Schemas.string()...build()`), avec `toBuilder()`. Pas de
-  `record` dans l'API publique. Les getters renvoient `Optional`/`OptionalInt` pour les valeurs
-  facultatives, et des collections non modifiables.
-- **Justification** : un record public fige ses composants (constructeur canonique, déconstruction) ;
-  ajouter une métadonnée casserait les intégrateurs, contre le principe III. Les classes finales à
-  constructeur privé permettent d'ajouter des accesseurs et des méthodes de builder sans rupture.
-  `sealed` permet le filtrage par motif côté écrivain, validateur et NTConfig ; la liste des formes est
-  fermée par FR-001 (en ajouter une sera une rupture `!`).
-- **Alternatives** : records (rupture à chaque ajout) ; interface non scellée (perd l'exhaustivité,
-  ouvre des formes que l'écrivain ne sait pas écrire) ; une seule classe « nœud » à propriétés
-  facultatives (contraintes incohérentes possibles, comme `minLength` sur un entier).
+- **Decision**: `sealed interface Schema` allowing immutable `final` classes (one per shape), built by
+  mutable builders (`Schemas.string()...build()`), with `toBuilder()`. No `record` in the public API. The
+  getters return `Optional`/`OptionalInt` for the optional values, and unmodifiable collections.
+- **Rationale**: a public record freezes its components (canonical constructor, deconstruction); adding a
+  metadata would break integrators, against principle III. Final classes with a private constructor allow
+  adding accessors and builder methods without a break. `sealed` allows pattern matching on the writer,
+  validator and NTConfig side; the list of shapes is closed by FR-001 (adding one will be a `!` break).
+- **Alternatives**: records (break at each addition); non-sealed interface (loses exhaustiveness, opens
+  shapes the writer does not know how to write); a single "node" class with optional properties
+  (incoherent constraints possible, like `minLength` on an integer).
 
-## R5. Écriture JSON sans dépendance
+## R5. JSON writing without dependency
 
-- **Décision** : l'écrivain construit d'abord l'arbre générique (`Map`/`List`/scalaires, ordre
-  déterministe), puis le sérialise avec un écrivain texte interne. Une seule implémentation sert les deux
-  sorties de FR-012. Règles du texte :
-  - indentation de 2 espaces, `": "` entre clé et valeur, retour à la ligne `\n` partout, saut de ligne
-    final ; `{}` et `[]` vides sur une ligne ;
-  - échappement RFC 8259 : `"` → `\"`, `\` → `\\`, `\b \f \n \r \t` en forme courte, autres caractères
-    U+0000-U+001F en `\u00XX` (hexadécimal minuscule), surrogates isolés en `\uXXXX` ; tout le reste
-    (non-ASCII, paires de surrogates, `/`, U+007F, U+2028/2029) écrit tel quel ; le texte produit est
-    destiné à un encodage UTF-8 ;
-  - nombres : voir R6 ; `NaN` et les infinis sont refusés dès la construction du modèle.
-- **Justification** : un seul chemin de code garantit que le texte et l'arbre ne divergent pas. Les
-  règles d'échappement minimales et fixes donnent un texte lisible et déterministe.
-- **Alternatives** : construire le texte directement depuis le modèle (deux chemins à garder
-  cohérents) ; tout échapper en `\uXXXX` hors ASCII (illisible dans l'éditeur) ; écrivain configurable
-  (inutile, le déterminisme prime).
+- **Decision**: the writer first builds the generic tree (`Map`/`List`/scalars, deterministic order), then
+  serializes it with an internal text writer. A single implementation serves both outputs of FR-012. Rules
+  of the text:
+  - 2-space indentation, `": "` between key and value, line break `\n` everywhere, final line break; empty
+    `{}` and `[]` on one line;
+  - RFC 8259 escaping: `"` → `\"`, `\` → `\\`, `\b \f \n \r \t` in short form, other characters
+    U+0000-U+001F as `\u00XX` (lowercase hexadecimal), isolated surrogates as `\uXXXX`; everything else
+    (non-ASCII, surrogate pairs, `/`, U+007F, U+2028/2029) written as is; the produced text is meant for a
+    UTF-8 encoding;
+  - numbers: see R6; `NaN` and the infinities are refused from the construction of the model.
+- **Rationale**: a single code path guarantees that the text and the tree do not diverge. The minimal and
+  fixed escaping rules give a readable and deterministic text.
+- **Alternatives**: build the text directly from the model (two paths to keep consistent); escape
+  everything as `\uXXXX` outside ASCII (unreadable in the editor); configurable writer (useless,
+  determinism comes first).
 
-## R6. Nombres : représentation exacte et classification
+## R6. Numbers: exact representation and classification
 
-- **Décision** :
-  - les bornes, `multipleOf` et les comparaisons sont en `BigDecimal` (exact au-delà de 64 bits) ; un
-    `Double` est converti par `BigDecimal.valueOf` (représentation décimale la plus courte, celle qu'un
-    analyseur JSON a lue), un `Float` par `new BigDecimal(Float.toString(f))` : l'élargissement en
-    `double` donnerait `0.30000001192092896` pour `0.3f` et `multipleOf(0.1)` le refuserait à tort ;
-  - écriture, selon la **valeur** et non le type Java : une valeur entière (y compris `25565.0` ou
-    `BigDecimal("1E+3")`) est écrite en entier plein (`9223372036854775807`, `1000`, jamais
-    `9.223372036854776E18` ni `1E+3`) ; une valeur non entière est écrite après `stripTrailingZeros()`,
-    avec `toPlainString()` si son exposant décimal est dans [-6, 21], sinon en notation scientifique
-    `1.5E+300` (syntaxe JSON valide). Les bornes d'une forme entière sont stockées en `BigInteger`,
-    celles d'une forme décimale en `BigDecimal` ;
-  - données validées : sont des nombres `Byte`, `Short`, `Integer`, `Long`, `BigInteger` (entiers) et
-    `Float`, `Double`, `BigDecimal` (décimaux finis). Un `NaN` ou un infini (`Float` ou `Double`) est
-    classé « type incorrect » **avant** toute conversion en `BigDecimal` et n'est donc jamais converti
-    (`BigDecimal.valueOf` lèverait `NumberFormatException`) ; il en va de même de toute autre
-    sous-classe de `Number` ;
-  - forme entière : une valeur décimale à partie fractionnaire nulle donne `decimal-for-integer`
-    (avertissement), puis les autres contraintes sont vérifiées sur sa valeur ; une partie fractionnaire
-    non nulle donne `wrong-type`.
-- **Justification** : exigences FR-004 et edge cases ; la distinction entier/décimal dépend du type Java
-  produit par le lecteur (night-config lit `25565.0` en `Double`), et c'est exactement ce que la spec veut
-  signaler. JSON Schema (draft-06+) considère `25565.0` comme un entier, d'où l'avertissement qui ne
-  change pas le verdict (cohérent avec SC-002).
-- **Alternatives** : `double` partout (perte au-delà de 2^53) ; refus des décimaux entiers (contraire à
-  la spec) ; accepter tout `Number` via `toString()` (types exotiques imprévisibles).
+- **Decision**:
+  - the bounds, `multipleOf` and the comparisons are in `BigDecimal` (exact beyond 64 bits); a `Double` is
+    converted by `BigDecimal.valueOf` (shortest decimal representation, the one a JSON parser read), a
+    `Float` by `new BigDecimal(Float.toString(f))`: the widening to `double` would give
+    `0.30000001192092896` for `0.3f` and `multipleOf(0.1)` would refuse it wrongly;
+  - writing, according to the **value** and not the Java type: a whole value (including `25565.0` or
+    `BigDecimal("1E+3")`) is written in full digits (`9223372036854775807`, `1000`, never
+    `9.223372036854776E18` nor `1E+3`); a non-whole value is written after `stripTrailingZeros()`, with
+    `toPlainString()` if its decimal exponent is in [-6, 21], otherwise in scientific notation `1.5E+300`
+    (valid JSON syntax). The bounds of an integer shape are stored in `BigInteger`, those of a decimal
+    shape in `BigDecimal`;
+  - validated data: numbers are `Byte`, `Short`, `Integer`, `Long`, `BigInteger` (integers) and `Float`,
+    `Double`, `BigDecimal` (finite decimals). A `NaN` or an infinity (`Float` or `Double`) is classified
+    "wrong type" **before** any conversion to `BigDecimal` and is therefore never converted
+    (`BigDecimal.valueOf` would throw `NumberFormatException`); the same goes for any other subclass of
+    `Number`;
+  - integer shape: a decimal value with a null fractional part gives `decimal-for-integer` (warning), then
+    the other constraints are checked on its value; a non-null fractional part gives `wrong-type`.
+- **Rationale**: requirements FR-004 and edge cases; the integer/decimal distinction depends on the Java
+  type produced by the reader (night-config reads `25565.0` as a `Double`), and that is exactly what the
+  spec wants to flag. JSON Schema (draft-06+) considers `25565.0` as an integer, hence the warning that
+  does not change the verdict (consistent with SC-002).
+- **Alternatives**: `double` everywhere (loss beyond 2^53); refusal of whole decimals (contrary to the
+  spec); accept any `Number` through `toString()` (unpredictable exotic types).
 
-## R7. Formats de texte
+## R7. Text formats
 
-- **Décision** : `StringFormat` = `DATE`, `TIME`, `DATE_TIME`, `URI`, `EMAIL`, `UUID`, `LOCAL_DATE_TIME`,
+- **Decision**: `StringFormat` = `DATE`, `TIME`, `DATE_TIME`, `URI`, `EMAIL`, `UUID`, `LOCAL_DATE_TIME`,
   `LOCAL_TIME`.
-  - Les six premiers sont écrits `"format": "<nom>"` et vérifiés strictement : `date` = RFC 3339
-    full-date avec contrôle calendaire (années bissextiles) ; `time` = RFC 3339 full-time avec décalage
-    obligatoire (`T` et `Z` insensibles à la casse, seconde intercalaire 60 admise seulement si elle tombe
-    à 23:59:60 UTC) ; `date-time` = les deux ; `uri` = RFC 3986 URI absolue (schéma obligatoire) ;
-    `email` = RFC 5321 Mailbox (partie locale point-atom ou chaîne entre guillemets, domaine ou littéral
-    IP) ; `uuid` = RFC 4122, forme 8-4-4-4-12 hexadécimale insensible à la casse. Le
-    JSON-Schema-Test-Suite (R3) sert de référence de tests ; en cas de divergence avec networknt, il
-    tranche et la divergence est exclue de SC-002 avec un commentaire.
-  - `LOCAL_DATE_TIME` et `LOCAL_TIME` sont écrits sous forme de `pattern` (pas de `format`) et validés
-    par ce même motif (FR-009), catégorie `invalid-format` :
-    - date-heure locale : `^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\.[0-9]{1,9})?)?$`
-    - heure locale : `^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\.[0-9]{1,9})?)?$`
-    - secondes et fraction facultatives, parce que `LocalDateTime.toString()` omet les secondes nulles ;
-      jusqu'à 9 chiffres de fraction (nanosecondes Java) ; `[0-9]` plutôt que `\d` pour avoir la même
-      sémantique en ECMA-262 et en `java.util.regex` ;
-    - fin de texte stricte : avec la traduction de `$` de R8, `2026-01-01T10:00\n` et `10:00\n` sont
-      refusés (un saut de ligne final ne passe pas, comme dans un éditeur).
-  - Une forme ne peut pas cumuler un format local et un `pattern` explicite (refusé à la construction) :
-    un seul `pattern` est écrit.
-- **Justification** : la clarification Q3 ; les éditeurs et les validateurs tiers ignorent les formats
-  inconnus, donc seul un motif donne le même verdict partout.
-- **Alternatives** : formats maison (`local-date-time`), ignorés par les éditeurs ; `allOf` de deux
-  motifs pour autoriser le cumul (complexité sans besoin identifié).
+  - The first six are written `"format": "<name>"` and checked strictly: `date` = RFC 3339 full-date with
+    calendar check (leap years); `time` = RFC 3339 full-time with a mandatory offset (`T` and `Z` case
+    insensitive, leap second 60 admitted only if it falls at 23:59:60 UTC); `date-time` = both; `uri` =
+    RFC 3986 absolute URI (mandatory scheme); `email` = RFC 5321 Mailbox (dot-atom or quoted local part,
+    domain or IP literal); `uuid` = RFC 4122, 8-4-4-4-12 hexadecimal form, case insensitive. The
+    JSON-Schema-Test-Suite (R3) serves as the test reference; in case of divergence with networknt, it
+    decides and the divergence is excluded from SC-002 with a comment.
+  - `LOCAL_DATE_TIME` and `LOCAL_TIME` are written as a `pattern` (no `format`) and validated by that same
+    pattern (FR-009), category `invalid-format`:
+    - local date-time: `^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\.[0-9]{1,9})?)?$`
+    - local time: `^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\.[0-9]{1,9})?)?$`
+    - optional seconds and fraction, because `LocalDateTime.toString()` omits null seconds; up to 9 digits
+      of fraction (Java nanoseconds); `[0-9]` rather than `\d` to have the same semantics in ECMA-262 and
+      in `java.util.regex`;
+    - strict end of text: with the translation of `$` of R8, `2026-01-01T10:00\n` and `10:00\n` are
+      refused (a trailing line break does not pass, as in an editor).
+  - A shape cannot combine a local format and an explicit `pattern` (refused at construction): a single
+    `pattern` is written.
+- **Rationale**: clarification Q3; editors and third-party validators ignore unknown formats, so only a
+  pattern gives the same verdict everywhere.
+- **Alternatives**: home-made formats (`local-date-time`), ignored by editors; `allOf` of two patterns to
+  allow the combination (complexity without an identified need).
 
-## R8. Motifs (`pattern`)
+## R8. Patterns (`pattern`)
 
-- **Décision** : un motif est interprété comme une expression régulière **ECMA-262 avec le drapeau
-  `u`**, comme le font ajv et le JSON-Schema-Test-Suite ; le core le compile ensuite avec
-  `java.util.regex.Pattern`, en recherchant sans ancrage (`find()`). Le schéma écrit garde toujours le
-  motif d'origine ; avant compilation, un contrôle par liste blanche, puis une traduction :
-  - **liste blanche** : seules les constructions ci-dessous sont acceptées ; toute autre est refusée à
-    la construction (`InvalidSchemaException` à l'emplacement du motif, message nommant la
-    construction). Règle générale : quand un sens commun n'est pas démontré, la construction est
-    refusée.
-    - hors classe : les littéraux, sauf les caractères de syntaxe (`^ $ \ . * + ? ( ) [ ] { } |`), qui
-      s'écrivent échappés ; `/` n'en est pas un : un `/` nu est un littéral (`^https?://x` est accepté) ;
-      les échappements `\d`, `\D`, `\w`, `\W`, `\s`, `\S`, `\t`, `\n`, `\r`, `\f`, `\xHH`, `\uHHHH`,
-      `\u{…}` ; et les échappements d'identité des caractères de syntaxe et de `/` (`\$` est un `$`
-      littéral, `\/` une barre oblique). Sont acceptées en outre les assertions `^` et `$`, `\b` et
-      `\B` (traduites plus bas), le joker `.` et l'alternance `|` ;
-    - dans une classe : les mêmes échappements, plus `\-` ; les assertions `\b` et `\B` n'y sont pas
-      admises (elles y valent un caractère en ECMA-262) ; les plages (`a-z`) ; la négation `[^…]`.
-      Tout autre caractère y est littéral : seuls `\`, `]` et `[` doivent être échappés, `-` y est
-      l'opérateur de plage et `^` la négation en tête de classe. `&&` est refusé. `[(.$^]` est
-      accepté ;
-    - groupes : `(…)`, `(?:…)`, `(?=…)`, `(?!…)`, `(?<=…)`, `(?<!…)`, `(?<name>…)` ;
-    - quantificateurs : `*`, `+`, `?`, `{n}`, `{n,}`, `{n,m}` et leurs formes paresseuses (`*?`, `+?`,
-      `??`, `{n,m}?`) ; un quantificateur suit un atome (littéral, échappement, classe, groupe), jamais
-      une assertion (`^`, `$`, `\b`, `\B`, lookahead, lookbehind) ni un autre quantificateur, le `?`
-      paresseux excepté.
-  - **refus explicites**, qui doublent ce que la liste blanche écarte déjà : `]` ou `}` non échappé
-    hors classe ; `]` juste après `[` ou `[^`, donc `[]` et `[^]` (classe vide et tout caractère en
-    ECMA-262), refusés **par choix** — Java les refuse de toute façon ; une plage dont une borne est une
-    classe abrégée (`[\w-a]`) ; les références arrière `\1`…`\9` et `\k<name>` (décision : refusées,
-    parce qu'un groupe non participé vaut la chaîne vide en ECMA-262 et fait échouer Java) ; `\cX`
-    (refusé par choix) ; `\p{…}` et `\P{…}` (`\p{L}` est valide et quasi identique dans les deux
-    moteurs : refusés **par choix**) ; les drapeaux en ligne, dont `(?i)`, `(?x)` et `(?i:…)` (valides
-    en ES2025, refusés **par choix**) ; `\N{…}`, `\b{g}`, les échappements octaux (`\01`) et `\0` (NUL
-    en ECMA-262, refusé **par choix**) ; `\A`, `\z`, `\Z`, `\G` ; les quantificateurs possessifs (`*+`,
-    `{n,m}+`) et les groupes atomiques (`(?>…)`) ; `\Q…\E` ; l'intersection et les classes imbriquées
-    (`[a-z&&[^e]]`, `[a[b]]`) ; `\h`, `\H`, `\v`, `\V`, `\R`, `\X`, `\e`, `\a` ; `\x{…}`.
-  - **traduction** des constructions communes dont le sens diffère : `$` et `.` non échappés et hors
-    classe. `$` devient la fin de texte stricte (`\z` en Java, soit `(?![\s\S])`) ; `.` devient
-    `[^\n\r\u2028\u2029]` (le `.` de Java exclut aussi U+0085, ECMA-262 non) ; `\$`, `[$]` et `[.]`
-    restent des littéraux. `\s` et `\S` deviennent l'ensemble WhiteSpace + LineTerminator d'ECMA-262
-    et son complément, **y compris dans une classe** (la forme de classe imbriquée est correcte sur
-    JDK 21, `[^…]` compris) : `\t`, `\n`, `\u000B`, `\f`, `\r`, espace, `\u00A0`, `\u1680`,
-    `\u2000`–`\u200A`, `\u2028`, `\u2029`, `\u202F`, `\u205F`, `\u3000`, `\uFEFF` ; `\u{…}` devient
-    `\x{…}`. `\b` et `\B` deviennent les assertions construites sur le `\w` d'ECMA-262 (`[A-Za-z0-9_]`,
-    qui est aussi celui de Java par défaut) : `\b` → `(?:(?<=\w)(?!\w)|(?<!\w)(?=\w))`, `\B` →
-    `(?:(?<=\w)(?=\w)|(?<!\w)(?!\w))`. Java traite en effet une marque combinante comme la suite du
-    mot : `\bcafe\b` ne reconnaît pas `cafe` suivi de U+0301 alors qu'ECMA-262 le reconnaît, et `e\B`
-    reconnaît `e` suivi de U+0301 alors qu'ECMA-262 ne le reconnaît pas. `^` sans multiligne et `\w`
-    ont le même sens des deux côtés.
-  - Un lookbehind est accepté si `java.util.regex` le compile : le verdict est alors le même que
-    celui d'ECMA-262 tant que le motif ne porte pas de référence arrière, et celles-ci sont refusées.
-  - Les longueurs de texte sont comptées en points de code (`codePointCount`), comme JSON Schema, et
-    non en unités UTF-16.
-- **Justification** : la section « Regular Expressions » de JSON Schema (draft-07 comme 2020-12)
-  demande des motifs ECMA-262 valides, et les éditeurs (VS Code, yaml-language-server, ajv) les
-  évaluent avec un moteur JavaScript. Deux divergences suffisent à séparer l'éditeur du serveur :
-  `\A` et `\z` (acceptés par Java, `SyntaxError` en ECMA-262 avec `u` ; sans `u`, `\Afoo\z` se lirait
-  « Afooz ») et `$` (Java accepte `10:00\n` pour `^…$`, ECMA-262 non). Zéro dépendance ; networknt
-  compile aussi par le moteur du JDK et réécrit les ancres `$`, donc il s'accorde sur `$` mais diverge
-  encore sur `.` (U+0085) et `\s` (U+00A0, U+FEFF) : les jeux de données de T050 évitent ces
-  caractères dans les cas de motif, ou la divergence est listée en exclusion de SC-002.
-- **Alternatives** : garder Java comme référence et documenter la divergence (refusé : l'éditeur
-  contredirait le serveur sur des motifs qu'il accepte) ; moteur ECMA-262 embarqué (refusé :
-  dépendance ou gros code dans un core sans dépendance d'exécution).
+- **Decision**: a pattern is interpreted as a regular expression **ECMA-262 with the `u` flag**, as ajv and
+  the JSON-Schema-Test-Suite do; the core then compiles it with `java.util.regex.Pattern`, searching
+  without anchoring (`find()`). The written schema always keeps the original pattern; before compilation,
+  a whitelist check, then a translation:
+  - **whitelist**: only the constructs below are accepted; any other is refused at construction
+    (`InvalidSchemaException` at the location of the pattern, message naming the construct). General rule:
+    when a common meaning is not demonstrated, the construct is refused.
+    - outside a class: literals, except the syntax characters (`^ $ \ . * + ? ( ) [ ] { } |`), which are
+      written escaped; `/` is not one: a bare `/` is a literal (`^https?://x` is accepted); the escapes
+      `\d`, `\D`, `\w`, `\W`, `\s`, `\S`, `\t`, `\n`, `\r`, `\f`, `\xHH`, `\uHHHH`, `\u{…}`; and the
+      identity escapes of the syntax characters and of `/` (`\$` is a literal `$`, `\/` a slash). The
+      assertions `^` and `$`, `\b` and `\B` (translated below), the wildcard `.` and the alternation `|`
+      are also accepted;
+    - inside a class: the same escapes, plus `\-`; the assertions `\b` and `\B` are not admitted there
+      (they stand for a character in ECMA-262); the ranges (`a-z`); the negation `[^…]`. Any other
+      character is a literal there: only `\`, `]` and `[` must be escaped, `-` is the range operator there
+      and `^` the negation at the head of the class. `&&` is refused. `[(.$^]` is accepted;
+    - groups: `(…)`, `(?:…)`, `(?=…)`, `(?!…)`, `(?<=…)`, `(?<!…)`, `(?<name>…)`;
+    - quantifiers: `*`, `+`, `?`, `{n}`, `{n,}`, `{n,m}` and their lazy forms (`*?`, `+?`, `??`, `{n,m}?`);
+      a quantifier follows an atom (literal, escape, class, group), never an assertion (`^`, `$`, `\b`,
+      `\B`, lookahead, lookbehind) nor another quantifier, except the lazy `?`.
+  - **explicit refusals**, which double what the whitelist already discards: unescaped `]` or `}` outside
+    a class; `]` right after `[` or `[^`, hence `[]` and `[^]` (empty class and any character in
+    ECMA-262), refused **by choice** — Java refuses them anyway; a range whose bound is a shorthand class
+    (`[\w-a]`); the backreferences `\1`…`\9` and `\k<name>` (decision: refused, because a group that did
+    not participate is the empty string in ECMA-262 and makes Java fail); `\cX` (refused by choice);
+    `\p{…}` and `\P{…}` (`\p{L}` is valid and almost identical in both engines: refused **by choice**);
+    the inline flags, including `(?i)`, `(?x)` and `(?i:…)` (valid in ES2025, refused **by choice**);
+    `\N{…}`, `\b{g}`, the octal escapes (`\01`) and `\0` (NUL in ECMA-262, refused **by choice**); `\A`,
+    `\z`, `\Z`, `\G`; the possessive quantifiers (`*+`, `++`, `?+`, `{n,m}+`) and the atomic groups
+    (`(?>…)`); `\Q…\E`; the intersection and the nested classes (`[a-z&&[^e]]`, `[a[b]]`); `\h`, `\H`,
+    `\v`, `\V`, `\R`, `\X`, `\e`, `\a`; `\x{…}`.
+  - **translation** of the common constructs whose meaning differs: unescaped `$` and `.` outside a class.
+    `$` becomes the strict end of text (`\z` in Java, i.e. `(?![\s\S])`); `.` becomes
+    `[^\n\r\u2028\u2029]` (the `.` of Java also excludes U+0085, ECMA-262 does not); `\$`, `[$]` and `[.]`
+    stay literals. `\s` and `\S` become the WhiteSpace + LineTerminator set of ECMA-262 and its complement,
+    **including inside a class** (the nested class form is correct on JDK 21, `[^…]` included): `\t`, `\n`,
+    `\u000B`, `\f`, `\r`, space, `\u00A0`, `\u1680`, `\u2000`–`\u200A`, `\u2028`, `\u2029`, `\u202F`,
+    `\u205F`, `\u3000`, `\uFEFF`; `\u{…}` becomes `\x{…}`. `\b` and `\B` become the assertions built on the
+    `\w` of ECMA-262 (`[A-Za-z0-9_]`, which is also the default one of Java): `\b` →
+    `(?:(?<=\w)(?!\w)|(?<!\w)(?=\w))`, `\B` → `(?:(?<=\w)(?=\w)|(?<!\w)(?!\w))`. Java indeed treats a
+    combining mark as a continuation of the word: `\bcafe\b` does not match `cafe` followed by U+0301
+    whereas ECMA-262 matches it, and `e\B` matches `e` followed by U+0301 whereas ECMA-262 does not. `^`
+    without multiline and `\w` have the same meaning on both sides.
+  - A lookbehind is accepted if `java.util.regex` compiles it: the verdict is then the same as the one of
+    ECMA-262 as long as the pattern carries no backreference, and those are refused.
+  - Text lengths are counted in code points (`codePointCount`), as JSON Schema does, and not in UTF-16
+    units.
+- **Rationale**: the "Regular Expressions" section of JSON Schema (draft-07 as well as 2020-12) requires
+  valid ECMA-262 patterns, and the editors (VS Code, yaml-language-server, ajv) evaluate them with a
+  JavaScript engine. Two divergences are enough to separate the editor from the server: `\A` and `\z`
+  (accepted by Java, `SyntaxError` in ECMA-262 with `u`; without `u`, `\Afoo\z` would read "Afooz") and `$`
+  (Java accepts `10:00\n` for `^…$`, ECMA-262 does not). Zero dependency; networknt also compiles with the
+  JDK engine and rewrites the `$` anchors, so it agrees on `$` but still diverges on `.` (U+0085) and `\s`
+  (U+00A0, U+FEFF): the data sets of T050 avoid those characters in the pattern cases, or the divergence is
+  listed as an exclusion of SC-002.
+- **Alternatives**: keep Java as the reference and document the divergence (refused: the editor would
+  contradict the server on patterns it accepts); embedded ECMA-262 engine (refused: dependency or large
+  code in a core without runtime dependency).
 
-## R9. Définitions et références
+## R9. Definitions and references
 
-- **Décision** :
-  - `SchemaDocument` = racine + définitions nommées ordonnées (ordre de déclaration). Noms explicites
-    limités à `[A-Za-z0-9._-]+` (pas d'échappement JSON Pointer ni d'encodage d'URI à gérer, sûr pour
-    tous les éditeurs).
-  - Toute définition nommée est écrite (même utilisée une seule fois, même jamais référencée), puis
-    référencée à chaque usage (Q4).
-  - Extraction automatique : une même **instance** de forme anonyme (identité Java) rencontrée au moins
-    deux fois pendant le parcours de l'écrivain (racine d'abord, puis définitions dans l'ordre, propriétés
-    dans l'ordre du modèle) est écrite en définition. Nom généré = chemin de sa première occurrence dans
-    le modèle, segments joints par `.` (`servers.items`, `Server.properties.tags`), caractères hors
-    `[A-Za-z0-9._-]` remplacés par `_`, suffixe `-2`, `-3`… en cas de collision avec un nom existant.
-    Les définitions générées sont écrites après les définitions nommées, dans l'ordre de première
-    rencontre. Deux instances distinctes mais égales restent écrites en ligne.
-  - Références : `#/definitions/<nom>` (draft-07), `#/$defs/<nom>` (2020-12).
-  - En draft-07, un `$ref` ne peut pas avoir de mots-clés voisins (ils sont ignorés). Une référence qui
-    porte des métadonnées propres à l'usage (description, défaut…) ou qui accepte `null` est donc
-    écrite `{"description": …, "allOf": [{"$ref": …}]}`, ou `anyOf: [{"$ref": …}, {"type": "null"}]`
-    pour `null`. En 2020-12, les voisins sont permis tant qu'il n'y a pas d'exclusion de `null` :
-    `{"$ref": …, "description": …}`, `null` passe par `anyOf` dans les deux dialectes. Une racine qui
-    est une référence suit la même règle.
-  - Une définition **accepte `null`** si elle est `nullable()`, ou si c'est un `NullSchema` ou un
-    `AnySchema`.
-  - Une référence non `nullable` dont la définition cible accepte `null` exclut `null` à la référence,
-    dans les deux dialectes : `{"description": …, "allOf": [{"$ref": …}, {"not": {"type": "null"}}]}`.
-    Un `$ref` nu accepterait `null`, alors que le validateur rapporte `missing-value` pour une valeur
-    non `nullable` (FR-023), y compris quand la cible est un `AnySchema` ; l'écrivain exclut `null` de
-    la même manière. L'item `{"not": {"type": "null"}}` rejoint l'`allOf` qui porte déjà les voisins,
-    au lieu d'imbriquer un `allOf` dans un autre ; les métadonnées restent à côté de `allOf`. Une
-    référence `nullable` garde la forme `anyOf` ci-dessus.
-  - Construction du document : toute référence vers une définition inexistante est refusée ; un cycle de
-    références qui ne traverse aucun conteneur (objet, liste, tuple, dictionnaire), comme `A = ref(B)` et
-    `B = ref(A)`, est refusé (il ferait boucler la validation sans consommer de donnée).
-- **Justification** : clarification Q4 ; noms déterministes et lisibles dérivés de la structure, stables
-  tant que la première occurrence ne bouge pas ; la règle `allOf` est la manière standard de garder la
-  documentation d'usage en draft-07 et VS Code fusionne `allOf` pour le survol.
-- **Alternatives** : noms séquentiels `shape1` (instables et illisibles) ; égalité structurelle (écartée
-  par Q4) ; voisins de `$ref` en draft-07 (ignorés par les validateurs conformes).
+- **Decision**:
+  - `SchemaDocument` = root + ordered named definitions (declaration order). Explicit names limited to
+    `[A-Za-z0-9._-]+` (no JSON Pointer escaping nor URI encoding to handle, safe for all editors).
+  - Every named definition is written (even used only once, even never referenced), then referenced at
+    each use (Q4).
+  - Automatic extraction: one same **instance** of an anonymous shape (Java identity) encountered at least
+    twice during the traversal of the writer (root first, then definitions in order, properties in model
+    order) is written as a definition. Generated name = path of its first occurrence in the model, segments
+    joined by `.` (`servers.items`, `Server.properties.tags`), characters outside `[A-Za-z0-9._-]` replaced
+    by `_`, suffix `-2`, `-3`… in case of collision with an existing name. The generated definitions are
+    written after the named definitions, in order of first encounter. Two distinct but equal instances stay
+    written inline.
+  - References: `#/definitions/<name>` (draft-07), `#/$defs/<name>` (2020-12).
+  - In draft-07, a `$ref` cannot have neighboring keywords (they are ignored). A reference that carries
+    metadata specific to the use (description, default…) or that accepts `null` is therefore written
+    `{"description": …, "allOf": [{"$ref": …}]}`, or `anyOf: [{"$ref": …}, {"type": "null"}]` for `null`.
+    In 2020-12, the neighbors are allowed as long as there is no exclusion of `null`: `{"$ref": …,
+    "description": …}`, `null` goes through `anyOf` in both dialects. A root that is a reference follows
+    the same rule.
+  - A definition **accepts `null`** if it is `nullable()`, or if it is a `NullSchema` or an `AnySchema`.
+  - A non-`nullable` reference whose target definition accepts `null` excludes `null` at the reference, in
+    both dialects: `{"description": …, "allOf": [{"$ref": …}, {"not": {"type": "null"}}]}`. A bare `$ref`
+    would accept `null`, whereas the validator reports `missing-value` for a non-`nullable` value (FR-023),
+    including when the target is an `AnySchema`; the writer excludes `null` the same way. The item `{"not":
+    {"type": "null"}}` joins the `allOf` that already carries the neighbors, instead of nesting an `allOf`
+    in another; the metadata stay next to `allOf`. A `nullable` reference keeps the `anyOf` form above.
+  - Document construction: any reference to a non-existent definition is refused; a cycle of references
+    that crosses no container (object, list, tuple, dictionary), like `A = ref(B)` and `B = ref(A)`, is
+    refused (it would make the validation loop without consuming data).
+- **Rationale**: clarification Q4; deterministic and readable names derived from the structure, stable as
+  long as the first occurrence does not move; the `allOf` rule is the standard way to keep the usage
+  documentation in draft-07 and VS Code merges `allOf` for the hover.
+- **Alternatives**: sequential names `shape1` (unstable and unreadable); structural equality (discarded by
+  Q4); neighbors of `$ref` in draft-07 (ignored by conforming validators).
 
-## R10. Chemins (JSONPath RFC 9535)
+## R10. Paths (RFC 9535 JSONPath)
 
-- **Décision** : `Path` immuable, liste chaînée persistante de `PathSegment` (`Key(String)` /
-  `Index(int)`), donc créer un enfant coûte O(1). Rendus :
-  - `toString()` : racine `$` ; index `[n]` ; clé en forme pointée `.nom` si `nom` respecte
-    `member-name-shorthand` de RFC 9535 (premier caractère `A-Z a-z _` ou ≥ U+0080 hors surrogates,
-    suivants idem ou `0-9`), sinon `['…']` ;
-  - `toNormalizedPath()` : crochets partout (`$['servers'][2]['port']`), forme normalisée RFC 9535 ;
-  - échappement dans `'…'` (RFC 9535, chemins normalisés) : `\'`, `\\`, `\b \f \n \r \t`, autres
-    caractères de contrôle en `\u00xx` minuscule, le reste tel quel.
-- **Justification** : clarification Q5 ; une seule notation standard, que les outils JSONPath
-  comprennent, sans ambiguïté entre clé pointée et imbrication.
-- **Alternatives** : notation maison sans `$` (non standard) ; JSON Pointer (index et clé numérique
-  confondus).
+- **Decision**: immutable `Path`, persistent linked list of `PathSegment` (`Key(String)` / `Index(int)`), so
+  creating a child costs O(1). Renderings:
+  - `toString()`: root `$`; index `[n]`; key in dotted form `.name` if `name` follows the
+    `member-name-shorthand` of RFC 9535 (first character `A-Z a-z _` or ≥ U+0080 outside surrogates,
+    following ones the same or `0-9`), otherwise `['…']`;
+  - `toNormalizedPath()`: brackets everywhere (`$['servers'][2]['port']`), RFC 9535 normalized form;
+  - escaping inside `'…'` (RFC 9535, normalized paths): `\'`, `\\`, `\b \f \n \r \t`, other control
+    characters as lowercase `\u00xx`, the rest as is.
+- **Rationale**: clarification Q5; a single standard notation, which the JSONPath tools understand, without
+  ambiguity between dotted key and nesting.
+- **Alternatives**: home-made notation without `$` (non-standard); JSON Pointer (index and numeric key
+  confused).
 
-## R11. Parcours de validation, cycles et profondeur
+## R11. Validation traversal, cycles and depth
 
-- **Décision** : parcours en profondeur **itératif** (pile explicite), dans l'ordre de la donnée (ordre
-  d'itération des `Map`, ordre des listes). Pour chaque valeur : nul → type → contraintes dans un ordre
-  fixe (format, motif, longueur, bornes, multiple, énumération, taille, doublons, clés) → enfants. Après
-  `wrong-type` ou `missing-value`, les contraintes de cette valeur sont sautées (pas de cascade).
-  Données cycliques : un ensemble d'identité des conteneurs présents sur le chemin courant ; un conteneur
-  rencontré à nouveau donne une anomalie `cyclic-value` (erreur) et n'est pas parcouru. L'égalité JSON
-  (énumérations, doublons) est aussi itérative. Le modèle validé est préparé une fois (`Validator.of`) et
-  réutilisable entre threads.
-- **Justification** : FR-020/FR-028 (jamais d'exception, y compris `StackOverflowError` sur une donnée
-  très profonde) ; ordre du rapport stable (FR-021).
-- **Alternatives** : récursion avec limite de profondeur (nouvelle catégorie, et une limite arbitraire) ;
-  rapport par ordre du modèle (ne suit pas la donnée, contraire à FR-021).
+- **Decision**: **iterative** depth-first traversal (explicit stack), in data order (`Map` iteration order,
+  list order). For each value: null → type → constraints in a fixed order (format, pattern, length, bounds,
+  multiple, enumeration, size, duplicates, keys) → children. After `wrong-type` or `missing-value`, the
+  constraints of that value are skipped (no cascade). Cyclic data: an identity set of the containers present
+  on the current path; a container met again gives a `cyclic-value` anomaly (error) and is not traversed.
+  JSON equality (enumerations, duplicates) is iterative too. The validated model is prepared once
+  (`Validator.of`) and reusable across threads.
+- **Rationale**: FR-020/FR-028 (never an exception, including `StackOverflowError` on very deep data);
+  stable report order (FR-021).
+- **Alternatives**: recursion with a depth limit (a new category, and an arbitrary limit); report in model
+  order (does not follow the data, contrary to FR-021).
 
-## R12. Catégories, gravités et messages
+## R12. Categories, severities and messages
 
-- **Décision** : `Category` = classe finale (code texte + gravité par défaut), égalité par code. Codes
-  core sans préfixe (`unknown-key`, …, voir [report-format.md](contracts/report-format.md)) ; codes
-  d'intégrateur obligatoirement préfixés par un espace de noms `xxx:` (`ntconfig:precision-loss`), ce qui
-  évite toute collision avec une future catégorie core. `Severity` = énumération `ERROR`, `WARNING`.
-  `ValidationOptions` remplace la gravité par catégorie (Q1). Messages en anglais ; pour `unknown-key` et
-  `not-in-enum`, le message propose la valeur connue la plus proche (distance de Levenshtein ≤ 2, ou
-  égalité sans tenir compte de la casse) ; c'est un texte, pas un champ du contrat.
-- **Justification** : clarifications Q1 et Q2 ; NTConfig a besoin de la suggestion (spec 002 FR-043) et
-  elle sert aussi aux tiers.
-- **Alternatives** : énumération Java (écartée par Q2) ; suggestions laissées aux intégrateurs (chacun
-  les réécrirait).
+- **Decision**: `Category` = final class (text code + default severity), equality by code. Core codes
+  without prefix (`unknown-key`, …, see [report-format.md](contracts/report-format.md)); integrator codes
+  mandatorily prefixed by a namespace `xxx:` (`ntconfig:precision-loss`), which avoids any collision with a
+  future core category. `Severity` = enumeration `ERROR`, `WARNING`. `ValidationOptions` replaces the
+  severity per category (Q1). Messages in English; for `unknown-key` and `not-in-enum`, the message suggests
+  the closest known value (Levenshtein distance ≤ 2, or equality ignoring case); it is a text, not a field
+  of the contract.
+- **Rationale**: clarifications Q1 and Q2; NTConfig needs the suggestion (spec 002 FR-043) and it also
+  serves third parties.
+- **Alternatives**: Java enumeration (discarded by Q2); suggestions left to integrators (each one would
+  rewrite them).
 
-## R13. Formatage et outillage
+## R13. Formatting and tooling
 
-- **Décision** : Spotless Java = `removeUnusedImports` + `cleanthat` + `palantirJavaFormat` +
-  `formatAnnotations` ; ktlint pour Kotlin et `*.gradle.kts` ; tests inclus dans le formatage. JUnit 6
-  (BOM) pour les deux modules ; `kotlin-test-junit5` en test dans le module Kotlin.
-- **Justification** : la constitution exige « Cleanthat et formatage Java » alors que la configuration
-  actuelle n'a aucun formateur Java. Palantir (4 espaces, 120 colonnes) est le plus proche du style
-  Kotlin/ktlint du dépôt.
-- **Alternatives** : google-java-format (2 espaces, détonne avec le reste) ; Eclipse JDT (configuration
-  à maintenir).
+- **Decision**: Spotless Java = `removeUnusedImports` + `cleanthat` + `palantirJavaFormat` +
+  `formatAnnotations`; ktlint for Kotlin and `*.gradle.kts`; tests included in the formatting. JUnit 6 (BOM)
+  for both modules; `kotlin-test-junit5` in test in the Kotlin module.
+- **Rationale**: the constitution requires "Cleanthat and Java formatting" whereas the current
+  configuration has no Java formatter. Palantir (4 spaces, 120 columns) is the closest to the Kotlin/ktlint
+  style of the repository.
+- **Alternatives**: google-java-format (2 spaces, clashes with the rest); Eclipse JDT (configuration to
+  maintain).

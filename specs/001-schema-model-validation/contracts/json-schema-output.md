@@ -1,106 +1,102 @@
-# Contrat : sortie JSON Schema
+# Contract: JSON Schema output
 
-Ce que `SchemaWriter` produit pour un `SchemaDocument`. Toute sortie DOIT être valide selon le
-méta-schéma officiel de son dialecte (SC-001), et la même entrée DOIT produire le même texte octet pour
-octet (FR-014).
+What `SchemaWriter` produces for a `SchemaDocument`. Any output MUST be valid according to the official
+meta-schema of its dialect (SC-001), and the same input MUST produce the same text byte for byte (FR-014).
 
-## Dialectes
+## Dialects
 
-| | draft-07 (défaut) | 2020-12 |
+| | draft-07 (default) | 2020-12 |
 |---|---|---|
 | `$schema` | `http://json-schema.org/draft-07/schema#` | `https://json-schema.org/draft/2020-12/schema` |
-| définitions | `definitions` | `$defs` |
-| référence | `#/definitions/<nom>` | `#/$defs/<nom>` |
+| definitions | `definitions` | `$defs` |
+| reference | `#/definitions/<name>` | `#/$defs/<name>` |
 | tuple | `items: [...]`, `additionalItems: false` | `prefixItems: [...]`, `items: false` |
-| obsolète | `deprecationMessage` | `deprecated: true` + `deprecationMessage` |
-| `$ref` avec voisins, sans exclusion de `null` | `allOf: [{"$ref": …}]` + voisins | `$ref` + voisins directement |
+| deprecated | `deprecationMessage` | `deprecated: true` + `deprecationMessage` |
+| `$ref` with neighbors, without exclusion of `null` | `allOf: [{"$ref": …}]` + neighbors | `$ref` + neighbors directly |
 
-Le dialecte ne change jamais les contraintes exprimées (FR-011).
+The dialect never changes the constraints expressed (FR-011).
 
-## Correspondance des formes
+## Shape mapping
 
-| Forme | Mots-clés écrits |
+| Shape | Keywords written |
 |---|---|
 | `StringSchema` | `type: "string"`, `format`, `pattern`, `minLength`, `maxLength` |
-| — format `LOCAL_DATE_TIME` / `LOCAL_TIME` | `pattern` (motif de [research.md](../research.md) R7), pas de `format` |
+| — format `LOCAL_DATE_TIME` / `LOCAL_TIME` | `pattern` (pattern of [research.md](../research.md) R7), no `format` |
 | `IntegerSchema` | `type: "integer"`, `minimum`, `exclusiveMinimum`, `maximum`, `exclusiveMaximum`, `multipleOf` |
-| `NumberSchema` | `type: "number"`, mêmes bornes |
+| `NumberSchema` | `type: "number"`, same bounds |
 | `BooleanSchema` | `type: "boolean"` |
 | `NullSchema` | `type: "null"` |
-| `EnumSchema` | `enum: [...]` (pas de `type`) |
-| `ObjectSchema` fermé | `type: "object"`, `properties` (propriétés déclarées, puis chaque nom de `extraNames` → `true`), `additionalProperties: false` |
-| `ObjectSchema` ouvert | `type: "object"`, `properties` (pas de `additionalProperties`) |
-| `ObjectSchema` typé | `type: "object"`, `properties`, `additionalProperties: {…}` |
-| `ArraySchema` | `type: "array"`, `items: {…}`, `minItems`, `maxItems`, `uniqueItems: true` si ensemble |
-| `TupleSchema` | `type: "array"`, forme tuple du dialecte, `minItems: N` |
+| `EnumSchema` | `enum: [...]` (no `type`) |
+| closed `ObjectSchema` | `type: "object"`, `properties` (declared properties, then each name of `extraNames` → `true`), `additionalProperties: false` |
+| open `ObjectSchema` | `type: "object"`, `properties` (no `additionalProperties`) |
+| typed `ObjectSchema` | `type: "object"`, `properties`, `additionalProperties: {…}` |
+| `ArraySchema` | `type: "array"`, `items: {…}`, `minItems`, `maxItems`, `uniqueItems: true` if set |
+| `TupleSchema` | `type: "array"`, tuple form of the dialect, `minItems: N` |
 | `MapSchema` | `type: "object"`, `additionalProperties: {…}`, `minProperties`, `maxProperties` |
-| `AnySchema` | `{}` (plus les métadonnées éventuelles) |
-| `RefSchema` sans voisin ni exclusion de `null` | `{"$ref": "<référence>"}` |
+| `AnySchema` | `{}` (plus the possible metadata) |
+| `RefSchema` without neighbor nor exclusion of `null` | `{"$ref": "<reference>"}` |
 
-`properties` vide n'est pas écrit. Une borne, une longueur ou une taille absente n'est pas écrite.
-Un `pattern` est écrit tel que déclaré dans le modèle, jamais réécrit : les traductions de
-[research.md](../research.md) R8 (`$`, `.`, `\s`, `\b`, `\B`, `\u{…}`) ne servent qu'à la compilation
-interne.
+An empty `properties` is not written. An absent bound, length or size is not written. A `pattern` is
+written as declared in the model, never rewritten: the translations of [research.md](../research.md) R8
+(`$`, `.`, `\s`, `\b`, `\B`, `\u{…}`) only serve the internal compilation.
 
-## Valeur nulle acceptée (`nullable`)
+## Accepted null value (`nullable`)
 
-| Forme | Écriture |
+| Shape | Writing |
 |---|---|
-| forme avec `type` | `type: ["<type>", "null"]` |
-| `EnumSchema` | `null` ajouté en fin de `enum` |
-| `AnySchema`, `NullSchema` | inchangée |
-| `RefSchema` | `anyOf: [{"$ref": …}, {"type": "null"}]` (les métadonnées restent à côté de `anyOf`) |
+| shape with `type` | `type: ["<type>", "null"]` |
+| `EnumSchema` | `null` added at the end of `enum` |
+| `AnySchema`, `NullSchema` | unchanged |
+| `RefSchema` | `anyOf: [{"$ref": …}, {"type": "null"}]` (the metadata stay next to `anyOf`) |
 
-## Référence vers une définition qui accepte `null`
+## Reference to a definition that accepts `null`
 
-Une définition **accepte `null`** si elle est `nullable()`, ou si c'est un `NullSchema` ou un
-`AnySchema`. Un `RefSchema` n'accepte `null` que s'il est `nullable()` : sa cible a beau
-l'accepter, le validateur rapporte `missing-value` à la référence elle-même (FR-023).
+A definition **accepts `null`** if it is `nullable()`, or if it is a `NullSchema` or an `AnySchema`. A
+`RefSchema` accepts `null` only if it is `nullable()`: its target may well accept it, the validator reports
+`missing-value` at the reference itself (FR-023).
 
-Un `RefSchema` non `nullable` dont la définition cible accepte `null` exclut `null` à la référence :
-`allOf: [{"$ref": …}, {"not": {"type": "null"}}]`. Un `$ref` nu accepterait `null`, puisque la cible
-l'accepte, alors que le validateur rapporte `missing-value` pour une valeur non `nullable` (FR-023).
-C'est vrai aussi quand la cible est un `AnySchema` : donnée `null` sur une référence non `nullable`
-vers une définition `AnySchema` → `missing-value`, et l'écrivain exclut `null` de la même manière, par
-le même `allOf`.
+A non-`nullable` `RefSchema` whose target definition accepts `null` excludes `null` at the reference:
+`allOf: [{"$ref": …}, {"not": {"type": "null"}}]`. A bare `$ref` would accept `null`, since the target
+accepts it, whereas the validator reports `missing-value` for a non-`nullable` value (FR-023). This is also
+true when the target is an `AnySchema`: `null` data on a non-`nullable` reference to an `AnySchema`
+definition → `missing-value`, and the writer excludes `null` the same way, through the same `allOf`.
 
-- L'item `{"not": {"type": "null"}}` rejoint l'`allOf` qui porte déjà les voisins de la référence
-  (`description`, `default`…), au lieu d'être imbriqué dans un second `allOf` ; les métadonnées restent
-  à côté de `allOf`, comme le veut la règle des voisins de `$ref` ([research.md](../research.md) R9).
-- La forme est la même dans les deux dialectes : le dialecte ne change que ses propres mots-clés
-  (FR-011), et `not` sous `allOf` est valide partout. En 2020-12 aussi, cette exclusion passe donc par
-  `allOf` : les voisins directs de `$ref` ne sont permis que sans exclusion de `null` (ligne du tableau
-  des dialectes).
-- Un `RefSchema` `nullable` garde la forme `anyOf` du tableau ci-dessus ; une référence dont la cible
-  refuse déjà `null` reste un `$ref` nu.
+- The item `{"not": {"type": "null"}}` joins the `allOf` that already carries the neighbors of the
+  reference (`description`, `default`…), instead of being nested in a second `allOf`; the metadata stay
+  next to `allOf`, as the rule of the neighbors of `$ref` wants ([research.md](../research.md) R9).
+- The form is the same in both dialects: the dialect only changes its own keywords (FR-011), and `not`
+  under `allOf` is valid everywhere. In 2020-12 too, this exclusion therefore goes through `allOf`: the
+  direct neighbors of `$ref` are only allowed without exclusion of `null` (row of the dialects table).
+- A `nullable` `RefSchema` keeps the `anyOf` form of the table above; a reference whose target already
+  refuses `null` stays a bare `$ref`.
 
-## Métadonnées
+## Metadata
 
-| Métadonnée | Écriture |
+| Metadata | Writing |
 |---|---|
-| titre | `title` |
+| title | `title` |
 | description | `description` |
-| description formatée | `markdownDescription` ; si aucune description texte n'est fournie, `description` reçoit aussi le texte formaté |
-| défaut | `default` |
-| exemples | `examples` (liste, absente si vide) |
-| obsolète | voir tableau des dialectes ; message par défaut `Deprecated.` |
-| extensions | recopiées après les mots-clés standard, dans l'ordre d'ajout |
+| formatted description | `markdownDescription`; if no text description is provided, `description` also receives the formatted text |
+| default | `default` |
+| examples | `examples` (list, absent if empty) |
+| deprecated | see dialects table; default message `Deprecated.` |
+| extensions | copied after the standard keywords, in addition order |
 
-## Définitions
+## Definitions
 
-- Toutes les définitions nommées, dans leur ordre de déclaration, puis les définitions extraites
-  automatiquement, dans l'ordre de première rencontre (règles et nommage : [research.md](../research.md) R9).
-- Une définition nommée est toujours écrite, même utilisée une fois ou jamais.
-- Une même instance de forme anonyme rencontrée au moins deux fois est extraite ; deux instances égales
-  mais distinctes restent en ligne.
+- All the named definitions, in their declaration order, then the automatically extracted definitions, in
+  order of first encounter (rules and naming: [research.md](../research.md) R9).
+- A named definition is always written, even used once or never.
+- One same instance of an anonymous shape encountered at least twice is extracted; two equal but distinct
+  instances stay inline.
 
-## Ordre des mots-clés (déterminisme)
+## Keyword order (determinism)
 
-Dans chaque objet de schéma, les mots-clés présents apparaissent dans cet ordre :
+In each schema object, the keywords present appear in this order:
 
 ```text
-$schema, $id,                                   (racine seulement)
-$ref,                                           (2020-12, référence avec voisins)
+$schema, $id,                                   (root only)
+$ref,                                           (2020-12, reference with neighbors)
 title, description, markdownDescription, deprecated, deprecationMessage,
 type, enum, format, pattern, minLength, maxLength,
 minimum, exclusiveMinimum, maximum, exclusiveMaximum, multipleOf,
@@ -108,37 +104,36 @@ properties, additionalProperties, minProperties, maxProperties,
 prefixItems, items, additionalItems, minItems, maxItems, uniqueItems,
 allOf, anyOf, not,
 default, examples,
-<extensions dans l'ordre d'ajout>,
-definitions | $defs                             (racine seulement)
+<extensions in addition order>,
+definitions | $defs                             (root only)
 ```
 
-Les propriétés suivent l'ordre du modèle ; les valeurs (défauts, exemples, extensions) gardent l'ordre
-d'itération qu'elles avaient à la construction du modèle.
+The properties follow the order of the model; the values (defaults, examples, extensions) keep the iteration
+order they had at the construction of the model.
 
-### Mots-clés réservés
+### Reserved keywords
 
-Un nom d'extension ne peut être ni un mot-clé de la liste ci-dessus, ni commencer par `$`.
+An extension name cannot be a keyword of the list above, nor start with `$`.
 
-## Texte JSON
+## JSON text
 
-- Indentation de 2 espaces ; `"clé": valeur` ; une entrée par ligne ; `{}` et `[]` vides sur une ligne ;
-  fins de ligne `\n` ; saut de ligne final.
-- Échappement des textes : `\"`, `\\`, `\b`, `\f`, `\n`, `\r`, `\t`, autres U+0000-U+001F et surrogates
-  isolés en `\u00xx` / `\uxxxx` (hexadécimal minuscule) ; tout le reste tel quel (UTF-8 attendu à
-  l'écriture du fichier).
-- Nombres, selon la valeur : une valeur entière est écrite en chiffres, sans exposant ni `.0`
-  (`9223372036854775807`, `25565`). Une valeur non entière est écrite sans zéros finaux, en notation
-  décimale si son exposant décimal est dans [-6, 21], sinon en notation scientifique (`1.5E+300`).
+- 2-space indentation; `"key": value`; one entry per line; empty `{}` and `[]` on one line; line endings
+  `\n`; final line break.
+- Text escaping: `\"`, `\\`, `\b`, `\f`, `\n`, `\r`, `\t`, other U+0000-U+001F and isolated surrogates as
+  `\u00xx` / `\uxxxx` (lowercase hexadecimal); everything else as is (UTF-8 expected when writing the file).
+- Numbers, according to the value: a whole value is written in digits, without exponent nor `.0`
+  (`9223372036854775807`, `25565`). A non-whole value is written without trailing zeros, in decimal
+  notation if its decimal exponent is in [-6, 21], otherwise in scientific notation (`1.5E+300`).
 
-## Arbre générique (`toTree`)
+## Generic tree (`toTree`)
 
-Même structure que le texte : `Map<String, Object>` non modifiables (ordre ci-dessus), `List`, `String`,
-`Boolean`, nombres entiers en `Long` (ou `BigInteger` au-delà de 64 bits), non entiers en `BigDecimal`.
-Écrire cet arbre avec l'écrivain texte redonne exactement `toJson`.
+Same structure as the text: unmodifiable `Map<String, Object>` (order above), `List`, `String`, `Boolean`,
+whole numbers as `Long` (or `BigInteger` beyond 64 bits), non-whole numbers as `BigDecimal`. Writing this
+tree with the text writer gives back exactly `toJson`.
 
-## Exemple (draft-07)
+## Example (draft-07)
 
-Modèle de l'exemple de [java-api.md](java-api.md#exemple-dusage-non-normatif) :
+Model of the example of [java-api.md](java-api.md#usage-example-non-normative):
 
 ```json
 {
@@ -176,4 +171,4 @@ Modèle de l'exemple de [java-api.md](java-api.md#exemple-dusage-non-normatif) :
 }
 ```
 
-En 2020-12, seules changent la valeur de `$schema`, la clé `$defs` et la référence `#/$defs/Server`.
+In 2020-12, only the value of `$schema`, the `$defs` key and the `#/$defs/Server` reference change.
