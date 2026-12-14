@@ -112,6 +112,24 @@ class SchemaDocumentDefaultsTest {
     }
 
     @Test
+    void locatesTheFaultInsideARefusedDefault() {
+        final InvalidSchemaException failure = assertThrows(
+                InvalidSchemaException.class,
+                () -> SchemaDocument.of(Schemas.object()
+                        .property(
+                                "server",
+                                Schemas.object()
+                                        .property("port", Schemas.integer())
+                                        .defaultValue(Map.of("port", "abc")))
+                        .build()));
+
+        assertEquals("properties.server", failure.location(), "the location stays the path of the shape");
+        assertTrue(
+                failure.getMessage().contains("$.port"),
+                () -> "the message says where inside the default: " + failure.getMessage());
+    }
+
+    @Test
     void checksTheDefaultsOfADocumentCreatedFromAShape() {
         assertThrows(
                 InvalidSchemaException.class,
