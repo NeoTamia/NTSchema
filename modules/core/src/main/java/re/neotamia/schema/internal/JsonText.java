@@ -180,6 +180,10 @@ public final class JsonText {
         if (exponent >= -6 && exponent <= 21) {
             return stripped.toPlainString();
         }
+        if (exponent > 21) {
+            // java.util.regex and BigDecimal both keep the plain form here; the contract does not.
+            return stripped.movePointLeft(exponent).toPlainString() + "E+" + exponent;
+        }
         return stripped.toString();
     }
 }

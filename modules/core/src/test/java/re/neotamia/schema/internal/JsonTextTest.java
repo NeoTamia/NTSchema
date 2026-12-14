@@ -75,6 +75,14 @@ class JsonTextTest {
         assertEquals("1.5", JsonText.number(new BigDecimal("1.50")), "the trailing zeros are dropped");
         assertEquals("0.000001", JsonText.number(0.000001d), "a small exponent, in decimal notation");
         assertEquals("1.5E-7", JsonText.number(new BigDecimal("1.5E-7")), "beyond the decimal notation");
+        assertEquals(
+                "1.23456789012345678901235E+22",
+                JsonText.number(new BigDecimal("12345678901234567890123.5")),
+                "an exponent above 21 is written in scientific notation");
+        assertEquals(
+                "1234567890123456789012.5",
+                JsonText.number(new BigDecimal("1234567890123456789012.5")),
+                "an exponent of 21 stays in decimal notation");
     }
 
     private static List<Object> listOf(Object... values) {
