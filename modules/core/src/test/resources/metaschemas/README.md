@@ -23,5 +23,12 @@ Copied on 2026-12-14.
 The meta-schemas are published by the JSON Schema initiative as part of the specification. The
 specification repository (`json-schema-org/json-schema-spec`) is distributed under the BSD 3-Clause license,
 "Copyright (c) 2022 JSON Schema Specification Authors"; the meta-schema documents are reproduced here
-unchanged, with this notice, for testing purposes only. They are never shipped in the library: they live in
-the test resources, and the published JAR contains neither them nor a dependency on them.
+unchanged for testing purposes only. The full text of that license is copied verbatim next to this file as
+`LICENSE`, fetched from
+<https://raw.githubusercontent.com/json-schema-org/json-schema-spec/main/LICENSE>.
+
+The suite files of `../test-suite/` come from another repository, under another license: their full text is
+`../test-suite/LICENSE`, the verbatim MIT license of `json-schema-org/JSON-Schema-Test-Suite`.
+
+Neither the meta-schemas nor the suite files are ever shipped in the library: they live in the test
+resources, and the published JAR contains neither them nor a dependency on them.

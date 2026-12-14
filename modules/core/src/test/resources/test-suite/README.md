@@ -29,5 +29,10 @@ R7) and of the semantics of patterns (research.md R8).
 
 ## License
 
-MIT, "Copyright (c) 2012 Julian Berman"; the license text is copied next to this file as `LICENSE`. The
-files are used by the tests only and are never part of a published artifact.
+MIT, "Copyright (c) 2012 Julian Berman"; the full licence text is copied verbatim next to this file as
+`LICENSE`, fetched from <https://raw.githubusercontent.com/json-schema-org/JSON-Schema-Test-Suite/main/LICENSE>.
+The files are used by the tests only and are never part of a published artifact.
+
+The meta-schemas of `../metaschemas/` come from another repository, under another license: their full text is
+`../metaschemas/LICENSE`, the verbatim BSD 3-Clause license of `json-schema-org/json-schema-spec`, pointed at
+by `../metaschemas/README.md`.
