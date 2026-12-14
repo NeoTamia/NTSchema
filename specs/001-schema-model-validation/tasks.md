@@ -804,7 +804,7 @@ except T050 (verdicts compared to networknt on the written schema).
   report; an integrator category replaced by `ValidationOptions`. This test pins the contract: it may be green
   from its creation. **Done when**:
   `./gradlew :modules:core:test --tests '*IntegratorReportTest*'`. Depends on T048.
-- [ ] T050 [US2] Compare the verdicts to networknt (SC-002, R2). **Also depends on US1 (T035).**
+- [X] T050 [US2] Compare the verdicts to networknt (SC-002, R2). **Also depends on US1 (T035).**
   - Add to `modules/core/src/test/java/re/neotamia/schema/fixtures/SampleModels.java` the `formats` case (one
     property per `StringFormat`).
   - Create the data sets `modules/core/src/test/resources/datasets/<case>/valid/*.json` and

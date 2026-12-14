@@ -1,0 +1,9 @@
+{
+  "servers": [
+    {
+      "host": "a",
+      "port": 1,
+      "prot": 2
+    }
+  ]
+}
