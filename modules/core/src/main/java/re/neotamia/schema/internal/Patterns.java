@@ -101,7 +101,10 @@ public final class Patterns {
                         lastAtomIsChar = true;
                     }
                     case '-' -> {
-                        final boolean literalHyphen = index + 1 >= pattern.length() || pattern.charAt(index + 1) == ']';
+                        // ECMA-262 reads a hyphen at the head of a class as a literal (`[-a]`, `[^-a]`),
+                        // and so does java.util.regex: only a hyphen after an atom opens a range.
+                        final boolean literalHyphen =
+                                !classAtoms || index + 1 >= pattern.length() || pattern.charAt(index + 1) == ']';
                         if (literalHyphen) {
                             out.append('-');
                             index++;

@@ -108,6 +108,16 @@ class PatternsTest {
         assertTrue(Patterns.compile("a{2,3}?", LOCATION).matcher("aaa").find(), "a lazy quantifier");
         assertTrue(Patterns.compile("(?:a|b)+", LOCATION).matcher("ab").find(), "a non-capturing group");
         assertTrue(Patterns.compile("(?!a)b", LOCATION).matcher("b").find(), "a negative lookahead");
+        assertTrue(
+                Patterns.compile("^[-+]?[0-9]+$", LOCATION).matcher("-12").find(),
+                "a hyphen at the head of a class is a literal");
+        assertTrue(Patterns.compile("^[-+]?[0-9]+$", LOCATION).matcher("+12").find(), "and the rest of the class");
+        assertFalse(
+                Patterns.compile("[^-a]", LOCATION).matcher("-").find(),
+                "a hyphen at the head of a negated class is a literal");
+        assertFalse(Patterns.compile("[^-a]", LOCATION).matcher("a").find(), "the negated character");
+        assertTrue(Patterns.compile("[^-a]", LOCATION).matcher("b").find(), "anything but `-` and `a`");
+        assertTrue(Patterns.compile("[-a]", LOCATION).matcher("-").find(), "a hyphen alone at the head");
     }
 
     @Test
@@ -171,9 +181,19 @@ class PatternsTest {
         for (String dialect : List.of("draft7", "draft2020-12")) {
             final List<Map<String, Object>> groups = (List<Map<String, Object>>)
                     (List<?>) JsonFixtures.readList("test-suite/" + dialect + "/optional/ecmascript-regex.json");
+            int withPattern = 0;
             for (Map<String, Object> group : groups) {
+                if (((Map<?, ?>) group.get("schema")).get("pattern") != null) {
+                    withPattern++;
+                }
                 check(dialect, group, failures);
             }
+            assertEquals(15, withPattern, dialect + ": 15 groups carry a pattern");
+            assertEquals(20, groups.size(), dialect + ": the corpus has 20 groups, 5 of them with patternProperties");
+            assertEquals(
+                    4,
+                    EXPECTED_REFUSALS.size(),
+                    dialect + ": 4 groups are refused by the whitelist, so 11 are checked");
         }
         assertEquals(List.of(), failures, "the verdicts of the corpus of ECMA-262 patterns");
     }
