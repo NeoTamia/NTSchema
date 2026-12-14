@@ -74,6 +74,19 @@ public final class JsonValues {
     }
 
     /**
+     * Tells whether a value is a scalar of the model: a text, a boolean, an integer or a finite decimal.
+     *
+     * <p>{@code null} is not a scalar here: the shapes decide of its acceptance, and a {@code NaN} or an
+     * infinity is outside the model.
+     *
+     * @param value the value, {@code null} included
+     * @return {@code true} for a text, a boolean, an integer or a finite decimal
+     */
+    public static boolean isScalar(Object value) {
+        return value instanceof String || value instanceof Boolean || isIntegerNumber(value) || isDecimalNumber(value);
+    }
+
+    /**
      * Tells whether a value is an integer of the model.
      *
      * @param value the value

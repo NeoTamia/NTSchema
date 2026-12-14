@@ -232,6 +232,10 @@ public final class Traversal {
     }
 
     private void checkEnumeration(EnumSchema schema, Object value, Path path, List<Anomaly> anomalies) {
+        if (!JsonValues.isScalar(value)) {
+            anomalies.add(anomaly(path, Category.WRONG_TYPE, oneOf(schema.values()), value));
+            return;
+        }
         for (Object declared : schema.values()) {
             if (JsonValues.equalsJson(declared, value)) return;
         }
@@ -473,8 +477,9 @@ public final class Traversal {
         }
     }
 
-    private static Anomaly cyclic(Path path, String kind, Path first) {
+    private Anomaly cyclic(Path path, String kind, Path first) {
         return Anomaly.builder(path, Category.CYCLIC_VALUE)
+                .severity(options.severityOf(Category.CYCLIC_VALUE))
                 .expected("acyclic value")
                 .found(kind + " (cycle to " + first + ")")
                 .build();

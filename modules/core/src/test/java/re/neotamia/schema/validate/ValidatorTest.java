@@ -73,6 +73,34 @@ class ValidatorTest {
     }
 
     @Test
+    void reportsAValueOutsideTheModelInAnEnumerationAsAWrongType() {
+        final SchemaDocument document =
+                SchemaDocument.of(Schemas.enumOf("easy", "normal", "hard").build());
+
+        final Anomaly notANumber = validate(document, Double.NaN).anomalies().get(0);
+        assertEquals(Category.WRONG_TYPE, notANumber.category(), "NaN is outside the generic model");
+        assertEquals(Path.root(), notANumber.path());
+        assertEquals(Severity.ERROR, notANumber.severity());
+        assertEquals("one of: \"easy\", \"normal\", \"hard\"", notANumber.expected());
+        assertEquals("NaN", notANumber.found());
+
+        final Anomaly infinity =
+                validate(document, Double.POSITIVE_INFINITY).anomalies().get(0);
+        assertEquals(Category.WRONG_TYPE, infinity.category());
+        assertEquals("Infinity", infinity.found());
+
+        final Anomaly date =
+                validate(document, LocalDate.of(2026, 1, 1)).anomalies().get(0);
+        assertEquals(Category.WRONG_TYPE, date.category());
+        assertEquals("<java.time.LocalDate>", date.found());
+
+        assertEquals(
+                Category.NOT_IN_ENUM,
+                validate(document, "Hard").anomalies().get(0).category(),
+                "a text of the model stays a not-in-enum");
+    }
+
+    @Test
     void reportsAnInvalidStandardFormat() {
         final SchemaDocument document =
                 SchemaDocument.of(Schemas.string().format(StringFormat.DATE).build());

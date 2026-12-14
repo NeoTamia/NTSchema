@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -190,6 +191,28 @@ class ValidatorEdgeCaseTest {
         assertEquals(1, report.anomalies().size());
         assertEquals(Category.CYCLIC_VALUE, report.anomalies().get(0).category());
         assertEquals("list (cycle to $.a)", report.anomalies().get(0).found());
+    }
+
+    @Test
+    void appliesTheOptionsToACyclicValue() {
+        final SchemaDocument document = SchemaDocument.builder()
+                .define("Loop", Schemas.list(Schemas.ref("Loop")))
+                .root(Schemas.ref("Loop"))
+                .build();
+        final List<Object> cyclic = new ArrayList<>();
+        cyclic.add(cyclic);
+        final Validator tolerant = Validator.of(
+                document,
+                ValidationOptions.builder()
+                        .severity(Category.CYCLIC_VALUE, Severity.WARNING)
+                        .build());
+
+        final ValidationReport report = tolerant.validate(cyclic);
+
+        assertEquals(1, report.anomalies().size());
+        assertEquals(Category.CYCLIC_VALUE, report.anomalies().get(0).category());
+        assertEquals(Severity.WARNING, report.anomalies().get(0).severity());
+        assertTrue(report.isSuccess(), "a warning does not fail the report");
     }
 
     @Test
