@@ -60,6 +60,7 @@ public final class Patterns {
         boolean classAtoms = false;
         boolean lastAtomIsChar = false;
         boolean pendingRange = false;
+        boolean rangeCompleted = false;
         boolean canQuantify = false;
         boolean previousQuantifier = false;
         int index = 0;
@@ -73,6 +74,7 @@ public final class Patterns {
                     }
                     out.append(escape.text());
                     index = escape.next();
+                    rangeCompleted = pendingRange;
                     pendingRange = false;
                     classAtoms = true;
                     lastAtomIsChar = escape.rangeable();
@@ -88,6 +90,7 @@ public final class Patterns {
                         index++;
                         canQuantify = true;
                         previousQuantifier = false;
+                        rangeCompleted = false;
                     }
                     case '[' -> throw refuse(location, "[", "a nested character class is not supported");
                     case '&' -> {
@@ -101,18 +104,24 @@ public final class Patterns {
                         classAtoms = true;
                         lastAtomIsChar = true;
                         pendingRange = false;
+                        rangeCompleted = false;
                     }
                     case '-' -> {
                         // ECMA-262 reads a hyphen at the head of a class as a literal (`[-a]`, `[^-a]`),
                         // and so does java.util.regex: only a hyphen after an atom opens a range.
-                        final boolean literalHyphen =
-                                !classAtoms || index + 1 >= pattern.length() || pattern.charAt(index + 1) == ']';
+                        // A hyphen right after a completed range is a literal too (`[a-c-\d]`), in
+                        // ECMA-262 as in java.util.regex: only a hyphen after a single atom opens a range.
+                        final boolean literalHyphen = !classAtoms
+                                || rangeCompleted
+                                || index + 1 >= pattern.length()
+                                || pattern.charAt(index + 1) == ']';
                         if (literalHyphen) {
                             out.append('-');
                             index++;
                             classAtoms = true;
                             lastAtomIsChar = true;
                             pendingRange = false;
+                            rangeCompleted = false;
                             continue;
                         }
                         if (!lastAtomIsChar) {
@@ -121,10 +130,12 @@ public final class Patterns {
                         out.append('-');
                         index++;
                         pendingRange = true;
+                        rangeCompleted = false;
                         lastAtomIsChar = false;
                     }
                     default -> {
-                        if (pendingRange) pendingRange = false;
+                        rangeCompleted = pendingRange;
+                        pendingRange = false;
                         out.append(character);
                         index++;
                         classAtoms = true;
@@ -153,6 +164,7 @@ public final class Patterns {
                     classAtoms = false;
                     lastAtomIsChar = false;
                     pendingRange = false;
+                    rangeCompleted = false;
                     canQuantify = false;
                     previousQuantifier = false;
                 }
