@@ -217,13 +217,13 @@ reconciled (T010). Plan, "Build: steps" 1 to 7, and R1, R13.
   `./gradlew :modules:core:dependencies --configuration runtimeClasspath` shows `No dependencies`.
   Depends on T005.
   **Commit (T003 to T006)**: `build(core): turn the core into a plain Java library`.
-- [ ] T007 Counter-check of T006, on the clean tree that follows the commit of T006, without committing: add
+- [X] T007 Counter-check of T006, on the clean tree that follows the commit of T006, without committing: add
   `implementation("org.jetbrains:annotations:26.0.2")` in `modules/core/build.gradle.kts`;
   `./gradlew :modules:core:verifyNoRuntimeDependencies` MUST fail while naming
   `org.jetbrains:annotations`; revert with `git checkout -- modules/core/build.gradle.kts`.
   **Done when**: the failure is observed and `git status --short modules/core` no longer shows the script,
   and `git diff HEAD` is empty. Depends on T006.
-- [ ] T008 Create the Kotlin module (plan, steps 3 and 5; gaps E1, E2):
+- [X] T008 Create the Kotlin module (plan, steps 3 and 5; gaps E1, E2):
   - `modules/kotlin/build.gradle.kts`: `plugins { id("ntschema-kotlin"); id("ntschema-publish") }`;
     `extra["localJarRepo"] = true`; `dependencies { api(projects.modules.core); api(kotlin("stdlib")); testImplementation(platform(libs.junitBom)) }`
     (`api` for the stdlib: the POM declares it in `compile`, kotlin-dsl contract); `kotlin { explicitApi() }`;
