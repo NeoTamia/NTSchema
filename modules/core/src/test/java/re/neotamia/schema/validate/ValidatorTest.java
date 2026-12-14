@@ -3,10 +3,12 @@ package re.neotamia.schema.validate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -381,6 +383,44 @@ class ValidatorTest {
                 validate(document, 0.35).anomalies().get(0).category());
         assertEquals(
                 "multiple of 0.1", validate(document, 0.35).anomalies().get(0).expected());
+    }
+
+    @Test
+    void decidesAMultipleWithoutExpandingTheExponent() {
+        final BigDecimal huge = new BigDecimal("1E+100000000");
+        final BigDecimal tiny = new BigDecimal("1E-100000000");
+        final SchemaDocument unit =
+                SchemaDocument.of(Schemas.number().multipleOf(1).build());
+        final SchemaDocument three =
+                SchemaDocument.of(Schemas.number().multipleOf(3).build());
+
+        assertTrue(
+                assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(unit, huge))
+                        .isSuccess(),
+                "1E+100000000 is a multiple of 1");
+        assertEquals(
+                Category.NOT_MULTIPLE_OF,
+                assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(three, huge))
+                        .anomalies()
+                        .get(0)
+                        .category(),
+                "10 is 1 modulo 3, so 1E+100000000 is not a multiple of 3");
+        assertEquals(
+                Category.NOT_MULTIPLE_OF,
+                assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(three, tiny))
+                        .anomalies()
+                        .get(0)
+                        .category(),
+                "1E-100000000 is not a multiple of 3");
+        assertEquals(
+                "1E+100000000",
+                assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(three, huge))
+                        .anomalies()
+                        .get(0)
+                        .found(),
+                "the found value is rendered without expanding it");
+        assertTrue(validate(SchemaDocument.of(Schemas.number().multipleOf(0.1).build()), new BigDecimal("0.3"))
+                .isSuccess());
     }
 
     @Test
