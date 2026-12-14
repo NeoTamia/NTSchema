@@ -63,9 +63,9 @@ public final class SampleModels {
     }
 
     /**
-     * One property per shape and per constraint, with a {@code nullable} variant of the typed shapes, of the
-     * enumeration and of a reference, and a {@code nullable} definition targeted by a non-{@code nullable}
-     * reference.
+     * One property per shape and per constraint, with a {@code nullable} variant of every typed shape and of
+     * a reference, an enumeration of numbers, and a {@code nullable} definition targeted by a
+     * non-{@code nullable} reference.
      *
      * @return the document
      */
@@ -131,7 +131,24 @@ public final class SampleModels {
                         .property(
                                 "nullable-level", Schemas.enumOf("high", "low").nullable(true))
                         .property("server", Schemas.ref("Server"))
-                        .property("loose", Schemas.ref("Loose")))
+                        .property("loose", Schemas.ref("Loose"))
+                        .property("numeric-enum", Schemas.enumOf(1, 2.5f, "a"))
+                        .property("nullable-integer", Schemas.integer().nullable(true))
+                        .property("nullable-number", Schemas.number().nullable(true))
+                        .property("nullable-boolean", Schemas.bool().nullable(true))
+                        .property(
+                                "nullable-object",
+                                Schemas.object().property("d", Schemas.string()).nullable(true))
+                        .property(
+                                "nullable-list", Schemas.list(Schemas.string()).nullable(true))
+                        .property(
+                                "nullable-tuple",
+                                Schemas.tuple(
+                                                Schemas.string().build(),
+                                                Schemas.integer().build())
+                                        .nullable(true))
+                        .property("nullable-map", Schemas.map(Schemas.string()).nullable(true))
+                        .property("nullable-server", Schemas.ref("Server").nullable(true)))
                 .build();
     }
 

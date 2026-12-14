@@ -151,6 +151,87 @@
           }
         }
       ]
+    },
+    "numeric-enum": {
+      "enum": [
+        1,
+        2.5,
+        "a"
+      ]
+    },
+    "nullable-integer": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "nullable-number": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "nullable-boolean": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "nullable-object": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "d": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "nullable-list": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
+    "nullable-tuple": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        }
+      ],
+      "additionalItems": false,
+      "minItems": 2
+    },
+    "nullable-map": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "nullable-server": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/Server"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "additionalProperties": false,

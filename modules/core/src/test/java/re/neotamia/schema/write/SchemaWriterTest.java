@@ -177,6 +177,55 @@ class SchemaWriterTest {
     }
 
     @Test
+    void writesAnIsolatedSurrogateOfADescriptionAsAnEscape() {
+        final SchemaDocument document = SchemaDocument.of(
+                Schemas.string().description("an isolated \ud800 surrogate").build());
+
+        assertTrue(
+                SchemaWriter.draft07().toJson(document).contains("\"description\": \"an isolated \\ud800 surrogate\""),
+                "the isolated surrogate is written as an escape, not as a raw code unit");
+    }
+
+    @Test
+    void walksTheWholeTreeOfEveryCase() {
+        for (Map.Entry<String, SchemaDocument> entry : SampleModels.all().entrySet()) {
+            final Map<String, Object> tree = SchemaWriter.draft07().toTree(entry.getValue());
+            walk(entry.getKey(), tree);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void walk(String name, Object value) {
+        if (value instanceof Map<?, ?> map) {
+            assertThrows(
+                    UnsupportedOperationException.class,
+                    () -> ((Map<String, Object>) map).put("added", 1),
+                    name + ": a map of the tree is unmodifiable");
+            map.forEach((key, element) -> {
+                assertInstanceOf(String.class, key, name + ": the keys are texts");
+                walk(name, element);
+            });
+            return;
+        }
+        if (value instanceof List<?> list) {
+            assertThrows(
+                    UnsupportedOperationException.class,
+                    () -> ((List<Object>) list).add("added"),
+                    name + ": a list of the tree is unmodifiable");
+            list.forEach(element -> walk(name, element));
+            return;
+        }
+        assertTrue(
+                value == null || value instanceof String || value instanceof Boolean || isNumber(value),
+                name + ": a leaf is a text, a boolean, null or a number, not "
+                        + (value == null ? "null" : value.getClass().getName()));
+    }
+
+    private static boolean isNumber(Object value) {
+        return value instanceof Long || value instanceof BigInteger || value instanceof BigDecimal;
+    }
+
+    @Test
     void writesARootReferenceWithItsNeighboursAsAllOf() {
         final SchemaDocument document = SchemaDocument.builder()
                 .id("https://example.com/root.schema.json")
