@@ -50,8 +50,8 @@ shipped with US2.
 - **References**: "contract X" refers to `contracts/X.md`; "data-model.md `Entity.field`" refers to the
   field of the entity in [data-model.md](data-model.md), canonical source of the constraints; "R n" refers
   to [research.md](research.md).
-- **Commits**: conventional, at the indicated "Commit" point, never on a red state. Never push. A break of
-  the contract (`!`) has no reason to be in this spec: everything is new.
+- **Commits**: conventional, at the indicated "Commit" point, never on a red state. Never push. A breaking
+  change (`!`) has no place in this spec: everything is new.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -64,8 +64,8 @@ shipped with US2.
 
 ## Gaps found between the documents
 
-Found while preparing this list and settled during the review: none awaits a decision. T010 reports into the
-source documents those that are wrong or silent there.
+Found while preparing this list and settled during the review: none awaits a decision. T010 carries over
+into the source documents those on which they are wrong or silent.
 
 - **E1 — Plan build against template synchronization (PR #3, merged).** The plan replaces `ntschema-build`
   with two conventions and places in them JUnit 6, `-Xlint:all -Werror`, `-Xdoclint:all`,
@@ -85,11 +85,11 @@ source documents those that are wrong or silent there.
   synchronization. The constitution exists only in this branch (commit `184073f`): the PATCH amendment 1.0.1
   is already done there (commit `3e22d64`). No task.
 - **E4 — PR #3 and `main`.** #3 applied `ntschema-build`, removed, in `modules/core/build.gradle.kts`, and
-  `Main.kt` (Kotlin) would have failed at `checkNoKotlinInMain` under `ntschema-java`: merged alone, it made
-  `main` red, whereas the workflows run on each push to `main`. #3 carries the fix (commit `76c0d53`,
-  `ntschema-kotlin` applied by `modules/core`) and it is merged into `main` (squash commit `fd8d8ae`), so
-  this branch is based on that `main` (T001). T004 and T005 turn `modules/core` into Java
-  (`ntschema-java`), replacing `ntschema-kotlin`.
+  `Main.kt` (Kotlin) would have failed at `checkNoKotlinInMain` under `ntschema-java`: merged alone, it
+  would have made `main` red, whereas the workflows run on each push to `main`. #3 carries the fix
+  (commit `76c0d53`, `ntschema-kotlin` applied by `modules/core`) and it is merged into `main` (squash
+  commit `fd8d8ae`), so this branch is based on that `main` (T001). T004 and T005 turn `modules/core` into
+  Java (`ntschema-java`), replacing `ntschema-kotlin`.
 - **E5 — Paths of the JSON-Schema-Test-Suite.** R3 cites `tests/draft7/optional/format/*.json`; the `main`
   branch of the repository has been reorganized (`validation/tests/format-*.json`). The former organization
   exists at tag `Test-JSON-Schema-Acceptance-1.041` (annotated tag object `5bef592…`, commit
@@ -100,7 +100,7 @@ source documents those that are wrong or silent there.
   draft-07, exclude that case from the draft-07 comparison only, with a comment that refers to E6 (T050).
 - **E7 — Report order.** R11 orders the unknown keys before the children; the
   [report-format contract](contracts/report-format.md#order-and-no-cascade) and FR-021 mix them with the
-  children in the order of the value. Decision: the contract (T044); T010 fixes R11.
+  children in the order of the data. Decision: the contract (T044); T010 fixes R11.
 - **E8 — Writing of large numbers.** The rule (R6, json-schema-output "JSON text") writes every **whole**
   value in digits, without exponent; the example `1.5E+300` is however a whole value. Decision: the rule;
   `1.5E+300` is written in 301 digits (T016); T010 fixes the example.
@@ -252,10 +252,10 @@ reconciled (T010). Plan, "Build: steps" 1 to 7, and R1, R13.
   `grep -q 'verifyNoRuntimeDependencies' AGENTS.md && grep -q 'constitution' AGENTS.md && ! grep -q 'core-java' AGENTS.md`.
   Depends on T008.
   **Commit**: `docs(agents): describe the Java core and the Kotlin module`.
-- [ ] T010 [P] Report into the source documents the decisions of the gaps E7 to E12, without changing
+- [ ] T010 [P] Carry over into the source documents the decisions of gaps E7 to E12, without changing
   anything else:
   - `specs/001-schema-model-validation/research.md` R11: the order becomes the one of the report-format
-    contract (unknown keys and children mixed in the order of the value) (E7);
+    contract (unknown keys and children mixed in the order of the data) (E7);
   - `specs/001-schema-model-validation/research.md` R6 and
     `specs/001-schema-model-validation/contracts/json-schema-output.md` "JSON text": remove the example
     `1.5E+300`; a whole value is always written in digits; `1.5E-7` becomes the example of scientific
@@ -380,7 +380,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
     structure;
   - JSON equality: `1` == `1.0` == `new BigDecimal("1.00")`; `"a"` ≠ `"A"`; objects by keys and values,
     order ignored; lists by order;
-  - iterative equality: two lists nested over 100 000 levels compare without `StackOverflowError`.
+  - iterative equality: two lists nested over 100,000 levels compare without `StackOverflowError`.
 
   **Expected red**: does not compile. Depends on T011.
 - [ ] T019 Create `modules/core/src/main/java/re/neotamia/schema/internal/JsonValues.java` (classification,
@@ -430,7 +430,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
      (US2); the compilation is done by `Formats` (T042).
 
   Cases of `PatternsTest`:
-  - a family refused case by case, each one throwing `InvalidSchemaException` whose message contains the
+  - one refused family per case, each one throwing `InvalidSchemaException` whose message contains the
     construct: `a]`, `a}`, `[]a]`, `\-` outside a class, `\1`, `\k<n>`, `\ca`, `\0`, `(?=a)*a`, `^*a`,
     `$*`, `\b+a`, `(?<=a)*b`, `a{2}{3}`, `[\w-a]`, `[\b]`, `\N{DIGIT ONE}`, `\b{g}`, octal `\01`, `++`,
     `a*+`, `(?>a)`, `(?i)a`, `(?i:a)`, `\Qa\E`, `\p{L}`, `\p{Alpha}`, `\P{L}`, `[a-z&&[^e]]`, `[a[b]]`,
@@ -557,7 +557,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
   `./gradlew :modules:core:test` exits with code 0. Depends on T028.
   **Commit (T022 to T029)**: `feat(core): add the immutable schema model and its builders`.
 
-**Checkpoint**: the model builds itself, refuses the inconsistencies and depends on nothing. US1 then US2
+**Checkpoint**: the model can be built, refuses inconsistencies and depends on nothing. US1 then US2
 (same test source set, see "Parallel Opportunities").
 
 ---
@@ -618,7 +618,7 @@ and every constraint, write it, compare it to a golden and validate it against t
     of T050 has no golden);
   - US1 sc. 6 and FR-014: two writings, and two models built twice, give the same text;
   - `writeJson(doc, new StringBuilder())` == `toJson(doc)`;
-  - FR-012: `toTree(doc)` is unmodifiable in depth, its keys follow the order of the contract, its numbers are
+  - FR-012: `toTree(doc)` is deeply unmodifiable, its keys follow the order of the contract, its numbers are
     `Long`, `BigInteger` or `BigDecimal`, and `JsonText` applied to the tree gives back `toJson(doc)`;
   - `$id` written at the root of the `metadata` case, right after `$schema`, and absent elsewhere;
   - `SchemaWriter.draft07().dialect() == Dialect.DRAFT_07`; `Dialect.defaultDialect() == DRAFT_07`;
@@ -718,7 +718,7 @@ except T050 (verdicts compared to networknt on the written schema).
   `modules/core/src/main/java/re/neotamia/schema/internal/Suggestions.java`. **Done when**:
   `./gradlew :modules:core:test --tests '*SuggestionsTest*'`. Depends on Phase 2.
 - [ ] T044 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/ValidatorTest.java` (scalar
-  shapes and objects), which must be red. Each assertion carries on path, category, severity, `expected` and
+  shapes and objects), which must be red. Each assertion covers path, category, severity, `expected` and
   `found` (the message is only checked by substring when it carries a suggestion):
   - US2 sc. 3: conforming value → empty report, success;
   - US2 sc. 4: `not-in-enum`, `expected` = `one of: "easy", "normal", "hard"`, message containing
@@ -732,7 +732,7 @@ except T050 (verdicts compared to networknt on the written schema).
   - no cascade: after `wrong-type` or `missing-value`, no other anomaly for the same value;
   - objects: unknown key (`unknown-key`, path of the key, `expected` = `one of: host, port`, message
     `did you mean "port"`), `extraNames` accepted, open object, typed object; in a nested object, unknown keys
-    and anomalies of the children in the order of the value (gap E7);
+    and anomalies of the children in the order of the data (gap E7);
   - length in code points (`"😀"` has a length of 1); pattern in non-anchored search (`find()`): a single case
     end to end (`^abc$` refuses `"abc\n"`), the ECMA-262 semantics of patterns (R8) and the corpus
     `optional/ecmascript-regex.json` being covered by `PatternsTest` (T022); `multipleOf(new
@@ -740,7 +740,7 @@ except T050 (verdicts compared to networknt on the written schema).
   - types outside the model: `LocalDate.of(2026, 1, 1)` → `wrong-type`, `found` = `<java.time.LocalDate>`;
     `AtomicInteger`, `Double.NaN` → `wrong-type`; `AnySchema` accepts everything, `null` included; `NullSchema`
     only accepts `null`;
-  - options: `unknown-key` replaced by `WARNING` → success; `decimal-for-integer` replaced by `ERROR` →
+  - options: `unknown-key` overridden to `WARNING` → success; `decimal-for-integer` overridden to `ERROR` →
     failure (FR-029).
 
   **Expected red**: does not compile (`Validator` absent). Depends on T039, T040, T042 and T043.
@@ -766,8 +766,8 @@ except T050 (verdicts compared to networknt on the written schema).
     definition that accepts `null`");
   - `modules/core/src/test/java/re/neotamia/schema/validate/ValidatorEdgeCaseTest.java`: list that contains
     itself → one `cyclic-value` anomaly, `found` = `list (cycle to $.a)`, under `assertTimeoutPreemptively`;
-    same thing for a `Map`; list and object nested over 100 000 levels → no `StackOverflowError`, correct
-    report; 10 000 independent anomalies → all reported; a non-finite in the data (`Double.NaN` → `found`
+    same thing for a `Map`; list and object nested over 100,000 levels → no `StackOverflowError`, correct
+    report; 10,000 independent anomalies → all reported; a non-finite in the data (`Double.NaN` → `found`
     `NaN`, `Double.POSITIVE_INFINITY` → `Infinity`, `Float.NEGATIVE_INFINITY` → `-Infinity`) → `wrong-type`,
     without `NumberFormatException`; `validate(null)` on a non-`nullable` root → `missing-value` in `$`;
     `Validator.of(null)` throws `NullPointerException`; one same `Validator` used by 8 threads in parallel
@@ -799,7 +799,7 @@ except T050 (verdicts compared to networknt on the written schema).
 - [ ] T049 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/IntegratorReportTest.java`
   (FR-027, report-format contract "Integrator categories"): a `test:custom` anomaly built by
   `Anomaly.builder(…)`, merged with the report of the validator under a prefix; `format()` of the merged
-  report; an integrator category replaced by `ValidationOptions`. This test fixes the contract: it may be green
+  report; an integrator category replaced by `ValidationOptions`. This test pins the contract: it may be green
   from its creation. **Done when**:
   `./gradlew :modules:core:test --tests '*IntegratorReportTest*'`. Depends on T048.
 - [ ] T050 [US2] Compare the verdicts to networknt (SC-002, R2). **Also depends on US1 (T035).**
@@ -898,9 +898,9 @@ over 50 levels validated: `./gradlew :modules:core:test --tests '*DefinitionsTes
   `definitions-extracted` differs from its golden (instances written inline). Depends on T055.
 - [ ] T057 [US4] Write `modules/core/src/test/java/re/neotamia/schema/validate/RecursiveValidationTest.java`
   (US4, scenario "recursive shape"; FR-028): on `recursive`, data nested over 50 levels with an anomaly at the
-  bottom carries the full path (`$.children[0].children[0]…name`, 50 `children[0]` segments); data of 100 000
+  bottom carries the full path (`$.children[0].children[0]…name`, 50 `children[0]` segments); data of 100,000
   levels terminates without `StackOverflowError`. This test may be green from its creation (the validator
-  resolves the references since T047): it fixes FR-028 on a recursive model. **Done when**:
+  resolves the references since T047): it pins FR-028 on a recursive model. **Done when**:
   `./gradlew :modules:core:test --tests '*RecursiveValidationTest*'`. Depends on T055.
 - [ ] T058 [US4] Create `modules/core/src/main/java/re/neotamia/schema/internal/DefinitionPlanner.java`
   (traversal root then definitions in order, properties in model order; scope: any shape except `RefSchema`,
@@ -975,8 +975,8 @@ commands of T063.
 
 - [ ] T064 Measure the validation (SC-006), without the JaCoCo agent, which skews the timings:
   - `modules/core/src/test/java/re/neotamia/schema/validate/ValidationPerformanceTest.java`, annotated
-    `@Tag("performance")`: a value of 10 000 values (1 000 objects of 10 properties of varied shapes), 20
-    warm-up validations, then median of 5 measurements `System.nanoTime()` < 100 ms;
+    `@Tag("performance")`: a data structure of 10,000 values (1,000 objects of 10 properties of varied
+    shapes), 20 warm-up validations, then median of 5 measurements `System.nanoTime()` < 100 ms;
   - `modules/core/build.gradle.kts`: `tasks.test { useJUnitPlatform { excludeTags("performance") } }`, and a
     `performanceTest` task (type `Test`, same `testClassesDirs` and `classpath` as `test`,
     `useJUnitPlatform { includeTags("performance") }`, JaCoCo disabled by
@@ -990,7 +990,7 @@ commands of T063.
 - [ ] T065 [P] Rewrite `README.md` (file excluded from the synchronization; today the text of the template) for
   SC-005: what NTSchema is, coordinates `re.neotamia.schema:ntschema-core` and
   `re.neotamia.schema:ntschema-kotlin`, a Java example of about twenty keys that describes, writes and
-  validates, the same in Kotlin, the shape of the report (`format()`), the choice of dialect, the links to
+  validates, the same in Kotlin, the form of the report (`format()`), the choice of dialect, the links to
   `specs/001-schema-model-validation/contracts/`. **Done when**:
   `grep -q 'SchemaWriter' README.md && grep -q 'schemaDocument' README.md`. Depends on US5.
 - [ ] T066 Write `modules/core/src/test/java/re/neotamia/schema/ReadmeExampleTest.java`: the Java code of the
@@ -1008,7 +1008,7 @@ commands of T063.
   `./gradlew :modules:core:performanceTest` (T064, already in place) and note the verdict exclusions kept by
   T050 (gap E6). **Commit**: `docs(specs): align the quickstart with the synced build`. Depends on T063.
 - [ ] T069 Go through [quickstart.md](quickstart.md) §1 and §2 (§3, manual try in VS Code, optional).
-  **Done when**: each command gives the expected result; note any difference in the PR. Depends on T064 to T068.
+  **Done when**: each command gives the expected result; note any gap in the PR. Depends on T064 to T068.
 - [ ] T070 Full verification of `modules/core` and `modules/kotlin`: `./gradlew spotlessApply build` then
   `git log --format=%s main..HEAD | grep -vE '^(feat|fix|docs|test|build|ci|chore|refactor)(\([a-z0-9-]+\))?!?: '`
   must show nothing. **Done when**: exit code 0 and no line. Depends on T069.

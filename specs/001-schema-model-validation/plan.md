@@ -40,7 +40,7 @@ reflection, no `ServiceLoader`, no logging, no dependency.
 
 **Project Type**: multi-module library (Gradle).
 
-**Performance Goals**: validation of 10 000 values < 100 ms (SC-006); writing of a schema of a few
+**Performance Goals**: validation of 10,000 values < 100 ms (SC-006); writing of a schema of a few
 hundred nodes in a few milliseconds (non-contractual).
 
 **Constraints**: zero runtime dependency (FR-030); deterministic output byte for byte (FR-014); no
@@ -189,7 +189,7 @@ documented as such in its `package-info` and excluded from the published Javadoc
   categories specific to NTConfig (precision loss, number expected/text found, adapter, assertion) that
   become integrator categories `ntconfig:*`; the strict mode is set by the severity options
   (`unknown-key`, `decimal-for-integer`). To carry over into the roadmap or the NTConfig specs.
-- **Local date-time without seconds**: `LocalDateTime.toString()` omits null seconds
+- **Local date-time without seconds**: `LocalDateTime.toString()` omits zero seconds
   (`2026-01-01T10:00`). The local patterns therefore accept optional seconds (R7). To confirm on the
   NTConfig side according to the format actually written by night-config.
 - **Exact version of networknt 3.x and of JUnit 6**: to pin at the time of implementation (check the

@@ -51,10 +51,10 @@ strict = `decimal-for-integer → ERROR` plus its own categories as `ERROR`.
 
 ## Order and no cascade
 
-- Report order = depth-first traversal order of the value (iteration order of the objects, order of the
+- Report order = depth-first traversal order of the data (iteration order of the objects, order of the
   lists). For one same value: `missing-value` or `wrong-type` (and nothing else for that value), otherwise
   `decimal-for-integer`, then format, pattern, length, bounds, multiple, enumeration, size, duplicates, then
-  the unknown keys and the children in the order of the value.
+  the unknown keys and the children in the order of the data.
 - All the independent anomalies are reported (no stop at the first one).
 - An absent key never produces an anomaly.
 

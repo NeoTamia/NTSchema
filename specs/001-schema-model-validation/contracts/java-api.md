@@ -105,7 +105,7 @@ public final class IntegerSchema implements Schema {
 public final class NumberSchema implements Schema {   // same accessors in BigDecimal
     public static final class Builder extends SchemaBuilder<Builder, NumberSchema> {
         public Builder minimum(double v);  public Builder minimum(BigDecimal v);
-        // maximum, exclusiveMinimum, exclusiveMaximum, range, multipleOf: idem
+        // maximum, exclusiveMinimum, exclusiveMaximum, range, multipleOf: same
     }
 }
 

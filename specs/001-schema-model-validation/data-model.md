@@ -1,7 +1,7 @@
-# Data Model: schema model, writing and validation
+# Data Model: Schema model, writing and validation
 
 Entities of the core (package `re.neotamia.schema` and sub-packages). The exact signatures are in
-[contracts/java-api.md](contracts/java-api.md); this document fixes the fields, the relations and the rules
+[contracts/java-api.md](contracts/java-api.md); this document defines the fields, the relations and the rules
 checked at construction. All the built objects are immutable and thread-safe.
 
 ## Generic JSON value

@@ -34,7 +34,7 @@ Context of the [plan](plan.md).
     fallback if networknt diverges from the JSON-Schema-Test-Suite on a useful case (the test adapter is
     kept behind a small `ReferenceValidator` interface so it can be swapped);
   - everit `org.everit.json.schema`: draft-07 maximum, no 2020-12;
-  - Justify (leadpony): no 2020-12, little active project;
+  - Justify (leadpony): no 2020-12, barely active project;
   - `erosb/json-sKema`: 2020-12 only, in Kotlin.
 
 ## R3. Official meta-schemas and test suites
@@ -101,8 +101,8 @@ Context of the [plan](plan.md).
     "wrong type" **before** any conversion to `BigDecimal` and is therefore never converted
     (`BigDecimal.valueOf` would throw `NumberFormatException`); the same goes for any other subclass of
     `Number`;
-  - integer shape: a decimal value with a null fractional part gives `decimal-for-integer` (warning), then
-    the other constraints are checked on its value; a non-null fractional part gives `wrong-type`.
+  - integer shape: a decimal value with a zero fractional part gives `decimal-for-integer` (warning), then
+    the other constraints are checked on its value; a non-zero fractional part gives `wrong-type`.
 - **Rationale**: requirements FR-004 and edge cases; the integer/decimal distinction depends on the Java
   type produced by the reader (night-config reads `25565.0` as a `Double`), and that is exactly what the
   spec wants to flag. JSON Schema (draft-06+) considers `25565.0` as an integer, hence the warning that
@@ -125,7 +125,7 @@ Context of the [plan](plan.md).
     pattern (FR-009), category `invalid-format`:
     - local date-time: `^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\.[0-9]{1,9})?)?$`
     - local time: `^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\.[0-9]{1,9})?)?$`
-    - optional seconds and fraction, because `LocalDateTime.toString()` omits null seconds; up to 9 digits
+    - optional seconds and fraction, because `LocalDateTime.toString()` omits zero seconds; up to 9 digits
       of fraction (Java nanoseconds); `[0-9]` rather than `\d` to have the same semantics in ECMA-262 and
       in `java.util.regex`;
     - strict end of text: with the translation of `$` of R8, `2026-01-01T10:00\n` and `10:00\n` are
@@ -160,8 +160,8 @@ Context of the [plan](plan.md).
     - quantifiers: `*`, `+`, `?`, `{n}`, `{n,}`, `{n,m}` and their lazy forms (`*?`, `+?`, `??`, `{n,m}?`);
       a quantifier follows an atom (literal, escape, class, group), never an assertion (`^`, `$`, `\b`,
       `\B`, lookahead, lookbehind) nor another quantifier, except the lazy `?`.
-  - **explicit refusals**, which double what the whitelist already discards: unescaped `]` or `}` outside
-    a class; `]` right after `[` or `[^`, hence `[]` and `[^]` (empty class and any character in
+  - **explicit refusals**, which duplicate what the whitelist already discards: unescaped `]` or `}`
+    outside a class; `]` right after `[` or `[^`, hence `[]` and `[^]` (empty class and any character in
     ECMA-262), refused **by choice** — Java refuses them anyway; a range whose bound is a shorthand class
     (`[\w-a]`); the backreferences `\1`…`\9` and `\k<name>` (decision: refused, because a group that did
     not participate is the empty string in ECMA-262 and makes Java fail); `\cX` (refused by choice);

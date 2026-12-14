@@ -70,8 +70,8 @@ The schema model and the format of the validation report are the contract consum
 ## Governance
 
 This constitution prevails over the other practices of the repository. Every spec, every plan and every
-review MUST check their conformity; a gap MUST be justified in the "Complexity Tracking" section of the
-plan.
+review MUST check their conformity; a deviation MUST be justified in the "Complexity Tracking" section
+of the plan.
 
 Documentation: specifications, plans, task lists and the constitution are written in English.
 
@@ -79,4 +79,4 @@ Amendment: modification of this file through a dedicated PR, with an update of t
 SemVer (MAJOR: principle removed or redefined in an incompatible way; MINOR: principle or section added, or
 rule notably extended; PATCH: clarification). `AGENTS.md` MUST stay consistent with this constitution.
 
-**Version**: 1.0.2 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-14
+**Version**: 1.1.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-14

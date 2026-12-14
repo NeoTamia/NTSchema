@@ -30,7 +30,7 @@ The dialect never changes the constraints expressed (FR-011).
 | closed `ObjectSchema` | `type: "object"`, `properties` (declared properties, then each name of `extraNames` → `true`), `additionalProperties: false` |
 | open `ObjectSchema` | `type: "object"`, `properties` (no `additionalProperties`) |
 | typed `ObjectSchema` | `type: "object"`, `properties`, `additionalProperties: {…}` |
-| `ArraySchema` | `type: "array"`, `items: {…}`, `minItems`, `maxItems`, `uniqueItems: true` if set |
+| `ArraySchema` | `type: "array"`, `items: {…}`, `minItems`, `maxItems`, `uniqueItems: true` for a set |
 | `TupleSchema` | `type: "array"`, tuple form of the dialect, `minItems: N` |
 | `MapSchema` | `type: "object"`, `additionalProperties: {…}`, `minProperties`, `maxProperties` |
 | `AnySchema` | `{}` (plus the possible metadata) |
@@ -52,8 +52,8 @@ written as declared in the model, never rewritten: the translations of [research
 ## Reference to a definition that accepts `null`
 
 A definition **accepts `null`** if it is `nullable()`, or if it is a `NullSchema` or an `AnySchema`. A
-`RefSchema` accepts `null` only if it is `nullable()`: its target may well accept it, the validator reports
-`missing-value` at the reference itself (FR-023).
+`RefSchema` accepts `null` only if it is `nullable()`: even if its target accepts it, the validator
+reports `missing-value` at the reference itself (FR-023).
 
 A non-`nullable` `RefSchema` whose target definition accepts `null` excludes `null` at the reference:
 `allOf: [{"$ref": …}, {"not": {"type": "null"}}]`. A bare `$ref` would accept `null`, since the target
@@ -63,7 +63,7 @@ definition → `missing-value`, and the writer excludes `null` the same way, thr
 
 - The item `{"not": {"type": "null"}}` joins the `allOf` that already carries the neighbors of the
   reference (`description`, `default`…), instead of being nested in a second `allOf`; the metadata stay
-  next to `allOf`, as the rule of the neighbors of `$ref` wants ([research.md](../research.md) R9).
+  next to `allOf`, as the rule on `$ref` neighbors requires ([research.md](../research.md) R9).
 - The form is the same in both dialects: the dialect only changes its own keywords (FR-011), and `not`
   under `allOf` is valid everywhere. In 2020-12 too, this exclusion therefore goes through `allOf`: the
   direct neighbors of `$ref` are only allowed without exclusion of `null` (row of the dialects table).

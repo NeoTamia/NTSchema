@@ -1,6 +1,6 @@
 # Quickstart: verify the feature end to end
 
-Verification guide, not implementation. The test class names are indicative; `tasks.md` will fix them.
+Verification guide, not implementation. The test class names are indicative; `tasks.md` will settle them.
 
 ## Prerequisites
 
@@ -37,9 +37,9 @@ Expected: the POM of `ntschema-core` has no `<dependencies>` block; the one of `
 | US2 options | `./gradlew :modules:core:test --tests '*ValidationOptions*' --tests '*ValidationReport*' --tests '*IntegratorReport*'` | `unknown-key` → `WARNING` gives a success; integrator category `test:custom`; `merge`, `prefixed`, `format()` |
 | US3 2020-12 | `./gradlew :modules:core:test --tests '*Dialect*'` | `$defs`, `prefixItems`, `deprecated`, 2020-12 `$schema`; no dialect specified → draft-07 |
 | US4 definitions | `./gradlew :modules:core:test --tests '*Definitions*' --tests '*RecursiveValidation*'` | named definition used 3 times → 1 definition + 3 `$ref`; named one used once → extracted; reused anonymous instance → extracted under a deterministic name; distinct equal instances → inline; recursion: writing and validation over 50 levels with full paths; cycle of references without a container refused |
-| Edge cases | `./gradlew :modules:core:test --tests '*EdgeCase*' --tests '*PatternsTest*' --tests '*ValidatorTest*' --tests '*SchemaConstructionRules*' --tests '*SchemaDocumentDefaults*' --tests '*SchemaDocumentTest*'` | invalid pattern or pattern outside the whitelist of R8 (backreferences, inline flags, quantifier on an assertion… refused while naming the construct), inverted bounds, non-conforming default, non-existent reference → `InvalidSchemaException` with location; translations of `$`, `.`, `\s`, `\b` and `\B` (ECMA-262 verdict, including in front of a combining mark); arbitrary Java object → `wrong-type` `<class>`; `NaN` and infinity → `wrong-type` `NaN` / `Infinity`; list that contains itself → `cyclic-value`, without a loop; deep data of 100 000 levels → no `StackOverflowError`; 10 000 anomalies → all reported |
+| Edge cases | `./gradlew :modules:core:test --tests '*EdgeCase*' --tests '*PatternsTest*' --tests '*ValidatorTest*' --tests '*SchemaConstructionRules*' --tests '*SchemaDocumentDefaults*' --tests '*SchemaDocumentTest*'` | invalid pattern or pattern outside the whitelist of R8 (backreferences, inline flags, quantifier on an assertion… refused while naming the construct), inverted bounds, non-conforming default, non-existent reference → `InvalidSchemaException` with location; translations of `$`, `.`, `\s`, `\b` and `\B` (ECMA-262 verdict, including in front of a combining mark); arbitrary Java object → `wrong-type` `<class>`; `NaN` and infinity → `wrong-type` `NaN` / `Infinity`; list that contains itself → `cyclic-value`, without a loop; deep data of 100,000 levels → no `StackOverflowError`; 10,000 anomalies → all reported |
 | Formats | `./gradlew :modules:core:test --tests '*Format*'` | `optional/format` excerpts of the JSON-Schema-Test-Suite (draft7, 2020-12); local patterns (`2026-01-01T10:00` accepted, `2026-13-01T10:00:00` refused, `2026-02-31T10:00:00` accepted, `2026-01-01T10:00\n` refused) |
-| SC-006 | `./gradlew :modules:core:performanceTest` | validation of 10 000 values (after warm-up) < 100 ms, median of 5 measurements |
+| SC-006 | `./gradlew :modules:core:performanceTest` | validation of 10,000 values (after warm-up) < 100 ms, median of 5 measurements |
 | US5 Kotlin | `./gradlew :modules:kotlin:test` | same `toJson` for the DSL and the Java API on every case of the example and of the US1 golden files |
 
 ## 3. Manual try in VS Code (optional)
