@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import re.neotamia.schema.SchemaDocument;
+import re.neotamia.schema.Schemas;
 import re.neotamia.schema.fixtures.SampleModels;
 import re.neotamia.schema.internal.JsonText;
 import re.neotamia.schema.testing.Golden;
@@ -143,6 +144,26 @@ class SchemaWriterTest {
         assertEquals(Dialect.DRAFT_07, Dialect.defaultDialect(), "draft-07 is the default");
         assertEquals("http://json-schema.org/draft-07/schema#", Dialect.DRAFT_07.metaSchemaUri());
         assertEquals("https://json-schema.org/draft/2020-12/schema", Dialect.DRAFT_2020_12.metaSchemaUri());
+    }
+
+    @Test
+    void writesARootReferenceWithItsNeighboursAsAllOf() {
+        final SchemaDocument document = SchemaDocument.builder()
+                .id("https://example.com/root.schema.json")
+                .define("Node", Schemas.object().property("name", Schemas.string()))
+                .root(Schemas.ref("Node"))
+                .build();
+
+        final Map<String, Object> tree = SchemaWriter.draft07().toTree(document);
+
+        assertEquals(
+                List.of("$schema", "$id", "allOf", "definitions"),
+                new ArrayList<>(tree.keySet()),
+                "draft-07 ignores the siblings of a `$ref`, `$schema` and `definitions` included");
+        assertEquals(
+                List.of(Map.of("$ref", "#/definitions/Node")),
+                tree.get("allOf"),
+                "the reference goes inside `allOf`, its neighbours stay beside it");
     }
 
     @Test

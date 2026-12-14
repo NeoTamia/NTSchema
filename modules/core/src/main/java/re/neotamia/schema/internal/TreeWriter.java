@@ -56,10 +56,10 @@ public final class TreeWriter {
         final Map<String, Object> root = new LinkedHashMap<>();
         root.put("$schema", dialect.metaSchemaUri());
         document.id().ifPresent(id -> root.put("$id", id));
-        shape(document.root(), document, root);
+        shape(document.root(), document, root, dialect, true);
         if (!document.definitions().isEmpty()) {
             final Map<String, Object> definitions = new LinkedHashMap<>();
-            document.definitions().forEach((name, schema) -> definitions.put(name, tree(schema, document)));
+            document.definitions().forEach((name, schema) -> definitions.put(name, tree(schema, document, dialect)));
             root.put(DEFINITIONS, definitions);
         }
         @SuppressWarnings("unchecked")
@@ -67,16 +67,17 @@ public final class TreeWriter {
         return frozen;
     }
 
-    private static Object tree(Schema schema, SchemaDocument document) {
+    private static Object tree(Schema schema, SchemaDocument document, Dialect dialect) {
         final Map<String, Object> out = new LinkedHashMap<>();
-        shape(schema, document, out);
+        shape(schema, document, out, dialect, false);
         return out;
     }
 
-    private static void shape(Schema schema, SchemaDocument document, Map<String, Object> out) {
+    private static void shape(
+            Schema schema, SchemaDocument document, Map<String, Object> out, Dialect dialect, boolean atRoot) {
         head(out, schema.metadata());
         if (schema instanceof RefSchema ref) {
-            reference(ref, document, out);
+            reference(ref, document, out, dialect, atRoot);
             tail(out, schema.metadata());
             return;
         }
@@ -93,13 +94,13 @@ public final class TreeWriter {
         } else if (schema instanceof EnumSchema enumeration) {
             enumeration(enumeration, out);
         } else if (schema instanceof ObjectSchema object) {
-            object(object, document, out);
+            object(object, document, out, dialect);
         } else if (schema instanceof ArraySchema array) {
-            array(array, document, out);
+            array(array, document, out, dialect);
         } else if (schema instanceof TupleSchema tuple) {
-            tuple(tuple, document, out);
+            tuple(tuple, document, out, dialect);
         } else if (schema instanceof MapSchema dictionary) {
-            dictionary(dictionary, document, out);
+            dictionary(dictionary, document, out, dialect);
         } else if (!(schema instanceof AnySchema)) {
             throw new IllegalStateException(
                     "Unknown shape: " + schema.getClass().getName());
@@ -185,25 +186,25 @@ public final class TreeWriter {
         out.put("enum", values);
     }
 
-    private static void object(ObjectSchema schema, SchemaDocument document, Map<String, Object> out) {
+    private static void object(ObjectSchema schema, SchemaDocument document, Map<String, Object> out, Dialect dialect) {
         out.put("type", type("object", schema.nullable()));
         final SequencedMap<String, Schema> properties = schema.properties();
         if (!properties.isEmpty() || !schema.extraNames().isEmpty()) {
             final Map<String, Object> written = new LinkedHashMap<>();
-            properties.forEach((name, property) -> written.put(name, tree(property, document)));
+            properties.forEach((name, property) -> written.put(name, tree(property, document, dialect)));
             schema.extraNames().forEach(name -> written.put(name, true));
             out.put("properties", written);
         }
         if (schema.additional() instanceof ObjectSchema.Additional.Closed) {
             out.put("additionalProperties", false);
         } else if (schema.additional() instanceof ObjectSchema.Additional.Typed typed) {
-            out.put("additionalProperties", tree(typed.schema(), document));
+            out.put("additionalProperties", tree(typed.schema(), document, dialect));
         }
     }
 
-    private static void array(ArraySchema schema, SchemaDocument document, Map<String, Object> out) {
+    private static void array(ArraySchema schema, SchemaDocument document, Map<String, Object> out, Dialect dialect) {
         out.put("type", type("array", schema.nullable()));
-        out.put("items", tree(schema.items(), document));
+        out.put("items", tree(schema.items(), document, dialect));
         schema.minItems().ifPresent(size -> out.put("minItems", (long) size));
         schema.maxItems().ifPresent(size -> out.put("maxItems", (long) size));
         if (schema.unique()) {
@@ -211,23 +212,25 @@ public final class TreeWriter {
         }
     }
 
-    private static void tuple(TupleSchema schema, SchemaDocument document, Map<String, Object> out) {
+    private static void tuple(TupleSchema schema, SchemaDocument document, Map<String, Object> out, Dialect dialect) {
         out.put("type", type("array", schema.nullable()));
         final List<Object> items = new ArrayList<>();
-        schema.items().forEach(item -> items.add(tree(item, document)));
+        schema.items().forEach(item -> items.add(tree(item, document, dialect)));
         out.put("items", items);
         out.put("additionalItems", false);
         out.put("minItems", (long) schema.items().size());
     }
 
-    private static void dictionary(MapSchema schema, SchemaDocument document, Map<String, Object> out) {
+    private static void dictionary(
+            MapSchema schema, SchemaDocument document, Map<String, Object> out, Dialect dialect) {
         out.put("type", type("object", schema.nullable()));
-        out.put("additionalProperties", tree(schema.values(), document));
+        out.put("additionalProperties", tree(schema.values(), document, dialect));
         schema.minEntries().ifPresent(size -> out.put("minProperties", (long) size));
         schema.maxEntries().ifPresent(size -> out.put("maxProperties", (long) size));
     }
 
-    private static void reference(RefSchema schema, SchemaDocument document, Map<String, Object> out) {
+    private static void reference(
+            RefSchema schema, SchemaDocument document, Map<String, Object> out, Dialect dialect, boolean atRoot) {
         final Map<String, Object> target = new LinkedHashMap<>();
         target.put("$ref", REFERENCE_PREFIX + schema.name());
         final boolean acceptsNull = acceptsNull(document.resolve(schema));
@@ -238,7 +241,12 @@ public final class TreeWriter {
             out.put("anyOf", anyOf);
             return;
         }
-        if (hasNeighbours(schema.metadata()) || acceptsNull) {
+        // In draft-07 a validator ignores every sibling of a `$ref`, so the reference is written inside
+        // `allOf` as soon as it has a neighbour. At the root, `$schema` and `definitions` are always there.
+        // 2020-12 allows the direct neighbours, and only the exclusion of `null` goes through `allOf`.
+        final boolean neighbours =
+                hasNeighbours(schema.metadata()) || acceptsNull || (atRoot && dialect == Dialect.DRAFT_07);
+        if (neighbours) {
             final List<Object> allOf = new ArrayList<>();
             allOf.add(target);
             if (acceptsNull) {
