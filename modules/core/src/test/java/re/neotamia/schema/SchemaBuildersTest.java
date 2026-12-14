@@ -229,6 +229,24 @@ class SchemaBuildersTest {
                 built.properties().get("a"),
                 object.build().properties().get("a"),
                 "the document itself is immutable: a second build() reuses the shapes it was built from");
+
+        final StringSchema.Builder items = Schemas.string().minLength(1);
+        assertNotSame(
+                Schemas.list(items).build().items(),
+                Schemas.list(items).build().items(),
+                "each list call builds its own item shape");
+        assertNotSame(
+                Schemas.set(items).build().items(),
+                Schemas.set(items).build().items(),
+                "each set call builds its own item shape");
+        assertNotSame(
+                Schemas.map(items).build().values(),
+                Schemas.map(items).build().values(),
+                "each map call builds its own value shape");
+        assertEquals(
+                Schemas.list(items).build().items(),
+                Schemas.list(items).build().items(),
+                "and the shapes they build are equal");
     }
 
     @Test
