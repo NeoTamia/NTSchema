@@ -1,5 +1,7 @@
 package re.neotamia.schema;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -220,7 +222,10 @@ public final class SchemaDocument {
         }
 
         /**
-         * Sets the identifier of the schema.
+         * Sets the identifier of the schema, written as {@code $id}.
+         *
+         * <p>The identifier must be a URI reference: an absolute one or a relative one, as the meta-schema of
+         * both dialects requires. {@link #build()} refuses anything a {@link URI} cannot parse.
          *
          * @param id the identifier, never {@code null}
          * @return this builder
@@ -239,6 +244,15 @@ public final class SchemaDocument {
         public SchemaDocument build() {
             if (root == null) {
                 throw new InvalidSchemaException("root", "a document needs a root shape");
+            }
+            if (id != null) {
+                // The meta-schema of both dialects declares `$id` as a URI reference: relative or absolute
+                // is fine, anything a URI cannot parse is not.
+                try {
+                    new URI(id);
+                } catch (URISyntaxException e) {
+                    throw new InvalidSchemaException("$id", "the identifier is not a URI reference: " + e.getReason());
+                }
             }
             for (String name : definitionNames) {
                 if (!isValidDefinitionName(name)) {

@@ -181,6 +181,36 @@ class SchemaDocumentTest {
     }
 
     @Test
+    void refusesAnIdentifierThatIsNotAUriReference() {
+        final InvalidSchemaException failure = assertThrows(
+                InvalidSchemaException.class,
+                () -> SchemaDocument.builder()
+                        .id("not a uri with spaces")
+                        .root(Schemas.any())
+                        .build());
+
+        assertEquals("$id", failure.location(), "the location names the keyword of the output");
+        assertTrue(failure.getMessage().contains("URI"), "the message says what is expected");
+
+        assertEquals(
+                Optional.of("schemas/a.json"),
+                SchemaDocument.builder()
+                        .id("schemas/a.json")
+                        .root(Schemas.any())
+                        .build()
+                        .id(),
+                "a relative reference is a URI reference too");
+        assertEquals(
+                Optional.of("https://example.com/a.json#anchor"),
+                SchemaDocument.builder()
+                        .id("https://example.com/a.json#anchor")
+                        .root(Schemas.any())
+                        .build()
+                        .id(),
+                "and so is an absolute one with a fragment");
+    }
+
+    @Test
     void buildsADocumentWithoutDefinitions() {
         final SchemaDocument document = SchemaDocument.of(Schemas.string().build());
 
