@@ -103,12 +103,34 @@ public final class MapSchema implements Schema {
      */
     public static final class Builder extends SchemaBuilder<Builder, MapSchema> {
 
-        private final Schema values;
+        private Schema values;
         private OptionalInt minEntries = OptionalInt.empty();
         private OptionalInt maxEntries = OptionalInt.empty();
 
         Builder(Schema values) {
             this.values = values;
+        }
+
+        /**
+         * A builder of a dictionary whose values come from a builder, the error of which is located under
+         * {@code values.}.
+         *
+         * <p>The error is deferred to the {@code build()} of this builder, for the reason given by
+         * {@link ArraySchema.Builder#nested(SchemaBuilder, String)}: the place the dictionary holds in the
+         * model has to prefix it.
+         *
+         * @param values the builder of the shape of the values
+         * @param prefix the place of the values in the model
+         * @return the builder
+         */
+        static Builder nested(SchemaBuilder<?, ?> values, String prefix) {
+            final Builder builder = new Builder(null);
+            try {
+                builder.values = values.build();
+            } catch (InvalidSchemaException e) {
+                builder.defer(prefix + e.location(), e.reason());
+            }
+            return builder;
         }
 
         /**

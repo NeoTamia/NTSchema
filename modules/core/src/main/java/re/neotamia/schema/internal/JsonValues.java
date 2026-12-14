@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import re.neotamia.schema.InvalidSchemaException;
 
 /**
  * The generic JSON value: its classification, its exact decimal conversion, its defensive copy and its
@@ -106,8 +107,8 @@ public final class JsonValues {
      *     {@link Boolean} or {@code null}
      * @param location the location of the value in the model, for the message
      * @return the copy, unmodifiable at every level
-     * @throws IllegalArgumentException if the value is not a value of the model, if a key is not a text or if
-     *     the structure is cyclic; the model layer translates it into an {@code InvalidSchemaException}
+     * @throws InvalidSchemaException if the value is not a value of the model, if a key is not a text or if the
+     *     structure is cyclic; the location goes down to the faulty value
      */
     public static Object copy(Object value, String location) {
         return copy(value, location, Collections.newSetFromMap(new IdentityHashMap<>()));
@@ -152,8 +153,8 @@ public final class JsonValues {
         }
     }
 
-    private static IllegalArgumentException refuse(String location, String reason) {
-        return new IllegalArgumentException(location + ": " + reason);
+    private static InvalidSchemaException refuse(String location, String reason) {
+        return new InvalidSchemaException(location, reason);
     }
 
     /**

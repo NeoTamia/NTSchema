@@ -167,6 +167,53 @@ class SchemaDocumentTest {
     }
 
     @Test
+    void locatesTheErrorOfANestedShapeOfADefinition() {
+        final InvalidSchemaException failure = assertThrows(
+                InvalidSchemaException.class,
+                () -> SchemaDocument.builder()
+                        .define(
+                                "Server",
+                                Schemas.object()
+                                        .property("host", Schemas.string())
+                                        .property(
+                                                "port",
+                                                Schemas.integer().minimum(6).maximum(5)))
+                        .root(Schemas.object().property("servers", Schemas.list(Schemas.ref("Server"))))
+                        .build());
+
+        assertEquals("definitions.Server.properties.port.minimum", failure.location());
+    }
+
+    @Test
+    void locatesTheErrorOfANestedShapeOfTheRoot() {
+        final InvalidSchemaException failure = assertThrows(
+                InvalidSchemaException.class,
+                () -> SchemaDocument.builder()
+                        .root(Schemas.object()
+                                .property(
+                                        "servers",
+                                        Schemas.list(
+                                                Schemas.string().minLength(5).maxLength(4)))
+                                .property(
+                                        "labels",
+                                        Schemas.map(Schemas.integer().minimum(5).maximum(4)))
+                                .property("hidden", Schemas.string().pattern("\\A")))
+                        .build());
+
+        assertEquals("properties.servers.items.minLength", failure.location());
+    }
+
+    @Test
+    void locatesTheErrorOfTheValueOfADictionary() {
+        final InvalidSchemaException failure = assertThrows(
+                InvalidSchemaException.class,
+                () -> SchemaDocument.of(
+                        Schemas.map(Schemas.integer().minimum(5).maximum(4)).build()));
+
+        assertEquals("values.minimum", failure.location(), "the dictionary of the root");
+    }
+
+    @Test
     void roundTripsThroughToBuilder() {
         final SchemaDocument document = SchemaDocument.builder()
                 .id("https://example.com/x.json")

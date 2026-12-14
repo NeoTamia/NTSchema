@@ -119,13 +119,35 @@ public final class ArraySchema implements Schema {
      */
     public static final class Builder extends SchemaBuilder<Builder, ArraySchema> {
 
-        private final Schema items;
+        private Schema items;
         private boolean unique;
         private OptionalInt minItems = OptionalInt.empty();
         private OptionalInt maxItems = OptionalInt.empty();
 
         Builder(Schema items) {
             this.items = items;
+        }
+
+        /**
+         * A builder of a list whose items come from a builder, the error of which is located under
+         * {@code items.}.
+         *
+         * <p>The error is deferred to the {@code build()} of this builder, and not thrown here, so that the
+         * place the list itself holds in the model can prefix it: an invalid item of {@code servers} is located
+         * {@code properties.servers.items.minLength}, not {@code items.minLength}.
+         *
+         * @param items the builder of the shape of the items
+         * @param prefix the place of the items in the model
+         * @return the builder
+         */
+        static Builder nested(SchemaBuilder<?, ?> items, String prefix) {
+            final Builder builder = new Builder(null);
+            try {
+                builder.items = items.build();
+            } catch (InvalidSchemaException e) {
+                builder.defer(prefix + e.location(), e.reason());
+            }
+            return builder;
         }
 
         /**

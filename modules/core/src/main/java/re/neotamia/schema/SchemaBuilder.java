@@ -290,11 +290,7 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
     }
 
     private static Object copy(Object value, String location) {
-        try {
-            return JsonValues.copy(value, location);
-        } catch (IllegalArgumentException e) {
-            throw new InvalidSchemaException(location, e.getMessage());
-        }
+        return JsonValues.copy(value, location);
     }
 
     /**

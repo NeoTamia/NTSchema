@@ -183,10 +183,15 @@ public final class ObjectSchema implements Schema {
          * @return this builder
          */
         public Builder property(String name, SchemaBuilder<?, ?> schema) {
-            return property(
-                    name,
-                    Objects.requireNonNull(schema, "The shape of a property must not be null.")
-                            .build());
+            Objects.requireNonNull(name, "The name of a property must not be null.");
+            Objects.requireNonNull(schema, "The shape of a property must not be null.");
+            try {
+                return property(name, schema.build());
+            } catch (InvalidSchemaException e) {
+                // Deferred, so that the place this object holds in the model prefixes the location too.
+                defer("properties." + name + "." + e.location(), e.reason());
+                return this;
+            }
         }
 
         /**

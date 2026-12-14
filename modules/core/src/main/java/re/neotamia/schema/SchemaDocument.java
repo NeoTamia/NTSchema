@@ -210,10 +210,12 @@ public final class SchemaDocument {
          * @return this builder
          */
         public Builder define(String name, SchemaBuilder<?, ?> schema) {
+            Objects.requireNonNull(name, "The name of a definition must not be null.");
             return define(
                     name,
-                    Objects.requireNonNull(schema, "The shape of a definition must not be null.")
-                            .build());
+                    Schemas.buildPrefixed(
+                            Objects.requireNonNull(schema, "The shape of a definition must not be null."),
+                            "definitions." + name + "."));
         }
 
         /**

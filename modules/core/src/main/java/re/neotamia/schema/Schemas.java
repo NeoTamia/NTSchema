@@ -22,6 +22,26 @@ public final class Schemas {
     private Schemas() {}
 
     /**
+     * Builds a nested shape and puts its location under the place it holds in the model.
+     *
+     * <p>The builders build a shape as soon as it is handed to them, so an error inside a property, the items
+     * of a list or the values of a dictionary would otherwise report the keyword alone ({@code minimum})
+     * instead of the path of the shape ({@code definitions.Server.properties.port.minimum}).
+     *
+     * @param builder the builder of the nested shape, never {@code null}
+     * @param prefix the place of the shape in the model, for example {@code properties.port.} or {@code items.}
+     * @return the built shape
+     * @throws InvalidSchemaException if the nested shape is inconsistent, located under the prefix
+     */
+    static Schema buildPrefixed(SchemaBuilder<?, ?> builder, String prefix) {
+        try {
+            return builder.build();
+        } catch (InvalidSchemaException e) {
+            throw new InvalidSchemaException(prefix + e.location(), e.reason());
+        }
+    }
+
+    /**
      * A text shape.
      *
      * @return a new builder
@@ -118,8 +138,8 @@ public final class Schemas {
      * @return a new builder
      */
     public static ArraySchema.Builder list(SchemaBuilder<?, ?> items) {
-        return list(Objects.requireNonNull(items, "The shape of the items must not be null.")
-                .build());
+        return ArraySchema.Builder.nested(
+                Objects.requireNonNull(items, "The shape of the items must not be null."), "items.");
     }
 
     /**
@@ -174,8 +194,8 @@ public final class Schemas {
      * @return a new builder
      */
     public static MapSchema.Builder map(SchemaBuilder<?, ?> values) {
-        return map(Objects.requireNonNull(values, "The shape of the values must not be null.")
-                .build());
+        return MapSchema.Builder.nested(
+                Objects.requireNonNull(values, "The shape of the values must not be null."), "values.");
     }
 
     /**
