@@ -120,14 +120,15 @@ modules/
 │       │   ├── validate/    Validator, ValidationOptions, ValidationReport, Anomaly, Category,
 │       │   │                Severity, Path, PathSegment, package-info
 │       │   └── internal/    JsonText (écriture + échappement), JsonValues (copie, égalité, nombres),
-│       │                    TreeWriter, DefinitionPlanner, Traversal, Formats, LocalPatterns,
-│       │                    Suggestions (non API, documenté comme tel)
+│       │                    TreeWriter, DefinitionPlanner, Traversal, Patterns, Formats,
+│       │                    LocalPatterns, Suggestions (non API, documenté comme tel)
 │       └── test/
 │           ├── java/re/neotamia/schema/...      # tests unitaires, golden, méta-schéma, verdicts
 │           └── resources/
 │               ├── metaschemas/draft-07/schema.json
 │               ├── metaschemas/2020-12/schema.json + meta/*.json
 │               ├── test-suite/{draft7,draft2020-12}/optional/format/*.json  # extraits officiels
+│               ├── test-suite/{draft7,draft2020-12}/optional/ecmascript-regex.json  # R8
 │               ├── golden/<cas>.<dialecte>.json
 │               └── datasets/<cas>/{valid,invalid}/*.json
 └── kotlin/                          # Kotlin, artefact ntschema-kotlin

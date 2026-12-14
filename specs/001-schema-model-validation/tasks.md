@@ -340,11 +340,13 @@ réalisation » 2 et 3). Les tests sont en Java dans `modules/core/src/test/java
     `modules/core/src/test/resources/test-suite/draft7/optional/format/{date,time,date-time,uri,email}.json`
     (pas de `uuid.json` en draft7) et
     `modules/core/src/test/resources/test-suite/draft2020-12/optional/format/{date,time,date-time,uri,email,uuid}.json` ;
+    enfin `modules/core/src/test/resources/test-suite/{draft7,draft2020-12}/optional/ecmascript-regex.json`,
+    corpus de la sémantique des motifs (R8) ;
   - `modules/core/src/test/resources/test-suite/README.md` : dépôt, tag, commit `245a45a…`, licence MIT
     (copier le fichier `LICENSE` du dépôt en `test-suite/LICENSE`).
 
   **Fait quand** : `find modules/core/src/test/resources/metaschemas modules/core/src/test/resources/test-suite -name '*.json' | xargs -n1 jq empty`
-  sort avec le code 0, et le compte de fichiers JSON vaut `20`. Dépend de T011.
+  sort avec le code 0, et le compte de fichiers JSON vaut `22`. Dépend de T011.
 - [ ] T015 Écrire `modules/core/src/test/java/re/neotamia/schema/testing/ReferenceValidatorTest.java`,
   qui doit être rouge, puis créer l'adaptateur (R2) :
   - `modules/core/src/test/java/re/neotamia/schema/testing/ReferenceValidator.java` : interface
@@ -430,9 +432,9 @@ réalisation » 2 et 3). Les tests sont en Java dans `modules/core/src/test/java
 ### Modèle, builders et document (contrat java-api, data-model)
 
 - [ ] T022 Créer `modules/core/src/main/java/re/neotamia/schema/internal/LocalPatterns.java` : les
-  deux motifs de R7, à l'octet près, partagés par l'écriture (US1) et la validation (US2).
-  (`StringFormat` est déjà créé par T004.) **Fait quand** : `./gradlew :modules:core:compileJava`.
-  Dépend de T021.
+  deux motifs de R7, à l'octet près, partagés par l'écriture (US1) et la validation (US2), compilés
+  par `Patterns` (T026) pour que la traduction de `$` s'applique. (`StringFormat` est déjà créé par
+  T004.) **Fait quand** : `./gradlew :modules:core:compileJava`. Dépend de T021.
 - [ ] T023 Écrire `modules/core/src/test/java/re/neotamia/schema/SchemaBuildersTest.java`
   (contrat java-api « Formes » et « Paquet re.neotamia.schema ») :
   - pour chaque forme, chaque méthode de builder se retrouve dans l'accesseur correspondant ;
@@ -459,7 +461,11 @@ réalisation » 2 et 3). Les tests sont en Java dans `modules/core/src/test/java
   une règle de construction de data-model.md par cas, chacune lève `InvalidSchemaException` au
   `build()` avec un message explicite (FR-006, edge cases de spec.md) :
   - data-model.md `StringSchema.minLength`, `StringSchema.maxLength` (négatif ; min > max),
-    `StringSchema.pattern` (`"[a-"`), `StringSchema.format` (format local + `pattern`) ;
+    `StringSchema.pattern` (`"[a-"`, et une fois par construction refusée par R8 — `\A`, `\z`, `\Z`,
+    `\G`, `a*+`, `(?>a)`, `(?i)a`, `(?i:a)`, `\Qa\E`, `\p{L}`, `\p{Alpha}`, `[a-z&&[^e]]`, `[a[b]]`,
+    `\h`, `\v`, `\R`, `\X`, `\e`, `\a`, `\x{41}`, `a{` : `build()` lève `InvalidSchemaException`,
+    `location()` désigne le motif et le message nomme la construction), `StringSchema.format`
+    (format local + `pattern`) ;
   - data-model.md `IntegerSchema.minimum`, `IntegerSchema.maximum`, `IntegerSchema.exclusiveMinimum`,
     `IntegerSchema.exclusiveMaximum` (min 5 / exclusiveMax 5 ; min 6 / max 5),
     `IntegerSchema.multipleOf` (0 ; -3) ;
@@ -496,10 +502,25 @@ réalisation » 2 et 3). Les tests sont en Java dans `modules/core/src/test/java
   `modules/core/src/main/java/re/neotamia/schema/EnumSchema.java`,
   `modules/core/src/main/java/re/neotamia/schema/AnySchema.java`. Règles : data-model.md
   `StringSchema.minLength`, `StringSchema.maxLength`, `StringSchema.pattern` (compilé par
-  `java.util.regex.Pattern`, R8), `StringSchema.format`, `IntegerSchema.minimum`,
+  `internal/Patterns`, R8), `StringSchema.format`, `IntegerSchema.minimum`,
   `IntegerSchema.maximum`, `IntegerSchema.exclusiveMinimum`, `IntegerSchema.exclusiveMaximum`,
   `IntegerSchema.multipleOf`, les mêmes champs de `NumberSchema`, `EnumSchema.values`,
-  `NullSchema.nullable`. Dépend de T025.
+  `NullSchema.nullable`. La Javadoc de `StringSchema.Builder.pattern` porte la règle de R8 (motif lu en
+  ECMA-262 avec `u`, constructions refusées, traductions de `$`, `.`, `\s` et `\u{…}`).
+  Puis `modules/core/src/main/java/re/neotamia/schema/internal/Patterns.java` (R8) :
+  `static Pattern compile(String pattern, String location)`, qui refuse les constructions hors du
+  sous-ensemble commun ECMA-262/Java (`InvalidSchemaException` à `location`, message nommant la
+  construction), traduit `$` hors classe en `\z`, `.` en `[^\n\r\u2028\u2029]`, `\s` et `\S` en
+  l'ensemble WhiteSpace + LineTerminator d'ECMA-262 et son complément (dans et hors classe), `\u{…}` en
+  `\x{…}`, puis délègue à `java.util.regex.Pattern.compile`. Le motif est lu en mode `u` : une accolade
+  isolée et un échappement d'identité non valide (`\a`, `\c`) sont refusés. Écrire aussi
+  `modules/core/src/test/java/re/neotamia/schema/internal/PatternsTest.java` : un cas par construction
+  refusée de R8 (`\A`, `\z`, `\Z`, `\G`, `a*+`, `(?>a)`, `(?i)a`, `(?i:a)`, `\Qa\E`, `\p{L}`,
+  `\p{Alpha}`, `[a-z&&[^e]]`, `[a[b]]`, `\h`, `\H`, `\v`, `\V`, `\R`, `\X`, `\e`, `\a`, `\x{41}`, `a{`),
+  chacune levant `InvalidSchemaException` dont le message contient la construction refusée, et un cas
+  par traduction (`^abc$` refuse `"abc\n"` et accepte `"abc"`, `^.$` accepte `"\u0085"`, `\s` accepte
+  `"\u00a0"` et `"\ufeff"`, `\u{1F600}` accepte l'émoji). `LocalPatterns` (T022) et `Formats` (T042)
+  compilent par `Patterns`. Dépend de T025.
 - [ ] T027 Créer les formes conteneurs et la référence :
   `modules/core/src/main/java/re/neotamia/schema/ObjectSchema.java` (avec `sealed interface Additional`
   et ses records `Closed`, `Open`, `Typed`), `modules/core/src/main/java/re/neotamia/schema/ArraySchema.java`,
@@ -510,7 +531,7 @@ réalisation » 2 et 3). Les tests sont en Java dans `modules/core/src/test/java
   `ArraySchema.unique`, `ArraySchema.minItems`, `ArraySchema.maxItems`, `TupleSchema.items`,
   `MapSchema.values`, `MapSchema.minEntries`, `MapSchema.maxEntries`, `RefSchema.name` (syntaxe
   `[A-Za-z0-9._-]+`, existence vérifiée par le document). **Fait quand** (T025 à T027) :
-  `./gradlew :modules:core:test --tests '*SchemaBuildersTest*' --tests '*SchemaConstructionRulesTest*'`.
+  `./gradlew :modules:core:test --tests '*SchemaBuildersTest*' --tests '*SchemaConstructionRulesTest*' --tests '*PatternsTest*'`.
   Dépend de T025.
 - [ ] T028 Écrire `modules/core/src/test/java/re/neotamia/schema/SchemaDocumentTest.java`, qui doit
   être rouge (data-model.md `SchemaDocument`, règles 1 et 2 ; R9) :
@@ -687,14 +708,15 @@ N'a pas besoin de US1, sauf T050 (verdicts comparés à networknt sur le schéma
     test, vide au départ, où chaque entrée porte sa raison (R7 : le test suite tranche) ;
   - motifs locaux : `2026-01-01T10:00` accepté ; `2026-02-31T10:00:00` accepté ;
     `2026-13-01T10:00:00` refusé ; `2026-01-01T10:00:00Z` refusé ; `10:00:00.123456789` accepté ;
-    10 chiffres de fraction refusés ; `24:00` refusé ;
+    10 chiffres de fraction refusés ; `24:00` refusé ; `2026-01-01T10:00\n` et `10:00\n` refusés (fin
+    de texte stricte, traduction de `$` de R8 ; R7) ;
   - `DATE_TIME` sans décalage (`2026-01-01T10:00:00`) refusé : une date-heure standard sans décalage
     est un « format invalide » (edge cases de spec.md).
 
   **Rouge attendu** : ne compile pas. Dépend de la Phase 2.
 - [ ] T042 [US2] Créer `modules/core/src/main/java/re/neotamia/schema/internal/Formats.java`
-  (vérifications strictes de R7 pour les six formats standard ; formats locaux par
-  `LocalPatterns`). **Fait quand** : `./gradlew :modules:core:test --tests '*FormatsTest*'`.
+  (vérifications strictes de R7 pour les six formats standard ; formats locaux par `LocalPatterns`,
+  compilés par `Patterns`). **Fait quand** : `./gradlew :modules:core:test --tests '*FormatsTest*'`.
   Dépend de T041.
 - [ ] T043 [US2] Écrire `modules/core/src/test/java/re/neotamia/schema/internal/SuggestionsTest.java`
   (R12) : `prot` → `port` ; `Hard` → `hard` (casse) ; `xyz` parmi `host, port` → aucune ; distance 3 →
@@ -719,6 +741,11 @@ N'a pas besoin de US1, sauf T050 (verdicts comparés à networknt sur le schéma
     message `did you mean "port"`), `extraNames` accepté, objet ouvert, objet typé ; dans un objet
     imbriqué, clés inconnues et anomalies des enfants dans l'ordre de la donnée (écart E7) ;
   - longueur en points de code (`"😀"` a une longueur de 1) ; motif en recherche non ancrée ;
+    sémantique ECMA-262 des motifs (R8) : `^abc$` refuse `"abc\n"` et accepte `"abc"`, `^.$` accepte
+    `"\u0085"`, `\s` accepte `"\u00a0"` et `"\ufeff"`, `\u{1F600}` accepte l'émoji ; les cas de
+    `optional/ecmascript-regex.json` (T014, chaque dialecte) : un `StringSchema` portant le motif du cas
+    et le verdict attendu, les cas dont le motif n'est pas dans le sous-ensemble de R8 étant écartés par
+    une liste d'exclusions commentée en tête du test (même forme que les exclusions de SC-002) ;
     `multipleOf(new BigDecimal("0.1"))` accepte `0.3` ; bornes `BigInteger` au-delà de 64 bits ;
   - types hors modèle : `LocalDate.of(2026, 1, 1)` → `wrong-type`, `found` = `<java.time.LocalDate>` ;
     `AtomicInteger`, `Double.NaN` → `wrong-type` ; `AnySchema` accepte tout, `null` compris ;

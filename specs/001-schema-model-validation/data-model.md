@@ -62,7 +62,7 @@ Formes (classes `final`) et champs propres :
 
 | Forme | Champs | Règles de construction |
 |---|---|---|
-| `StringSchema` | `minLength`, `maxLength` (`OptionalInt`, ≥ 0), `pattern` (`Optional<String>`), `format` (`Optional<StringFormat>`) | min ≤ max ; motif compilable ; format local et `pattern` exclusifs |
+| `StringSchema` | `minLength`, `maxLength` (`OptionalInt`, ≥ 0), `pattern` (`Optional<String>`), `format` (`Optional<StringFormat>`) | min ≤ max ; motif lu en ECMA-262 (`u`) et compilable après contrôle et traduction (R8) ; format local et `pattern` exclusifs |
 | `IntegerSchema` | `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum` (`Optional<BigInteger>`), `multipleOf` (`Optional<BigInteger>`, > 0) | intervalle non vide (ex. min 5 / exclusiveMax 5 refusé) |
 | `NumberSchema` | mêmes bornes en `Optional<BigDecimal>`, `multipleOf` (`Optional<BigDecimal>`, > 0) | intervalle non vide |
 | `BooleanSchema` | — | — |

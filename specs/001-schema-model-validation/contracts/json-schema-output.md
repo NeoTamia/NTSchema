@@ -38,6 +38,8 @@ Le dialecte ne change jamais les contraintes exprimées (FR-011).
 | `RefSchema` sans voisin ni exclusion de `null` | `{"$ref": "<référence>"}` |
 
 `properties` vide n'est pas écrit. Une borne, une longueur ou une taille absente n'est pas écrite.
+Un `pattern` est écrit tel que déclaré dans le modèle, jamais réécrit : les traductions de
+[research.md](../research.md) R8 (`$`, `.`, `\s`, `\u{…}`) ne servent qu'à la compilation interne.
 
 ## Valeur nulle acceptée (`nullable`)
 

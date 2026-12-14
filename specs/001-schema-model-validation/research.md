@@ -44,7 +44,8 @@ dans le Technical Context du [plan](plan.md).
   vocabulaires `meta/*`), avec leur URL d'origine et leur licence en en-tête de dossier. Le chargeur de
   networknt fait correspondre ces URI aux fichiers locaux. Copier aussi les fichiers
   `optional/format/{date,time,date-time,uri,email,uuid}.json` du JSON-Schema-Test-Suite (draft7 et
-  draft2020-12) pour tester nos vérifications de format.
+  draft2020-12) pour tester nos vérifications de format, et `optional/ecmascript-regex.json` de chaque
+  dialecte, qui fait référence pour la sémantique des motifs (R8).
 - **Justification** : tests hors ligne et reproductibles ; la validation contre le méta-schéma ne dépend
   pas de la copie interne d'un outil tiers ; le test suite officiel sert d'arbitre si networknt et nous
   divergeons sur un format.
@@ -130,7 +131,9 @@ dans le Technical Context du [plan](plan.md).
     - heure locale : `^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\.[0-9]{1,9})?)?$`
     - secondes et fraction facultatives, parce que `LocalDateTime.toString()` omet les secondes nulles ;
       jusqu'à 9 chiffres de fraction (nanosecondes Java) ; `[0-9]` plutôt que `\d` pour avoir la même
-      sémantique en ECMA-262 et en `java.util.regex`.
+      sémantique en ECMA-262 et en `java.util.regex` ;
+    - fin de texte stricte : avec la traduction de `$` de R8, `2026-01-01T10:00\n` et `10:00\n` sont
+      refusés (un saut de ligne final ne passe pas, comme dans un éditeur).
   - Une forme ne peut pas cumuler un format local et un `pattern` explicite (refusé à la construction) :
     un seul `pattern` est écrit.
 - **Justification** : la clarification Q3 ; les éditeurs et les validateurs tiers ignorent les formats
@@ -140,15 +143,38 @@ dans le Technical Context du [plan](plan.md).
 
 ## R8. Motifs (`pattern`)
 
-- **Décision** : compilés par `java.util.regex.Pattern` à la construction du modèle (motif invalide :
-  `InvalidSchemaException`) ; recherche non ancrée (`find()`), comme JSON Schema. La Javadoc recommande
-  le sous-ensemble commun ECMA-262/Java (pas de lookbehind, de groupes possessifs, de classes Unicode
-  `\p{...}` spécifiques à Java). Les longueurs de texte sont comptées en points de code
-  (`codePointCount`), comme JSON Schema, et non en unités UTF-16.
-- **Justification** : zéro dépendance ; networknt utilise aussi le moteur JDK par défaut, donc les
-  verdicts restent comparables.
-- **Alternatives** : moteur ECMA-262 embarqué (dépendance ou gros code) ; traduction de motifs
-  (fragile).
+- **Décision** : un motif est interprété comme une expression régulière **ECMA-262 avec le drapeau
+  `u`**, comme le font ajv et le JSON-Schema-Test-Suite ; le core le compile ensuite avec
+  `java.util.regex.Pattern`, en recherchant sans ancrage (`find()`). Le schéma écrit garde toujours le
+  motif d'origine ; avant compilation, deux traitements :
+  - **refus à la construction** (`InvalidSchemaException` à l'emplacement du motif, message nommant la
+    construction) de ce que Java accepte et qu'ECMA-262 refuse, ou qui n'a pas le même sens des deux
+    côtés : `\A`, `\z`, `\Z`, `\G` ; quantificateurs possessifs (`*+`, `++`, `?+`, `{n,m}+`) ; groupes
+    atomiques `(?>…)` ; drapeaux en ligne `(?i)`, `(?x)`… et `(?i:…)` ; `\Q…\E` ; toute classe
+    `\p{…}`/`\P{…}` (les noms de propriétés de Java ne sont pas ceux d'ECMA-262, et garder seulement
+    les formes valides en mode `u` compliquerait la règle sans besoin) ; intersection et union de
+    classes `[a-z&&[^e]]`, classes imbriquées `[a[b]]` ; `\h`, `\H`, `\v`, `\V`, `\R`, `\X`, `\e`,
+    `\a`, échappements octaux `\0…` ; `\x{…}` ; une accolade isolée que le mode `u` refuse. Règle
+    générale : quand un sens commun n'est pas démontré, la construction est refusée.
+  - **traduction** des constructions de syntaxe commune dont le sens diffère : `$` hors classe devient
+    la fin de texte stricte (`\z` en Java, soit `(?![\s\S])`) ; `.` devient `[^\n\r\u2028\u2029]` (le
+    `.` de Java exclut aussi U+0085, ECMA-262 non) ; `\s` et `\S` deviennent l'ensemble WhiteSpace +
+    LineTerminator d'ECMA-262 et son complément, y compris dans une classe (`\t`, `\n`, `\u000B`, `\f`,
+    `\r`, espace, `\u00A0`, `\u1680`, `\u2000`–`\u200A`, `\u2028`, `\u2029`, `\u202F`, `\u205F`,
+    `\u3000`, `\uFEFF`) ; `\u{…}` devient `\x{…}`. `^` sans multiligne a le même sens des deux côtés.
+    Un lookbehind n'est accepté que si `java.util.regex` le compile : Java refuse les lookbehind non
+    bornés, donc un lookbehind accepté a le même sens dans les deux moteurs.
+  - Les longueurs de texte sont comptées en points de code (`codePointCount`), comme JSON Schema, et
+    non en unités UTF-16.
+- **Justification** : la section « Regular Expressions » de JSON Schema (draft-07 comme 2020-12)
+  demande des motifs ECMA-262 valides, et les éditeurs (VS Code, yaml-language-server, ajv) les
+  évaluent avec un moteur JavaScript. Deux divergences suffisent à séparer l'éditeur du serveur :
+  `\Afoo\z` (Java reconnaît `foo`, ECMA-262 `Afooz`) et `$` (Java accepte `10:00\n` pour `^…$`,
+  ECMA-262 non). Zéro dépendance ; networknt compile aussi par le moteur du JDK, donc les verdicts
+  restent comparables.
+- **Alternatives** : garder Java comme référence et documenter la divergence (refusé : l'éditeur
+  contredirait le serveur sur des motifs qu'il accepte) ; moteur ECMA-262 embarqué (refusé :
+  dépendance ou gros code dans un core sans dépendance d'exécution).
 
 ## R9. Définitions et références
 
