@@ -53,55 +53,61 @@ class ValidatorContainersTest {
         final SchemaDocument document = SchemaDocument.builder()
                 .define("Loop", Schemas.list(Schemas.ref("Loop")))
                 .root(Schemas.object()
-                        .property("missing", Schemas.integer())
-                        .property("wrong", Schemas.integer())
-                        .property("range", Schemas.integer().range(1, 10))
-                        .property("multiple", Schemas.number().multipleOf(0.5))
-                        .property("format", Schemas.string().format(StringFormat.DATE))
-                        .property("pattern", Schemas.string().pattern("^[a-z]+$"))
-                        .property("length", Schemas.string().minLength(3))
-                        .property("size", Schemas.list(Schemas.integer()).maxItems(2))
-                        .property("set", Schemas.set(Schemas.any()))
-                        .property("enum", Schemas.enumOf("a", "b"))
-                        .property("decimal", Schemas.integer())
-                        .property("cycle", Schemas.ref("Loop")))
+                        .property(
+                                "servers",
+                                Schemas.list(Schemas.object()
+                                        .property("host", Schemas.string().minLength(1))
+                                        .property("port", Schemas.integer().range(1, 65535))
+                                        .property(
+                                                "tls",
+                                                Schemas.object()
+                                                        .property("minVersion", Schemas.enumOf("TLSv1.2", "TLSv1.3")))))
+                        .property(
+                                "settings",
+                                Schemas.object()
+                                        .property("ratio", Schemas.number().multipleOf(0.5))
+                                        .property("when", Schemas.string().format(StringFormat.DATE))
+                                        .property("code", Schemas.string().pattern("^[a-z]+$")))
+                        .property("limits", Schemas.map(Schemas.integer()).maxEntries(1))
+                        .property("tags", Schemas.set(Schemas.any()))
+                        .property("retries", Schemas.integer())
+                        .property("loop", Schemas.ref("Loop")))
                 .build();
         final List<Object> cyclic = new ArrayList<>();
         cyclic.add(cyclic);
         final Map<String, Object> data = new LinkedHashMap<>();
-        data.put("missing", null);
-        data.put("unknown", 1);
-        data.put("wrong", "abc");
-        data.put("range", 99);
-        data.put("multiple", 1.3);
-        data.put("format", "2026-13-01");
-        data.put("pattern", "AB");
-        data.put("length", "ab");
-        data.put("size", List.of(1, 2, 3));
-        data.put("set", List.of(1, 1.0));
-        data.put("enum", "c");
-        data.put("decimal", 25565.0);
-        data.put("cycle", cyclic);
+        data.put(
+                "servers",
+                List.of(
+                        mapOf("port", null, "prot", 1),
+                        mapOf("host", "a", "port", "abc"),
+                        mapOf("host", "a", "port", 70000, "tls", mapOf("minVersion", "TLSv1.0")),
+                        mapOf("host", "", "port", 1)));
+        data.put("settings", mapOf("ratio", 1.3, "when", "2026-13-01", "code", "AB"));
+        data.put("limits", mapOf("a", 1, "b", 2));
+        data.put("tags", List.of(1, 1.0));
+        data.put("retries", 2.0);
+        data.put("loop", cyclic);
 
         final ValidationReport report = validate(document, data);
 
         assertEquals(
                 List.of(
-                        "$.missing missing-value",
-                        "$.unknown unknown-key",
-                        "$.wrong wrong-type",
-                        "$.range out-of-range",
-                        "$.multiple not-multiple-of",
-                        "$.format invalid-format",
-                        "$.pattern pattern-mismatch",
-                        "$.length invalid-length",
-                        "$.size invalid-size",
-                        "$.set[1] duplicate",
-                        "$.enum not-in-enum",
-                        "$.decimal decimal-for-integer",
-                        "$.cycle[0] cyclic-value"),
+                        "$.servers[0].port missing-value",
+                        "$.servers[0].prot unknown-key",
+                        "$.servers[1].port wrong-type",
+                        "$.servers[2].port out-of-range",
+                        "$.servers[2].tls.minVersion not-in-enum",
+                        "$.servers[3].host invalid-length",
+                        "$.settings.ratio not-multiple-of",
+                        "$.settings.when invalid-format",
+                        "$.settings.code pattern-mismatch",
+                        "$.limits invalid-size",
+                        "$.tags[1] duplicate",
+                        "$.retries decimal-for-integer",
+                        "$.loop[0] cyclic-value"),
                 positions(report),
-                "one anomaly of each of the thirteen core categories, in the order of the data (SC-003)");
+                "one anomaly of each of the thirteen core categories, at various depths, in the order of the data");
         assertEquals(12, report.errors().size());
         assertEquals(1, report.warnings().size(), "decimal-for-integer is the only warning");
     }
