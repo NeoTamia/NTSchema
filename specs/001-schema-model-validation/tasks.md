@@ -595,7 +595,9 @@ and every constraint, write it, compare it to a golden and validate it against t
     `deprecated("Use x.")`, two extensions (FR-008);
   - `numbers`: bounds `Long.MAX_VALUE`, `BigInteger` 2^70, default `25565.0` on an integer bounded `1..65535`,
     decimal bounds `0.5` and `0.000001` (edge cases of spec.md);
-  - `escaping`: descriptions with quotes, `\`, line break, U+0001, 😀, isolated surrogate;
+  - `escaping`: descriptions with quotes, `\`, line break, U+0001, 😀 — the isolated surrogate stays out of
+    the golden files, a lone surrogate not being UTF-8, and `SchemaWriterTest` asserts the `\ud800` escape of
+    a description directly;
   - `local-formats`: `LOCAL_DATE_TIME` and `LOCAL_TIME` (FR-009);
   - `ref-neighbors`: reference with description (rule `allOf` of R9), `nullable` reference, non-`nullable`
     reference to a `nullable` definition (`allOf` plus `{"not": {"type": "null"}}`, rule R9), the same with

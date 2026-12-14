@@ -180,6 +180,8 @@ public final class SchemaDocument {
 }
 
 public final class InvalidSchemaException extends IllegalArgumentException {
+    /** The message is "<location>: <reason>". Public: internal.Patterns builds it from the internal package. */
+    public InvalidSchemaException(String location, String reason);
     /** Location in the model, e.g. "definitions.Server.properties.port". */
     public String location();
 }

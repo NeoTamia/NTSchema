@@ -16,6 +16,10 @@ meta-schema of its dialect (SC-001), and the same input MUST produce the same te
 
 The dialect never changes the constraints expressed (FR-011).
 
+At the root, `$schema` and `definitions` are neighbors like the others, and draft-07 ignores every sibling of
+a `$ref`: a draft-07 document whose root is a reference is therefore written `allOf: [{"$ref": …}]`, with
+`$schema`, `$id` and `definitions` beside `allOf`. 2020-12 keeps the root `$ref` direct.
+
 ## Shape mapping
 
 | Shape | Keywords written |
