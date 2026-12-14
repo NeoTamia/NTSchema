@@ -663,16 +663,16 @@ list items, compared to an expected list:
 `./gradlew :modules:core:test --tests '*Validator*' --tests '*ValidationReportTest*'`. Does not need US1,
 except T050 (verdicts compared to networknt on the written schema).
 
-- [ ] T036 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/CategoryTest.java`
+- [X] T036 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/CategoryTest.java`
   (report-format contract "Categories"; data-model.md `Category.code`, `Category.defaultSeverity`): the
   thirteen core constants, their code and their default severity, line by line of the table;
   `Category.of("ntconfig:precision-loss", Severity.WARNING)` accepted; refused (`IllegalArgumentException`):
   `"precision-loss"` (without namespace), `"NT:x"`, `"a:b:c"`, `""`; equality and `hashCode` by code;
   `toString()` = code. **Expected red**: does not compile. Depends on Phase 2.
-- [ ] T037 [US2] Create `modules/core/src/main/java/re/neotamia/schema/validate/Severity.java` (data-model.md
+- [X] T037 [US2] Create `modules/core/src/main/java/re/neotamia/schema/validate/Severity.java` (data-model.md
   `Severity`) and `modules/core/src/main/java/re/neotamia/schema/validate/Category.java`.
   **Done when**: `./gradlew :modules:core:test --tests '*CategoryTest*'`. Depends on T036.
-- [ ] T038 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/AnomalyTest.java` and
+- [X] T038 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/AnomalyTest.java` and
   `modules/core/src/test/java/re/neotamia/schema/validate/ValidationReportTest.java` (FR-022, FR-026, FR-027;
   report-format contract "Anomaly", "Rendering of the found value", "Line of `format()`"):
   - data-model.md `Anomaly.path`, `Anomaly.category`, `Anomaly.severity` (default: the one of the category),
@@ -687,17 +687,17 @@ except T050 (verdicts compared to networknt on the written schema).
     empty report. The messages are not contractual: only test that prefix.
 
   **Expected red**: does not compile. Depends on T037.
-- [ ] T039 [US2] Create `modules/core/src/main/java/re/neotamia/schema/validate/Anomaly.java` and
+- [X] T039 [US2] Create `modules/core/src/main/java/re/neotamia/schema/validate/Anomaly.java` and
   `modules/core/src/main/java/re/neotamia/schema/validate/ValidationReport.java` (rendering of the strings by
   `JsonText`). **Done when**:
   `./gradlew :modules:core:test --tests '*AnomalyTest*' --tests '*ValidationReportTest*'`. Depends on T038.
-- [ ] T040 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/ValidationOptionsTest.java`
+- [X] T040 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/ValidationOptionsTest.java`
   (data-model.md `ValidationOptions.severityOverrides`; FR-029): `defaults()` returns the default severity of
   each category; a replacement of a core category and of an integrator category; the builder copies its
   entries. Then create `modules/core/src/main/java/re/neotamia/schema/validate/ValidationOptions.java`.
   **Expected red**: does not compile. **Done when**:
   `./gradlew :modules:core:test --tests '*ValidationOptionsTest*'`. Depends on T037.
-- [ ] T041 [US2] Write `modules/core/src/test/java/re/neotamia/schema/internal/FormatsTest.java` (FR-004,
+- [X] T041 [US2] Write `modules/core/src/test/java/re/neotamia/schema/internal/FormatsTest.java` (FR-004,
   FR-009; R7):
   - for each file of `modules/core/src/test/resources/test-suite/{draft7,draft2020-12}/optional/format/`, each
     case whose `data` is a string: `Formats.matches(format, data) == valid`; the non-text cases are ignored (a
@@ -711,15 +711,15 @@ except T050 (verdicts compared to networknt on the written schema).
     "invalid format" (edge cases of spec.md).
 
   **Expected red**: does not compile. Depends on Phase 2.
-- [ ] T042 [US2] Create `modules/core/src/main/java/re/neotamia/schema/internal/Formats.java` (strict checks
+- [X] T042 [US2] Create `modules/core/src/main/java/re/neotamia/schema/internal/Formats.java` (strict checks
   of R7 for the six standard formats; local formats by `LocalPatterns`, compiled by `Patterns`).
   **Done when**: `./gradlew :modules:core:test --tests '*FormatsTest*'`. Depends on T041.
-- [ ] T043 [US2] Write `modules/core/src/test/java/re/neotamia/schema/internal/SuggestionsTest.java` (R12):
+- [X] T043 [US2] Write `modules/core/src/test/java/re/neotamia/schema/internal/SuggestionsTest.java` (R12):
   `prot` → `port`; `Hard` → `hard` (case); `xyz` among `host, port` → none; distance 3 → none; ties broken by
   the order of the candidates. Then create
   `modules/core/src/main/java/re/neotamia/schema/internal/Suggestions.java`. **Done when**:
   `./gradlew :modules:core:test --tests '*SuggestionsTest*'`. Depends on Phase 2.
-- [ ] T044 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/ValidatorTest.java` (scalar
+- [X] T044 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/ValidatorTest.java` (scalar
   shapes and objects), which must be red. Each assertion covers path, category, severity, `expected` and
   `found` (the message is only checked by substring when it carries a suggestion):
   - US2 sc. 3: conforming value → empty report, success;
@@ -746,14 +746,14 @@ except T050 (verdicts compared to networknt on the written schema).
     failure (FR-029).
 
   **Expected red**: does not compile (`Validator` absent). Depends on T039, T040, T042 and T043.
-- [ ] T045 [US2] First green step: create
+- [X] T045 [US2] First green step: create
   `modules/core/src/main/java/re/neotamia/schema/internal/Traversal.java` (iterative depth-first traversal with
   an explicit stack, order and no cascade of the report-format contract, severity by `ValidationOptions`) and
   `modules/core/src/main/java/re/neotamia/schema/validate/Validator.java` (`of(document)`,
   `of(document, options)`, `validate(data)`), for the scalar shapes, `EnumSchema`, `AnySchema`, `NullSchema`
   and `ObjectSchema`. The other shapes accept their value without a check until T047 (never an exception).
   **Done when**: `./gradlew :modules:core:test --tests '*ValidatorTest*'`. Depends on T044.
-- [ ] T046 [US2] Write the tests of the containers, the references and the edge cases, red (FR-020, FR-028;
+- [X] T046 [US2] Write the tests of the containers, the references and the edge cases, red (FR-020, FR-028;
   edge cases of spec.md; R11):
   - `modules/core/src/test/java/re/neotamia/schema/validate/ValidatorContainersTest.java`: US2 sc. 1
     (`$.servers[2].port`, `wrong-type`, `ERROR`, `integer`, `"abc"`); US2 sc. 2 and SC-003 (one anomaly of each
@@ -777,7 +777,7 @@ except T050 (verdicts compared to networknt on the written schema).
 
   **Expected red**: `./gradlew :modules:core:test --tests '*ValidatorContainersTest*' --tests '*ValidatorEdgeCaseTest*'`
   fails (assertions; the code compiles). Depends on T045.
-- [ ] T047 [US2] Second green step: complete
+- [X] T047 [US2] Second green step: complete
   `modules/core/src/main/java/re/neotamia/schema/internal/Traversal.java` for `ArraySchema`, `TupleSchema`,
   `MapSchema` and `RefSchema` (resolution by the document), with the identity set of the containers of the
   current path for `cyclic-value`; Javadoc of
@@ -785,7 +785,7 @@ except T050 (verdicts compared to networknt on the written schema).
   of a non-text key (E10). **Done when**:
   `./gradlew :modules:core:test --tests '*ValidatorTest*' --tests '*ValidatorContainersTest*' --tests '*ValidatorEdgeCaseTest*'`.
   Depends on T046.
-- [ ] T048 [US2] Check of the defaults at the `build()` of the document (data-model.md `SchemaDocument`, rule
+- [X] T048 [US2] Check of the defaults at the `build()` of the document (data-model.md `SchemaDocument`, rule
   3; data-model.md `Metadata.defaultValue`; FR-006), test first:
   1. Write `modules/core/src/test/java/re/neotamia/schema/SchemaDocumentDefaultsTest.java`: default `"abc"` on
      an integer → `InvalidSchemaException` with location; default `25565.0` on an integer → accepted (warning
@@ -798,7 +798,7 @@ except T050 (verdicts compared to networknt on the written schema).
 
   **Done when**: `./gradlew :modules:core:test` exits with code 0 (including the US1 golden files: their
   defaults conform, T030). Depends on T047.
-- [ ] T049 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/IntegratorReportTest.java`
+- [X] T049 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/IntegratorReportTest.java`
   (FR-027, report-format contract "Integrator categories"): a `test:custom` anomaly built by
   `Anomaly.builder(…)`, merged with the report of the validator under a prefix; `format()` of the merged
   report; an integrator category replaced by `ValidationOptions`. This test pins the contract: it may be green

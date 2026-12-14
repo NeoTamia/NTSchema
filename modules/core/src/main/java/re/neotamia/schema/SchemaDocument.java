@@ -16,6 +16,10 @@ import java.util.Optional;
 import java.util.SequencedMap;
 import java.util.Set;
 import java.util.regex.Pattern;
+import re.neotamia.schema.internal.Traversal;
+import re.neotamia.schema.validate.Anomaly;
+import re.neotamia.schema.validate.ValidationOptions;
+import re.neotamia.schema.validate.ValidationReport;
 
 /**
  * A whole schema: one root shape, named definitions and an optional identifier.
@@ -25,9 +29,11 @@ import java.util.regex.Pattern;
  * inconsistent model, and says where:
  *
  * <ol>
- * <li>a reference to a definition that does not exist;
- * <li>a cycle of references that crosses no container ({@code A = ref(B)} and {@code B = ref(A)}), which would make the validation loop without consuming any
- * data.
+ *   <li>a reference to a definition that does not exist;
+ *   <li>a cycle of references that crosses no container ({@code A = ref(B)} and {@code B = ref(A)}), which
+ *       would make the validation loop without consuming any data;
+ *   <li>a default value that does not conform to its shape, checked with the default severities: a warning is
+ *       tolerated (a whole decimal given for an integer), an error is refused.
  * </ol>
  *
  * <p>
@@ -277,7 +283,28 @@ public final class SchemaDocument {
             }
             refuseMissingReferences();
             refuseReferenceCycles();
-            return new SchemaDocument(root, definitions, id);
+            final SchemaDocument document = new SchemaDocument(root, definitions, id);
+            checkDefaults(document);
+            return document;
+        }
+
+        /**
+         * Rule 3 of data-model.md: each default value conforms to its shape. The check happens here, and not at
+         * the {@code build()} of the shape, because a shape may contain references that only resolve in the
+         * document.
+         */
+        private void checkDefaults(SchemaDocument document) {
+            final Traversal traversal = new Traversal(document, ValidationOptions.defaults());
+            for (SchemaLocation location : shapes()) {
+                final Metadata metadata = location.schema().metadata();
+                if (!metadata.hasDefault()) continue;
+                final ValidationReport report = traversal.validate(location.schema(), metadata.defaultValue());
+                if (report.isSuccess()) continue;
+                final Anomaly anomaly = report.errors().get(0);
+                throw new InvalidSchemaException(
+                        location.path().isEmpty() ? "root" : location.path(),
+                        "the default value does not conform to its shape: " + anomaly.message());
+            }
         }
 
         private void refuseMissingReferences() {
