@@ -142,10 +142,10 @@ reconciled (T010). Plan, "Build: steps" 1 to 7, and R1, R13.
   `test -f buildSrc/src/main/kotlin/ntschema-publish.gradle.kts && test ! -e buildSrc/src/main/kotlin/ntschema-build.gradle.kts`.
   Expected state: `./gradlew help` succeeds (no more `Plugin [id: 'ntschema-build'] was not found`, gap E4
   fixed by `76c0d53`, merged in `fd8d8ae`).
-- [ ] T002 Check the environment: `./gradlew --version` shows `Gradle 9.9.4` and a `Daemon JVM` line that
+- [X] T002 Check the environment: `./gradlew --version` shows `Gradle 9.9.4` and a `Daemon JVM` line that
   requires Java 21 (`gradle/gradle-daemon-jvm.properties`). **Done when**: both values are observed.
   Depends on T001.
-- [ ] T003 Complete `gradle/libs.versions.toml` (plan, step 1; R2, R13), keeping the camelCase names of the
+- [X] T003 Complete `gradle/libs.versions.toml` (plan, step 1; R2, R13), keeping the camelCase names of the
   existing keys and all the keys of the template (including `shadow`, gap E1):
   - `[versions]`: `junit` = latest stable 6.x, `networknt` = latest stable 3.x, `jackson` = the Jackson 3
     version that this networknt version brings. Check on Maven Central at the time of the task
@@ -160,7 +160,7 @@ reconciled (T010). Plan, "Build: steps" 1 to 7, and R1, R13.
 
   **Done when**: `grep -c 'junitBom\|networkntJsonSchemaValidator\|jacksonDatabind' gradle/libs.versions.toml`
   shows `3`. Depends on T001.
-- [ ] T004 [P] Remove the Kotlin example from the core and create the Java tree, with a first documented
+- [X] T004 [P] Remove the Kotlin example from the core and create the Java tree, with a first documented
   public type (without it, `javadocJar` fails on "No public or protected classes found to document", since
   `internal/` is excluded from the Javadoc):
   - `git rm modules/core/src/main/kotlin/re/neotamia/schema/core/Main.kt modules/core/src/test/kotlin/.gitkeep`;
@@ -174,7 +174,7 @@ reconciled (T010). Plan, "Build: steps" 1 to 7, and R1, R13.
 
   Keep `modules/core/src/main/resources/.gitkeep` and `modules/core/src/test/resources/.gitkeep`.
   **Done when**: `find modules/core -name '*.kt' | wc -l` shows `0`. Depends on T001.
-- [ ] T005 Rewrite `modules/core/build.gradle.kts` (plan, steps 2 and 4; gaps E1, E2):
+- [X] T005 Rewrite `modules/core/build.gradle.kts` (plan, steps 2 and 4; gaps E1, E2):
   - `plugins { id("ntschema-java"); id("ntschema-publish") }`, replacing `id("ntschema-kotlin")` which
     `main` already applies (since #3); keep `extra["localJarRepo"] = true`;
   - `group = "re.neotamia.schema"` (uniform group of the plan; the convention gives `….core`);
@@ -202,7 +202,7 @@ reconciled (T010). Plan, "Build: steps" 1 to 7, and R1, R13.
   `unzip -p "$(ls modules/core/build/libs/NTSchema-core-*.jar | grep -v -e -sources -e -javadoc)" META-INF/MANIFEST.MF | grep -q 'Automatic-Module-Name: re.neotamia.schema'`;
   Spotless counter-check: add two trailing spaces at the end of a line in `BuildSmokeTest.java`,
   `./gradlew :modules:core:spotlessCheck` MUST fail, then revert. Depends on T003 and T004.
-- [ ] T006 Add to `modules/core/build.gradle.kts` the `verifyNoRuntimeDependencies` task, wired to `check`
+- [X] T006 Add to `modules/core/build.gradle.kts` the `verifyNoRuntimeDependencies` task, wired to `check`
   (constitution I, FR-030, SC-004; plan, step 4):
   - input 1: the resolved graph of `runtimeClasspath`
     (`configurations.runtimeClasspath.flatMap { it.incoming.resolutionResult.rootComponent }`), reduced to
