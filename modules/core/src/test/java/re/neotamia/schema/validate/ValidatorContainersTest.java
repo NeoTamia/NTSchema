@@ -1,0 +1,327 @@
+package re.neotamia.schema.validate;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import re.neotamia.schema.SchemaDocument;
+import re.neotamia.schema.Schemas;
+import re.neotamia.schema.StringFormat;
+
+/**
+ * The validator against the containers and the references: lists, sets, tuples, dictionaries and the shapes a
+ * document names (FR-020, FR-028; edge cases of the spec; research.md R11).
+ */
+class ValidatorContainersTest {
+
+    @Test
+    void reportsAnItemOfAListWithItsFullPath() {
+        final SchemaDocument document = SchemaDocument.of(Schemas.object()
+                .property(
+                        "servers",
+                        Schemas.list(Schemas.object()
+                                .property("host", Schemas.string())
+                                .property("port", Schemas.integer())))
+                .build());
+        final Map<String, Object> data = mapOf(
+                "servers",
+                List.of(
+                        mapOf("host", "a", "port", 25565),
+                        mapOf("host", "b", "port", 25566),
+                        mapOf("host", "c", "port", "abc")));
+
+        final ValidationReport report = validate(document, data);
+
+        assertEquals(1, report.anomalies().size());
+        final Anomaly anomaly = report.anomalies().get(0);
+        assertEquals("$.servers[2].port", anomaly.path().toString());
+        assertEquals("$['servers'][2]['port']", anomaly.path().toNormalizedPath());
+        assertEquals(Category.WRONG_TYPE, anomaly.category());
+        assertEquals(Severity.ERROR, anomaly.severity());
+        assertEquals("integer", anomaly.expected());
+        assertEquals("\"abc\"", anomaly.found());
+        assertFalse(report.isSuccess());
+    }
+
+    @Test
+    void reportsExactlyOneAnomalyOfEachCoreCategory() {
+        final SchemaDocument document = SchemaDocument.builder()
+                .define("Loop", Schemas.list(Schemas.ref("Loop")))
+                .root(Schemas.object()
+                        .property("missing", Schemas.integer())
+                        .property("wrong", Schemas.integer())
+                        .property("range", Schemas.integer().range(1, 10))
+                        .property("multiple", Schemas.number().multipleOf(0.5))
+                        .property("format", Schemas.string().format(StringFormat.DATE))
+                        .property("pattern", Schemas.string().pattern("^[a-z]+$"))
+                        .property("length", Schemas.string().minLength(3))
+                        .property("size", Schemas.list(Schemas.integer()).maxItems(2))
+                        .property("set", Schemas.set(Schemas.any()))
+                        .property("enum", Schemas.enumOf("a", "b"))
+                        .property("decimal", Schemas.integer())
+                        .property("cycle", Schemas.ref("Loop")))
+                .build();
+        final List<Object> cyclic = new ArrayList<>();
+        cyclic.add(cyclic);
+        final Map<String, Object> data = new LinkedHashMap<>();
+        data.put("missing", null);
+        data.put("unknown", 1);
+        data.put("wrong", "abc");
+        data.put("range", 99);
+        data.put("multiple", 1.3);
+        data.put("format", "2026-13-01");
+        data.put("pattern", "AB");
+        data.put("length", "ab");
+        data.put("size", List.of(1, 2, 3));
+        data.put("set", List.of(1, 1.0));
+        data.put("enum", "c");
+        data.put("decimal", 25565.0);
+        data.put("cycle", cyclic);
+
+        final ValidationReport report = validate(document, data);
+
+        assertEquals(
+                List.of(
+                        "$.missing missing-value",
+                        "$.unknown unknown-key",
+                        "$.wrong wrong-type",
+                        "$.range out-of-range",
+                        "$.multiple not-multiple-of",
+                        "$.format invalid-format",
+                        "$.pattern pattern-mismatch",
+                        "$.length invalid-length",
+                        "$.size invalid-size",
+                        "$.set[1] duplicate",
+                        "$.enum not-in-enum",
+                        "$.decimal decimal-for-integer",
+                        "$.cycle[0] cyclic-value"),
+                positions(report),
+                "one anomaly of each of the thirteen core categories, in the order of the data (SC-003)");
+        assertEquals(12, report.errors().size());
+        assertEquals(1, report.warnings().size(), "decimal-for-integer is the only warning");
+    }
+
+    @Test
+    void reportsTheSizeOfAList() {
+        final SchemaDocument document = SchemaDocument.of(
+                Schemas.list(Schemas.integer()).minItems(2).maxItems(3).build());
+
+        final ValidationReport empty = validate(document, List.of());
+        assertEquals(1, empty.anomalies().size());
+        assertEquals(Category.INVALID_SIZE, empty.anomalies().get(0).category());
+        assertEquals("size >= 2", empty.anomalies().get(0).expected());
+        assertEquals("list (0 items)", empty.anomalies().get(0).found());
+
+        final ValidationReport tooBig = validate(document, List.of(1, 2, 3, 4));
+        assertEquals("size <= 3", tooBig.anomalies().get(0).expected());
+        assertEquals("list (4 items)", tooBig.anomalies().get(0).found());
+        assertTrue(validate(document, List.of(1, 2)).isSuccess());
+    }
+
+    @Test
+    void validatesTheItemsOfAListAfterItsSize() {
+        final SchemaDocument document =
+                SchemaDocument.of(Schemas.list(Schemas.integer()).maxItems(1).build());
+
+        final ValidationReport report = validate(document, List.of("a", "b"));
+
+        assertEquals(List.of("$ invalid-size", "$[0] wrong-type", "$[1] wrong-type"), positions(report));
+    }
+
+    @Test
+    void checksATupleOfTheWrongSize() {
+        final SchemaDocument document = SchemaDocument.of(
+                Schemas.tuple(Schemas.string().build(), Schemas.integer().build())
+                        .build());
+
+        final ValidationReport report = validate(document, List.of("a", 1, 2));
+
+        assertEquals(1, report.anomalies().size(), "the size is the only anomaly");
+        assertEquals(Category.INVALID_SIZE, report.anomalies().get(0).category());
+        assertEquals("size == 2", report.anomalies().get(0).expected());
+        assertEquals("list (3 items)", report.anomalies().get(0).found());
+        assertTrue(validate(document, List.of("a", 1)).isSuccess());
+        assertEquals(
+                Category.WRONG_TYPE,
+                validate(document, List.of("a", "b")).anomalies().get(0).category(),
+                "the items are still checked");
+        assertEquals(
+                Path.of(1),
+                validate(document, List.of("a", "b")).anomalies().get(0).path());
+    }
+
+    @Test
+    void reportsADuplicateOnTheSecondItemWithJsonEquality() {
+        final SchemaDocument document =
+                SchemaDocument.of(Schemas.set(Schemas.integer()).build());
+
+        final ValidationReport report = validate(document, List.of(1, 2, 1.0, 2));
+
+        assertEquals(
+                List.of("$[2] duplicate", "$[3] duplicate", "$[2] decimal-for-integer"),
+                positions(report),
+                "the duplicates come before the items, and 1.0 still warns");
+        assertEquals("unique items", report.anomalies().get(0).expected());
+        assertEquals("1.0", report.anomalies().get(0).found(), "reported on the second item");
+        assertTrue(validate(document, List.of(1, 2)).isSuccess());
+        assertTrue(
+                validate(SchemaDocument.of(Schemas.list(Schemas.integer()).build()), List.of(1, 1))
+                        .isSuccess(),
+                "a list is not a set");
+    }
+
+    @Test
+    void validatesADictionary() {
+        final SchemaDocument document = SchemaDocument.of(
+                Schemas.map(Schemas.integer()).minEntries(1).maxEntries(2).build());
+
+        final ValidationReport report = validate(document, mapOf("a", 1, "b", "abc", "c", 3));
+
+        assertEquals(List.of("$ invalid-size", "$.b wrong-type"), positions(report));
+        assertEquals("size <= 2", report.anomalies().get(0).expected());
+        assertTrue(validate(document, mapOf("a", 1)).isSuccess());
+        assertEquals(
+                Category.WRONG_TYPE,
+                validate(document, List.of()).anomalies().get(0).category(),
+                "a dictionary is not a list");
+    }
+
+    @Test
+    void reportsANonTextKeyAtThePathOfTheDictionary() {
+        final SchemaDocument document =
+                SchemaDocument.of(Schemas.map(Schemas.integer()).build());
+        final Map<Object, Object> data = new LinkedHashMap<>();
+        data.put("a", 1);
+        data.put(2, 2);
+
+        final ValidationReport report = validate(document, data);
+
+        assertEquals(1, report.anomalies().size());
+        assertEquals(Path.root(), report.anomalies().get(0).path(), "the dictionary holds no segment for it");
+        assertEquals(Category.WRONG_TYPE, report.anomalies().get(0).category());
+        assertEquals("2", report.anomalies().get(0).found());
+    }
+
+    @Test
+    void validatesEachItemAgainstTheDefinitionOfAReference() {
+        final SchemaDocument document = SchemaDocument.builder()
+                .define(
+                        "Server",
+                        Schemas.object()
+                                .property("host", Schemas.string().minLength(1))
+                                .property("port", Schemas.integer().range(1, 65535)))
+                .root(Schemas.object().property("servers", Schemas.list(Schemas.ref("Server"))))
+                .build();
+        final Map<String, Object> data =
+                mapOf("servers", List.of(mapOf("host", "", "port", 70000), mapOf("host", "b", "port", 25565)));
+
+        final ValidationReport report = validate(document, data);
+
+        assertEquals(List.of("$.servers[0].host invalid-length", "$.servers[0].port out-of-range"), positions(report));
+    }
+
+    @Test
+    void refusesNullAtANonNullableReferenceToANullableDefinition() {
+        final SchemaDocument document = SchemaDocument.builder()
+                .define("Anything", Schemas.string().nullable(true))
+                .root(Schemas.object().property("a", Schemas.ref("Anything")))
+                .build();
+
+        final ValidationReport report = validate(document, mapOf("a", null));
+
+        assertEquals(1, report.anomalies().size());
+        assertEquals(Path.of("a"), report.anomalies().get(0).path());
+        assertEquals(Category.MISSING_VALUE, report.anomalies().get(0).category());
+        assertEquals("text", report.anomalies().get(0).expected());
+        assertTrue(validate(document, mapOf("a", "x")).isSuccess());
+    }
+
+    @Test
+    void refusesNullAtANonNullableReferenceToAFreeShape() {
+        final SchemaDocument document = SchemaDocument.builder()
+                .define("Anything", Schemas.any())
+                .root(Schemas.object().property("a", Schemas.ref("Anything")))
+                .build();
+
+        final ValidationReport report = validate(document, mapOf("a", null));
+
+        assertEquals(1, report.anomalies().size());
+        assertEquals(Category.MISSING_VALUE, report.anomalies().get(0).category());
+        assertEquals("any value", report.anomalies().get(0).expected());
+        assertTrue(validate(document, mapOf("a", List.of(1))).isSuccess(), "the free shape accepts anything else");
+    }
+
+    @Test
+    void acceptsNullAtANullableReference() {
+        final SchemaDocument document = SchemaDocument.builder()
+                .define("Port", Schemas.integer())
+                .root(Schemas.object().property("port", Schemas.ref("Port").nullable(true)))
+                .build();
+
+        assertTrue(validate(document, mapOf("port", null)).isSuccess());
+        assertEquals(
+                Category.WRONG_TYPE,
+                validate(document, mapOf("port", "abc")).anomalies().get(0).category(),
+                "the definition still checks the other values");
+    }
+
+    @Test
+    void validatesARootThatIsAReference() {
+        final SchemaDocument document = SchemaDocument.builder()
+                .define("Port", Schemas.integer().range(1, 65535))
+                .root(Schemas.ref("Port"))
+                .build();
+
+        final ValidationReport report = validate(document, 70000);
+
+        assertEquals(1, report.anomalies().size());
+        assertEquals(Path.root(), report.anomalies().get(0).path());
+        assertEquals(Category.OUT_OF_RANGE, report.anomalies().get(0).category());
+    }
+
+    @Test
+    void validatesARecursiveModel() {
+        final SchemaDocument document = SchemaDocument.builder()
+                .define(
+                        "Node",
+                        Schemas.object()
+                                .property("value", Schemas.integer())
+                                .property("children", Schemas.list(Schemas.ref("Node"))))
+                .root(Schemas.ref("Node"))
+                .build();
+        final Map<String, Object> data = mapOf(
+                "value",
+                1,
+                "children",
+                List.of(mapOf("value", "abc", "children", List.of(mapOf("value", 3, "children", List.of())))));
+
+        final ValidationReport report = validate(document, data);
+
+        assertEquals(List.of("$.children[0].value wrong-type"), positions(report));
+    }
+
+    private static ValidationReport validate(SchemaDocument document, Object data) {
+        return Validator.of(document).validate(data);
+    }
+
+    private static List<String> positions(ValidationReport report) {
+        final List<String> positions = new ArrayList<>();
+        for (Anomaly anomaly : report.anomalies()) {
+            positions.add(anomaly.path() + " " + anomaly.category().code());
+        }
+        return positions;
+    }
+
+    private static Map<String, Object> mapOf(Object... entries) {
+        final Map<String, Object> map = new LinkedHashMap<>();
+        for (int index = 0; index < entries.length; index += 2) {
+            map.put((String) entries[index], entries[index + 1]);
+        }
+        return map;
+    }
+}
