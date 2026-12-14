@@ -166,6 +166,17 @@ class SchemaWriterTest {
     }
 
     @Test
+    void writesANullableBooleanAsATypeArray() {
+        final SchemaDocument document =
+                SchemaDocument.of(Schemas.bool().nullable(true).build());
+
+        assertEquals(
+                List.of("boolean", "null"),
+                SchemaWriter.draft07().toTree(document).get("type"),
+                "a nullable boolean accepts null like every other shape");
+    }
+
+    @Test
     void writesARootReferenceWithItsNeighboursAsAllOf() {
         final SchemaDocument document = SchemaDocument.builder()
                 .id("https://example.com/root.schema.json")

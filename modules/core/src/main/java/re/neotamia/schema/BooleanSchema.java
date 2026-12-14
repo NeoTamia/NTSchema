@@ -22,7 +22,7 @@ public final class BooleanSchema implements Schema {
 
     @Override
     public boolean nullable() {
-        return false;
+        return nullable;
     }
 
     /**
@@ -40,7 +40,7 @@ public final class BooleanSchema implements Schema {
     public boolean equals(Object other) {
         if (this == other) return true;
         if (!(other instanceof BooleanSchema that)) return false;
-        return metadata.equals(that.metadata);
+        return nullable == that.nullable && metadata.equals(that.metadata);
     }
 
     @Override
