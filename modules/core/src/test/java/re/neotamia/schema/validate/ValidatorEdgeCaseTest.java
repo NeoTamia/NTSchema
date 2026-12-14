@@ -113,6 +113,69 @@ class ValidatorEdgeCaseTest {
     }
 
     @Test
+    void terminatesOnASetWhoseItemsContainThemselves() {
+        final SchemaDocument document =
+                SchemaDocument.of(Schemas.set(Schemas.any()).build());
+        final List<Object> selfContaining = new ArrayList<>();
+        selfContaining.add(selfContaining);
+        final List<Object> twice = new ArrayList<>();
+        twice.add(selfContaining);
+        twice.add(selfContaining);
+
+        final ValidationReport report = assertTimeoutPreemptively(
+                Duration.ofSeconds(5), () -> validate(document, twice), "the identity of the two items is enough");
+
+        assertEquals(1, report.anomalies().size());
+        assertEquals(Path.of(1), report.anomalies().get(0).path());
+        assertEquals(Category.DUPLICATE, report.anomalies().get(0).category());
+    }
+
+    @Test
+    void terminatesOnTwoDistinctSetsThatContainThemselves() {
+        final SchemaDocument document =
+                SchemaDocument.of(Schemas.set(Schemas.any()).build());
+        final List<Object> left = new ArrayList<>();
+        left.add(left);
+        final List<Object> right = new ArrayList<>();
+        right.add(right);
+        final List<Object> pair = new ArrayList<>();
+        pair.add(left);
+        pair.add(right);
+
+        final ValidationReport report = assertTimeoutPreemptively(
+                Duration.ofSeconds(5),
+                () -> validate(document, pair),
+                "two cyclic values of the same shape are equal, and the comparison terminates");
+
+        assertEquals(1, report.anomalies().size());
+        assertEquals(Path.of(1), report.anomalies().get(0).path());
+        assertEquals(Category.DUPLICATE, report.anomalies().get(0).category());
+    }
+
+    @Test
+    void terminatesOnACyclicObjectInASet() {
+        final SchemaDocument document =
+                SchemaDocument.of(Schemas.set(Schemas.any()).build());
+        final Map<String, Object> left = new LinkedHashMap<>();
+        left.put("self", left);
+        left.put("a", 1);
+        final Map<String, Object> right = new LinkedHashMap<>();
+        right.put("self", right);
+        right.put("a", 1);
+        final List<Object> pair = new ArrayList<>();
+        pair.add(left);
+        pair.add(right);
+
+        final ValidationReport report =
+                assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(document, pair));
+
+        assertEquals(1, report.anomalies().size());
+        assertEquals(Path.of(1), report.anomalies().get(0).path());
+        assertEquals(Category.DUPLICATE, report.anomalies().get(0).category());
+        assertEquals("object (2 entries)", report.anomalies().get(0).found());
+    }
+
+    @Test
     void reportsTenThousandIndependentAnomalies() {
         final SchemaDocument document =
                 SchemaDocument.of(Schemas.list(Schemas.integer()).build());
