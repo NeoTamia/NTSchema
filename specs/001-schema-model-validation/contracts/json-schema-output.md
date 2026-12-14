@@ -13,7 +13,7 @@ octet (FR-014).
 | référence | `#/definitions/<nom>` | `#/$defs/<nom>` |
 | tuple | `items: [...]`, `additionalItems: false` | `prefixItems: [...]`, `items: false` |
 | obsolète | `deprecationMessage` | `deprecated: true` + `deprecationMessage` |
-| `$ref` avec voisins | `allOf: [{"$ref": …}]` + voisins | `$ref` + voisins directement |
+| `$ref` avec voisins, sans exclusion de `null` | `allOf: [{"$ref": …}]` + voisins | `$ref` + voisins directement |
 
 Le dialecte ne change jamais les contraintes exprimées (FR-011).
 
@@ -52,15 +52,23 @@ Un `pattern` est écrit tel que déclaré dans le modèle, jamais réécrit : le
 
 ## Référence vers une définition qui accepte `null`
 
+Une définition **accepte `null`** si elle est `nullable()`, si c'est un `NullSchema` ou un `AnySchema`,
+ou si c'est un `RefSchema` dont la cible accepte `null` (transitivement).
+
 Un `RefSchema` non `nullable` dont la définition cible accepte `null` exclut `null` à la référence :
 `allOf: [{"$ref": …}, {"not": {"type": "null"}}]`. Un `$ref` nu accepterait `null`, puisque la cible
-l'accepte, alors que le validateur rapporte `missing-value` pour une valeur non `nullable`.
+l'accepte, alors que le validateur rapporte `missing-value` pour une valeur non `nullable` (FR-023).
+C'est vrai aussi quand la cible est un `AnySchema` : donnée `null` sur une référence non `nullable`
+vers une définition `AnySchema` → `missing-value`, et l'écrivain exclut `null` de la même manière, par
+le même `allOf`.
 
 - L'item `{"not": {"type": "null"}}` rejoint l'`allOf` qui porte déjà les voisins de la référence
   (`description`, `default`…), au lieu d'être imbriqué dans un second `allOf` ; les métadonnées restent
   à côté de `allOf`, comme le veut la règle des voisins de `$ref` ([research.md](../research.md) R9).
 - La forme est la même dans les deux dialectes : le dialecte ne change que ses propres mots-clés
-  (FR-011), et `not` sous `allOf` est valide partout.
+  (FR-011), et `not` sous `allOf` est valide partout. En 2020-12 aussi, cette exclusion passe donc par
+  `allOf` : les voisins directs de `$ref` ne sont permis que sans exclusion de `null` (ligne du tableau
+  des dialectes).
 - Un `RefSchema` `nullable` garde la forme `anyOf` du tableau ci-dessus ; une référence dont la cible
   refuse déjà `null` reste un `$ref` nu.
 

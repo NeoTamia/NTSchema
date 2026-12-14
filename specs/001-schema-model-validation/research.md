@@ -45,7 +45,7 @@ dans le Technical Context du [plan](plan.md).
   networknt fait correspondre ces URI aux fichiers locaux. Copier aussi les fichiers
   `optional/format/{date,time,date-time,uri,email,uuid}.json` du JSON-Schema-Test-Suite (draft7 et
   draft2020-12) pour tester nos vérifications de format, et `optional/ecmascript-regex.json` de chaque
-  dialecte, qui fait référence pour la sémantique des motifs (R8).
+  dialecte, qui fait référence pour la sémantique des motifs (R8) ; il est lu par `PatternsTest` (T022).
 - **Justification** : tests hors ligne et reproductibles ; la validation contre le méta-schéma ne dépend
   pas de la copie interne d'un outil tiers ; le test suite officiel sert d'arbitre si networknt et nous
   divergeons sur un format.
@@ -146,32 +146,50 @@ dans le Technical Context du [plan](plan.md).
 - **Décision** : un motif est interprété comme une expression régulière **ECMA-262 avec le drapeau
   `u`**, comme le font ajv et le JSON-Schema-Test-Suite ; le core le compile ensuite avec
   `java.util.regex.Pattern`, en recherchant sans ancrage (`find()`). Le schéma écrit garde toujours le
-  motif d'origine ; avant compilation, deux traitements :
-  - **refus à la construction** (`InvalidSchemaException` à l'emplacement du motif, message nommant la
-    construction) de ce que Java accepte et qu'ECMA-262 refuse, ou qui n'a pas le même sens des deux
-    côtés : `\A`, `\z`, `\Z`, `\G` ; quantificateurs possessifs (`*+`, `++`, `?+`, `{n,m}+`) ; groupes
-    atomiques `(?>…)` ; drapeaux en ligne `(?i)`, `(?x)`… et `(?i:…)` ; `\Q…\E` ; toute classe
-    `\p{…}`/`\P{…}` (les noms de propriétés de Java ne sont pas ceux d'ECMA-262, et garder seulement
-    les formes valides en mode `u` compliquerait la règle sans besoin) ; intersection et union de
-    classes `[a-z&&[^e]]`, classes imbriquées `[a[b]]` ; `\h`, `\H`, `\v`, `\V`, `\R`, `\X`, `\e`,
-    `\a`, échappements octaux `\0…` ; `\x{…}` ; une accolade isolée que le mode `u` refuse. Règle
-    générale : quand un sens commun n'est pas démontré, la construction est refusée.
-  - **traduction** des constructions de syntaxe commune dont le sens diffère : `$` hors classe devient
-    la fin de texte stricte (`\z` en Java, soit `(?![\s\S])`) ; `.` devient `[^\n\r\u2028\u2029]` (le
-    `.` de Java exclut aussi U+0085, ECMA-262 non) ; `\s` et `\S` deviennent l'ensemble WhiteSpace +
-    LineTerminator d'ECMA-262 et son complément, y compris dans une classe (`\t`, `\n`, `\u000B`, `\f`,
-    `\r`, espace, `\u00A0`, `\u1680`, `\u2000`–`\u200A`, `\u2028`, `\u2029`, `\u202F`, `\u205F`,
-    `\u3000`, `\uFEFF`) ; `\u{…}` devient `\x{…}`. `^` sans multiligne a le même sens des deux côtés.
-    Un lookbehind n'est accepté que si `java.util.regex` le compile : Java refuse les lookbehind non
-    bornés, donc un lookbehind accepté a le même sens dans les deux moteurs.
+  motif d'origine ; avant compilation, un contrôle par liste blanche, puis une traduction :
+  - **liste blanche** : seules les constructions ci-dessous sont acceptées ; toute autre est refusée à
+    la construction (`InvalidSchemaException` à l'emplacement du motif, message nommant la
+    construction). Règle générale : quand un sens commun n'est pas démontré, la construction est
+    refusée.
+    - hors classe : les littéraux, sauf les caractères de syntaxe (`^ $ \ . * + ? ( ) [ ] { } | /`),
+      qui s'écrivent échappés ; les échappements `\d`, `\D`, `\w`, `\W`, `\s`, `\S`, `\b`, `\B`,
+      `\t`, `\n`, `\r`, `\f`, `\xHH`, `\uHHHH`, `\u{…}` ; et les échappements d'identité des seuls
+      caractères de syntaxe (`\$` est un `$` littéral) ;
+    - dans une classe : les mêmes échappements sauf `\b` et `\B`, plus `\-` ; les plages (`a-z`) ; la
+      négation `[^…]` ;
+    - groupes : `(…)`, `(?:…)`, `(?=…)`, `(?!…)`, `(?<=…)`, `(?<!…)`, `(?<name>…)` ;
+    - quantificateurs : `*`, `+`, `?`, `{n}`, `{n,}`, `{n,m}` et leurs formes paresseuses (`*?`,
+      `+?`, `??`, `{n,m}?`), jamais sur une assertion (`(?=a)*` est refusé).
+  - **refus explicites**, qui doublent ce que la liste blanche écarte déjà : `]` ou `}` non échappé
+    hors classe ; `]` juste après `[` ou `[^` ; une plage dont une borne est une classe abrégée
+    (`[\w-a]`) ; les références arrière `\1`…`\9` et `\k<name>` (décision : refusées, parce qu'un
+    groupe non participé vaut la chaîne vide en ECMA-262 et fait échouer Java) ; `\cX` (refusé par
+    choix) ; `\p{…}` et `\P{…}` ; les drapeaux en ligne, dont `(?i)`, `(?x)` et `(?i:…)` (valides en
+    ES2025, refusés **par choix**) ; `\N{…}`, `\b{g}`, les échappements octaux (`\01`) ; `\A`, `\z`,
+    `\Z`, `\G` ; les quantificateurs possessifs (`*+`, `++`, `?+`, `{n,m}+`) et les groupes atomiques
+    (`(?>…)`) ; `\Q…\E` ; l'intersection et les classes imbriquées (`[a-z&&[^e]]`, `[a[b]]`) ; `\h`,
+    `\H`, `\v`, `\V`, `\R`, `\X`, `\e`, `\a` ; `\x{…}`.
+  - **traduction** des constructions communes dont le sens diffère : `$` et `.` non échappés et hors
+    classe. `$` devient la fin de texte stricte (`\z` en Java, soit `(?![\s\S])`) ; `.` devient
+    `[^\n\r\u2028\u2029]` (le `.` de Java exclut aussi U+0085, ECMA-262 non) ; `\$`, `[$]` et `[.]`
+    restent des littéraux. `\s` et `\S` deviennent l'ensemble WhiteSpace + LineTerminator d'ECMA-262
+    et son complément, **y compris dans une classe** (la forme de classe imbriquée est correcte sur
+    JDK 21, `[^…]` compris) : `\t`, `\n`, `\u000B`, `\f`, `\r`, espace, `\u00A0`, `\u1680`,
+    `\u2000`–`\u200A`, `\u2028`, `\u2029`, `\u202F`, `\u205F`, `\u3000`, `\uFEFF` ; `\u{…}` devient
+    `\x{…}`. `^` sans multiligne a le même sens des deux côtés, et `\b`/`\w` s'accordent : depuis
+    JDK 19, `\b` est aligné sur `\w` (toolchain 21).
+  - Un lookbehind est accepté si `java.util.regex` le compile : le verdict est alors le même que
+    celui d'ECMA-262 tant que le motif ne porte pas de référence arrière, et celles-ci sont refusées.
   - Les longueurs de texte sont comptées en points de code (`codePointCount`), comme JSON Schema, et
     non en unités UTF-16.
 - **Justification** : la section « Regular Expressions » de JSON Schema (draft-07 comme 2020-12)
   demande des motifs ECMA-262 valides, et les éditeurs (VS Code, yaml-language-server, ajv) les
   évaluent avec un moteur JavaScript. Deux divergences suffisent à séparer l'éditeur du serveur :
-  `\Afoo\z` (Java reconnaît `foo`, ECMA-262 `Afooz`) et `$` (Java accepte `10:00\n` pour `^…$`,
-  ECMA-262 non). Zéro dépendance ; networknt compile aussi par le moteur du JDK, donc les verdicts
-  restent comparables.
+  `\A` et `\z` (acceptés par Java, `SyntaxError` en ECMA-262 avec `u` ; sans `u`, `\Afoo\z` se lirait
+  « Afooz ») et `$` (Java accepte `10:00\n` pour `^…$`, ECMA-262 non). Zéro dépendance ; networknt
+  compile aussi par le moteur du JDK et réécrit les ancres `$`, donc il s'accorde sur `$` mais diverge
+  encore sur `.` (U+0085) et `\s` (U+00A0, U+FEFF) : les jeux de données de T050 évitent ces
+  caractères dans les cas de motif, ou la divergence est listée en exclusion de SC-002.
 - **Alternatives** : garder Java comme référence et documenter la divergence (refusé : l'éditeur
   contredirait le serveur sur des motifs qu'il accepte) ; moteur ECMA-262 embarqué (refusé :
   dépendance ou gros code dans un core sans dépendance d'exécution).
@@ -195,14 +213,18 @@ dans le Technical Context du [plan](plan.md).
   - En draft-07, un `$ref` ne peut pas avoir de mots-clés voisins (ils sont ignorés). Une référence qui
     porte des métadonnées propres à l'usage (description, défaut…) ou qui accepte `null` est donc
     écrite `{"description": …, "allOf": [{"$ref": …}]}`, ou `anyOf: [{"$ref": …}, {"type": "null"}]`
-    pour `null`. En 2020-12, les voisins sont permis : `{"$ref": …, "description": …}`, `null` passe par
-    `anyOf` dans les deux dialectes. Une racine qui est une référence suit la même règle.
-  - Une référence non `nullable` dont la définition cible accepte `null` exclut `null` à la référence :
-    `{"description": …, "allOf": [{"$ref": …}, {"not": {"type": "null"}}]}`, dans les deux dialectes. Un
-    `$ref` nu accepterait `null`, alors que le validateur rapporte `missing-value` pour une valeur non
-    `nullable` (FR-023). L'item `{"not": {"type": "null"}}` rejoint l'`allOf` qui porte déjà les
-    voisins, au lieu d'imbriquer un `allOf` dans un autre ; les métadonnées restent à côté de `allOf`.
-    Une référence `nullable` garde la forme `anyOf` ci-dessus.
+    pour `null`. En 2020-12, les voisins sont permis tant qu'il n'y a pas d'exclusion de `null` :
+    `{"$ref": …, "description": …}`, `null` passe par `anyOf` dans les deux dialectes. Une racine qui
+    est une référence suit la même règle.
+  - Une définition **accepte `null`** si elle est `nullable()`, si c'est un `NullSchema` ou un
+    `AnySchema`, ou si c'est un `RefSchema` dont la cible accepte `null` (transitivement).
+  - Une référence non `nullable` dont la définition cible accepte `null` exclut `null` à la référence,
+    dans les deux dialectes : `{"description": …, "allOf": [{"$ref": …}, {"not": {"type": "null"}}]}`.
+    Un `$ref` nu accepterait `null`, alors que le validateur rapporte `missing-value` pour une valeur
+    non `nullable` (FR-023), y compris quand la cible est un `AnySchema` ; l'écrivain exclut `null` de
+    la même manière. L'item `{"not": {"type": "null"}}` rejoint l'`allOf` qui porte déjà les voisins,
+    au lieu d'imbriquer un `allOf` dans un autre ; les métadonnées restent à côté de `allOf`. Une
+    référence `nullable` garde la forme `anyOf` ci-dessus.
   - Construction du document : toute référence vers une définition inexistante est refusée ; un cycle de
     références qui ne traverse aucun conteneur (objet, liste, tuple, dictionnaire), comme `A = ref(B)` et
     `B = ref(A)`, est refusé (il ferait boucler la validation sans consommer de donnée).

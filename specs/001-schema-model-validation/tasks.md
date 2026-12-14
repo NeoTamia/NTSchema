@@ -74,7 +74,7 @@ reporte dans les documents source ceux qui y sont faux ou muets.
 
 - **E1 — Build du plan contre synchronisation du template (PR #3, fusionnée).** Le plan remplace
   `ntschema-build` par deux conventions et y place JUnit 6, `-Xlint:all -Werror`, `-Xdoclint:all`,
-  `Automatic-Module-Name`, un groupe uniforme, `api(kotlin("stdlib"))`, et retire Shadow du catalogue
+  `Automatic-Module-Name`, un groupe uniforme, `api(kotlin("stdlib"))`, et retirait Shadow du catalogue
   et de `buildSrc`. La synchronisation est dans `main` (commit de squash `fd8d8ae`, T001) et apporte
   six conventions partagées mot pour mot avec le template (`ntschema-java`, `-kotlin`,
   `-kotlin-provided`, `-kotlin-tests`, `-application`, `-publish`) : BOM JUnit 5.14.5 en dur, groupe
@@ -206,7 +206,7 @@ les documents source réconciliés (T010). Plan, « Build :
   - transmettre la propriété système `ntschema.golden.update` aux tests si elle est fournie
     (`-Dntschema.golden.update=true`, utilisée par T012).
 
-  Note pour la suite : avec `-Xlint:all -Werror`, `InvalidSchemaException` (T025) doit déclarer un
+  Note pour la suite : avec `-Xlint:all -Werror`, `InvalidSchemaException` (T022) doit déclarer un
   `serialVersionUID`, et `SchemaBuilder` peut déclencher `this-escape` (appel d'une méthode
   redéfinissable depuis un constructeur) : corriger le code, ne pas retirer l'option.
 
@@ -341,7 +341,7 @@ réalisation » 2 et 3). Les tests sont en Java dans `modules/core/src/test/java
     (pas de `uuid.json` en draft7) et
     `modules/core/src/test/resources/test-suite/draft2020-12/optional/format/{date,time,date-time,uri,email,uuid}.json` ;
     enfin `modules/core/src/test/resources/test-suite/{draft7,draft2020-12}/optional/ecmascript-regex.json`,
-    corpus de la sémantique des motifs (R8) ;
+    corpus de la sémantique des motifs (R8), lu par `PatternsTest` (T022) ;
   - `modules/core/src/test/resources/test-suite/README.md` : dépôt, tag, commit `245a45a…`, licence MIT
     (copier le fichier `LICENSE` du dépôt en `test-suite/LICENSE`).
 
@@ -391,8 +391,8 @@ réalisation » 2 et 3). Les tests sont en Java dans `modules/core/src/test/java
     `BigDecimal` décimaux ; `AtomicInteger`, `NaN`, `Double.POSITIVE_INFINITY` hors modèle ; un
     `NaN` ou un infini est classé hors modèle avant toute conversion en `BigDecimal` ;
   - conversion en `BigDecimal` : `0.3f` donne `0.3` (et non `0.30000001192092896`), et `0.3f` est un
-    multiple de `0.1` ; `0.1` (`Double`) donne `0.1` ; un non-fini n'est jamais converti (la
-    conversion le refuse) ;
+    multiple de `0.1` ; `0.1` (`Double`) donne `0.1` ; la classification se fait d'abord, et un
+    non-fini n'atteint jamais la conversion (`BigDecimal` lèverait `NumberFormatException`) ;
   - copie profonde pour le modèle : `Map` et `List` non modifiables, ordre d'itération conservé ;
     refus (`IllegalArgumentException`) d'une clé non textuelle, d'une valeur hors modèle, d'un
     `NaN`, d'une structure cyclique ;
@@ -431,10 +431,40 @@ réalisation » 2 et 3). Les tests sont en Java dans `modules/core/src/test/java
 
 ### Modèle, builders et document (contrat java-api, data-model)
 
-- [ ] T022 Créer `modules/core/src/main/java/re/neotamia/schema/internal/LocalPatterns.java` : les
-  deux motifs de R7, à l'octet près, partagés par l'écriture (US1) et la validation (US2), compilés
-  par `Patterns` (T026) pour que la traduction de `$` s'applique. (`StringFormat` est déjà créé par
-  T004.) **Fait quand** : `./gradlew :modules:core:compileJava`. Dépend de T021.
+- [ ] T022 Créer l'outillage des motifs (R8), test d'abord :
+  1. `modules/core/src/main/java/re/neotamia/schema/InvalidSchemaException.java` (`location()`,
+     `serialVersionUID` — note de T005 — et Javadoc, puisque la classe est publique) : créé ici, T025
+     n'en dépend plus.
+  2. Écrire `modules/core/src/test/java/re/neotamia/schema/internal/PatternsTest.java` (cas
+     ci-dessous). **Rouge attendu** : ne compile pas (`Patterns` absent).
+  3. Créer `modules/core/src/main/java/re/neotamia/schema/internal/Patterns.java` : `static Pattern
+     compile(String pattern, String location)`, qui applique la liste blanche de R8 — il refuse toute
+     construction hors de la liste (`InvalidSchemaException` à `location`, message nommant la
+     construction) — puis traduit `$` et `.` non échappés et hors classe (`\z` et
+     `[^\n\r\u2028\u2029]`), `\s` et `\S` en l'ensemble WhiteSpace + LineTerminator d'ECMA-262 et son
+     complément (dans et hors classe), `\u{…}` en `\x{…}`, et délègue à `java.util.regex.Pattern`.
+  4. Créer `modules/core/src/main/java/re/neotamia/schema/internal/LocalPatterns.java` : seulement les
+     deux motifs de R7, à l'octet près, en constantes `String` (aucun `Pattern`), partagés par
+     l'écriture (US1) et la validation (US2) ; la compilation est faite par `Formats` (T042).
+
+  Cas de `PatternsTest` :
+  - une famille refusée par cas, chacune levant `InvalidSchemaException` dont le message contient la
+    construction : `a]`, `a}`, `[]a]`, `\-` hors classe, `\1`, `\k<n>`, `\ca`, `(?=a)*a`, `[\w-a]`,
+    `\N{DIGIT ONE}`, `\b{g}`, octal `\01`, `++`, `a*+`, `(?>a)`, `(?i)a`, `(?i:a)`, `\Qa\E`, `\p{L}`,
+    `\p{Alpha}`, `\P{L}`, `[a-z&&[^e]]`, `[a[b]]`, `\h`, `\H`, `\v`, `\V`, `\R`, `\X`, `\e`, `\a`,
+    `\x{41}`, `\A`, `\z`, `\Z`, `\G`, `a{` ;
+  - traductions : `^abc$` refuse `"abc\n"` et accepte `"abc"` ; `\$` et `[$]` reconnaissent `"$"` ;
+    `[.]` ne reconnaît que `"."` ; `^.$` accepte `"\u0085"` ; `\s` reconnaît `"\u00a0"` et `"\ufeff"` ;
+    `[^\S]` et `[\S\d]` se comportent comme en ECMA-262 ; `\u{1F600}` reconnaît l'émoji ;
+  - corpus `optional/ecmascript-regex.json` des deux dialectes (T014, commit `245a45a` : 20 groupes,
+    74 tests par dialecte) : pour chaque groupe dont le schéma porte `pattern`,
+    `Patterns.compile(motif).matcher(donnée).find()` doit donner le verdict de la suite ; les 5
+    groupes qui passent par `patternProperties` sur des données objet sont hors périmètre ; les
+    groupes dont le motif est refusé par R8 (`\p{Letter}`, `\p{digit}`, `\cC`, `\cc`) doivent faire
+    lever `InvalidSchemaException` à `Patterns.compile`, listés en refus attendus avec un commentaire
+    (même forme que les exclusions de SC-002).
+
+  **Fait quand** : `./gradlew :modules:core:test --tests '*PatternsTest*'`. Dépend de T014 et T021.
 - [ ] T023 Écrire `modules/core/src/test/java/re/neotamia/schema/SchemaBuildersTest.java`
   (contrat java-api « Formes » et « Paquet re.neotamia.schema ») :
   - pour chaque forme, chaque méthode de builder se retrouve dans l'accesseur correspondant ;
@@ -461,10 +491,9 @@ réalisation » 2 et 3). Les tests sont en Java dans `modules/core/src/test/java
   une règle de construction de data-model.md par cas, chacune lève `InvalidSchemaException` au
   `build()` avec un message explicite (FR-006, edge cases de spec.md) :
   - data-model.md `StringSchema.minLength`, `StringSchema.maxLength` (négatif ; min > max),
-    `StringSchema.pattern` (`"[a-"`, et une fois par construction refusée par R8 — `\A`, `\z`, `\Z`,
-    `\G`, `a*+`, `(?>a)`, `(?i)a`, `(?i:a)`, `\Qa\E`, `\p{L}`, `\p{Alpha}`, `[a-z&&[^e]]`, `[a[b]]`,
-    `\h`, `\v`, `\R`, `\X`, `\e`, `\a`, `\x{41}`, `a{` : `build()` lève `InvalidSchemaException`,
-    `location()` désigne le motif et le message nomme la construction), `StringSchema.format`
+    `StringSchema.pattern` (`"[a-"`, plus deux constructions refusées par R8, `\A` et `a*+` : `build()`
+    lève `InvalidSchemaException`, `location()` désigne le motif et le message nomme la construction ;
+    la liste exhaustive des refus vit dans `PatternsTest`, T022), `StringSchema.format`
     (format local + `pattern`) ;
   - data-model.md `IntegerSchema.minimum`, `IntegerSchema.maximum`, `IntegerSchema.exclusiveMinimum`,
     `IntegerSchema.exclusiveMaximum` (min 5 / exclusiveMax 5 ; min 6 / max 5),
@@ -489,8 +518,7 @@ réalisation » 2 et 3). Les tests sont en Java dans `modules/core/src/test/java
   `modules/core/src/main/java/re/neotamia/schema/Metadata.java` (data-model.md `Metadata.title`,
   `Metadata.description`, `Metadata.markdownDescription`, `Metadata.defaultValue`,
   `Metadata.examples`, `Metadata.deprecated`, `Metadata.deprecationMessage`, `Metadata.extensions` ; copie profonde par
-  `JsonValues`), `modules/core/src/main/java/re/neotamia/schema/InvalidSchemaException.java`
-  (`location()`), `modules/core/src/main/java/re/neotamia/schema/Schemas.java` (fabriques).
+  `JsonValues`), `modules/core/src/main/java/re/neotamia/schema/Schemas.java` (fabriques).
   Ne compile qu'avec T026 et T027. Dépend de T019, T023 et T024.
 - [ ] T026 Créer les formes scalaires et libres, chacune `final` avec constructeur privé,
   accesseurs, `toBuilder()`, `equals`/`hashCode`/`toString`, et son `Builder` imbriqué :
@@ -505,22 +533,9 @@ réalisation » 2 et 3). Les tests sont en Java dans `modules/core/src/test/java
   `internal/Patterns`, R8), `StringSchema.format`, `IntegerSchema.minimum`,
   `IntegerSchema.maximum`, `IntegerSchema.exclusiveMinimum`, `IntegerSchema.exclusiveMaximum`,
   `IntegerSchema.multipleOf`, les mêmes champs de `NumberSchema`, `EnumSchema.values`,
-  `NullSchema.nullable`. La Javadoc de `StringSchema.Builder.pattern` porte la règle de R8 (motif lu en
-  ECMA-262 avec `u`, constructions refusées, traductions de `$`, `.`, `\s` et `\u{…}`).
-  Puis `modules/core/src/main/java/re/neotamia/schema/internal/Patterns.java` (R8) :
-  `static Pattern compile(String pattern, String location)`, qui refuse les constructions hors du
-  sous-ensemble commun ECMA-262/Java (`InvalidSchemaException` à `location`, message nommant la
-  construction), traduit `$` hors classe en `\z`, `.` en `[^\n\r\u2028\u2029]`, `\s` et `\S` en
-  l'ensemble WhiteSpace + LineTerminator d'ECMA-262 et son complément (dans et hors classe), `\u{…}` en
-  `\x{…}`, puis délègue à `java.util.regex.Pattern.compile`. Le motif est lu en mode `u` : une accolade
-  isolée et un échappement d'identité non valide (`\a`, `\c`) sont refusés. Écrire aussi
-  `modules/core/src/test/java/re/neotamia/schema/internal/PatternsTest.java` : un cas par construction
-  refusée de R8 (`\A`, `\z`, `\Z`, `\G`, `a*+`, `(?>a)`, `(?i)a`, `(?i:a)`, `\Qa\E`, `\p{L}`,
-  `\p{Alpha}`, `[a-z&&[^e]]`, `[a[b]]`, `\h`, `\H`, `\v`, `\V`, `\R`, `\X`, `\e`, `\a`, `\x{41}`, `a{`),
-  chacune levant `InvalidSchemaException` dont le message contient la construction refusée, et un cas
-  par traduction (`^abc$` refuse `"abc\n"` et accepte `"abc"`, `^.$` accepte `"\u0085"`, `\s` accepte
-  `"\u00a0"` et `"\ufeff"`, `\u{1F600}` accepte l'émoji). `LocalPatterns` (T022) et `Formats` (T042)
-  compilent par `Patterns`. Dépend de T025.
+  `NullSchema.nullable`. La Javadoc de `StringSchema.Builder.pattern` porte la règle de R8 (liste
+  blanche de constructions lues en ECMA-262 avec `u`, traductions de `$`, `.`, `\s` et `\u{…}`) et
+  renvoie à `internal/Patterns` (T022), qui compile le motif. Dépend de T022 et T025.
 - [ ] T027 Créer les formes conteneurs et la référence :
   `modules/core/src/main/java/re/neotamia/schema/ObjectSchema.java` (avec `sealed interface Additional`
   et ses records `Closed`, `Open`, `Typed`), `modules/core/src/main/java/re/neotamia/schema/ArraySchema.java`,
@@ -597,14 +612,15 @@ méta-schéma draft-07 :
   - `local-formats` : `LOCAL_DATE_TIME` et `LOCAL_TIME` (FR-009) ;
   - `ref-neighbors` : référence avec description (règle `allOf` de R9), référence `nullable`,
     référence non `nullable` vers une définition `nullable` (`allOf` plus `{"not": {"type": "null"}}`,
-    règle R9), racine qui est une référence.
+    règle R9), la même avec description (le `not null` rejoint l'`allOf` des voisins et les métadonnées
+    restent à côté de `allOf`), racine qui est une référence.
 
   **Fait quand** : `./gradlew :modules:core:compileTestJava`. Dépend de la Phase 2.
 - [ ] T031 [P] [US1] Écrire à la main les golden draft-07, un par cas de T030, dans
   `modules/core/src/test/resources/golden/{example,all-shapes,metadata,numbers,escaping,local-formats,ref-neighbors}.draft-07.json`,
-  en appliquant le contrat json-schema-output : correspondance des formes, tableau `nullable`,
-  métadonnées, tableau `nullable`, ordre des mots-clés, texte JSON, motifs de R7 pour les formats
-  locaux, règles `allOf` / `anyOf` / exclusion de `null` de R9. `example.draft-07.json` est la copie
+  en appliquant le contrat json-schema-output : correspondance des formes, tableau `nullable` (valeur
+  nulle acceptée et exclusion de `null`), métadonnées, ordre des mots-clés, texte JSON, motifs de R7
+  pour les formats locaux, règles `allOf` / `anyOf` de R9. `example.draft-07.json` est la copie
   exacte de l'exemple du contrat ; `metadata.draft-07.json` porte `$id` juste après `$schema`.
   **Fait quand** :
   `for f in modules/core/src/test/resources/golden/*.draft-07.json; do jq empty "$f"; done` sort
@@ -740,12 +756,9 @@ N'a pas besoin de US1, sauf T050 (verdicts comparés à networknt sur le schéma
   - objets : clé inconnue (`unknown-key`, chemin de la clé, `expected` = `one of: host, port`,
     message `did you mean "port"`), `extraNames` accepté, objet ouvert, objet typé ; dans un objet
     imbriqué, clés inconnues et anomalies des enfants dans l'ordre de la donnée (écart E7) ;
-  - longueur en points de code (`"😀"` a une longueur de 1) ; motif en recherche non ancrée ;
-    sémantique ECMA-262 des motifs (R8) : `^abc$` refuse `"abc\n"` et accepte `"abc"`, `^.$` accepte
-    `"\u0085"`, `\s` accepte `"\u00a0"` et `"\ufeff"`, `\u{1F600}` accepte l'émoji ; les cas de
-    `optional/ecmascript-regex.json` (T014, chaque dialecte) : un `StringSchema` portant le motif du cas
-    et le verdict attendu, les cas dont le motif n'est pas dans le sous-ensemble de R8 étant écartés par
-    une liste d'exclusions commentée en tête du test (même forme que les exclusions de SC-002) ;
+  - longueur en points de code (`"😀"` a une longueur de 1) ; motif en recherche non ancrée
+    (`find()`) : un seul cas bout en bout (`^abc$` refuse `"abc\n"`), la sémantique ECMA-262 des motifs
+    (R8) et le corpus `optional/ecmascript-regex.json` étant couverts par `PatternsTest` (T022) ;
     `multipleOf(new BigDecimal("0.1"))` accepte `0.3` ; bornes `BigInteger` au-delà de 64 bits ;
   - types hors modèle : `LocalDate.of(2026, 1, 1)` → `wrong-type`, `found` = `<java.time.LocalDate>` ;
     `AtomicInteger`, `Double.NaN` → `wrong-type` ; `AnySchema` accepte tout, `null` compris ;
@@ -778,8 +791,9 @@ N'a pas besoin de US1, sauf T050 (verdicts comparés à networknt sur le schéma
     se contient elle-même → une anomalie `cyclic-value`, `found` = `list (cycle to $.a)`, sous
     `assertTimeoutPreemptively` ; même chose pour une `Map` ; liste et objet imbriqués sur 100 000
     niveaux → pas de `StackOverflowError`, rapport correct ; 10 000 anomalies indépendantes → toutes
-    rapportées ; un `NaN` et un infini dans la donnée (`Double.NaN`, `Double.POSITIVE_INFINITY`) →
-    `wrong-type` avec `found` `NaN` / `Infinity`, sans `NumberFormatException` ; `validate(null)` sur
+    rapportées ; un non-fini dans la donnée (`Double.NaN` → `found` `NaN`,
+    `Double.POSITIVE_INFINITY` → `Infinity`, `Float.NEGATIVE_INFINITY` → `-Infinity`) → `wrong-type`,
+    sans `NumberFormatException` ; `validate(null)` sur
     une racine non `nullable` → `missing-value` en `$` ;
     `Validator.of(null)` lève `NullPointerException` ; un même `Validator` utilisé par 8 fils en
     parallèle donne 8 rapports égaux.
@@ -852,7 +866,8 @@ deux dialectes ; chaque sortie valide contre son méta-schéma ; verdicts tiers 
   `modules/core/src/test/resources/golden/{example,all-shapes,metadata,numbers,escaping,local-formats,ref-neighbors}.2020-12.json`
   à partir des golden draft-07, en n'appliquant que le tableau « Dialectes » du contrat
   json-schema-output : `$schema`, `$defs`, `#/$defs/…`, `prefixItems` + `items: false`,
-  `deprecated: true` + `deprecationMessage`, `$ref` avec voisins directs. **Fait quand** :
+  `deprecated: true` + `deprecationMessage`, `$ref` avec voisins directs (sauf l'exclusion de `null`,
+  qui garde `allOf`). **Fait quand** :
   `for f in modules/core/src/test/resources/golden/*.2020-12.json; do jq empty "$f"; done`. Dépend
   de US1.
 - [ ] T052 [US3] Écrire `modules/core/src/test/java/re/neotamia/schema/write/DialectTest.java`, qui
@@ -1035,9 +1050,9 @@ sortie ; un projet qui n'utilise que le core n'a pas le runtime Kotlin :
 - [ ] T068 [P] Mettre à jour `specs/001-schema-model-validation/quickstart.md` §1 (écart E12) :
   la commande POM devient
   `./gradlew :modules:core:generatePomFileForMavenPublication :modules:kotlin:generatePomFileForMavenPublication`,
-  la publication étant activée par `ntschema-publish` ; la ligne SC-006 devient
-  `./gradlew :modules:core:performanceTest` (T064) ; noter les exclusions de verdict retenues par
-  T050 (écart E6). **Commit** : `docs(specs): align the quickstart with the synced build`.
+  la publication étant activée par `ntschema-publish` ; vérifier que la ligne SC-006 y est bien
+  `./gradlew :modules:core:performanceTest` (T064, déjà en place) et noter les exclusions de verdict
+  retenues par T050 (écart E6). **Commit** : `docs(specs): align the quickstart with the synced build`.
   Dépend de T063.
 - [ ] T069 Dérouler [quickstart.md](quickstart.md) §1 et §2 (§3, essai manuel dans VS Code,
   facultatif). **Fait quand** : chaque commande donne le résultat attendu ; noter tout écart dans la
