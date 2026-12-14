@@ -117,7 +117,15 @@ order they had at the construction of the model.
 
 ### Reserved keywords
 
-An extension name cannot be a keyword of the list above, nor start with `$`.
+An extension name cannot start with `$`, and it cannot be a keyword of **either** dialect: every name of the
+`properties` of the two official meta-schemas is reserved, even the ones this version writes nothing of
+(`required`, `const`, `if`/`then`/`else`, `oneOf`, `patternProperties`, `propertyNames`, `dependencies`,
+`dependentRequired`/`dependentSchemas`, `contains`, `minContains`/`maxContains`, `prefixItems`,
+`unevaluatedItems`/`unevaluatedProperties`, `contentEncoding`/`contentMediaType`/`contentSchema`,
+`$anchor`/`$dynamicRef`/`$dynamicAnchor`/`$vocabulary`/`$recursiveRef`/`$recursiveAnchor`, `$comment`,
+`readOnly`/`writeOnly`, `deprecated`…). An extension that took such a name would make the written schema say
+something else than the model. `markdownDescription` and `deprecationMessage`, written by NTSchema itself, are
+reserved too; any other vendor name (`x-…`) passes through untouched.
 
 ## JSON text
 

@@ -38,47 +38,80 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
     static final String DEFAULT_DEPRECATION_MESSAGE = "Deprecated.";
 
     /**
-     * The keywords that NTSchema writes itself, and that an extension may therefore not use.
+     * The keywords an extension may not use: every keyword of the two dialects, plus the two that NTSchema
+     * writes itself.
      *
-     * <p>The list is the one of {@code contracts/json-schema-output.md} ("Reserved keywords").
+     * <p>The list is the union of the {@code properties} of the bundled meta-schemas
+     * ({@code metaschemas/draft-07/schema.json} and {@code metaschemas/2020-12/**}), so a reserved word of
+     * either dialect is refused even where the writer of this version does not emit it yet: an extension that
+     * took {@code required} or {@code const} would make the written schema say something else than the model.
+     * See {@code contracts/json-schema-output.md} ("Reserved keywords").
      */
     static final Set<String> RESERVED_KEYWORDS = Set.of(
-            "$schema",
-            "$id",
-            "$ref",
+            "$anchor",
+            "$comment",
             "$defs",
+            "$dynamicAnchor",
+            "$dynamicRef",
+            "$id",
+            "$recursiveAnchor",
+            "$recursiveRef",
+            "$ref",
+            "$schema",
+            "$vocabulary",
             "additionalItems",
             "additionalProperties",
             "allOf",
             "anyOf",
-            "definitions",
+            "const",
+            "contains",
+            "contentEncoding",
+            "contentMediaType",
+            "contentSchema",
             "default",
+            "definitions",
+            "dependencies",
+            "dependentRequired",
+            "dependentSchemas",
             "deprecated",
             "deprecationMessage",
             "description",
+            "else",
             "enum",
             "examples",
             "exclusiveMaximum",
             "exclusiveMinimum",
             "format",
+            "if",
             "items",
             "markdownDescription",
+            "maxContains",
             "maxItems",
             "maxLength",
             "maxProperties",
             "maximum",
+            "minContains",
             "minItems",
             "minLength",
             "minProperties",
             "minimum",
             "multipleOf",
             "not",
+            "oneOf",
             "pattern",
+            "patternProperties",
             "prefixItems",
             "properties",
+            "propertyNames",
+            "readOnly",
+            "required",
+            "then",
             "title",
             "type",
-            "uniqueItems");
+            "unevaluatedItems",
+            "unevaluatedProperties",
+            "uniqueItems",
+            "writeOnly");
 
     private String title;
     private String description;

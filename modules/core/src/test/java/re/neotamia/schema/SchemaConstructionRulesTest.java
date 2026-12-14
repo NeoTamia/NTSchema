@@ -16,6 +16,63 @@ import org.junit.jupiter.api.Test;
  */
 class SchemaConstructionRulesTest {
 
+    /**
+     * The keywords of both dialects: every name of the {@code properties} of the bundled meta-schemas, which
+     * are the documents a validator of either dialect reads.
+     */
+    private static final List<String> STANDARD_KEYWORDS = List.of(
+            "additionalItems",
+            "additionalProperties",
+            "allOf",
+            "anyOf",
+            "const",
+            "contains",
+            "contentEncoding",
+            "contentMediaType",
+            "contentSchema",
+            "default",
+            "definitions",
+            "dependencies",
+            "dependentRequired",
+            "dependentSchemas",
+            "deprecated",
+            "description",
+            "else",
+            "enum",
+            "examples",
+            "exclusiveMaximum",
+            "exclusiveMinimum",
+            "format",
+            "if",
+            "items",
+            "maxContains",
+            "maxItems",
+            "maxLength",
+            "maxProperties",
+            "maximum",
+            "minContains",
+            "minItems",
+            "minLength",
+            "minProperties",
+            "minimum",
+            "multipleOf",
+            "not",
+            "oneOf",
+            "pattern",
+            "patternProperties",
+            "prefixItems",
+            "properties",
+            "propertyNames",
+            "readOnly",
+            "required",
+            "then",
+            "title",
+            "type",
+            "unevaluatedItems",
+            "unevaluatedProperties",
+            "uniqueItems",
+            "writeOnly");
+
     @Test
     void refusesAnInconsistentTextShape() {
         assertRefused(() -> Schemas.string().minLength(-1).build(), "a negative minimum length");
@@ -132,6 +189,30 @@ class SchemaConstructionRulesTest {
         assertRefused(() -> Schemas.ref("a/b").build(), "a slash in a definition name");
         assertRefused(() -> Schemas.ref("").build(), "an empty definition name");
         assertRefused(() -> Schemas.ref("a b").build(), "a space in a definition name");
+    }
+
+    @Test
+    void refusesEveryStandardKeywordOfBothDialectsAsAnExtension() {
+        final List<String> accepted = new ArrayList<>();
+        for (String keyword : STANDARD_KEYWORDS) {
+            try {
+                Schemas.string().extension(keyword, 1).build();
+                accepted.add(keyword);
+            } catch (InvalidSchemaException expected) {
+                // the keyword is reserved, as it must be
+            }
+        }
+
+        assertEquals(List.of(), accepted, "a standard keyword is never written by an extension");
+        assertEquals(
+                1,
+                Schemas.string()
+                        .extension("x-vendor", 1)
+                        .build()
+                        .metadata()
+                        .extensions()
+                        .size(),
+                "a vendor keyword passes through");
     }
 
     @Test

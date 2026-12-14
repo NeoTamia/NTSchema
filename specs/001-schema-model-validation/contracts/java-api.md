@@ -55,7 +55,7 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
     public final B deprecated();                                      // default message
     public final B deprecated(String message);
     public final B nullable(boolean nullable);
-    public final B extension(String keyword, @Nullable Object value);
+    public final B extension(String keyword, @Nullable Object value); // not a standard keyword of either dialect
     public abstract S build();                                        // InvalidSchemaException
 }
 
