@@ -206,8 +206,10 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
      * @return this builder
      */
     public final B deprecated(String message) {
+        // Checked first, so that a refused call leaves the builder as it was.
+        Objects.requireNonNull(message, "The deprecation message must not be null.");
         this.deprecated = true;
-        this.deprecationMessage = Objects.requireNonNull(message, "The deprecation message must not be null.");
+        this.deprecationMessage = message;
         return self();
     }
 

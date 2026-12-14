@@ -295,6 +295,17 @@ class SchemaBuildersTest {
     }
 
     @Test
+    void keepsTheStateOfAShapeWhenADeprecationIsRefused() {
+        final StringSchema.Builder builder = Schemas.string();
+
+        assertThrows(NullPointerException.class, () -> builder.deprecated(null));
+
+        final Metadata metadata = builder.build().metadata();
+        assertFalse(metadata.deprecated(), "the refused call does not mark the shape deprecated");
+        assertTrue(metadata.deprecationMessage().isEmpty(), "and it leaves no message behind");
+    }
+
+    @Test
     void refusesANullArgument() {
         assertThrows(NullPointerException.class, () -> Schemas.string().title(null));
         assertThrows(NullPointerException.class, () -> Schemas.string().description(null));
