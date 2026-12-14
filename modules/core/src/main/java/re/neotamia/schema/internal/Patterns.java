@@ -376,10 +376,11 @@ public final class Patterns {
                     final int close = pattern.indexOf('}', start + 3);
                     if (close < 0) throw refuse(location, "\\u{", "a code point escape is not closed");
                     final String digits = pattern.substring(start + 3, close);
-                    if (digits.isEmpty() || digits.length() > 6 || !allHex(digits)) {
+                    if (digits.isEmpty() || !allHex(digits)) {
                         throw refuse(location, "\\u{" + digits + "}", "a code point escape is hexadecimal");
                     }
-                    return new Escape("\\x{" + digits + "}", close + 1, true, true);
+                    final int codePoint = codePoint(digits, location);
+                    return new Escape("\\x{" + Integer.toHexString(codePoint) + "}", close + 1, true, true);
                 }
                 if (start + 5 < pattern.length() && allHex(pattern.substring(start + 2, start + 6))) {
                     return new Escape(pattern.substring(start, start + 6), start + 6, true, true);
@@ -401,6 +402,34 @@ public final class Patterns {
 
     private static boolean isDigit(char character) {
         return character >= '0' && character <= '9';
+    }
+
+    /**
+     * The code point a run of hexadecimal digits names, read as a number: leading zeros are allowed and a
+     * long run of digits is refused on its value before it can overflow.
+     *
+     * @param digits the hexadecimal digits, not empty
+     * @param location the location of the pattern, for the message
+     * @return the code point
+     * @throws InvalidSchemaException if the value is past the last code point
+     */
+    private static int codePoint(String digits, String location) {
+        long value = 0;
+        for (int index = 0; index < digits.length(); index++) {
+            value = value * 16 + hexValue(digits.charAt(index));
+            if (value > Character.MAX_CODE_POINT) {
+                throw refuse(
+                        location,
+                        "\\u{" + digits + "}",
+                        "a code point escape stays at or below 10FFFF, this one is larger");
+            }
+        }
+        return (int) value;
+    }
+
+    private static int hexValue(char character) {
+        if (isDigit(character)) return character - '0';
+        return Character.toLowerCase(character) - 'a' + 10;
     }
 
     private static boolean isHex(char character) {

@@ -171,6 +171,26 @@ class PatternsTest {
                         .matcher("\ud83d\ude00")
                         .find(),
                 "an emoji");
+        assertTrue(
+                Patterns.compile("^\\u{00000061}$", LOCATION).matcher("a").find(),
+                "leading zeros are allowed: the value is what counts, not the number of digits");
+        assertTrue(
+                Patterns.compile("^\\u{10FFFF}$", LOCATION)
+                        .matcher(new String(Character.toChars(0x10FFFF)))
+                        .find(),
+                "the last code point");
+        assertThrows(
+                InvalidSchemaException.class,
+                () -> Patterns.compile("^\\u{110000}$", LOCATION),
+                "one past the last code point, whatever the number of digits");
+        assertThrows(
+                InvalidSchemaException.class,
+                () -> Patterns.compile("^\\u{00000000000000000000000000000000000000110000}$", LOCATION),
+                "and the digits are read as a number, without overflowing");
+        assertThrows(
+                InvalidSchemaException.class,
+                () -> Patterns.compile("^\\u{FFFFFFFFFFFFFFFFFFFFFFFF}$", LOCATION),
+                "a long run of digits is refused on its value, not by an overflow");
     }
 
     @Test
