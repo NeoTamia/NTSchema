@@ -125,8 +125,7 @@ public final class JsonValues {
                 if (!(entry.getKey() instanceof String key)) {
                     throw refuse(
                             location,
-                            "the keys of an object of the model must be texts, found "
-                                    + entry.getKey().getClass().getName());
+                            "the keys of an object of the model must be texts, found " + describe(entry.getKey()));
                 }
                 copy.put(key, copy(entry.getValue(), location + "." + key, path));
             }
@@ -145,6 +144,10 @@ public final class JsonValues {
         throw refuse(
                 location,
                 "not a value of the generic model: " + value.getClass().getName());
+    }
+
+    private static String describe(Object key) {
+        return key == null ? "null" : key.getClass().getName();
     }
 
     private static void refuseCycle(Object container, Set<Object> path, String location) {

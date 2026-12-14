@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
+import re.neotamia.schema.InvalidSchemaException;
 
 /**
  * The generic JSON value: the classification of a number, the exact conversion to a decimal, the defensive
@@ -105,6 +106,19 @@ class JsonValuesTest {
         final List<Object> cyclic = new ArrayList<>();
         cyclic.add(cyclic);
         assertThrows(IllegalArgumentException.class, () -> JsonValues.copy(cyclic, "default"), "a cycle");
+    }
+
+    @Test
+    void refusesANullKeyWithTheModelExceptionNotANullPointerException() {
+        final Map<Object, Object> value = new LinkedHashMap<>();
+        value.put(null, "a");
+        value.put("b", 1);
+
+        final InvalidSchemaException failure =
+                assertThrows(InvalidSchemaException.class, () -> JsonValues.copy(value, "default"));
+
+        assertEquals("default", failure.location(), "the location is kept, the key has none to give");
+        assertTrue(failure.getMessage().contains("found null"), "the message names the key: " + failure.getMessage());
     }
 
     @Test
