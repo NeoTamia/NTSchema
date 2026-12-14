@@ -294,16 +294,21 @@ public final class SchemaDocument {
          * document.
          */
         private void checkDefaults(SchemaDocument document) {
-            final Traversal traversal = new Traversal(document, ValidationOptions.defaults());
+            final List<SchemaLocation> withDefault = new ArrayList<>();
             for (SchemaLocation location : shapes()) {
+                if (location.schema().metadata().hasDefault()) withDefault.add(location);
+            }
+            if (withDefault.isEmpty()) return;
+            final Traversal traversal = new Traversal(document, ValidationOptions.defaults());
+            for (SchemaLocation location : withDefault) {
                 final Metadata metadata = location.schema().metadata();
-                if (!metadata.hasDefault()) continue;
                 final ValidationReport report = traversal.validate(location.schema(), metadata.defaultValue());
                 if (report.isSuccess()) continue;
                 final Anomaly anomaly = report.errors().get(0);
+                final String inside = anomaly.path().isRoot() ? "" : " at " + anomaly.path();
                 throw new InvalidSchemaException(
                         location.path().isEmpty() ? "root" : location.path(),
-                        "the default value does not conform to its shape: " + anomaly.message());
+                        "the default value does not conform to its shape" + inside + ": " + anomaly.message());
             }
         }
 
