@@ -118,6 +118,10 @@ class PatternsTest {
         assertFalse(Patterns.compile("[^-a]", LOCATION).matcher("a").find(), "the negated character");
         assertTrue(Patterns.compile("[^-a]", LOCATION).matcher("b").find(), "anything but `-` and `a`");
         assertTrue(Patterns.compile("[-a]", LOCATION).matcher("-").find(), "a hyphen alone at the head");
+        assertTrue(
+                Patterns.compile("[!-&]", LOCATION).matcher("$").find(),
+                "a lone `&` is a single character and closes the range it ends");
+        assertFalse(Patterns.compile("[!-&]", LOCATION).matcher("a").find(), "and the range stops at it");
     }
 
     @Test

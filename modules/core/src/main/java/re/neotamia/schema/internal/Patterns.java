@@ -94,11 +94,13 @@ public final class Patterns {
                         if (index + 1 < pattern.length() && pattern.charAt(index + 1) == '&') {
                             throw refuse(location, "&&", "an intersection of character classes is not supported");
                         }
-                        if (pendingRange) throw refuse(location, "-", "a range is bounded by single characters");
+                        // A lone `&` is an ordinary character: it closes the range it ends, as both
+                        // ECMA-262 and java.util.regex read `[!-&]`.
                         out.append('&');
                         index++;
                         classAtoms = true;
                         lastAtomIsChar = true;
+                        pendingRange = false;
                     }
                     case '-' -> {
                         // ECMA-262 reads a hyphen at the head of a class as a literal (`[-a]`, `[^-a]`),
