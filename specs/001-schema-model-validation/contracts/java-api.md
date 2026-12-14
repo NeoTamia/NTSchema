@@ -1,19 +1,19 @@
-# Contrat : API Java du core (`ntschema-core`)
+# Contract: core Java API (`ntschema-core`)
 
-C'est l'API publique que NTConfig et les tiers consomment. Les signatures ci-dessous sont normatives
-(noms, types, nullabilité). Les corps et les membres privés ne le sont pas. Tout ce qui n'est pas listé
-ici (notamment `re.neotamia.schema.internal`) n'est pas une API.
+This is the public API that NTConfig and third parties consume. The signatures below are normative (names,
+types, nullability). The bodies and the private members are not. Everything not listed here (in particular
+`re.neotamia.schema.internal`) is not an API.
 
-Conventions générales :
+General conventions:
 
-- Aucun paramètre ni retour public n'est `null`, sauf mention explicite (`@Nullable` dans la Javadoc).
-  Un argument `null` non permis lève `NullPointerException` (erreur de programmation).
-- Les collections retournées sont non modifiables. Les collections passées en argument sont copiées.
-- Les objets construits sont immuables et sûrs entre threads ; les builders ne le sont pas.
-- Une incohérence de modèle lève `InvalidSchemaException` (au `build()` d'une forme ou du document).
-  Une donnée non conforme ne lève **jamais** d'exception.
+- No public parameter nor return is `null`, unless explicitly mentioned (`@Nullable` in the Javadoc). A
+  forbidden `null` argument throws `NullPointerException` (programming error).
+- The returned collections are unmodifiable. The collections passed as arguments are copied.
+- The built objects are immutable and thread-safe; the builders are not.
+- A model inconsistency throws `InvalidSchemaException` (at the `build()` of a shape or of the document). A
+  non-conforming value **never** throws an exception.
 
-## Paquet `re.neotamia.schema` : modèle
+## Package `re.neotamia.schema`: model
 
 ```java
 public sealed interface Schema
@@ -23,16 +23,16 @@ public sealed interface Schema
     boolean nullable();
 }
 
-/** Point d'entrée : fabriques de builders. */
+/** Entry point: builder factories. */
 public final class Schemas {
     public static StringSchema.Builder string();
     public static IntegerSchema.Builder integer();
     public static NumberSchema.Builder number();
     public static BooleanSchema.Builder bool();
     public static NullSchema.Builder nul();
-    public static EnumSchema.Builder enumOf(Object... values);        // scalaires JSON
+    public static EnumSchema.Builder enumOf(Object... values);        // JSON scalars
     public static EnumSchema.Builder enumOf(Collection<?> values);
-    public static ObjectSchema.Builder object();                      // fermé par défaut
+    public static ObjectSchema.Builder object();                      // closed by default
     public static ArraySchema.Builder list(Schema items);
     public static ArraySchema.Builder list(SchemaBuilder<?, ?> items);
     public static ArraySchema.Builder set(Schema items);              // list + unique
@@ -44,15 +44,15 @@ public final class Schemas {
     public static RefSchema.Builder ref(String definitionName);
 }
 
-/** Base commune des builders (auto-typée). */
+/** Common base of the builders (self-typed). */
 public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S extends Schema>
-        permits StringSchema.Builder, /* … un par forme … */ RefSchema.Builder {
+        permits StringSchema.Builder, /* … one per shape … */ RefSchema.Builder {
     public final B title(String title);
     public final B description(String description);
     public final B markdownDescription(String markdown);
-    public final B defaultValue(@Nullable Object value);              // valeur JSON générique
+    public final B defaultValue(@Nullable Object value);              // generic JSON value
     public final B examples(Object... values);
-    public final B deprecated();                                      // message par défaut
+    public final B deprecated();                                      // default message
     public final B deprecated(String message);
     public final B nullable(boolean nullable);
     public final B extension(String keyword, @Nullable Object value);
@@ -64,7 +64,7 @@ public final class Metadata {
     public Optional<String> description();
     public Optional<String> markdownDescription();
     public boolean hasDefault();
-    public @Nullable Object defaultValue();                           // sens seulement si hasDefault()
+    public @Nullable Object defaultValue();                           // meaningful only if hasDefault()
     public List<Object> examples();
     public boolean deprecated();
     public Optional<String> deprecationMessage();
@@ -72,10 +72,10 @@ public final class Metadata {
 }
 ```
 
-### Formes
+### Shapes
 
-Chaque forme expose ses champs (voir [data-model.md](../data-model.md)), `toBuilder()`, `equals`,
-`hashCode` (égalité structurelle) et `toString()`. Builders (méthodes en plus de `SchemaBuilder`) :
+Each shape exposes its fields (see [data-model.md](../data-model.md)), `toBuilder()`, `equals`, `hashCode`
+(structural equality) and `toString()`. Builders (methods in addition to `SchemaBuilder`):
 
 ```java
 public final class StringSchema implements Schema {
@@ -97,15 +97,15 @@ public final class IntegerSchema implements Schema {
         public Builder maximum(long v);  public Builder maximum(BigInteger v);
         public Builder exclusiveMinimum(long v);  public Builder exclusiveMinimum(BigInteger v);
         public Builder exclusiveMaximum(long v);  public Builder exclusiveMaximum(BigInteger v);
-        public Builder range(long min, long max);                     // inclusif
+        public Builder range(long min, long max);                     // inclusive
         public Builder multipleOf(long v);  public Builder multipleOf(BigInteger v);
     }
 }
 
-public final class NumberSchema implements Schema {   // mêmes accesseurs en BigDecimal
+public final class NumberSchema implements Schema {   // same accessors in BigDecimal
     public static final class Builder extends SchemaBuilder<Builder, NumberSchema> {
         public Builder minimum(double v);  public Builder minimum(BigDecimal v);
-        // maximum, exclusiveMinimum, exclusiveMaximum, range, multipleOf : idem
+        // maximum, exclusiveMinimum, exclusiveMaximum, range, multipleOf: same
     }
 }
 
@@ -118,10 +118,10 @@ public final class ObjectSchema implements Schema {
     public static final class Builder extends SchemaBuilder<Builder, ObjectSchema> {
         public Builder property(String name, Schema schema);
         public Builder property(String name, SchemaBuilder<?, ?> schema);
-        public Builder closed();                                      // défaut
+        public Builder closed();                                      // default
         public Builder open();
-        public Builder additional(Schema schema);                     // objet typé
-        public Builder allowExtra(String... names);                   // objet fermé seulement
+        public Builder additional(Schema schema);                     // typed object
+        public Builder allowExtra(String... names);                   // closed object only
     }
     public sealed interface Additional {
         record Closed() implements Additional {}
@@ -156,8 +156,8 @@ public final class RefSchema implements Schema { public String name(); }
 public enum StringFormat { DATE, TIME, DATE_TIME, URI, EMAIL, UUID, LOCAL_DATE_TIME, LOCAL_TIME }
 ```
 
-Les records internes de `Additional` sont la seule exception à « pas de record public » : ce sont des
-marqueurs à composant unique et figé.
+The internal records of `Additional` are the only exception to "no public record": they are frozen
+single-component markers.
 
 ### Document
 
@@ -168,7 +168,7 @@ public final class SchemaDocument {
     public Schema root();
     public SequencedMap<String, Schema> definitions();
     public Optional<String> id();
-    public Schema resolve(RefSchema ref);                             // jamais en échec après build()
+    public Schema resolve(RefSchema ref);                             // never fails after build()
     public Builder toBuilder();
     public static final class Builder {
         public Builder root(Schema root);  public Builder root(SchemaBuilder<?, ?> root);
@@ -180,12 +180,12 @@ public final class SchemaDocument {
 }
 
 public final class InvalidSchemaException extends IllegalArgumentException {
-    /** Emplacement dans le modèle, ex. "definitions.Server.properties.port". */
+    /** Location in the model, e.g. "definitions.Server.properties.port". */
     public String location();
 }
 ```
 
-## Paquet `re.neotamia.schema.write` : écrivain
+## Package `re.neotamia.schema.write`: writer
 
 ```java
 public enum Dialect {
@@ -198,30 +198,30 @@ public final class SchemaWriter {
     public static SchemaWriter draft07();
     public static SchemaWriter of(Dialect dialect);
     public Dialect dialect();
-    /** Texte JSON indenté, LF, saut de ligne final. Déterministe. */
+    /** Indented JSON text, LF, final line break. Deterministic. */
     public String toJson(SchemaDocument document);
     public void writeJson(SchemaDocument document, Appendable out) throws IOException;
-    /** Arbre générique non modifiable : Map (ordre fixe), List, String, Long/BigInteger/BigDecimal, Boolean. */
+    /** Unmodifiable generic tree: Map (fixed order), List, String, Long/BigInteger/BigDecimal, Boolean. */
     public Map<String, Object> toTree(SchemaDocument document);
 }
 ```
 
-Règles de sortie : [json-schema-output.md](json-schema-output.md).
+Output rules: [json-schema-output.md](json-schema-output.md).
 
-## Paquet `re.neotamia.schema.validate` : validation et rapport
+## Package `re.neotamia.schema.validate`: validation and report
 
 ```java
 public final class Validator {
     public static Validator of(SchemaDocument document);
     public static Validator of(SchemaDocument document, ValidationOptions options);
-    /** Ne lève jamais d'exception à cause de data. */
+    /** Never throws an exception because of data. */
     public ValidationReport validate(@Nullable Object data);
 }
 
 public final class ValidationOptions {
     public static ValidationOptions defaults();
     public static Builder builder();
-    public Severity severityOf(Category category);                    // remplacement ou défaut
+    public Severity severityOf(Category category);                    // replacement or default
     public static final class Builder {
         public Builder severity(Category category, Severity severity);
         public ValidationOptions build();
@@ -231,24 +231,24 @@ public final class ValidationOptions {
 public enum Severity { ERROR, WARNING }
 
 public final class Category {
-    // Constantes core : voir report-format.md (MISSING_VALUE, UNKNOWN_KEY, WRONG_TYPE, …)
+    // Core constants: see report-format.md (MISSING_VALUE, UNKNOWN_KEY, WRONG_TYPE, …)
     public static Category of(String namespacedCode, Severity defaultSeverity); // "ntconfig:precision-loss"
     public String code();
     public Severity defaultSeverity();
-    // equals/hashCode par code ; toString() = code
+    // equals/hashCode by code; toString() = code
 }
 
 public final class Path {
     public static Path root();
-    public static Path of(Object... segments);                        // String = clé, Integer = index
+    public static Path of(Object... segments);                        // String = key, Integer = index
     public Path key(String name);
     public Path index(int index);
     public Path resolve(Path relative);
     public Optional<Path> parent();
     public List<PathSegment> segments();
     public boolean isRoot();
-    public String toString();                                         // JSONPath RFC 9535, forme abrégée
-    public String toNormalizedPath();                                 // JSONPath RFC 9535 normalisé
+    public String toString();                                         // RFC 9535 JSONPath, shorthand form
+    public String toNormalizedPath();                                 // normalized RFC 9535 JSONPath
 }
 
 public sealed interface PathSegment {
@@ -266,13 +266,13 @@ public final class Anomaly {
     public String message();
     public Anomaly withSeverity(Severity severity);
     public Anomaly prefixed(Path base);
-    public static String render(@Nullable Object value);              // rendu « trouvé » standard
+    public static String render(@Nullable Object value);              // standard "found" rendering
     public static final class Builder {
-        public Builder severity(Severity severity);                   // défaut : celle de la catégorie
+        public Builder severity(Severity severity);                   // default: the one of the category
         public Builder expected(String expected);
         public Builder found(String found);
         public Builder foundValue(@Nullable Object value);            // = found(render(value))
-        public Builder message(String message);                       // défaut : généré
+        public Builder message(String message);                       // default: generated
         public Anomaly build();
     }
 }
@@ -287,26 +287,26 @@ public final class ValidationReport {
     public boolean isSuccess();
     public ValidationReport prefixed(Path base);
     public ValidationReport withSeverity(Category category, Severity severity);
-    public String format();                                           // une ligne par anomalie
+    public String format();                                           // one line per anomaly
 }
 ```
 
-`PathSegment.Key`/`Index` sont des records à composant unique et figé, comme `Additional`.
+`PathSegment.Key`/`Index` are frozen single-component records, like `Additional`.
 
-## Compatibilité
+## Compatibility
 
-Règles pour juger si un changement est une rupture (`!` dans le commit et le changelog, principe III) :
+Rules to judge whether a change is a break (`!` in the commit and the changelog, principle III):
 
-| Changement | Rupture ? |
+| Change | Break? |
 |---|---|
-| Ajouter une méthode à un builder, un accesseur à une forme, une constante `Category` core | non |
-| Ajouter une valeur à `StringFormat` ou `Dialect` | non pour les appelants ; documenté (les `switch` exhaustifs des intégrateurs doivent avoir une branche `default`) |
-| Ajouter une forme à `Schema` (sealed) ou une valeur à `Severity` | **oui** |
-| Changer le code d'une catégorie, sa gravité par défaut, le rendu d'un chemin, la forme d'une ligne de `format()` | **oui** |
-| Changer le texte d'un message | non (les messages ne sont pas contractuels ; seuls catégorie, chemin, attendu, trouvé le sont) |
-| Changer la sortie JSON d'un modèle existant | **oui** (sauf correction d'une sortie non conforme au méta-schéma, qui est un `fix`) |
+| Add a method to a builder, an accessor to a shape, a core `Category` constant | no |
+| Add a value to `StringFormat` or `Dialect` | no for the callers; documented (the exhaustive `switch` of integrators must have a `default` branch) |
+| Add a shape to `Schema` (sealed) or a value to `Severity` | **yes** |
+| Change the code of a category, its default severity, the rendering of a path, the form of a line of `format()` | **yes** |
+| Change the text of a message | no (the messages are not contractual; only category, path, expected, found are) |
+| Change the JSON output of an existing model | **yes** (except a fix of an output not conforming to the meta-schema, which is a `fix`) |
 
-## Exemple d'usage (non normatif)
+## Usage example (non-normative)
 
 ```java
 SchemaDocument doc = SchemaDocument.builder()

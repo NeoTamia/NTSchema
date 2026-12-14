@@ -1,214 +1,214 @@
-# Feature Specification: Modèle de schéma, écriture JSON Schema et validation de données génériques
+# Feature Specification: Schema model, JSON Schema writing and generic data validation
 
-**Feature Branch**: `spec/001-schema-model-validation` (depuis `main`)
+**Feature Branch**: `spec/001-schema-model-validation` (from `main`)
 
 **Created**: 2026-12-01
 
 **Status**: Draft
 
-**Input**: User description: découpage de la feuille de route NTConfig (`NTConfig/docs/roadmap.md`, spec A). Bibliothèque autonome, utilisable hors NTConfig et hors night-config, qui décrit la forme attendue d'une donnée arborescente, l'écrit en JSON Schema dans le dialecte choisi (draft-07 par défaut, 2020-12 en option) et valide des données génériques en produisant un rapport précis (chemin, motif, attendu, trouvé). Un module séparé fournit une API idiomatique pour Kotlin.
+**Input**: User description: split of the NTConfig roadmap (`NTConfig/docs/roadmap.md`, spec A). Standalone library, usable outside NTConfig and outside night-config, that describes the expected shape of a tree-shaped value, writes it as JSON Schema in the chosen dialect (draft-07 by default, 2020-12 optionally) and validates generic data by producing a precise report (path, reason, expected, found). A separate module provides an idiomatic API for Kotlin.
 
-## Rôle de cette spec dans l'ensemble
+## Role of this spec in the whole
 
-Cette spec définit le **contrat partagé** utilisé par NTConfig : le modèle de schéma et le format du rapport de validation. Les specs NTConfig `001-editor-schema` et `002-config-validation` y renvoient sans le redéfinir. Toute évolution de ce contrat se fait ici.
+This spec defines the **shared contract** used by NTConfig: the schema model and the format of the validation report. The NTConfig specs `001-editor-schema` and `002-config-validation` refer to it without redefining it. Any change to this contract happens here.
 
 ## Clarifications
 
 ### Session 2026-12-01
 
-- Q: Qui fixe la gravité d'une anomalie (notamment « clé inconnue ») ? → A: Des gravités par défaut alignées sur JSON Schema (clé inconnue = erreur, entier attendu/décimal trouvé = avertissement), modifiables par catégorie via les options de validation.
-- Q: La liste des catégories d'anomalie est-elle fermée ou ouverte aux intégrateurs ? → A: Ouverte : une catégorie est un code texte stable ; le core fournit ses constantes, les intégrateurs déclarent les leurs ; plus de catégorie générique « personnalisée ».
-- Q: Comment décrire une date-heure ou une heure sans décalage horaire ? → A: Formats « date-heure locale » et « heure locale » du modèle, écrits en `pattern` strict et validés par ce même motif (catégorie « format invalide ») ; `date-time` et `time` restent RFC 3339 stricts.
-- Q: Quand une forme est-elle écrite en définition partagée plutôt qu'en ligne ? → A: Toujours pour une définition nommée (même utilisée une seule fois) ; automatiquement, sous un nom généré déterministe, pour une même instance anonyme utilisée au moins deux fois ; jamais par simple égalité structurelle.
-- Q: Comment s'écrit le chemin d'une anomalie sous forme de texte ? → A: En JSONPath RFC 9535 par défaut, forme pointée quand elle est permise (`$.servers[2].port`, `$['view-distance']`, `$['a.b'].port`, racine `$`), plus un rendu en chemin normalisé RFC 9535 (`$['servers'][2]['port']`).
+- Q: Who sets the severity of an anomaly (in particular "unknown key")? → A: Default severities aligned with JSON Schema (unknown key = error, integer expected/decimal found = warning), changeable per category through the validation options.
+- Q: Is the list of anomaly categories closed or open to integrators? → A: Open: a category is a stable text code; the core provides its constants, integrators declare theirs; no more generic "custom" category.
+- Q: How to describe a date-time or a time without a time zone offset? → A: "local date-time" and "local time" formats of the model, written as a strict `pattern` and validated by that same pattern (category "invalid format"); `date-time` and `time` stay strict RFC 3339.
+- Q: When is a shape written as a shared definition rather than inline? → A: Always for a named definition (even used only once); automatically, under a generated deterministic name, for one same anonymous instance used at least twice; never by plain structural equality.
+- Q: How is the path of an anomaly written as text? → A: In RFC 9535 JSONPath by default, dotted form when it is allowed (`$.servers[2].port`, `$['view-distance']`, `$['a.b'].port`, root `$`), plus a rendering in RFC 9535 normalized path (`$['servers'][2]['port']`).
 
-## Acteurs
+## Actors
 
-- **Développeur intégrateur** (NTConfig en premier lieu) : produit un modèle de schéma à partir de ses propres métadonnées, l'écrit pour l'éditeur et l'utilise pour valider des données.
-- **Développeur tiers** : décrit à la main la forme d'une donnée (fichier de configuration, charge utile) sans dépendre de NTConfig.
-- **Développeur Kotlin** : veut décrire un schéma avec une syntaxe concise et idiomatique.
+- **Integrator developer** (NTConfig first of all): produces a schema model from its own metadata, writes it for the editor and uses it to validate data.
+- **Third-party developer**: describes by hand the shape of a value (configuration file, payload) without depending on NTConfig.
+- **Kotlin developer**: wants to describe a schema with a concise and idiomatic syntax.
 
 ## User Scenarios & Testing *(mandatory)*
 
-### User Story 1 - Décrire une forme et l'écrire en JSON Schema (Priority: P1)
+### User Story 1 - Describe a shape and write it as JSON Schema (Priority: P1)
 
-Un développeur décrit, via une API de construction, la forme attendue d'une donnée : objets avec propriétés, types scalaires, énumérations, listes, dictionnaires, valeurs nulles autorisées ou non, descriptions, valeurs par défaut et contraintes. Il obtient le schéma JSON correspondant en draft-07, sous forme de texte JSON prêt à être écrit dans un fichier et sous forme d'arbre générique (dictionnaires, listes, scalaires).
+A developer describes, through a construction API, the expected shape of a value: objects with properties, scalar types, enumerations, lists, dictionaries, allowed or disallowed null values, descriptions, default values and constraints. The developer gets the matching JSON schema in draft-07, as JSON text ready to be written to a file and as a generic tree (dictionaries, lists, scalars).
 
-**Why this priority**: C'est la brique dont dépend la génération de schéma pour l'éditeur dans NTConfig, et la démonstration la plus directe de la bibliothèque.
+**Why this priority**: It is the building block the schema generation for the editor in NTConfig depends on, and the most direct demonstration of the library.
 
-**Independent Test**: Dans un projet ne dépendant que du module principal, construire un modèle couvrant chaque type et chaque contrainte, l'écrire, et comparer la sortie à un fichier de référence ; vérifier que le texte produit est accepté par un validateur de méta-schéma draft-07.
+**Independent Test**: In a project depending only on the main module, build a model covering every type and every constraint, write it, and compare the output to a reference file; check that the produced text is accepted by a draft-07 meta-schema validator.
 
 **Acceptance Scenarios**:
 
-1. **Given** un objet avec une propriété texte, une propriété entière bornée, une propriété énumérée et une liste de textes, **When** le modèle est écrit, **Then** la sortie est un schéma draft-07 valide qui exprime exactement ces types, bornes et valeurs autorisées.
-2. **Given** un objet déclaré fermé, **When** il est écrit, **Then** les propriétés non déclarées sont interdites, sauf les noms explicitement autorisés en plus (ex. la clé `$schema`).
-3. **Given** un dictionnaire à clés textuelles dont les valeurs ont une forme donnée, **When** il est écrit, **Then** toute clé est acceptée et chaque valeur doit respecter cette forme.
-4. **Given** une propriété avec une description multiligne formatée, **When** elle est écrite, **Then** la sortie contient une description texte et une description formatée que VS Code affiche au survol.
-5. **Given** une propriété qui accepte l'absence de valeur, **When** elle est écrite, **Then** la valeur nulle est acceptée ; sans cette option, elle ne l'est pas.
-6. **Given** deux écritures successives du même modèle, **When** les sorties sont comparées, **Then** elles sont identiques octet pour octet (ordre des propriétés stable).
+1. **Given** an object with a text property, a bounded integer property, an enumerated property and a list of texts, **When** the model is written, **Then** the output is a valid draft-07 schema that expresses exactly those types, bounds and allowed values.
+2. **Given** an object declared closed, **When** it is written, **Then** undeclared properties are forbidden, except the names explicitly allowed in addition (e.g. the `$schema` key).
+3. **Given** a dictionary with text keys whose values have a given shape, **When** it is written, **Then** every key is accepted and each value must follow that shape.
+4. **Given** a property with a formatted multiline description, **When** it is written, **Then** the output contains a text description and a formatted description that VS Code displays on hover.
+5. **Given** a property that accepts the absence of a value, **When** it is written, **Then** the null value is accepted; without that option, it is not.
+6. **Given** two successive writings of the same model, **When** the outputs are compared, **Then** they are identical byte for byte (stable property order).
 
 ---
 
-### User Story 2 - Valider des données génériques et obtenir un rapport précis (Priority: P1)
+### User Story 2 - Validate generic data and get a precise report (Priority: P1)
 
-Un développeur valide une donnée arborescente générique (dictionnaires, listes, textes, nombres, booléens, nul) contre un modèle de schéma et obtient un rapport listant toutes les anomalies, chacune avec son chemin complet, sa catégorie, sa gravité, la valeur attendue, la valeur trouvée et un message lisible.
+A developer validates a generic tree-shaped value (dictionaries, lists, texts, numbers, booleans, null) against a schema model and gets a report listing every anomaly, each with its full path, its category, its severity, the expected value, the found value and a readable message.
 
-**Why this priority**: Le format de ce rapport est le contrat repris par la validation NTConfig ; il doit être stable avant que NTConfig ne s'en serve.
+**Why this priority**: The format of this report is the contract taken up by the NTConfig validation; it must be stable before NTConfig uses it.
 
-**Independent Test**: Préparer une donnée contenant une anomalie de chaque catégorie à des profondeurs variées (dont dans des éléments de liste), valider, et comparer le rapport à une liste attendue.
+**Independent Test**: Prepare a value containing one anomaly of each category at various depths (including inside list items), validate it, and compare the report to an expected list.
 
 **Acceptance Scenarios**:
 
-1. **Given** une donnée où l'élément d'index 2 de `servers` a `port: "abc"`, **When** elle est validée contre un modèle exigeant un entier, **Then** le rapport contient une anomalie « type incorrect » au chemin `$.servers[2].port`, attendu « entier », trouvé `"abc"`.
-2. **Given** une donnée comportant N anomalies indépendantes, **When** elle est validée, **Then** le rapport en contient exactement N.
-3. **Given** une donnée conforme, **When** elle est validée, **Then** le rapport est vide et indique un succès.
-4. **Given** une valeur hors énumération, **When** elle est validée, **Then** l'anomalie liste les valeurs autorisées.
-5. **Given** une propriété texte au format date et la valeur `"2026-13-01"`, **When** elle est validée, **Then** le rapport contient une anomalie « format invalide » indiquant le format attendu.
-6. **Given** la valeur décimale `25565.0` pour une propriété entière, **When** elle est validée, **Then** le rapport contient un **avertissement** (et non une erreur) « entier attendu, décimal trouvé », et le rapport reste globalement en succès si c'est la seule anomalie.
-7. **Given** une clé contenant un point ou un crochet (ex. `a.b`), **When** une anomalie est rapportée sous cette clé, **Then** le chemin affiché la distingue sans ambiguïté d'une imbrication : `$['a.b'].port` (clé de premier niveau nommée `a.b`), et non `$.a.b.port` (clés `a`, puis `b`, puis `port`).
-8. **Given** une propriété absente d'une donnée, **When** elle est validée, **Then** aucune anomalie n'est produite ; seule une valeur **présente et nulle** pour une propriété qui n'accepte pas l'absence produit l'anomalie « valeur manquante ».
+1. **Given** a value where the item at index 2 of `servers` has `port: "abc"`, **When** it is validated against a model requiring an integer, **Then** the report contains a "wrong type" anomaly at path `$.servers[2].port`, expected "integer", found `"abc"`.
+2. **Given** a value carrying N independent anomalies, **When** it is validated, **Then** the report contains exactly N of them.
+3. **Given** a conforming value, **When** it is validated, **Then** the report is empty and reports a success.
+4. **Given** a value outside the enumeration, **When** it is validated, **Then** the anomaly lists the allowed values.
+5. **Given** a text property in the date format and the value `"2026-13-01"`, **When** it is validated, **Then** the report contains an "invalid format" anomaly stating the expected format.
+6. **Given** the decimal value `25565.0` for an integer property, **When** it is validated, **Then** the report contains a **warning** (and not an error) "integer expected, decimal found", and the report stays globally successful if it is the only anomaly.
+7. **Given** a key containing a dot or a bracket (e.g. `a.b`), **When** an anomaly is reported under that key, **Then** the displayed path distinguishes it unambiguously from a nesting: `$['a.b'].port` (top-level key named `a.b`), and not `$.a.b.port` (keys `a`, then `b`, then `port`).
+8. **Given** a property absent from a value, **When** it is validated, **Then** no anomaly is produced; only a value **present and null** for a property that does not accept absence produces the "missing value" anomaly.
 
 ---
 
-### User Story 3 - Choisir le dialecte 2020-12 (Priority: P2)
+### User Story 3 - Choose the 2020-12 dialect (Priority: P2)
 
-Un développeur écrit le même modèle en 2020-12 au lieu de draft-07, pour bénéficier des outils qui le gèrent (yaml-language-server notamment). Seule la forme écrite change.
+A developer writes the same model in 2020-12 instead of draft-07, to benefit from the tools that handle it (yaml-language-server in particular). Only the written form changes.
 
-**Why this priority**: Prépare l'évolution sans réécrire la génération ; utile surtout pour le YAML. draft-07 reste le défaut parce que le service JSON intégré à VS Code ne gère pas correctement 2020-12.
+**Why this priority**: Prepares the evolution without rewriting the generation; useful mostly for YAML. draft-07 stays the default because the JSON service built into VS Code does not handle 2020-12 properly.
 
-**Independent Test**: Écrire un modèle couvrant références, tuples et contraintes dans les deux dialectes ; vérifier chaque sortie contre le méta-schéma de son dialecte et vérifier que la validation d'un jeu de données donne le même résultat avec les deux sorties dans un validateur tiers.
+**Independent Test**: Write a model covering references, tuples and constraints in both dialects; check each output against the meta-schema of its dialect and check that validating a data set gives the same result with both outputs in a third-party validator.
 
 **Acceptance Scenarios**:
 
-1. **Given** un modèle contenant des définitions partagées, **When** il est écrit en draft-07 puis en 2020-12, **Then** chaque sortie utilise le mot-clé de définitions et de déclaration de dialecte propre à sa version.
-2. **Given** aucun dialecte précisé, **When** le modèle est écrit, **Then** draft-07 est utilisé.
-3. **Given** un même jeu de données, **When** il est validé par un validateur tiers contre chacune des deux sorties, **Then** les deux verdicts sont identiques.
+1. **Given** a model containing shared definitions, **When** it is written in draft-07 then in 2020-12, **Then** each output uses the definitions keyword and the dialect declaration specific to its version.
+2. **Given** no dialect specified, **When** the model is written, **Then** draft-07 is used.
+3. **Given** one same data set, **When** it is validated by a third-party validator against each of the two outputs, **Then** the two verdicts are identical.
 
 ---
 
-### User Story 4 - Définitions partagées et formes récursives (Priority: P2)
+### User Story 4 - Shared definitions and recursive shapes (Priority: P2)
 
-Un développeur réutilise une même forme à plusieurs endroits et décrit des formes récursives (une section qui contient des sections du même type). L'écriture produit des références au lieu de dupliquer, et la validation se termine sur des données profondément imbriquées.
+A developer reuses one same shape in several places and describes recursive shapes (a section that contains sections of the same type). The writing produces references instead of duplicating, and the validation terminates on deeply nested data.
 
-**Why this priority**: Indispensable pour les modèles de configuration réels générés par NTConfig (sections réutilisées, arbres).
+**Why this priority**: Essential for the real configuration models generated by NTConfig (reused sections, trees).
 
-**Independent Test**: Décrire un nœud récursif, l'écrire, vérifier la présence d'une référence et l'absence de duplication ; valider une donnée imbriquée sur 50 niveaux.
+**Independent Test**: Describe a recursive node, write it, check the presence of a reference and the absence of duplication; validate data nested 50 levels deep.
 
 **Acceptance Scenarios**:
 
-1. **Given** une forme utilisée à trois endroits, **When** le modèle est écrit, **Then** elle apparaît une seule fois en définition et trois fois en référence.
-3. **Given** une définition nommée utilisée une seule fois, **When** le modèle est écrit, **Then** elle apparaît en définition et est référencée.
-4. **Given** deux formes anonymes distinctes mais identiques, **When** le modèle est écrit, **Then** chacune est écrite en ligne.
-2. **Given** une forme récursive, **When** le modèle est écrit puis utilisé pour valider une donnée imbriquée, **Then** l'écriture et la validation se terminent et les anomalies portent leur chemin complet.
+1. **Given** a shape used in three places, **When** the model is written, **Then** it appears once as a definition and three times as a reference.
+3. **Given** a named definition used only once, **When** the model is written, **Then** it appears as a definition and is referenced.
+4. **Given** two distinct but identical anonymous shapes, **When** the model is written, **Then** each one is written inline.
+2. **Given** a recursive shape, **When** the model is written and then used to validate nested data, **Then** the writing and the validation terminate and the anomalies carry their full path.
 
 ---
 
-### User Story 5 - API idiomatique Kotlin (Priority: P3)
+### User Story 5 - Idiomatic Kotlin API (Priority: P3)
 
-Un développeur Kotlin décrit un schéma avec une syntaxe déclarative concise (blocs imbriqués, paramètres nommés), dans un module séparé qui s'appuie sur le module principal.
+A Kotlin developer describes a schema with a concise declarative syntax (nested blocks, named parameters), in a separate module that builds on the main module.
 
-**Why this priority**: Confort pour les utilisateurs Kotlin, sans imposer le runtime Kotlin aux autres.
+**Why this priority**: Comfort for Kotlin users, without imposing the Kotlin runtime on the others.
 
-**Independent Test**: Décrire le même schéma via l'API principale et via l'API Kotlin ; les deux sorties écrites sont identiques.
+**Independent Test**: Describe the same schema through the main API and through the Kotlin API; the two written outputs are identical.
 
 **Acceptance Scenarios**:
 
-1. **Given** le même schéma décrit avec les deux API, **When** les deux sont écrits, **Then** les sorties sont identiques.
-2. **Given** un projet qui n'utilise que le module principal, **When** ses dépendances sont résolues, **Then** le runtime Kotlin n'en fait pas partie.
+1. **Given** the same schema described with both APIs, **When** both are written, **Then** the outputs are identical.
+2. **Given** a project that only uses the main module, **When** its dependencies are resolved, **Then** the Kotlin runtime is not part of them.
 
 ---
 
 ### Edge Cases
 
-- Bornes aux limites des entiers 64 bits (ex. 9223372036854775807) : écrites exactement, sans arrondi par un passage en décimal.
-- Nombres très grands ou en notation scientifique, distinction entier/décimal pour les valeurs numériques entières écrites sous forme décimale.
-- Textes contenant des caractères à échapper en JSON (guillemets, retours à la ligne, caractères de contrôle, Unicode hors plan de base).
-- Motif de texte invalide déclaré dans le modèle : rejeté à la construction du modèle, pas à la validation.
-- Bornes incohérentes (min > max) : rejetées à la construction du modèle.
-- Valeur par défaut qui ne respecte pas la forme déclarée : rejetée à la construction du modèle.
-- Données contenant des types hors du modèle générique (objet arbitraire) : rapportées comme « type incorrect » avec le nom du type trouvé, sans exception.
-- Donnée cyclique (une liste qui se contient elle-même) : détectée, rapportée, sans boucle infinie.
-- Date-heure locale `2026-02-31T10:00:00` : acceptée (le motif ne vérifie pas le calendrier), comme par un validateur tiers ; `2026-13-01T10:00:00` est un « format invalide ». Une date-heure standard sans décalage est un « format invalide ».
-- Clés vides, clés contenant `.`, `[`, `]`, `-`, des apostrophes ou des guillemets dans les chemins : notation entre crochets avec échappement RFC 9535 (`$['']`, `$['it\'s']`).
-- Très grand nombre d'anomalies : le rapport reste complet.
+- Bounds at the limits of 64-bit integers (e.g. 9223372036854775807): written exactly, without rounding through a conversion to decimal.
+- Very large numbers or scientific notation, integer/decimal distinction for numeric values that are whole but written in decimal form.
+- Texts containing characters to escape in JSON (quotes, line breaks, control characters, Unicode outside the basic plane).
+- Invalid text pattern declared in the model: rejected when the model is built, not at validation. A pattern outside the whitelist of the common ECMA-262/Java constructs (Java construct with no equivalent: `\A`, possessive quantifier, atomic group…) is rejected too, with the name of the refused construct.
+- Inconsistent bounds (min > max): rejected when the model is built.
+- Default value that does not follow the declared shape: rejected when the model is built.
+- Data containing types outside the generic model (arbitrary object): reported as "wrong type" with the name of the found type, without exception.
+- Cyclic data (a list that contains itself): detected, reported, without an infinite loop.
+- Local date-time `2026-02-31T10:00:00`: accepted (the pattern does not check the calendar), as by a third-party validator; `2026-13-01T10:00:00` is an "invalid format". A standard date-time without offset is an "invalid format". A trailing line break (`2026-01-01T10:00\n`) is an "invalid format": the pattern is anchored on the end of the text, as in an editor.
+- Empty keys, keys containing `.`, `[`, `]`, `-`, apostrophes or quotes in paths: bracket notation with RFC 9535 escaping (`$['']`, `$['it\'s']`).
+- Very large number of anomalies: the report stays complete.
 
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
 
-**Modèle et construction**
+**Model and construction**
 
-- **FR-001**: La bibliothèque DOIT permettre de décrire : texte, entier, décimal, booléen, nul, énumération de valeurs, objet (propriétés nommées et ordonnées), liste (forme des éléments), ensemble (liste sans doublons), tuple (formes positionnelles), dictionnaire à clés textuelles (forme des valeurs), et forme libre (« n'importe quelle valeur »).
-- **FR-002**: Chaque forme DOIT pouvoir porter : titre, description texte, description formatée, valeur par défaut, exemples, indication « valeur nulle acceptée » et indication « obsolète ».
-- **FR-003**: Un objet DOIT pouvoir être déclaré fermé (propriétés non déclarées interdites), ouvert, ou typé (propriétés non déclarées soumises à une forme), et lister des noms de propriétés autorisés en plus lorsqu'il est fermé.
-- **FR-004**: Les contraintes suivantes DOIVENT être exprimables : bornes numériques inclusives et exclusives (exactes jusqu'aux limites des entiers 64 bits et au-delà), multiple de, format de texte (date, heure, date-heure, adresse, adresse électronique, identifiant unique, au sens strict de leur RFC : heure et date-heure avec décalage horaire ; plus date-heure locale et heure locale, sans décalage), motif de texte, longueur minimale/maximale de texte, taille minimale/maximale de liste.
-- **FR-005**: Le modèle DOIT prendre en charge des définitions nommées réutilisables et des références vers elles, y compris récursives.
-- **FR-006**: La construction DOIT rejeter, avec un message explicite, un modèle incohérent : motif invalide, bornes inversées, valeur par défaut non conforme, référence vers une définition inexistante.
-- **FR-007**: Le modèle construit DOIT être immuable.
-- **FR-008**: Le modèle DOIT permettre d'attacher des mots-clés d'extension nommés (ex. métadonnées propres à un éditeur) qui sont recopiés tels quels à l'écriture.
-- **FR-009**: Les formats « date-heure locale » et « heure locale » DOIVENT être écrits sous forme de motif de texte strict (champs bornés : mois 01–12, jour 01–31, heure 00–23, etc.), et validés par ce même motif, sans contrôle calendaire supplémentaire ; une valeur non conforme est rapportée en « format invalide » avec le format attendu. Les formats standard restent validés selon leur RFC.
+- **FR-001**: The library MUST allow describing: text, integer, decimal, boolean, null, enumeration of values, object (named and ordered properties), list (shape of the items), set (list without duplicates), tuple (positional shapes), dictionary with text keys (shape of the values), and free shape ("any value").
+- **FR-002**: Each shape MUST be able to carry: title, text description, formatted description, default value, examples, "null value accepted" flag and "deprecated" flag.
+- **FR-003**: An object MUST be declarable as closed (undeclared properties forbidden), open, or typed (undeclared properties subject to a shape), and list additional allowed property names when it is closed.
+- **FR-004**: The following constraints MUST be expressible: inclusive and exclusive numeric bounds (exact up to the limits of 64-bit integers and beyond), multiple of, text format (date, time, date-time, address, e-mail address, unique identifier, in the strict sense of their RFC: time and date-time with a time zone offset; plus local date-time and local time, without offset), text pattern, minimum/maximum text length, minimum/maximum list size.
+- **FR-005**: The model MUST support reusable named definitions and references to them, including recursive ones.
+- **FR-006**: The construction MUST reject, with an explicit message, an inconsistent model: invalid pattern or pattern outside the whitelist of the ECMA-262/Java constructs (the message names the refused construct), inverted bounds, non-conforming default value, reference to a non-existent definition.
+- **FR-007**: The built model MUST be immutable.
+- **FR-008**: The model MUST allow attaching named extension keywords (e.g. metadata specific to an editor) that are copied as is when writing.
+- **FR-009**: The "local date-time" and "local time" formats MUST be written as a strict text pattern (bounded fields: month 01–12, day 01–31, hour 00–23, etc.), and validated by that same pattern, without any additional calendar check; a non-conforming value is reported as "invalid format" with the expected format. The standard formats stay validated according to their RFC.
 
-**Écriture**
+**Writing**
 
-- **FR-010**: La bibliothèque DOIT écrire un modèle en JSON Schema draft-07 (défaut) et 2020-12.
-- **FR-011**: Le choix du dialecte NE DOIT changer que les mots-clés écrits (déclaration de dialecte, définitions, tuples, etc.), jamais les contraintes exprimées.
-- **FR-012**: L'écriture DOIT produire au choix un texte JSON indenté ou un arbre générique (dictionnaires, listes, scalaires).
-- **FR-013**: La description formatée DOIT être écrite sous le mot-clé reconnu par VS Code pour l'affichage formaté au survol, en plus de la description texte.
-- **FR-014**: La sortie DOIT être déterministe : même modèle, même dialecte, même texte.
-- **FR-015**: Toute définition nommée DOIT être écrite en définition et référencée à chaque usage, même si elle n'est utilisée qu'une fois. Une même instance de forme anonyme utilisée au moins deux fois DOIT être extraite automatiquement en définition, sous un nom généré de façon déterministe (même modèle, même nom) et sans collision avec les noms explicites ; deux formes anonymes distinctes mais structurellement identiques restent écrites en ligne.
-- **FR-016**: L'indication « obsolète » DOIT être écrite en draft-07 sous le mot-clé d'extension reconnu par VS Code pour afficher un message d'obsolescence, et en 2020-12 sous le mot-clé standard en plus de ce message.
+- **FR-010**: The library MUST write a model as JSON Schema draft-07 (default) and 2020-12.
+- **FR-011**: The choice of dialect MUST NOT change anything but the written keywords (dialect declaration, definitions, tuples, etc.), never the constraints expressed.
+- **FR-012**: The writing MUST produce either indented JSON text or a generic tree (dictionaries, lists, scalars).
+- **FR-013**: The formatted description MUST be written under the keyword recognized by VS Code for the formatted display on hover, in addition to the text description.
+- **FR-014**: The output MUST be deterministic: same model, same dialect, same text.
+- **FR-015**: Every named definition MUST be written as a definition and referenced at each use, even if it is used only once. One same instance of an anonymous shape used at least twice MUST be extracted automatically as a definition, under a name generated deterministically (same model, same name) and without collision with the explicit names; two distinct but structurally identical anonymous shapes stay written inline.
+- **FR-016**: The "deprecated" flag MUST be written in draft-07 under the extension keyword recognized by VS Code to display a deprecation message, and in 2020-12 under the standard keyword in addition to that message.
 
-**Validation et rapport (contrat partagé)**
+**Validation and report (shared contract)**
 
-- **FR-020**: La bibliothèque DOIT valider une donnée générique (dictionnaires à clés textuelles, listes, textes, nombres, booléens, nul) contre un modèle et retourner un rapport, sans lever d'exception pour une donnée non conforme.
-- **FR-021**: Le rapport DOIT contenir toutes les anomalies détectées, dans l'ordre de parcours de la donnée.
-- **FR-022**: Chaque anomalie DOIT porter : un chemin (suite de segments, chacun clé ou index), une catégorie, une gravité (erreur ou avertissement), la valeur attendue (texte lisible), la valeur trouvée, et un message lisible en anglais.
-- **FR-023**: Les catégories DOIVENT former un ensemble ouvert : une catégorie est identifiée par un code texte stable, le core fournit au minimum valeur manquante (nul pour une forme qui ne l'accepte pas), clé inconnue, type incorrect, hors bornes, format invalide, motif non respecté, longueur incorrecte, taille incorrecte, doublon, valeur hors énumération et entier attendu/décimal trouvé (avertissement), et un intégrateur DOIT pouvoir déclarer ses propres catégories (ex. `ntconfig:precision-loss`) sans modification du core. Ajouter une catégorie au core n'est pas une rupture du contrat.
-- **FR-024**: Le chemin DOIT avoir une représentation textuelle par défaut qui est une expression JSONPath valide (RFC 9535) désignant exactement la valeur : racine `$`, index `[2]`, forme pointée `.nom` lorsque le nom respecte la syntaxe abrégée de RFC 9535 (lettres, chiffres et `_`, sans chiffre en tête ; non-ASCII permis), sinon notation entre crochets et apostrophes avec l'échappement de RFC 9535 (ex. `$.servers[2].port`, `$['view-distance']`, `$['a.b'].port`, `$['']`). Le chemin DOIT aussi fournir sa forme normalisée RFC 9535 (crochets partout : `$['servers'][2]['port']`).
-- **FR-025**: Une propriété absente de la donnée NE DOIT PAS produire d'anomalie ; l'obligation de présence n'est pas une notion du modèle.
-- **FR-026**: Le rapport DOIT indiquer un succès global si et seulement s'il ne contient aucune anomalie de gravité « erreur ».
-- **FR-027**: Les intégrateurs DOIVENT pouvoir construire eux-mêmes des anomalies et des rapports au même format, et fusionner plusieurs rapports, pour y ajouter leurs propres vérifications.
-- **FR-028**: La validation DOIT se terminer sur les modèles récursifs et sur les données cycliques.
-- **FR-029**: Chaque catégorie DOIT avoir une gravité par défaut alignée sur le verdict JSON Schema du schéma écrit : erreur pour toute anomalie qui rend la donnée invalide selon JSON Schema (dont « clé inconnue »), avertissement pour « entier attendu, décimal trouvé » (que JSON Schema accepte comme entier). Les options de validation DOIVENT permettre de remplacer la gravité d'une catégorie donnée (ex. « clé inconnue » en avertissement), sans modifier le modèle ; SC-002 se mesure avec les gravités par défaut.
+- **FR-020**: The library MUST validate a generic value (dictionaries with text keys, lists, texts, numbers, booleans, null) against a model and return a report, without throwing an exception for a non-conforming value.
+- **FR-021**: The report MUST contain every detected anomaly, in the traversal order of the value.
+- **FR-022**: Each anomaly MUST carry: a path (sequence of segments, each one a key or an index), a category, a severity (error or warning), the expected value (readable text), the found value, and a readable message in English.
+- **FR-023**: The categories MUST form an open set: a category is identified by a stable text code, the core provides at minimum missing value (null for a shape that does not accept it), unknown key, wrong type, out of bounds, invalid format, pattern mismatch, wrong length, wrong size, duplicate, value not in enum and integer expected/decimal found (warning), and an integrator MUST be able to declare its own categories (e.g. `ntconfig:precision-loss`) without modification of the core. Adding a category to the core is not a break of the contract.
+- **FR-024**: The path MUST have a default textual representation that is a valid JSONPath expression (RFC 9535) designating exactly the value: root `$`, index `[2]`, dotted form `.name` when the name follows the shorthand syntax of RFC 9535 (letters, digits and `_`, no leading digit; non-ASCII allowed), otherwise bracket and apostrophe notation with the escaping of RFC 9535 (e.g. `$.servers[2].port`, `$['view-distance']`, `$['a.b'].port`, `$['']`). The path MUST also provide its RFC 9535 normalized form (brackets everywhere: `$['servers'][2]['port']`).
+- **FR-025**: A property absent from the value MUST NOT produce an anomaly; the obligation of presence is not a notion of the model.
+- **FR-026**: The report MUST report a global success if and only if it contains no anomaly of severity "error".
+- **FR-027**: Integrators MUST be able to build anomalies and reports themselves in the same format, and to merge several reports, to add their own checks to them.
+- **FR-028**: The validation MUST terminate on recursive models and on cyclic data.
+- **FR-029**: Each category MUST have a default severity aligned with the JSON Schema verdict of the written schema: error for every anomaly that makes the value invalid according to JSON Schema (including "unknown key"), warning for "integer expected, decimal found" (which JSON Schema accepts as an integer). The validation options MUST allow replacing the severity of a given category (e.g. "unknown key" as a warning), without modifying the model; SC-002 is measured with the default severities.
 
 **Distribution**
 
-- **FR-030**: Le module principal NE DOIT exiger aucune bibliothèque à l'exécution, y compris le runtime d'un autre langage que celui de la plateforme.
-- **FR-031**: L'API Kotlin DOIT être livrée dans un module séparé qui dépend du module principal.
+- **FR-030**: The main module MUST NOT require any library at run time, including the runtime of a language other than the one of the platform.
+- **FR-031**: The Kotlin API MUST be shipped in a separate module that depends on the main module.
 
 ### Key Entities
 
-- **Forme (nœud de schéma)** : description d'une valeur attendue (type, contraintes, métadonnées). Immuable.
-- **Définition** : forme nommée (explicitement, ou automatiquement pour une instance anonyme réutilisée), réutilisable, cible de références.
-- **Dialecte** : version JSON Schema visée à l'écriture (draft-07, 2020-12).
-- **Chemin** : suite de segments clé/index menant à une valeur dans la donnée ; rendu texte en JSONPath RFC 9535 (forme abrégée par défaut, forme normalisée sur demande).
-- **Catégorie** : code texte stable identifiant la nature d'une anomalie ; ensemble ouvert (catégories du core + catégories déclarées par les intégrateurs), chacune avec une gravité par défaut.
-- **Anomalie** : chemin, catégorie, gravité, attendu, trouvé, message.
-- **Rapport de validation** : liste ordonnée d'anomalies, succès global, fusionnable.
+- **Shape (schema node)**: description of an expected value (type, constraints, metadata). Immutable.
+- **Definition**: named shape (explicitly, or automatically for a reused anonymous instance), reusable, target of references.
+- **Dialect**: JSON Schema version targeted when writing (draft-07, 2020-12).
+- **Path**: sequence of key/index segments leading to a value in the data; text rendering in RFC 9535 JSONPath (shorthand form by default, normalized form on request).
+- **Category**: stable text code identifying the nature of an anomaly; open set (core categories + categories declared by integrators), each one with a default severity.
+- **Anomaly**: path, category, severity, expected, found, message.
+- **Validation report**: ordered list of anomalies, global success, mergeable.
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
-- **SC-001**: 100 % des schémas produits par la suite de tests sont acceptés par le méta-schéma officiel de leur dialecte.
-- **SC-002**: Pour 100 % des jeux de données de test, le verdict (conforme / non conforme) de la bibliothèque est identique à celui d'un validateur JSON Schema tiers de référence appliqué au schéma écrit.
-- **SC-003**: Pour un jeu de données contenant N anomalies indépendantes, le rapport en contient exactement N, chacune avec le bon chemin.
-- **SC-004**: Le module principal a zéro dépendance d'exécution.
-- **SC-005**: Un développeur tiers décrit, écrit et utilise pour valider un schéma de configuration d'une vingtaine de clés en moins de 15 minutes à partir de la documentation et d'un exemple.
-- **SC-006**: La validation d'une donnée de 10 000 valeurs se termine en moins de 100 ms sur une machine de développement courante.
+- **SC-001**: 100 % of the schemas produced by the test suite are accepted by the official meta-schema of their dialect.
+- **SC-002**: For 100 % of the test data sets, the verdict (conforming / non-conforming) of the library is identical to the one of a third-party reference JSON Schema validator applied to the written schema.
+- **SC-003**: For a data set containing N independent anomalies, the report contains exactly N of them, each with the right path.
+- **SC-004**: The main module has zero runtime dependency.
+- **SC-005**: A third-party developer describes, writes and uses to validate a configuration schema of about twenty keys in less than 15 minutes, starting from the documentation and an example.
+- **SC-006**: The validation of data holding 10,000 values terminates in less than 100 ms on a common development machine.
 
 ## Assumptions
 
-- Les intégrateurs (NTConfig) traduisent leurs propres métadonnées en modèle de schéma ; la bibliothèque ne lit aucune annotation ni classe.
-- Le validateur de référence pour SC-002 est un outil de test uniquement, jamais une dépendance de la bibliothèque.
-- Les messages du rapport sont en anglais ; la traduction éventuelle est à la charge de l'intégrateur à partir de la catégorie et des valeurs.
-- Le module principal est écrit dans le langage de la plateforme (Java), pour satisfaire FR-030 et rester cohérent avec le cœur de NTConfig ; l'API Kotlin est une surcouche.
+- Integrators (NTConfig) translate their own metadata into a schema model; the library reads no annotation and no class.
+- The reference validator for SC-002 is a test-only tool, never a dependency of the library.
+- The report messages are in English; any translation is up to the integrator, from the category and the values.
+- The main module is written in the language of the platform (Java), to satisfy FR-030 and stay consistent with the core of NTConfig; the Kotlin API is a layer on top.
 
-### Hors périmètre
+### Out of scope
 
-- Lire ou interpréter un JSON Schema tiers (le schéma est produit, pas consommé).
-- Les mots-clés de composition conditionnelle et de polymorphisme (`if/then/else`, `oneOf` à discriminant, `dependentRequired`, `unevaluatedProperties`, `$dynamicRef`) dans cette première version.
-- L'obligation de présence d'une propriété (`required`).
-- Les dialectes draft-04 et 2019-09.
-- Les numéros de ligne dans les anomalies (la donnée générique n'en porte pas).
-- La génération de schéma à partir de classes par réflexion (c'est le rôle des intégrateurs, comme NTConfig).
+- Reading or interpreting a third-party JSON Schema (the schema is produced, not consumed).
+- The conditional composition and polymorphism keywords (`if/then/else`, `oneOf` with a discriminator, `dependentRequired`, `unevaluatedProperties`, `$dynamicRef`) in this first version.
+- The obligation of presence of a property (`required`).
+- The draft-04 and 2019-09 dialects.
+- Line numbers in the anomalies (the generic value carries none).
+- Schema generation from classes by reflection (that is the role of integrators, like NTConfig).

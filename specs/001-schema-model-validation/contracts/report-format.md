@@ -1,114 +1,114 @@
-# Contrat : format du rapport de validation
+# Contract: validation report format
 
-Partagé avec NTConfig (`002-config-validation`). Ce qui est contractuel : le chemin et ses rendus, les
-codes et gravités par défaut des catégories, les champs `expected` et `found`, la règle de succès et la
-forme d'une ligne de `format()`. Le texte des messages ne l'est pas.
+Shared with NTConfig (`002-config-validation`). What is contractual: the path and its renderings, the codes
+and default severities of the categories, the `expected` and `found` fields, the success rule and the form
+of a line of `format()`. The text of the messages is not.
 
-## Anomalie
+## Anomaly
 
-| Champ | Contenu |
+| Field | Content |
 |---|---|
-| `path` | chemin de la valeur en cause (pour `unknown-key` : chemin de la clé inconnue elle-même) |
-| `category` | code stable (tableau ci-dessous, ou catégorie d'intégrateur `espace:code`) |
-| `severity` | `ERROR` ou `WARNING` : gravité par défaut de la catégorie, sauf remplacement par `ValidationOptions` |
-| `expected` | texte lisible de ce qui était attendu |
-| `found` | rendu de la valeur trouvée (voir « Rendu de la valeur trouvée ») |
-| `message` | phrase en anglais, lisible seule ; peut contenir une suggestion |
+| `path` | path of the value in question (for `unknown-key`: path of the unknown key itself) |
+| `category` | stable code (table below, or integrator category `namespace:code`) |
+| `severity` | `ERROR` or `WARNING`: default severity of the category, unless replaced by `ValidationOptions` |
+| `expected` | readable text of what was expected |
+| `found` | rendering of the found value (see "Rendering of the found value") |
+| `message` | sentence in English, readable on its own; may contain a suggestion |
 
-Le rapport est en **succès** si et seulement s'il ne contient aucune anomalie `ERROR`. Un rapport ne
-contenant que des avertissements est donc un succès.
+The report is a **success** if and only if it contains no `ERROR` anomaly. A report containing only warnings
+is therefore a success.
 
-## Catégories
+## Categories
 
-Catégories core. Les constantes Java portent le nom indiqué dans `Category`.
+Core categories. The Java constants carry the name given in `Category`.
 
-| Code | Constante | Gravité par défaut | Quand | `expected` (exemple) | `found` (exemple) |
+| Code | Constant | Default severity | When | `expected` (example) | `found` (example) |
 |---|---|---|---|---|---|
-| `missing-value` | `MISSING_VALUE` | ERROR | valeur `null` présente pour une forme non `nullable` | `integer` | `null` |
-| `unknown-key` | `UNKNOWN_KEY` | ERROR | clé non déclarée dans un objet fermé | `one of: host, port` | `"prot"` |
-| `wrong-type` | `WRONG_TYPE` | ERROR | type JSON incorrect, type Java hors du modèle générique, décimal non entier pour un entier, clé de `Map` non textuelle | `integer` | `"abc"`, `<java.time.LocalDate>` |
-| `out-of-range` | `OUT_OF_RANGE` | ERROR | borne numérique non respectée | `>= 1 and <= 65535` | `70000` |
-| `not-multiple-of` | `NOT_MULTIPLE_OF` | ERROR | `multipleOf` non respecté | `multiple of 5` | `12` |
-| `invalid-format` | `INVALID_FORMAT` | ERROR | format de texte non respecté (formats standard et locaux) | `date (RFC 3339 full-date)` | `"2026-13-01"` |
-| `pattern-mismatch` | `PATTERN_MISMATCH` | ERROR | motif non respecté | `match for ^[a-z]+$` | `"Abc"` |
-| `invalid-length` | `INVALID_LENGTH` | ERROR | longueur de texte (en points de code) hors limites | `length >= 1` | `""` |
-| `invalid-size` | `INVALID_SIZE` | ERROR | taille de liste, de dictionnaire ou de tuple hors limites | `size <= 5` | `list (6 items)` |
-| `duplicate` | `DUPLICATE` | ERROR | élément égal à un élément précédent dans un ensemble (rapporté sur le second) | `unique items` | `"a"` |
-| `not-in-enum` | `NOT_IN_ENUM` | ERROR | valeur hors énumération | `one of: "easy", "normal", "hard"` | `"Hard"` |
-| `decimal-for-integer` | `DECIMAL_FOR_INTEGER` | WARNING | décimal à partie fractionnaire nulle pour un entier | `integer` | `25565.0` |
-| `cyclic-value` | `CYCLIC_VALUE` | ERROR | conteneur qui se contient lui-même (non parcouru une seconde fois) | `acyclic value` | `list (cycle to $.a)` |
+| `missing-value` | `MISSING_VALUE` | ERROR | `null` value present for a non-`nullable` shape | `integer` | `null` |
+| `unknown-key` | `UNKNOWN_KEY` | ERROR | key not declared in a closed object | `one of: host, port` | `"prot"` |
+| `wrong-type` | `WRONG_TYPE` | ERROR | wrong JSON type, Java type outside the generic model, `NaN` or infinity, non-whole decimal for an integer, non-text key of a `Map` | `integer` | `"abc"`, `<java.time.LocalDate>`, `NaN` |
+| `out-of-range` | `OUT_OF_RANGE` | ERROR | numeric bound not respected | `>= 1 and <= 65535` | `70000` |
+| `not-multiple-of` | `NOT_MULTIPLE_OF` | ERROR | `multipleOf` not respected | `multiple of 5` | `12` |
+| `invalid-format` | `INVALID_FORMAT` | ERROR | text format not respected (standard and local formats) | `date (RFC 3339 full-date)` | `"2026-13-01"` |
+| `pattern-mismatch` | `PATTERN_MISMATCH` | ERROR | pattern not respected | `match for ^[a-z]+$` | `"Abc"` |
+| `invalid-length` | `INVALID_LENGTH` | ERROR | text length (in code points) outside the limits | `length >= 1` | `""` |
+| `invalid-size` | `INVALID_SIZE` | ERROR | size of a list, a dictionary or a tuple outside the limits | `size <= 5` | `list (6 items)` |
+| `duplicate` | `DUPLICATE` | ERROR | item equal to a previous item in a set (reported on the second one) | `unique items` | `"a"` |
+| `not-in-enum` | `NOT_IN_ENUM` | ERROR | value outside the enumeration | `one of: "easy", "normal", "hard"` | `"Hard"` |
+| `decimal-for-integer` | `DECIMAL_FOR_INTEGER` | WARNING | decimal with a zero fractional part for an integer | `integer` | `25565.0` |
+| `cyclic-value` | `CYCLIC_VALUE` | ERROR | container that contains itself (not traversed a second time) | `acyclic value` | `list (cycle to $.a)` |
 
-Règles de gravité par défaut : `ERROR` pour toute anomalie qui rend la donnée invalide au sens de JSON
-Schema pour le schéma écrit ; `WARNING` pour `decimal-for-integer`, que JSON Schema accepte. Avec les
-gravités par défaut, `isSuccess()` donne donc le même verdict qu'un validateur JSON Schema tiers
-(SC-002).
+Default severity rules: `ERROR` for every anomaly that makes the value invalid in the sense of JSON Schema
+for the written schema; `WARNING` for `decimal-for-integer`, which JSON Schema accepts. With the default
+severities, `isSuccess()` therefore gives the same verdict as a third-party JSON Schema validator (SC-002).
 
-**Catégories d'intégrateur** : `Category.of("espace:code", gravité)`, code en `[a-z0-9-]+:[a-z0-9-]+`.
-Exemples prévus par NTConfig : `ntconfig:precision-loss`, `ntconfig:number-as-text`,
-`ntconfig:adapter`, `ntconfig:assertion`. Le core n'utilise jamais de `:` dans ses codes.
+**Integrator categories**: `Category.of("namespace:code", severity)`, code in `[a-z0-9-]+:[a-z0-9-]+`.
+Examples planned by NTConfig: `ntconfig:precision-loss`, `ntconfig:number-as-text`, `ntconfig:adapter`,
+`ntconfig:assertion`. The core never uses `:` in its codes.
 
-**Mode strict d'un intégrateur** (NTConfig) : options de gravité, par exemple normal =
-`unknown-key → WARNING` ; strict = `decimal-for-integer → ERROR` plus ses propres catégories en `ERROR`.
+**Strict mode of an integrator** (NTConfig): severity options, for example normal = `unknown-key → WARNING`;
+strict = `decimal-for-integer → ERROR` plus its own categories as `ERROR`.
 
-## Ordre et non-cascade
+## Order and no cascade
 
-- Ordre du rapport = ordre de parcours en profondeur de la donnée (ordre d'itération des objets, ordre
-  des listes). Pour une même valeur : `missing-value` ou `wrong-type` (et rien d'autre pour cette valeur),
-  sinon `decimal-for-integer`, puis format, motif, longueur, bornes, multiple, énumération, taille,
-  doublons, puis les clés inconnues et les enfants dans l'ordre de la donnée.
-- Toutes les anomalies indépendantes sont rapportées (pas d'arrêt à la première).
-- Une clé absente ne produit jamais d'anomalie.
+- Report order = depth-first traversal order of the data (iteration order of the objects, order of the
+  lists). For one same value: `missing-value` or `wrong-type` (and nothing else for that value), otherwise
+  `decimal-for-integer`, then format, pattern, length, bounds, multiple, enumeration, size, duplicates, then
+  the unknown keys and the children in the order of the data.
+- All the independent anomalies are reported (no stop at the first one).
+- An absent key never produces an anomaly.
 
-## Chemin
+## Path
 
-Rendu par défaut (`Path.toString()`) : expression JSONPath RFC 9535 qui désigne exactement la valeur.
+Default rendering (`Path.toString()`): RFC 9535 JSONPath expression that designates exactly the value.
 
-- racine : `$`
-- index : `[n]`
-- clé : `.nom` si `nom` respecte `member-name-shorthand` (premier caractère `A-Z`, `a-z`, `_` ou un
-  caractère ≥ U+0080 hors surrogates ; caractères suivants : les mêmes ou `0-9`), sinon `['nom']` ;
-- échappement dans `'…'` : `\'`, `\\`, `\b`, `\f`, `\n`, `\r`, `\t`, autres caractères U+0000-U+001F en
-  `\u00xx` (hexadécimal minuscule) ; le reste tel quel.
+- root: `$`
+- index: `[n]`
+- key: `.name` if `name` follows `member-name-shorthand` (first character `A-Z`, `a-z`, `_` or a character
+  ≥ U+0080 outside surrogates; following characters: the same or `0-9`), otherwise `['name']`;
+- escaping inside `'…'`: `\'`, `\\`, `\b`, `\f`, `\n`, `\r`, `\t`, other characters U+0000-U+001F as
+  `\u00xx` (lowercase hexadecimal); the rest as is.
 
-Forme normalisée (`Path.toNormalizedPath()`) : chaque clé en `['…']`, chaque index en `[n]`.
+Normalized form (`Path.toNormalizedPath()`): each key as `['…']`, each index as `[n]`.
 
-| Donnée | `toString()` | `toNormalizedPath()` |
+| Data | `toString()` | `toNormalizedPath()` |
 |---|---|---|
-| racine | `$` | `$` |
+| root | `$` | `$` |
 | `servers` → 2 → `port` | `$.servers[2].port` | `$['servers'][2]['port']` |
 | `view-distance` | `$['view-distance']` | `$['view-distance']` |
-| `a.b` → `port` (une clé nommée `a.b`) | `$['a.b'].port` | `$['a.b']['port']` |
+| `a.b` → `port` (one key named `a.b`) | `$['a.b'].port` | `$['a.b']['port']` |
 | `a` → `b` → `port` | `$.a.b.port` | `$['a']['b']['port']` |
-| clé vide | `$['']` | `$['']` |
+| empty key | `$['']` | `$['']` |
 | `it's` | `$['it\'s']` | `$['it\'s']` |
 | `_x1` → `é` | `$._x1.é` | `$['_x1']['é']` |
 | `1st` | `$['1st']` | `$['1st']` |
 
-## Rendu de la valeur trouvée (`found`)
+## Rendering of the found value (`found`)
 
-`Anomaly.render(Object)`, déterministe :
+`Anomaly.render(Object)`, deterministic:
 
-| Valeur | Rendu |
+| Value | Rendering |
 |---|---|
 | `null` | `null` |
 | `Boolean` | `true` / `false` |
-| entier (`Byte` … `BigInteger`) | chiffres décimaux (`9223372036854775807`) |
-| `Float`, `Double` | `BigDecimal.valueOf(v).toString()` (`25565.0`, `1.0E+20`) |
+| integer (`Byte` … `BigInteger`) | decimal digits (`9223372036854775807`) |
+| finite `Float`, `Double` | `BigDecimal.valueOf(v).toString()` (`25565.0`, `1.0E+20`) for a `Double`; `new BigDecimal(Float.toString(v)).toString()` for a `Float`, so that `0.3f` gives `0.3` and not `0.30000001192092896` |
+| non-finite `Float`, `Double` | `NaN`, `Infinity`, `-Infinity` (the value is classified `wrong-type` before any conversion, never converted to `BigDecimal`) |
 | `BigDecimal` | `toString()` |
-| `String` | littéral JSON entre guillemets, échappé comme la sortie JSON ; au-delà de 64 points de code, tronqué à 64 suivis de `…` avant le guillemet fermant |
+| `String` | JSON literal between quotes, escaped like the JSON output; beyond 64 code points, truncated to 64 followed by `…` before the closing quote |
 | `Map` | `object (N entries)` |
 | `List` | `list (N items)` |
-| autre | `<nom.complet.de.la.Classe>` |
+| other | `<full.name.of.the.Class>` |
 
-## Ligne de `format()`
+## Line of `format()`
 
-Une ligne par anomalie, terminée par `\n`, dans l'ordre du rapport :
+One line per anomaly, ended by `\n`, in the order of the report:
 
 ```text
 <SEVERITY> <path> [<code>] <message>
 ```
 
-Exemples :
+Examples:
 
 ```text
 ERROR $.servers[2].port [wrong-type] Expected integer, found "abc".
@@ -117,4 +117,4 @@ ERROR $.prot [unknown-key] Unknown key "prot"; did you mean "port"?
 ERROR $.difficulty [not-in-enum] Expected one of: "easy", "normal", "hard", found "Hard"; did you mean "hard"?
 ```
 
-`ValidationReport.format()` d'un rapport vide renvoie une chaîne vide.
+`ValidationReport.format()` of an empty report returns an empty string.

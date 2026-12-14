@@ -1,4 +1,4 @@
-# Specification Quality Checklist: Modèle de schéma, écriture JSON Schema et validation de données génériques
+# Specification Quality Checklist: Schema model, JSON Schema writing and generic data validation
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-12-01
@@ -31,7 +31,7 @@
 
 ## Notes
 
-- Spec A de `NTConfig/docs/roadmap.md`. Elle définit le contrat partagé (modèle de schéma, format du rapport) repris par les specs NTConfig 001 et 002.
-- JSON Schema, draft-07/2020-12, VS Code et Kotlin sont le sujet de la fonctionnalité (format produit, éditeur cible, API demandée), pas des choix d'implémentation.
-- Le choix Java pour le module principal figure en hypothèse parce qu'il découle de FR-030 (zéro dépendance d'exécution) ; la justification complète est dans la feuille de route.
-- Itération 1 : tous les items passent.
+- Spec A of `NTConfig/docs/roadmap.md`. It defines the shared contract (schema model, report format) taken up by the NTConfig specs 001 and 002.
+- JSON Schema, draft-07/2020-12, VS Code and Kotlin are the subject of the feature (produced format, target editor, requested API), not implementation choices.
+- The choice of Java for the main module appears as an assumption because it follows from FR-030 (zero runtime dependency); the full rationale is in the roadmap.
+- Iteration 1: all items pass.
