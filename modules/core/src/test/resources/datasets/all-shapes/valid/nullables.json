@@ -1,0 +1,13 @@
+{
+  "nullable-text": null,
+  "nullable-level": null,
+  "nullable-integer": null,
+  "nullable-number": null,
+  "nullable-boolean": null,
+  "nullable-object": null,
+  "nullable-list": null,
+  "nullable-tuple": null,
+  "nullable-map": null,
+  "nullable-server": null,
+  "loose": {}
+}
