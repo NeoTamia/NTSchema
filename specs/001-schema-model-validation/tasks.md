@@ -278,7 +278,7 @@ reconciled (T010). Plan, "Build: steps" 1 to 7, and R1, R13.
   shows `0` for both, and `grep -q 'properties.servers.items' specs/001-schema-model-validation/data-model.md`.
   **Commit**: `docs(specs): reconcile research and contracts with the task decisions`. Independent of the
   other tasks; to do before T016, T028 and T044.
-- [ ] T011 Phase verification (plan, step 7): `./gradlew spotlessApply build`.
+- [X] T011 Phase verification (plan, step 7): `./gradlew spotlessApply build`.
   **Done when**: exit code 0;
   `./gradlew :modules:core:dependencies --configuration runtimeClasspath` shows `No dependencies`;
   `ls modules/*/build/libs/ | grep -c -- '-all.jar'` shows `0`;
@@ -296,14 +296,14 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
 
 ### Test tooling
 
-- [ ] T012 Create `modules/core/src/test/java/re/neotamia/schema/testing/Golden.java`:
+- [X] T012 Create `modules/core/src/test/java/re/neotamia/schema/testing/Golden.java`:
   `assertMatches(String actual, String resourceName)` reads `golden/<resourceName>` in UTF-8 from the test
   resources and compares byte for byte; on a difference, the message gives the number of the first differing
   line and both lines. With `-Dntschema.golden.update=true`, it writes `actual` into
   `modules/core/src/test/resources/golden/<resourceName>` (path resolved from the `user.dir` of the module)
   **and still fails**, so that no regeneration passes silently. **Done when**:
   `./gradlew :modules:core:compileTestJava`. Depends on T011.
-- [ ] T013 Create `modules/core/src/test/java/re/neotamia/schema/testing/JsonFixtures.java`: reads a JSON
+- [X] T013 Create `modules/core/src/test/java/re/neotamia/schema/testing/JsonFixtures.java`: reads a JSON
   file of the test resources with Jackson 3 (`tools.jackson.databind`) and converts it into a generic value
   of data-model.md "Generic JSON value": `LinkedHashMap` (order of the file), `ArrayList`, `String`,
   `Integer`/`Long`/`BigInteger` (integers), `Double` (decimals, like night-config), `Boolean`, `null`. Also
@@ -312,7 +312,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
   gives `Integer`, `Double`, `Boolean`, `null`, `BigInteger`, order preserved.
   **Expected red**: `JsonFixturesTest` does not compile. **Done when**:
   `./gradlew :modules:core:test --tests '*JsonFixturesTest*'`. Depends on T011.
-- [ ] T014 [P] Copy the reference resources (R3, gap E5). Only task that uses the network.
+- [X] T014 [P] Copy the reference resources (R3, gap E5). Only task that uses the network.
   - `modules/core/src/test/resources/metaschemas/draft-07/schema.json` (from
     `http://json-schema.org/draft-07/schema`);
   - `modules/core/src/test/resources/metaschemas/2020-12/schema.json` and
@@ -331,7 +331,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
 
   **Done when**: `find modules/core/src/test/resources/metaschemas modules/core/src/test/resources/test-suite -name '*.json' | xargs -n1 jq empty`
   exits with code 0, and the JSON file count is `22`. Depends on T011.
-- [ ] T015 Write `modules/core/src/test/java/re/neotamia/schema/testing/ReferenceValidatorTest.java`, which
+- [X] T015 Write `modules/core/src/test/java/re/neotamia/schema/testing/ReferenceValidatorTest.java`, which
   must be red, then create the adapter (R2):
   - `modules/core/src/test/java/re/neotamia/schema/testing/ReferenceValidator.java`: interface
     `List<String> validate(String schemaJson, String instanceJson)` (empty = valid) and
@@ -350,7 +350,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
 
 ### Internal utilities (R5, R6, R10)
 
-- [ ] T016 Write `modules/core/src/test/java/re/neotamia/schema/internal/JsonTextTest.java`, json-schema-output
+- [X] T016 Write `modules/core/src/test/java/re/neotamia/schema/internal/JsonTextTest.java`, json-schema-output
   contract "JSON text" and R5, R6:
   - escaping: `"` → `\"`, `\` → `\\`, `\b \f \n \r \t` in short form, U+0001 and U+001F as `\u0001` and
     `\u001f` (lowercase), isolated surrogate `\uD800` as `\ud800`; written as is: surrogate pair (😀), `/`,
@@ -363,11 +363,11 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
     `15` followed by 299 zeros (gap E8).
 
   **Expected red**: does not compile (`JsonText` absent). Depends on T010 and T015.
-- [ ] T017 Create `modules/core/src/main/java/re/neotamia/schema/internal/JsonText.java` (`final`, private
+- [X] T017 Create `modules/core/src/main/java/re/neotamia/schema/internal/JsonText.java` (`final`, private
   constructor): writing of an ordered generic tree to an `Appendable`, rendering of a string and of a number
   according to T016; and `modules/core/src/main/java/re/neotamia/schema/internal/package-info.java` ("not an
   API"). **Done when**: `./gradlew :modules:core:test --tests '*JsonTextTest*'`. Depends on T016.
-- [ ] T018 Write `modules/core/src/test/java/re/neotamia/schema/internal/JsonValuesTest.java` (data-model.md
+- [X] T018 Write `modules/core/src/test/java/re/neotamia/schema/internal/JsonValuesTest.java` (data-model.md
   "Generic JSON value"; R6):
   - classification: `Byte`, `Short`, `Integer`, `Long`, `BigInteger` integers; `Float`, `Double`,
     `BigDecimal` decimals; `AtomicInteger`, `NaN`, `Double.POSITIVE_INFINITY` outside the model; a `NaN` or
@@ -383,12 +383,12 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
   - iterative equality: two lists nested over 100,000 levels compare without `StackOverflowError`.
 
   **Expected red**: does not compile. Depends on T011.
-- [ ] T019 Create `modules/core/src/main/java/re/neotamia/schema/internal/JsonValues.java` (classification,
+- [X] T019 Create `modules/core/src/main/java/re/neotamia/schema/internal/JsonValues.java` (classification,
   defensive copy, iterative JSON equality; exact conversion to `BigDecimal`: `BigDecimal.valueOf` for a
   `Double`, `new BigDecimal(Float.toString(f))` for a `Float`; `NaN` and the infinities are classified
   outside the model **before** any conversion and are never converted).
   **Done when**: `./gradlew :modules:core:test --tests '*JsonValuesTest*'`. Depends on T018.
-- [ ] T020 Write `modules/core/src/test/java/re/neotamia/schema/validate/PathTest.java` (report-format contract
+- [X] T020 Write `modules/core/src/test/java/re/neotamia/schema/validate/PathTest.java` (report-format contract
   "Path"; R10; data-model.md `Path.segments` and `PathSegment`):
   - each row of the table of the contract, for `toString()` and `toNormalizedPath()`;
   - escaping inside `'…'`: `\'`, `\\`, `\b`, `\f`, `\n`, `\r`, `\t`, U+0001 → `\u0001`;
@@ -400,7 +400,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
     `equals`/`hashCode` by segments.
 
   **Expected red**: does not compile. Depends on T011.
-- [ ] T021 Create `modules/core/src/main/java/re/neotamia/schema/validate/PathSegment.java` (`sealed
+- [X] T021 Create `modules/core/src/main/java/re/neotamia/schema/validate/PathSegment.java` (`sealed
   interface` with `record Key(String name)` and `record Index(int index)`, `index ≥ 0` checked) and
   `modules/core/src/main/java/re/neotamia/schema/validate/Path.java` (persistent linked list, child in O(1),
   renderings of T020), plus `modules/core/src/main/java/re/neotamia/schema/validate/package-info.java`.
