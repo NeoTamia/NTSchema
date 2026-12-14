@@ -68,6 +68,9 @@ Default rendering (`Path.toString()`): RFC 9535 JSONPath expression that designa
   ≥ U+0080 outside surrogates; following characters: the same or `0-9`), otherwise `['name']`;
 - escaping inside `'…'`: `\'`, `\\`, `\b`, `\f`, `\n`, `\r`, `\t`, other characters U+0000-U+001F as
   `\u00xx` (lowercase hexadecimal); the rest as is.
+- a key holding an **isolated surrogate** (a `\uD800`-`\uDFFF` code unit without its pair) is shown with that
+  escape, `$['\ud800x']`: RFC 9535 has no valid selector for such a key, so this is a diagnostic form, but a
+  lone surrogate is never written raw. A surrogate pair is one character and stays as it is.
 
 Normalized form (`Path.toNormalizedPath()`): each key as `['…']`, each index as `[n]`.
 
@@ -82,6 +85,8 @@ Normalized form (`Path.toNormalizedPath()`): each key as `['…']`, each index a
 | `it's` | `$['it\'s']` | `$['it\'s']` |
 | `_x1` → `é` | `$._x1.é` | `$['_x1']['é']` |
 | `1st` | `$['1st']` | `$['1st']` |
+| `\ud800x` (an isolated surrogate) | `$['\ud800x']` | `$['\ud800x']` |
+| `😀` (a surrogate pair) | `$.😀` | `$['😀']` |
 
 ## Rendering of the found value (`found`)
 

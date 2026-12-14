@@ -50,8 +50,15 @@ class PathTest {
     }
 
     @Test
-    void usesTheBracketFormForAnIsolatedSurrogate() {
-        assertRendered(Path.root().key("\ud800x"), "$['\ud800x']", "$['\ud800x']");
+    void escapesAnIsolatedSurrogateOfAKey() {
+        assertRendered(Path.root().key("\ud800x"), "$['\\ud800x']", "$['\\ud800x']");
+        assertRendered(Path.root().key("x\udc00"), "$['x\\udc00']", "$['x\\udc00']");
+        assertRendered(Path.root().key("a\ud800b"), "$['a\\ud800b']", "$['a\\ud800b']");
+        assertRendered(
+                Path.root().key("\ud83d\ude00"),
+                "$.\ud83d\ude00",
+                "$['\ud83d\ude00']",
+                "a surrogate pair is one character, written as it is");
     }
 
     @Test
@@ -103,5 +110,10 @@ class PathTest {
     private static void assertRendered(Path path, String expected, String expectedNormalized) {
         assertEquals(expected, path.toString(), "default rendering of " + expectedNormalized);
         assertEquals(expectedNormalized, path.toNormalizedPath(), "normalized rendering of " + expectedNormalized);
+    }
+
+    private static void assertRendered(Path path, String expected, String expectedNormalized, String label) {
+        assertEquals(expected, path.toString(), "default rendering, " + label);
+        assertEquals(expectedNormalized, path.toNormalizedPath(), "normalized rendering, " + label);
     }
 }

@@ -20,6 +20,10 @@ import java.util.Optional;
  * a first character that is a letter, {@code _} or a character of U+0080 and above outside the surrogates,
  * then the same characters or digits. Any other key uses the bracket form, which removes any ambiguity
  * between {@code $['a.b']} (one key named {@code a.b}) and {@code $.a.b} (three keys).
+ *
+ * <p>A key that holds an isolated surrogate (a code unit of U+D800-U+DFFF without its pair) is written with
+ * that escape, {@code $['\ud800x']}: RFC 9535 has no valid selector for such a key, so the rendering is a
+ * diagnostic form, but a lone surrogate is never written raw.
  */
 public final class Path {
 
@@ -209,11 +213,8 @@ public final class Path {
                 case '\r' -> out.append("\\r");
                 case '\t' -> out.append("\\t");
                 default -> {
-                    if (character < 0x20) {
-                        out.append("\\u");
-                        final String hex = Integer.toHexString(character);
-                        for (int pad = hex.length(); pad < 4; pad++) out.append('0');
-                        out.append(hex);
+                    if (character < 0x20 || isIsolatedSurrogate(name, index)) {
+                        appendUnicodeEscape(out, character);
                     } else {
                         out.append(character);
                     }
@@ -221,6 +222,24 @@ public final class Path {
             }
         }
         return out.toString();
+    }
+
+    private static boolean isIsolatedSurrogate(String name, int index) {
+        final char character = name.charAt(index);
+        if (Character.isHighSurrogate(character)) {
+            return index + 1 >= name.length() || !Character.isLowSurrogate(name.charAt(index + 1));
+        }
+        if (Character.isLowSurrogate(character)) {
+            return index == 0 || !Character.isHighSurrogate(name.charAt(index - 1));
+        }
+        return false;
+    }
+
+    private static void appendUnicodeEscape(StringBuilder out, char character) {
+        out.append("\\u");
+        final String hex = Integer.toHexString(character);
+        for (int pad = hex.length(); pad < 4; pad++) out.append('0');
+        out.append(hex);
     }
 
     @Override
