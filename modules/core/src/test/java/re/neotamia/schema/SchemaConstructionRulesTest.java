@@ -155,6 +155,19 @@ class SchemaConstructionRulesTest {
     }
 
     @Test
+    void keepsTheDeepLocationOfADefaultValueAndSaysItOnce() {
+        final InvalidSchemaException failure = assertThrows(
+                InvalidSchemaException.class,
+                () -> Schemas.string().defaultValue(Map.of("a", new Object())).build());
+
+        assertEquals("defaultValue.a", failure.location(), "the location goes down to the faulty value");
+        assertEquals(
+                1,
+                failure.getMessage().split("defaultValue\\.a", -1).length - 1,
+                "and it is said once, not repeated by the message: " + failure.getMessage());
+    }
+
+    @Test
     void acceptsAConsistentModel() {
         final SchemaDocument document = SchemaDocument.builder()
                 .define(
