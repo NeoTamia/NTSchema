@@ -191,6 +191,11 @@ public final class Anomaly {
         return JsonText.quote(text.substring(0, end) + ELLIPSIS);
     }
 
+    /** Replaces the line breaks of a text by a space, so that a line of the report stays one line. */
+    private static String oneLine(String text) {
+        return text.replace("\r\n", " ").replace('\r', ' ').replace('\n', ' ');
+    }
+
     private static String generateMessage(Category category, String expected, String found) {
         if (Category.UNKNOWN_KEY.equals(category)) return "Unknown key " + found + ".";
         if (expected.isEmpty()) return "Found " + found + ".";
@@ -211,7 +216,7 @@ public final class Anomaly {
         private final Category category;
         private Severity severity;
         private String expected = "";
-        private String found = "null";
+        private String found;
         private String message;
 
         private Builder(Path path, Category category) {
@@ -264,7 +269,8 @@ public final class Anomaly {
         }
 
         /**
-         * Sets the message of the anomaly.
+         * Sets the message of the anomaly. The line breaks are replaced by a space, since a line of
+         * {@code format()} holds on one line.
          *
          * @param message the sentence, never {@code null} nor empty; generated when it is not given
          * @return this builder
@@ -279,13 +285,18 @@ public final class Anomaly {
          *
          * @return the anomaly
          * @throws IllegalArgumentException if the message is empty
+         * @throws IllegalStateException if neither {@link #found(String)} nor {@link #foundValue(Object)} was
+         *     called: the found value is mandatory in the report format
          */
         public Anomaly build() {
             Objects.requireNonNull(severity, "The severity of an anomaly must not be null.");
+            if (found == null) {
+                throw new IllegalStateException("The found value of an anomaly must be set.");
+            }
             if (message != null && message.isEmpty()) {
                 throw new IllegalArgumentException("The message of an anomaly must not be empty.");
             }
-            final String text = message == null ? generateMessage(category, expected, found) : message;
+            final String text = message == null ? generateMessage(category, expected, found) : oneLine(message);
             return new Anomaly(path, category, severity, expected, found, text);
         }
     }

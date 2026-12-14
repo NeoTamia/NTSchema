@@ -168,11 +168,8 @@ public final class Traversal {
             anomalies.add(anomaly(path, Category.INVALID_FORMAT, Formats.expected(format.get()), value));
         }
         final Optional<String> declared = schema.pattern();
-        if (declared.isPresent()) {
-            final Pattern pattern = patterns.get(schema);
-            if (pattern != null && !pattern.matcher(text).find()) {
-                anomalies.add(anomaly(path, Category.PATTERN_MISMATCH, "match for " + declared.get(), value));
-            }
+        if (declared.isPresent() && !patternOf(schema).matcher(text).find()) {
+            anomalies.add(anomaly(path, Category.PATTERN_MISMATCH, "match for " + declared.get(), value));
         }
         final int length = text.codePointCount(0, text.length());
         if (schema.minLength().isPresent() && length < schema.minLength().getAsInt()) {
@@ -314,7 +311,7 @@ public final class Traversal {
             return;
         }
         final List<Task> children = new ArrayList<>();
-        final Collection<String> declared = schema.properties().keySet();
+        final List<String> declared = admittedKeys(schema);
         for (Map.Entry<?, ?> entry : map.entrySet()) {
             if (!(entry.getKey() instanceof String name)) {
                 children.add(new Emit(textKey(path, entry.getKey())));
@@ -375,7 +372,7 @@ public final class Traversal {
             List<Anomaly> anomalies) {
         final List<Schema> shapes = schema.items();
         if (!(value instanceof List<?> list)) {
-            anomalies.add(anomaly(path, Category.WRONG_TYPE, "list of " + shapes.size() + " items", value));
+            anomalies.add(anomaly(path, Category.WRONG_TYPE, items(shapes.size()), value));
             return;
         }
         final Path first = containers.get(value);
@@ -441,7 +438,9 @@ public final class Traversal {
 
     private void checkDuplicates(List<?> list, Path path, List<Anomaly> anomalies) {
         for (int second = 0; second < list.size(); second++) {
+            if (!isComparable(list.get(second))) continue;
             for (int previous = 0; previous < second; previous++) {
+                if (!isComparable(list.get(previous))) continue;
                 if (JsonValues.equalsJson(list.get(previous), list.get(second))) {
                     anomalies.add(Anomaly.builder(path.index(second), Category.DUPLICATE)
                             .severity(options.severityOf(Category.DUPLICATE))
@@ -474,7 +473,7 @@ public final class Traversal {
                 .build();
     }
 
-    private Anomaly unknownKey(Path path, String name, Collection<String> declared) {
+    private Anomaly unknownKey(Path path, String name, List<String> declared) {
         final String found = Anomaly.render(name);
         final StringBuilder message = new StringBuilder("Unknown key ").append(found);
         final StringBuilder withSuggestion = new StringBuilder(message);
@@ -484,10 +483,39 @@ public final class Traversal {
                 : message.append('.').toString();
         return Anomaly.builder(path, Category.UNKNOWN_KEY)
                 .severity(options.severityOf(Category.UNKNOWN_KEY))
-                .expected("one of: " + String.join(", ", declared))
+                .expected(declared.isEmpty() ? "no key" : "one of: " + String.join(", ", declared))
                 .found(found)
                 .message(text)
                 .build();
+    }
+
+    /** The keys a closed object admits: the declared properties, then the extra names, in model order. */
+    private static List<String> admittedKeys(ObjectSchema schema) {
+        final List<String> keys = new ArrayList<>(schema.properties().keySet());
+        for (String extra : schema.extraNames()) {
+            if (!keys.contains(extra)) keys.add(extra);
+        }
+        return keys;
+    }
+
+    /** {@code list of N items}, with the singular for a tuple of one shape. */
+    private static String items(int size) {
+        return "list of " + size + (size == 1 ? " item" : " items");
+    }
+
+    /**
+     * Tells whether a value of a container can be compared with another: a value outside the model is reported
+     * as {@code wrong-type} on its own, and never as a duplicate.
+     */
+    private static boolean isComparable(Object value) {
+        return value == null || JsonValues.isScalar(value) || value instanceof Map<?, ?> || value instanceof List<?>;
+    }
+
+    /** The compiled pattern of a shape, compiled on a miss rather than silently ignored. */
+    private Pattern patternOf(StringSchema schema) {
+        final Pattern compiled = patterns.get(schema);
+        if (compiled != null) return compiled;
+        return Patterns.compile(schema.pattern().orElseThrow(), "pattern");
     }
 
     /** Appends {@code ; did you mean "x"?} to a message when a candidate is close enough. */

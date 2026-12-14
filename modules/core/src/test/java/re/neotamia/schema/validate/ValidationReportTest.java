@@ -134,6 +134,20 @@ class ValidationReportTest {
     }
 
     @Test
+    void keepsOneLinePerAnomalyWhenAMessageCarriesALineBreak() {
+        final Anomaly anomaly = Anomaly.builder(Path.root(), Category.of("test:custom", Severity.ERROR))
+                .expected("nothing")
+                .found("\"x\"")
+                .message("first line\nsecond line\r\nthird line")
+                .build();
+
+        final String formatted = ValidationReport.of(List.of(anomaly)).format();
+
+        assertEquals("ERROR $ [test:custom] first line second line third line\n", formatted);
+        assertEquals(1, formatted.lines().count(), "still one line per anomaly");
+    }
+
+    @Test
     void formatsThePrefixOfAnIntegratorCategory() {
         final ValidationReport report = ValidationReport.of(
                 List.of(Anomaly.builder(Path.of("a.b"), Category.of("ntconfig:precision-loss", Severity.WARNING))

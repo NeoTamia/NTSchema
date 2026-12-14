@@ -191,6 +191,29 @@ class ValidatorContainersTest {
     }
 
     @Test
+    void ignoresTheValuesOutsideTheModelWhenLookingForADuplicate() {
+        final SchemaDocument document =
+                SchemaDocument.of(Schemas.set(Schemas.number()).build());
+
+        final ValidationReport report = validate(document, List.of(Double.NaN, Double.NaN));
+
+        assertEquals(List.of("$[0] wrong-type", "$[1] wrong-type"), positions(report));
+    }
+
+    @Test
+    void saysOneItemForATupleOfOneShape() {
+        final SchemaDocument document =
+                SchemaDocument.of(Schemas.tuple(Schemas.string().build()).build());
+
+        final ValidationReport report = validate(document, "a");
+
+        assertEquals(1, report.anomalies().size());
+        assertEquals(Category.WRONG_TYPE, report.anomalies().get(0).category());
+        assertEquals("list of 1 item", report.anomalies().get(0).expected());
+        assertEquals("\"a\"", report.anomalies().get(0).found());
+    }
+
+    @Test
     void validatesADictionary() {
         final SchemaDocument document = SchemaDocument.of(
                 Schemas.map(Schemas.integer()).minEntries(1).maxEntries(2).build());
