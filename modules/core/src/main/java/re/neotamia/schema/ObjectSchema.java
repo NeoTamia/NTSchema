@@ -79,7 +79,8 @@ public final class ObjectSchema implements Schema {
     public Builder toBuilder() {
         final Builder builder = new Builder();
         builder.copyOf(this);
-        builder.properties.putAll(properties);
+        // Through property(), so that the copy knows its names and refuses a duplicate as a fresh builder does.
+        properties.forEach(builder::property);
         builder.additional = additional;
         builder.extraNames.addAll(extraNames);
         return builder;

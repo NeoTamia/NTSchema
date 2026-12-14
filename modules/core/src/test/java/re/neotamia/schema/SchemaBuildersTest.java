@@ -268,6 +268,33 @@ class SchemaBuildersTest {
     }
 
     @Test
+    void tracksTheDuplicateNamesOfACopiedObject() {
+        final ObjectSchema shape =
+                Schemas.object().property("a", Schemas.string()).build();
+
+        assertEquals(shape, shape.toBuilder().build(), "the round trip keeps the shape");
+        assertEquals(
+                2,
+                shape.toBuilder()
+                        .property("b", Schemas.integer())
+                        .build()
+                        .properties()
+                        .size(),
+                "a new name is added to the copy");
+        assertThrows(
+                InvalidSchemaException.class,
+                () -> shape.toBuilder().property("a", Schemas.integer()).build(),
+                "re-declaring a copied property is refused, as on a fresh builder");
+        assertThrows(
+                InvalidSchemaException.class,
+                () -> shape.toBuilder()
+                        .property("a", Schemas.integer())
+                        .property("a", Schemas.integer())
+                        .build(),
+                "and declaring it twice in a row is refused too");
+    }
+
+    @Test
     void refusesANullArgument() {
         assertThrows(NullPointerException.class, () -> Schemas.string().title(null));
         assertThrows(NullPointerException.class, () -> Schemas.string().description(null));
