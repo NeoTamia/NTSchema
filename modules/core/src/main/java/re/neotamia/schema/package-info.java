@@ -6,8 +6,11 @@
  * thread-safe; the builders are not.
  *
  * <p>A {@code SchemaDocument} groups a root shape and named definitions that the shapes refer to by their
- * name. Its construction refuses an inconsistent model, such as a reference to a missing definition or a
- * default value that does not follow its shape.
+ * name. Its construction refuses an inconsistent model, such as a reference to a missing definition, a
+ * name defined twice, or a cycle of references without a container around it.
+ *
+ * <p>A default value is only held as it was given for now: comparing it with its shape comes with the
+ * validator.
  *
  * <p>Two packages consume the model:
  *
