@@ -8,7 +8,6 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
-import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -264,7 +263,7 @@ public final class JsonValues {
      */
     public static boolean equalsJson(Object left, Object right) {
         final Deque<Object[]> pending = new ArrayDeque<>();
-        final Set<Pair> compared = new HashSet<>();
+        final Map<Object, Set<Object>> compared = new IdentityHashMap<>();
         pending.push(new Object[] {left, right});
         while (!pending.isEmpty()) {
             final Object[] frame = pending.pop();
@@ -277,7 +276,7 @@ public final class JsonValues {
             }
             if (first instanceof Map<?, ?> firstMap && second instanceof Map<?, ?> secondMap) {
                 if (firstMap.size() != secondMap.size()) return false;
-                if (!compared.add(new Pair(first, second))) continue;
+                if (!isFirstComparison(compared, first, second)) continue;
                 for (Map.Entry<?, ?> entry : firstMap.entrySet()) {
                     if (!secondMap.containsKey(entry.getKey())) return false;
                     pending.push(new Object[]{entry.getValue(), secondMap.get(entry.getKey())});
@@ -286,7 +285,7 @@ public final class JsonValues {
             }
             if (first instanceof List<?> firstList && second instanceof List<?> secondList) {
                 if (firstList.size() != secondList.size()) return false;
-                if (!compared.add(new Pair(first, second))) continue;
+                if (!isFirstComparison(compared, first, second)) continue;
                 for (int index = 0; index < firstList.size(); index++) {
                     pending.push(new Object[]{firstList.get(index), secondList.get(index)});
                 }
@@ -388,20 +387,13 @@ public final class JsonValues {
     }
 
     /**
-     * A pair of containers, compared by identity: two distinct but equal containers are two different pairs, so
-     * that a shared container is compared once per pair and a cycle closes instead of looping.
+     * Tells whether a pair of containers is met for the first time, and remembers it: the containers are held by
+     * identity, so two distinct but equal containers are two different pairs, a shared container is compared once
+     * per pair, and a cycle closes instead of looping.
      */
-    private record Pair(Object left, Object right) {
-
-        @Override
-        public boolean equals(Object other) {
-            return other instanceof Pair pair && pair.left == left && pair.right == right;
-        }
-
-        @Override
-        public int hashCode() {
-            return System.identityHashCode(left) * 31 + System.identityHashCode(right);
-        }
+    private static boolean isFirstComparison(Map<Object, Set<Object>> compared, Object left, Object right) {
+        return compared.computeIfAbsent(left, key -> Collections.newSetFromMap(new IdentityHashMap<>()))
+                .add(right);
     }
 
     private static boolean numbersEqual(Number first, Number second) {
