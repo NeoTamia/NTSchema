@@ -2,6 +2,7 @@ package re.neotamia.schema.validate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -157,6 +158,42 @@ class ValidationReportTest {
                         .build()));
 
         assertEquals("WARNING $['a.b'] [ntconfig:precision-loss] The value loses precision.\n", report.format());
+    }
+
+    @Test
+    void doesNothingOnAnEmptyReport() {
+        final ValidationReport empty = ValidationReport.empty();
+
+        assertSame(empty, empty.prefixed(Path.of("a")), "there is no anomaly to move");
+        assertSame(empty, empty.withSeverity(Category.UNKNOWN_KEY, Severity.WARNING));
+        assertTrue(empty.prefixed(Path.of("a")).anomalies().isEmpty());
+        assertTrue(empty.withSeverity(Category.UNKNOWN_KEY, Severity.WARNING)
+                .anomalies()
+                .isEmpty());
+    }
+
+    @Test
+    void doesNotMoveAnEmptyReportUnderAPath() {
+        final ValidationReport prefixed = ValidationReport.empty().prefixed(Path.of("a", 2));
+
+        assertEquals("", prefixed.format());
+        assertTrue(prefixed.isSuccess());
+    }
+
+    @Test
+    void rendersItselfAsItsLinesOrAsASuccess() {
+        assertEquals("ValidationReport{success}", ValidationReport.empty().toString());
+
+        final Anomaly anomaly = Anomaly.builder(Path.of("port"), Category.DECIMAL_FOR_INTEGER)
+                .expected("integer")
+                .foundValue(25565.0)
+                .message("Expected integer, found 25565.0 (accepted as 25565).")
+                .build();
+
+        assertEquals(
+                "ValidationReport{WARNING $.port [decimal-for-integer] "
+                        + "Expected integer, found 25565.0 (accepted as 25565).}",
+                ValidationReport.of(List.of(anomaly)).toString());
     }
 
     private static Anomaly anomaly(Path path, Category category) {
