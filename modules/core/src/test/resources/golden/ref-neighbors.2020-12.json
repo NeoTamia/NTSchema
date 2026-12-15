@@ -43,6 +43,27 @@
               }
             }
           ]
+        },
+        "described-nullable": {
+          "description": "A nullable server",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Server"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "defaulted": {
+          "$ref": "#/$defs/Server",
+          "default": {},
+          "examples": [
+            {
+              "host": "example"
+            }
+          ],
+          "x-order": 1
         }
       },
       "additionalProperties": false
