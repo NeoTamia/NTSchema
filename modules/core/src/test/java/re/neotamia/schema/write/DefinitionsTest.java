@@ -120,6 +120,62 @@ class DefinitionsTest {
         assertEquals("#/$defs/Root", draft202012.get("$ref"));
     }
 
+    @Test
+    void namesAnInstanceFromItsFirstWrittenOccurrence() {
+        final Schema tags = Schemas.string().minLength(1).build();
+        final Schema server = Schemas.object().property("tags", tags).build();
+        final SchemaDocument document = SchemaDocument.builder().define("S", server)
+                .root(Schemas.object().property("a", server).property("b", Schemas.list(tags))).build();
+
+        final Map<String, Object> tree = SchemaWriter.draft07().toTree(document);
+
+        assertEquals(List.of("S", "b.items"), List.copyOf(definitions(tree).keySet()),
+                "`a` is a reference to `S`, which holds the shape: the walk does not descend into the "
+                        + "definition from the root, so the name is the first occurrence written inline");
+
+        final Map<?, ?> root = assertInstanceOf(Map.class, tree.get("properties"));
+        assertEquals(Map.of("$ref", "#/definitions/S"), root.get("a"));
+        final Map<?, ?> list = assertInstanceOf(Map.class, root.get("b"));
+        assertEquals("array", list.get("type"));
+        assertEquals(Map.of("$ref", "#/definitions/b.items"), list.get("items"), "the use of the extracted shape is a reference");
+
+        final Map<?, ?> definition = assertInstanceOf(Map.class, definitions(tree).get("S"));
+        final Map<?, ?> properties = assertInstanceOf(Map.class, definition.get("properties"));
+        assertEquals(Map.of("$ref", "#/definitions/b.items"), properties.get("tags"), "so is the use inside the named definition");
+    }
+
+    @Test
+    void namesAnInstanceUnderAnEmptyPropertyNameWithAnUnderscore() {
+        final Schema shared = Schemas.string().build();
+        final SchemaDocument document = SchemaDocument.of(Schemas.object().property("", shared).property("other", shared).build());
+
+        assertEquals(List.of("_"), List.copyOf(definitions(SchemaWriter.draft07().toTree(document)).keySet()),
+                "an empty segment becomes `_`, `root` being reserved for the empty path");
+    }
+
+    @Test
+    void namesAnExtractedRootRoot() {
+        final Schema shared = Schemas.string().build();
+        final SchemaDocument document = SchemaDocument.builder().root(shared).define("X", Schemas.object().property("a", shared)).build();
+
+        final Map<String, Object> tree = SchemaWriter.draft07().toTree(document);
+
+        assertEquals(List.of("X", "root"), List.copyOf(definitions(tree).keySet()), "the root is `root`");
+        assertEquals(List.of(Map.of("$ref", "#/definitions/root")), tree.get("allOf"));
+    }
+
+    @Test
+    void writesAnInstanceDefinedTwiceAsAReferenceToItsFirstDefinition() {
+        final Schema shared = Schemas.object().property("a", Schemas.string()).build();
+        final SchemaDocument document = SchemaDocument.builder().define("A", shared).define("B", shared).root(Schemas.object().property("x", shared)).build();
+
+        final Map<String, Object> tree = SchemaWriter.draft07().toTree(document);
+
+        assertEquals(List.of("A", "B"), List.copyOf(definitions(tree).keySet()), "both names are kept");
+        assertEquals(Map.of("$ref", "#/definitions/A"), definitions(tree).get("B"), "the second name of the same instance is a reference to the first");
+        assertEquals(Map.of("$ref", "#/definitions/A"), assertInstanceOf(Map.class, tree.get("properties")).get("x"));
+    }
+
     private static String goldenOf(String name, Dialect dialect) {
         return name + (dialect == Dialect.DRAFT_07 ? ".draft-07.json" : ".2020-12.json");
     }

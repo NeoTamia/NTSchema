@@ -32,19 +32,21 @@ import re.neotamia.schema.TupleSchema;
  * model;
  * <li>one same <strong>instance</strong> of a shape other than a {@code RefSchema}, met at least twice, is extracted; two equal but distinct instances stay
  * inline. The count is by identity, and the children of an instance met again are not walked again: the instance is written once, in the extracted definition;
- * <li>the name of an extracted definition is the path of its first occurrence, its segments joined by {@code .} — the name of a property, {@code items},
- * {@code values} or {@code additionalProperties}, prefixed by the name of the definition it starts in — with every character outside {@code [A-Za-z0-9._-]}
- * replaced by {@code _};
- * <li>a name already taken — by a named definition or by an earlier extraction — takes the suffix {@code -2}, {@code -3}… The {@code root} name covers an
- * extracted root, whose path is empty;
  * <li>the shape of a named definition is never extracted: it is written inline, under its name, and every other occurrence of that instance is a reference to
- * it.
+ * it. An anonymous occurrence of it does not descend either — the path under it is not written — so its children are named through the definition;
+ * <li>the name of an extracted definition is the path of its first written occurrence, its segments joined by {@code .}, and the vocabulary of a segment is:
+ * the name of a property, {@code items} for the items of a list, {@code items.N} for the N-th item of a tuple, {@code values} for the values of a dictionary,
+ * {@code additionalProperties} for the typed keys of an object, and the name of the definition the path starts in, as a prefix;
+ * <li>a segment keeps the characters of {@code [A-Za-z0-9._-]} and turns the others into {@code _}; an empty segment is {@code _}, and the empty path — an
+ * extracted root — is {@code root};
+ * <li>a name already taken — by a named definition or by an earlier extraction — takes the suffix {@code -2}, {@code -3}…;
+ * <li>an instance that is the shape of several named definitions is written under the first of them, and the others are a reference to it.
  * </ol>
  *
  * <p>
  * The plan is also the identity table the traversal asks for a name: {@link Plan#nameOf(Schema)} answers {@code null} for a shape that is written inline.
  */
-public final class DefinitionPlanner {
+final class DefinitionPlanner {
 
     /** The characters a name of definition may hold: {@code [A-Za-z0-9._-]}. */
     private static final Pattern ILLEGAL = Pattern.compile("[^A-Za-z0-9._-]");
@@ -60,7 +62,7 @@ public final class DefinitionPlanner {
      * @param document the document, never {@code null}
      * @return the plan
      */
-    public static Plan plan(SchemaDocument document) {
+    static Plan plan(SchemaDocument document) {
         final Map<Schema, String> named = new IdentityHashMap<>();
         document.definitions().forEach((name, schema) -> named.putIfAbsent(schema, name));
 
@@ -97,6 +99,11 @@ public final class DefinitionPlanner {
         while (!pending.isEmpty()) {
             final Step step = pending.pop();
             final Schema schema = step.schema();
+            // The shape of a named definition is written inline under its own name, wherever the walk meets
+            // it: an anonymous occurrence of that instance is a reference in the output, so the walk does not
+            // descend into it and the path it holds is not a written path. The children of the instance are
+            // reached through the step of its definition, whose schema is the prefix of their name.
+            if (step.anonymous() && named.containsKey(schema)) continue;
             if (!visited.add(schema)) {
                 if (!named.containsKey(schema) && !(schema instanceof RefSchema)) {
                     counts.merge(schema, 1, Integer::sum);
@@ -126,8 +133,8 @@ public final class DefinitionPlanner {
         } else if (schema instanceof ArraySchema array) {
             children.add(new Step(array.items(), append(segments, "items"), true));
         } else if (schema instanceof TupleSchema tuple) {
-            for (Schema item : tuple.items()) {
-                children.add(new Step(item, append(segments, "items"), true));
+            for (int index = 0; index < tuple.items().size(); index++) {
+                children.add(new Step(tuple.items().get(index), append(append(segments, "items"), Integer.toString(index)), true));
             }
         } else if (schema instanceof MapSchema dictionary) {
             children.add(new Step(dictionary.values(), append(segments, "values"), true));
@@ -142,10 +149,18 @@ public final class DefinitionPlanner {
         return List.copyOf(extended);
     }
 
-    /** The name a path gives: its segments joined by {@code .}, with the illegal characters replaced. */
+    /**
+     * The name a path gives: its segments joined by {@code .}, each one with its illegal characters replaced and an empty one replaced by {@code _}. The empty
+     * path, that is the root of the document, is {@code root}.
+     */
     private static String nameOf(List<String> segments) {
-        final String joined = ILLEGAL.matcher(String.join(".", segments)).replaceAll("_");
-        return joined.isEmpty() ? ROOT_NAME : joined;
+        if (segments.isEmpty()) return ROOT_NAME;
+        final List<String> written = new ArrayList<>(segments.size());
+        for (String segment : segments) {
+            final String replaced = ILLEGAL.matcher(segment).replaceAll("_");
+            written.add(replaced.isEmpty() ? "_" : replaced);
+        }
+        return String.join(".", written);
     }
 
     private static String unique(String base, Set<String> taken) {
@@ -159,14 +174,14 @@ public final class DefinitionPlanner {
     /**
      * The definitions of a document and the names the traversal writes as references.
      */
-    public static final class Plan {
+    static final class Plan {
 
         private final SequencedMap<String, Schema> definitions;
         private final Map<Schema, String> names;
 
         private Plan(SequencedMap<String, Schema> definitions, Map<Schema, String> names) {
             this.definitions = Collections.unmodifiableSequencedMap(new LinkedHashMap<>(definitions));
-            this.names = names;
+            this.names = new IdentityHashMap<>(names);
         }
 
         /**
@@ -174,7 +189,7 @@ public final class DefinitionPlanner {
          *
          * @return an unmodifiable map, name to shape
          */
-        public SequencedMap<String, Schema> definitions() {
+        SequencedMap<String, Schema> definitions() {
             return definitions;
         }
 
@@ -184,7 +199,7 @@ public final class DefinitionPlanner {
          * @param schema the shape, never {@code null}
          * @return the name, or {@code null} when the shape is written inline
          */
-        public String nameOf(Schema schema) {
+        String nameOf(Schema schema) {
             return names.get(schema);
         }
     }
