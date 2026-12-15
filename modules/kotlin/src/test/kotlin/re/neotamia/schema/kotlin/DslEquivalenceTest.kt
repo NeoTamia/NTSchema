@@ -1,0 +1,606 @@
+package re.neotamia.schema.kotlin
+
+import re.neotamia.schema.SchemaDocument
+import re.neotamia.schema.Schemas
+import re.neotamia.schema.StringFormat
+import re.neotamia.schema.write.Dialect
+import re.neotamia.schema.write.SchemaWriter
+import java.io.File
+import java.math.BigDecimal
+import java.math.BigInteger
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * User Story 5, scenario 1: the DSL writes the same document as the Java API.
+ *
+ * <p>The module has no access to the test classes of the core, so the cases are rebuilt here, twice: once
+ * with the DSL and once with the builders of the Java API called from Kotlin. Both must give the same text in
+ * both dialects, and that text must be the golden file of the core, read from
+ * `../core/src/test/resources/golden/` (the folder is an input of the test, so a modified golden reruns it).
+ */
+class DslEquivalenceTest {
+    @Test
+    fun theExampleOfTheContractIsTheOneOfTheJavaApi() {
+        val java = SchemaDocument
+            .builder()
+            .define(
+                "Server",
+                Schemas
+                    .`object`()
+                    .property("host", Schemas.string().minLength(1).description("Host name"))
+                    .property("port", Schemas.integer().range(1, 65535).defaultValue(25565))
+            ).root(
+                Schemas
+                    .`object`()
+                    .property("servers", Schemas.list(Schemas.ref("Server")))
+                    .allowExtra("\$schema")
+            ).build()
+
+        val dsl = schemaDocument {
+            define(
+                "Server",
+                obj {
+                    property("host", string(minLength = 1) { description = "Host name" })
+                    property("port", integer(min = 1, max = 65535) { default = 25565 })
+                }
+            )
+            root(
+                obj {
+                    property("servers", list(ref("Server")))
+                    allowExtra("\$schema")
+                }
+            )
+        }
+
+        assertEquals(SchemaWriter.draft07().toJson(java), dsl.toJson(), "draft-07")
+        assertEquals(java.toJson(Dialect.DRAFT_2020_12), dsl.toJson(Dialect.DRAFT_2020_12), "2020-12")
+    }
+
+    @Test
+    fun writesWhatTheJavaApiWrites() {
+        for (case in cases()) {
+            assertEquals(SchemaWriter.draft07().toJson(case.java), case.dsl.toJson(), "${case.name}: draft-07")
+            assertEquals(
+                SchemaWriter.of(Dialect.DRAFT_2020_12).toJson(case.java),
+                case.dsl.toJson(Dialect.DRAFT_2020_12),
+                "${case.name}: 2020-12"
+            )
+        }
+    }
+
+    @Test
+    fun writesTheGoldenFilesOfTheCore() {
+        for (case in cases()) {
+            assertEquals(golden(case.name, "draft-07"), case.dsl.toJson(), "${case.name}: draft-07 golden")
+            assertEquals(
+                golden(case.name, "2020-12"),
+                case.dsl.toJson(Dialect.DRAFT_2020_12),
+                "${case.name}: 2020-12 golden"
+            )
+        }
+    }
+
+    @Test
+    fun coversEveryCaseOfTheContract() {
+        assertEquals(
+            listOf(
+                "example",
+                "all-shapes",
+                "metadata",
+                "numbers",
+                "escaping",
+                "local-formats",
+                "ref-neighbors",
+                "definitions-named",
+                "recursive"
+            ),
+            cases().map { it.name },
+            "the cases the kotlin-dsl contract asks for"
+        )
+    }
+
+    private fun golden(name: String, dialect: String): String {
+        val file = File("../core/src/test/resources/golden/$name.$dialect.json")
+        assertTrue(file.isFile, "the golden file $file exists")
+        return file.readText()
+    }
+
+    private class Case(
+        val name: String,
+        val dsl: SchemaDocument,
+        val java: SchemaDocument
+    )
+
+    private fun cases(): List<Case> =
+        listOf(
+            Case("example", dslExample(), javaExample()),
+            Case("all-shapes", dslAllShapes(), javaAllShapes()),
+            Case("metadata", dslMetadata(), javaMetadata()),
+            Case("numbers", dslNumbers(), javaNumbers()),
+            Case("escaping", dslEscaping(), javaEscaping()),
+            Case("local-formats", dslLocalFormats(), javaLocalFormats()),
+            Case("ref-neighbors", dslRefNeighbors(), javaRefNeighbors()),
+            Case("definitions-named", dslDefinitionsNamed(), javaDefinitionsNamed()),
+            Case("recursive", dslRecursive(), javaRecursive())
+        )
+
+    // ---------------------------------------------------------------- example
+
+    private fun javaExample(): SchemaDocument =
+        SchemaDocument
+            .builder()
+            .define(
+                "Server",
+                Schemas
+                    .`object`()
+                    .property("host", Schemas.string().minLength(1).description("Host name"))
+                    .property("port", Schemas.integer().range(1, 65535).defaultValue(25565))
+            ).root(
+                Schemas
+                    .`object`()
+                    .property("servers", Schemas.list(Schemas.ref("Server")))
+                    .allowExtra("\$schema")
+            ).build()
+
+    private fun dslExample(): SchemaDocument =
+        schemaDocument {
+            define(
+                "Server",
+                obj {
+                    property("host", string(minLength = 1) { description = "Host name" })
+                    property("port", integer(min = 1, max = 65535) { default = 25565 })
+                }
+            )
+            root(
+                obj {
+                    property("servers", list(ref("Server")))
+                    allowExtra("\$schema")
+                }
+            )
+        }
+
+    // ------------------------------------------------------------- all-shapes
+
+    private fun javaAllShapes(): SchemaDocument =
+        SchemaDocument
+            .builder()
+            .define(
+                "Server",
+                Schemas
+                    .`object`()
+                    .property("host", Schemas.string().minLength(1))
+                    .property("port", Schemas.integer().range(1, 65535))
+            ).define("Loose", Schemas.`object`().property("note", Schemas.string()).nullable(true))
+            .root(
+                Schemas
+                    .`object`()
+                    .property(
+                        "text",
+                        Schemas
+                            .string()
+                            .minLength(1)
+                            .maxLength(10)
+                            .pattern("^[a-z]+$")
+                    ).property("date", Schemas.string().format(StringFormat.DATE))
+                    .property("time", Schemas.string().format(StringFormat.TIME))
+                    .property("date-time", Schemas.string().format(StringFormat.DATE_TIME))
+                    .property("uri", Schemas.string().format(StringFormat.URI))
+                    .property("email", Schemas.string().format(StringFormat.EMAIL))
+                    .property("uuid", Schemas.string().format(StringFormat.UUID))
+                    .property(
+                        "count",
+                        Schemas
+                            .integer()
+                            .minimum(1)
+                            .exclusiveMinimum(0)
+                            .maximum(10)
+                            .exclusiveMaximum(11)
+                            .multipleOf(2)
+                    ).property("ratio", Schemas.number().minimum(0.5).maximum(1.5))
+                    .property("flag", Schemas.bool())
+                    .property("nothing", Schemas.nul())
+                    .property("level", Schemas.enumOf("easy", "normal", "hard"))
+                    .property("closed", Schemas.`object`().property("a", Schemas.string()).allowExtra("\$schema"))
+                    .property("open", Schemas.`object`().property("b", Schemas.integer()).open())
+                    .property(
+                        "typed",
+                        Schemas.`object`().property("c", Schemas.string()).additional(Schemas.integer().build())
+                    ).property("list", Schemas.list(Schemas.string()).minItems(1).maxItems(3))
+                    .property("set", Schemas.set(Schemas.string()))
+                    .property("tuple", Schemas.tuple(Schemas.string().build(), Schemas.integer().build()))
+                    .property("dictionary", Schemas.map(Schemas.string()).minEntries(1).maxEntries(2))
+                    .property("free", Schemas.any())
+                    .property("nullable-text", Schemas.string().nullable(true))
+                    .property("nullable-level", Schemas.enumOf("high", "low").nullable(true))
+                    .property("server", Schemas.ref("Server"))
+                    .property("loose", Schemas.ref("Loose"))
+                    .property("numeric-enum", Schemas.enumOf(1, 2.5f, "a"))
+                    .property("nullable-integer", Schemas.integer().nullable(true))
+                    .property("nullable-number", Schemas.number().nullable(true))
+                    .property("nullable-boolean", Schemas.bool().nullable(true))
+                    .property("nullable-object", Schemas.`object`().property("d", Schemas.string()).nullable(true))
+                    .property("nullable-list", Schemas.list(Schemas.string()).nullable(true))
+                    .property(
+                        "nullable-tuple",
+                        Schemas.tuple(Schemas.string().build(), Schemas.integer().build()).nullable(true)
+                    ).property("nullable-map", Schemas.map(Schemas.string()).nullable(true))
+                    .property("nullable-server", Schemas.ref("Server").nullable(true))
+            ).build()
+
+    private fun dslAllShapes(): SchemaDocument =
+        schemaDocument {
+            define(
+                "Server",
+                obj {
+                    property("host", string(minLength = 1))
+                    property("port", integer(min = 1, max = 65535))
+                }
+            )
+            define(
+                "Loose",
+                obj {
+                    nullable = true
+                    property("note", string())
+                }
+            )
+            root(
+                obj {
+                    property("text", string(minLength = 1, maxLength = 10, pattern = "^[a-z]+$"))
+                    property("date", string(format = StringFormat.DATE))
+                    property("time", string(format = StringFormat.TIME))
+                    property("date-time", string(format = StringFormat.DATE_TIME))
+                    property("uri", string(format = StringFormat.URI))
+                    property("email", string(format = StringFormat.EMAIL))
+                    property("uuid", string(format = StringFormat.UUID))
+                    property(
+                        "count",
+                        integer(min = 1, max = 10, exclusiveMin = 0, exclusiveMax = 11, multipleOf = 2)
+                    )
+                    property("ratio", number(min = BigDecimal("0.5"), max = BigDecimal("1.5")))
+                    property("flag", bool())
+                    property("nothing", nul())
+                    property("level", enumOf("easy", "normal", "hard"))
+                    property(
+                        "closed",
+                        obj {
+                            property("a", string())
+                            allowExtra("\$schema")
+                        }
+                    )
+                    property(
+                        "open",
+                        obj {
+                            property("b", integer())
+                            open()
+                        }
+                    )
+                    property(
+                        "typed",
+                        obj {
+                            property("c", string())
+                            additional(integer())
+                        }
+                    )
+                    property("list", list(string(), minItems = 1, maxItems = 3))
+                    property("set", set(string()))
+                    property("tuple", tuple(string(), integer()))
+                    property("dictionary", map(string(), minEntries = 1, maxEntries = 2))
+                    property("free", any())
+                    property("nullable-text", string { nullable = true })
+                    property(
+                        "nullable-level",
+                        enumOf("high", "low") { nullable = true }
+                    )
+                    property("server", ref("Server"))
+                    property("loose", ref("Loose"))
+                    property("numeric-enum", enumOf(1, 2.5f, "a"))
+                    property("nullable-integer", integer { nullable = true })
+                    property("nullable-number", number { nullable = true })
+                    property("nullable-boolean", bool { nullable = true })
+                    property(
+                        "nullable-object",
+                        obj {
+                            nullable = true
+                            property("d", string())
+                        }
+                    )
+                    property("nullable-list", list(string()) { nullable = true })
+                    property(
+                        "nullable-tuple",
+                        tuple(string(), integer()) { nullable = true }
+                    )
+                    property("nullable-map", map(string()) { nullable = true })
+                    property("nullable-server", ref("Server") { nullable = true })
+                }
+            )
+        }
+
+    // -------------------------------------------------------------- metadata
+
+    private fun javaMetadata(): SchemaDocument =
+        SchemaDocument
+            .builder()
+            .id("https://example.com/metadata.schema.json")
+            .root(
+                Schemas
+                    .`object`()
+                    .property("titled", Schemas.string().title("A title"))
+                    .property("described", Schemas.string().description("A description"))
+                    .property(
+                        "formatted",
+                        Schemas.string().markdownDescription("A **formatted** description")
+                    ).property(
+                        "both",
+                        Schemas
+                            .string()
+                            .description("Plain")
+                            .markdownDescription("A **formatted** description")
+                    ).property("with-default", Schemas.string().nullable(true).defaultValue(null))
+                    .property("object-default", Schemas.map(Schemas.integer()).defaultValue(linkedMapOf("a" to 1)))
+                    .property("examples", Schemas.integer().examples(1, 2))
+                    .property("deprecated", Schemas.string().deprecated())
+                    .property("deprecated-message", Schemas.string().deprecated("Use x."))
+                    .property(
+                        "extension",
+                        Schemas
+                            .string()
+                            .extension("x-vendor", 1)
+                            .extension("x-other", linkedMapOf("k" to "v"))
+                    )
+            ).build()
+
+    private fun dslMetadata(): SchemaDocument =
+        schemaDocument {
+            id = "https://example.com/metadata.schema.json"
+            root(
+                obj {
+                    property("titled", string { title = "A title" })
+                    property("described", string { description = "A description" })
+                    property("formatted", string { markdownDescription = "A **formatted** description" })
+                    property(
+                        "both",
+                        string {
+                            description = "Plain"
+                            markdownDescription = "A **formatted** description"
+                        }
+                    )
+                    property(
+                        "with-default",
+                        string {
+                            nullable = true
+                            default = null
+                        }
+                    )
+                    property(
+                        "object-default",
+                        map(integer()) { default = linkedMapOf<String, Any?>("a" to 1) }
+                    )
+                    property("examples", integer { examples = listOf(1, 2) })
+                    property("deprecated", string { deprecated = "" })
+                    property("deprecated-message", string { deprecated = "Use x." })
+                    property(
+                        "extension",
+                        string {
+                            extension("x-vendor", 1)
+                            extension("x-other", linkedMapOf("k" to "v"))
+                        }
+                    )
+                }
+            )
+        }
+
+    // --------------------------------------------------------------- numbers
+
+    private fun javaNumbers(): SchemaDocument =
+        SchemaDocument
+            .builder()
+            .root(
+                Schemas
+                    .`object`()
+                    .property("max", Schemas.integer().maximum(Long.MAX_VALUE))
+                    .property("beyond", Schemas.integer().minimum(BigInteger("1180591620717411303424")))
+                    .property("port", Schemas.integer().range(1, 65535).defaultValue(25565.0))
+                    .property("min", Schemas.number().minimum(0.5))
+                    .property("tiny", Schemas.number().maximum(0.000001))
+            ).build()
+
+    private fun dslNumbers(): SchemaDocument =
+        schemaDocument {
+            root(
+                obj {
+                    property("max", integer(max = Long.MAX_VALUE))
+                    property("beyond", bigInteger(min = BigInteger("1180591620717411303424")))
+                    property("port", integer(min = 1, max = 65535) { default = 25565.0 })
+                    property("min", number(min = BigDecimal("0.5")))
+                    property("tiny", number(max = BigDecimal("0.000001")))
+                }
+            )
+        }
+
+    // -------------------------------------------------------------- escaping
+
+    private fun javaEscaping(): SchemaDocument =
+        SchemaDocument
+            .builder()
+            .root(
+                Schemas
+                    .`object`()
+                    .property("quotes", Schemas.string().description("a \"quoted\" text"))
+                    .property("backslash", Schemas.string().description("a \\ backslash"))
+                    .property("lines", Schemas.string().description("first\nsecond"))
+                    .property("control", Schemas.string().description("a \u0001 control"))
+                    .property("emoji", Schemas.string().description("an \ud83d\ude00 emoji"))
+            ).build()
+
+    private fun dslEscaping(): SchemaDocument =
+        schemaDocument {
+            root(
+                obj {
+                    property("quotes", string { description = "a \"quoted\" text" })
+                    property("backslash", string { description = "a \\ backslash" })
+                    property("lines", string { description = "first\nsecond" })
+                    property("control", string { description = "a \u0001 control" })
+                    property("emoji", string { description = "an \ud83d\ude00 emoji" })
+                }
+            )
+        }
+
+    // --------------------------------------------------------- local-formats
+
+    private fun javaLocalFormats(): SchemaDocument =
+        SchemaDocument
+            .builder()
+            .root(
+                Schemas
+                    .`object`()
+                    .property("when", Schemas.string().format(StringFormat.LOCAL_DATE_TIME))
+                    .property("at", Schemas.string().format(StringFormat.LOCAL_TIME))
+            ).build()
+
+    private fun dslLocalFormats(): SchemaDocument =
+        schemaDocument {
+            root(
+                obj {
+                    property("when", string(format = StringFormat.LOCAL_DATE_TIME))
+                    property("at", string(format = StringFormat.LOCAL_TIME))
+                }
+            )
+        }
+
+    // --------------------------------------------------------- ref-neighbors
+
+    private fun javaRefNeighbors(): SchemaDocument =
+        SchemaDocument
+            .builder()
+            .define(
+                "Root",
+                Schemas
+                    .`object`()
+                    .property("described", Schemas.ref("Server").description("A server"))
+                    .property("nullable", Schemas.ref("Server").nullable(true))
+                    .property("exclusive", Schemas.ref("Tolerant"))
+                    .property("described-exclusive", Schemas.ref("Tolerant").description("Not null"))
+                    .property(
+                        "described-nullable",
+                        Schemas.ref("Server").nullable(true).description("A nullable server")
+                    ).property(
+                        "defaulted",
+                        Schemas
+                            .ref("Server")
+                            .defaultValue(linkedMapOf<String, Any?>())
+                            .examples(linkedMapOf("host" to "example"))
+                            .extension("x-order", 1)
+                    )
+            ).define("Server", Schemas.`object`().property("host", Schemas.string()))
+            .define("Tolerant", Schemas.`object`().property("note", Schemas.string()).nullable(true))
+            .root(Schemas.ref("Root"))
+            .build()
+
+    private fun dslRefNeighbors(): SchemaDocument =
+        schemaDocument {
+            define(
+                "Root",
+                obj {
+                    property("described", ref("Server") { description = "A server" })
+                    property("nullable", ref("Server") { nullable = true })
+                    property("exclusive", ref("Tolerant"))
+                    property("described-exclusive", ref("Tolerant") { description = "Not null" })
+                    property(
+                        "described-nullable",
+                        ref("Server") {
+                            nullable = true
+                            description = "A nullable server"
+                        }
+                    )
+                    property(
+                        "defaulted",
+                        ref("Server") {
+                            default = linkedMapOf<String, Any?>()
+                            examples = listOf(linkedMapOf("host" to "example"))
+                            extension("x-order", 1)
+                        }
+                    )
+                }
+            )
+            define("Server", obj { property("host", string()) })
+            define(
+                "Tolerant",
+                obj {
+                    nullable = true
+                    property("note", string())
+                }
+            )
+            root(ref("Root"))
+        }
+
+    // ---------------------------------------------------- definitions-named
+
+    private fun javaDefinitionsNamed(): SchemaDocument =
+        SchemaDocument
+            .builder()
+            .define(
+                "Server",
+                Schemas
+                    .`object`()
+                    .property("host", Schemas.string().minLength(1))
+                    .property("port", Schemas.integer().range(1, 65535))
+            ).define("Lone", Schemas.string().pattern("^[a-z]+$"))
+            .define("Unused", Schemas.integer().minimum(0))
+            .root(
+                Schemas
+                    .`object`()
+                    .property("primary", Schemas.ref("Server"))
+                    .property("secondary", Schemas.ref("Server"))
+                    .property("backup", Schemas.ref("Server"))
+                    .property("note", Schemas.ref("Lone"))
+            ).build()
+
+    private fun dslDefinitionsNamed(): SchemaDocument =
+        schemaDocument {
+            define(
+                "Server",
+                obj {
+                    property("host", string(minLength = 1))
+                    property("port", integer(min = 1, max = 65535))
+                }
+            )
+            define("Lone", string(pattern = "^[a-z]+$"))
+            define("Unused", integer(min = 0))
+            root(
+                obj {
+                    property("primary", ref("Server"))
+                    property("secondary", ref("Server"))
+                    property("backup", ref("Server"))
+                    property("note", ref("Lone"))
+                }
+            )
+        }
+
+    // ------------------------------------------------------------- recursive
+
+    private fun javaRecursive(): SchemaDocument =
+        SchemaDocument
+            .builder()
+            .define(
+                "Node",
+                Schemas
+                    .`object`()
+                    .property("name", Schemas.string())
+                    .property("children", Schemas.list(Schemas.ref("Node")))
+            ).root(Schemas.ref("Node"))
+            .build()
+
+    private fun dslRecursive(): SchemaDocument =
+        schemaDocument {
+            define(
+                "Node",
+                obj {
+                    property("name", string())
+                    property("children", list(ref("Node")))
+                }
+            )
+            root(ref("Node"))
+        }
+}
