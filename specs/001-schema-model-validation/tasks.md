@@ -1001,11 +1001,11 @@ commands of T063.
   demonstration value with the expected report. **Done when**:
   `./gradlew :modules:core:test --tests '*ReadmeExampleTest*'`. Depends on T065.
   **Commit (T065, T066)**: `docs(readme): describe NTSchema with a runnable example`.
-- [ ] T067 Check the published Javadoc: `./gradlew :modules:core:javadoc :modules:kotlin:javadocJar`.
+- [X] T067 Check the published Javadoc: `./gradlew :modules:core:javadoc :modules:kotlin:javadocJar`.
   **Done when**: exit code 0 (strict doclint of T005) and
   `test ! -e modules/core/build/docs/javadoc/re/neotamia/schema/internal`. The Javadoc JAR of the Kotlin module
   stays empty without Dokka (deferred, plan "Open points"); the KDoc is re-read by T062. Depends on US5.
-- [ ] T068 [P] Update `specs/001-schema-model-validation/quickstart.md` §1 (gap E12): the POM command becomes
+- [X] T068 [P] Update `specs/001-schema-model-validation/quickstart.md` §1 (gap E12): the POM command becomes
   `./gradlew :modules:core:generatePomFileForMavenPublication :modules:kotlin:generatePomFileForMavenPublication`,
   the publication being enabled by `ntschema-publish`; check that the SC-006 line is indeed
   `./gradlew :modules:core:performanceTest` (T064, already in place) and note the verdict exclusions kept by
