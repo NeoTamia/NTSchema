@@ -69,6 +69,22 @@ class DefinitionsTest {
     }
 
     @Test
+    void suffixesTheGeneratedNameUntilItIsFree() {
+        final Schema shared = Schemas.string().build();
+        final SchemaDocument document = SchemaDocument.builder().define("x", Schemas.integer())
+                .define("x-2", Schemas.object().property("value", Schemas.string())).root(Schemas.object().property("x", shared).property("y", shared)).build();
+
+        final Map<String, Object> tree = SchemaWriter.draft07().toTree(document);
+
+        assertEquals(List.of("x", "x-2", "x-3"), List.copyOf(definitions(tree).keySet()),
+                "`x` and `x-2` are taken, so the generated name goes on to the next suffix");
+
+        final Map<?, ?> properties = assertInstanceOf(Map.class, tree.get("properties"));
+        assertEquals(Map.of("$ref", "#/definitions/x-3"), properties.get("x"));
+        assertEquals(Map.of("$ref", "#/definitions/x-3"), properties.get("y"), "both uses of the extracted instance reference the same name");
+    }
+
+    @Test
     void keepsTwoDistinctButEqualInstancesInline() {
         final SchemaDocument document = SchemaDocument
                 .of(Schemas.object().property("first", Schemas.string().minLength(1)).property("second", Schemas.string().minLength(1)).build());
