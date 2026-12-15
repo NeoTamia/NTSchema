@@ -976,7 +976,7 @@ commands of T063.
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T064 Measure the validation (SC-006), without the JaCoCo agent, which skews the timings:
+- [X] T064 Measure the validation (SC-006), without the JaCoCo agent, which skews the timings:
   - `modules/core/src/test/java/re/neotamia/schema/validate/ValidationPerformanceTest.java`, annotated
     `@Tag("performance")`: a data structure of 10,000 values (1,000 objects of 10 properties of varied
     shapes), 20 warm-up validations, then median of 5 measurements `System.nanoTime()` < 100 ms;
