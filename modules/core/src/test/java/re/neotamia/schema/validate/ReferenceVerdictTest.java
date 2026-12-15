@@ -97,6 +97,7 @@ class ReferenceVerdictTest {
                         "numbers",
                         "formats",
                         "local-formats",
+                        "ref-neighbors",
                         "definitions-extracted",
                         "recursive"),
                 casesWithDatasets(),
