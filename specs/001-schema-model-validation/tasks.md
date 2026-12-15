@@ -1014,9 +1014,9 @@ commands of T063.
   the publication being enabled by `ntschema-publish`; check that the SC-006 line is indeed
   `./gradlew :modules:core:performanceTest` (T064, already in place) and note the verdict exclusions kept by
   T050 (gap E6). **Commit**: `docs(specs): align the quickstart with the synced build`. Depends on T063.
-- [ ] T069 Go through [quickstart.md](quickstart.md) §1 and §2 (§3, manual try in VS Code, optional).
+- [X] T069 Go through [quickstart.md](quickstart.md) §1 and §2 (§3, manual try in VS Code, optional).
   **Done when**: each command gives the expected result; note any gap in the PR. Depends on T064 to T068.
-- [ ] T070 Full verification of `modules/core` and `modules/kotlin`: `./gradlew spotlessApply build` then
+- [X] T070 Full verification of `modules/core` and `modules/kotlin`: `./gradlew spotlessApply build` then
   `git log --format=%s main..HEAD | grep -vE '^(feat|fix|docs|test|build|ci|chore|refactor)(\([a-z0-9-]+\))?!?: '`
   must show nothing. **Done when**: exit code 0 and no line. Depends on T069.
 
