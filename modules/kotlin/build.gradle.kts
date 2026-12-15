@@ -1,5 +1,3 @@
-import org.gradle.api.tasks.PathSensitivity
-
 plugins {
     // Production Kotlin, and the module ships its runtime: the stdlib is declared below as `api`, so
     // it reaches the POM in `compile` scope (kotlin-dsl contract).
@@ -29,12 +27,14 @@ tasks.jar {
 }
 
 tasks.test {
-    // The tests read the golden files of the core, by a path relative to this module: declared as an input,
+    // The tests read the golden files of the core, by the path this script hands them: declared as an input,
     // a modified golden reruns them even though the build cache is enabled.
+    val coreGolden = layout.projectDirectory.dir("../core/src/test/resources/golden")
     inputs
-        .dir(layout.projectDirectory.dir("../core/src/test/resources/golden"))
+        .dir(coreGolden)
         .withPathSensitivity(PathSensitivity.RELATIVE)
         .withPropertyName("coreGolden")
+    systemProperty("goldenFolder", coreGolden.asFile.absolutePath)
 }
 
 // Gap E2: `targetExclude(...)` replaces the value of the convention (Spotless 8.x), so the tests come

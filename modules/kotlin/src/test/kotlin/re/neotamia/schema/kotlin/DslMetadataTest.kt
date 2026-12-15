@@ -3,6 +3,7 @@ package re.neotamia.schema.kotlin
 import re.neotamia.schema.ObjectSchema
 import re.neotamia.schema.SchemaDocument
 import re.neotamia.schema.Schemas
+import re.neotamia.schema.StringSchema
 import re.neotamia.schema.validate.Category
 import re.neotamia.schema.validate.Severity
 import re.neotamia.schema.validate.Validator
@@ -18,7 +19,7 @@ import kotlin.test.assertTrue
  * User Story 5: the metadata, the accepted null value, the additional properties of an object and the
  * helpers of writing and validation of the DSL.
  *
- * <p>Each case checks the shape the DSL built against the shape of the Java API: the DSL adds no behaviour,
+ * Each case checks the shape the DSL built against the shape of the Java API: the DSL adds no behaviour,
  * it only calls the builders of the core.
  */
 class DslMetadataTest {
@@ -49,6 +50,21 @@ class DslMetadataTest {
         assertTrue(schema { string { nullable = true } }.nullable())
         assertFalse(schema { string() }.nullable())
         assertFalse(schema { integer { nullable = false } }.nullable())
+    }
+
+    /**
+     * The scopes, [ShapeFactory] included, carry the `@SchemaDsl` marker, so a block never writes a property
+     * of the block that contains it. The shadowing is a compilation rule and cannot be asserted here:
+     * `obj { property("a", schema { nullable = true; string() }) }` does not compile, the compiler answering
+     * that `var nullable` cannot be called with an implicit receiver. What is asserted is the way the metadata
+     * of an inner shape is written — the trailing block of its factory — and that it stays on that shape.
+     */
+    @Test
+    fun writesTheMetadataOfAnInnerShapeOnThatShapeOnly() {
+        val outer = assertIs<ObjectSchema>(schema { obj { property("a", string { nullable = true }) } })
+
+        assertFalse(outer.nullable(), "the object keeps its own accepted null value")
+        assertTrue(assertIs<StringSchema>(outer.properties()["a"]).nullable(), "the property accepts null")
     }
 
     @Test
