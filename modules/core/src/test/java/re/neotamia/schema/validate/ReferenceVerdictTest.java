@@ -23,14 +23,17 @@ import re.neotamia.schema.fixtures.SampleModels;
 import re.neotamia.schema.testing.JsonFixtures;
 import re.neotamia.schema.testing.NetworkntReferenceValidator;
 import re.neotamia.schema.testing.ReferenceValidator;
+import re.neotamia.schema.write.Dialect;
 import re.neotamia.schema.write.SchemaWriter;
 
 /**
  * SC-002: the verdict of the validator with the default severities is the one of networknt on the same model written in draft-07 (research.md R2).
  *
  * <p>
- * Each file of {@code datasets/<case>/{valid,invalid}/} is validated twice: by this library, on the model, and by networknt, on the text of
- * {@code SchemaWriter.draft07()}. The folder also states the expected verdict, so a file that both agree on but that is in the wrong folder fails here.
+ * Each file of {@code datasets/<case>/{valid,invalid}/} is validated three times: by this library, on the model, and by networknt on the text of
+ * {@code SchemaWriter.draft07()} and on the text of {@code SchemaWriter.of(Dialect.DRAFT_2020_12)}. The dialect changes no constraint, so the two third-party
+ * verdicts must be the same, and equal to the one of this library (FR-011, US3 scenario 3). The folder also states the expected verdict, so a file that both
+ * agree on but that is in the wrong folder fails here.
  *
  * <h2>Names of the files</h2>
  *
@@ -82,8 +85,12 @@ class ReferenceVerdictTest {
         final String excluded = EXCLUSIONS.get(name);
         if (excluded != null) return;
 
-        assertEquals(ours, NETWORKNT.validate(SchemaWriter.draft07().toJson(document), instance).isEmpty(),
-                () -> name + ": networknt and this library disagree on the written schema");
+        final boolean draft07 = NETWORKNT.validate(SchemaWriter.draft07().toJson(document), instance).isEmpty();
+        assertEquals(ours, draft07, () -> name + ": networknt and this library disagree on the written draft-07 schema");
+
+        final boolean draft202012 = NETWORKNT.validate(SchemaWriter.of(Dialect.DRAFT_2020_12).toJson(document), instance).isEmpty();
+        assertEquals(draft07, draft202012, () -> name + ": networknt gives two verdicts for the same model in the two dialects");
+        assertEquals(ours, draft202012, () -> name + ": networknt and this library disagree on the written 2020-12 schema");
     }
 
     @Test

@@ -839,26 +839,26 @@ json-schema-output contract "Dialects").
 each output valid against its meta-schema; identical third-party verdicts:
 `./gradlew :modules:core:test --tests '*DialectTest*' --tests '*MetaSchemaConformanceTest*' --tests '*ReferenceVerdictTest*'`.
 
-- [ ] T051 [P] [US3] Write by hand
+- [X] T051 [P] [US3] Write by hand
   `modules/core/src/test/resources/golden/{example,all-shapes,metadata,numbers,escaping,local-formats,ref-neighbors}.2020-12.json`
   from the draft-07 golden files, applying only the "Dialects" table of the json-schema-output contract:
   `$schema`, `$defs`, `#/$defs/…`, `prefixItems` + `items: false`, `deprecated: true` + `deprecationMessage`,
   `$ref` with direct neighbors (except the exclusion of `null`, which keeps `allOf`). **Done when**:
   `for f in modules/core/src/test/resources/golden/*.2020-12.json; do jq empty "$f"; done`. Depends on US1.
-- [ ] T052 [US3] Write `modules/core/src/test/java/re/neotamia/schema/write/DialectTest.java`, which must be
+- [X] T052 [US3] Write `modules/core/src/test/java/re/neotamia/schema/write/DialectTest.java`, which must be
   red: each case of T031 in 2020-12 == golden; US3 sc. 1: `$defs` and 2020-12 `$schema` on `example`; US3 sc.
   2: `SchemaWriter.of(Dialect.defaultDialect())` writes draft-07; FR-011: for each case, the two trees are
   equal after normalization of the dialect keywords only (rename `$defs`, rewrite the references, bring back
   the tuple form and the deprecation, remove `$schema`). **Expected red**: `UnsupportedOperationException`
   (T035). Depends on T051.
-- [ ] T053 [US3] Implement the 2020-12 dialect in
+- [X] T053 [US3] Implement the 2020-12 dialect in
   `modules/core/src/main/java/re/neotamia/schema/internal/TreeWriter.java` (remove the
   `UnsupportedOperationException` of T035), and extend
   `modules/core/src/test/java/re/neotamia/schema/write/MetaSchemaConformanceTest.java` to also write each
   document of `SampleModels.all()` in 2020-12 (the 2020-12 golden files are already discovered by listing).
   **Done when**: `./gradlew :modules:core:test --tests '*DialectTest*' --tests '*MetaSchemaConformanceTest*'`
   (SC-001 in both dialects). Depends on T052.
-- [ ] T054 [US3] Extend `modules/core/src/test/java/re/neotamia/schema/validate/ReferenceVerdictTest.java` to
+- [X] T054 [US3] Extend `modules/core/src/test/java/re/neotamia/schema/validate/ReferenceVerdictTest.java` to
   2020-12 (US3 sc. 3): for each file, networknt draft-07 verdict == networknt 2020-12 verdict == `isSuccess()`.
   **Done when**: `./gradlew :modules:core:test --tests '*ReferenceVerdictTest*'`. Depends on T053 and T050.
   **Commit (T051 to T054)**: `feat(core): write schemas in the 2020-12 dialect`.

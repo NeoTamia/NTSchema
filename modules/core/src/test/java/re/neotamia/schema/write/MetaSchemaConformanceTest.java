@@ -42,14 +42,17 @@ class MetaSchemaConformanceTest {
         for (Path golden : goldens()) {
             cases.add(Arguments.of("golden/" + golden.getFileName(), read(golden)));
         }
-        SampleModels.all().forEach((name, document) -> cases.add(Arguments.of("model/" + name, SchemaWriter.draft07().toJson(document))));
-        assertTrue(cases.size() >= 7, "the goldens and the models are covered");
+        SampleModels.all().forEach((name, document) -> {
+            cases.add(Arguments.of("model/" + name, SchemaWriter.draft07().toJson(document)));
+            cases.add(Arguments.of("model/" + name + " (2020-12)", SchemaWriter.of(Dialect.DRAFT_2020_12).toJson(document)));
+        });
+        assertTrue(cases.size() >= 21, "the goldens and the models of both dialects are covered");
         return cases.stream();
     }
 
     private static List<Path> goldens() {
         try (Stream<Path> files = Files.list(goldenDirectory())) {
-            return files.filter(path -> path.getFileName().toString().endsWith(".draft-07.json")).sorted().toList();
+            return files.filter(path -> path.getFileName().toString().endsWith(".json")).sorted().toList();
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot list the golden directory.", e);
         }
