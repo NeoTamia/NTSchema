@@ -994,13 +994,13 @@ commands of T063.
   `./gradlew :modules:core:test --tests '*ValidationPerformanceTest*'` does not run it (Gradle then fails with
   "No tests found for given includes": that is the expected result). Depends on T059 (queue of the core).
   **Commit**: `test(core): measure validation time on 10 000 values`.
-- [ ] T065 [P] Rewrite `README.md` (file excluded from the synchronization; today the text of the template) for
+- [X] T065 [P] Rewrite `README.md` (file excluded from the synchronization; today the text of the template) for
   SC-005: what NTSchema is, coordinates `re.neotamia.schema:ntschema-core` and
   `re.neotamia.schema:ntschema-kotlin`, a Java example of about twenty keys that describes, writes and
   validates, the same in Kotlin, the form of the report (`format()`), the choice of dialect, the links to
   `specs/001-schema-model-validation/contracts/`. **Done when**:
   `grep -q 'SchemaWriter' README.md && grep -q 'schemaDocument' README.md`. Depends on US5.
-- [ ] T066 Write `modules/core/src/test/java/re/neotamia/schema/ReadmeExampleTest.java`: the Java code of the
+- [X] T066 Write `modules/core/src/test/java/re/neotamia/schema/ReadmeExampleTest.java`: the Java code of the
   example of the README, copied identically, compiles, is written in valid draft-07 and validates a
   demonstration value with the expected report. **Done when**:
   `./gradlew :modules:core:test --tests '*ReadmeExampleTest*'`. Depends on T065.
