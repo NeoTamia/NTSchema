@@ -80,6 +80,30 @@ public fun validationOptions(block: ValidationOptions.Builder.() -> Unit): Valid
 The `Path`, `Anomaly`, `ValidationReport`, `Category` types of the core are used as is (Java accessors seen
 as Kotlin properties); the module creates no equivalent of them.
 
+`DocumentScope`, `ObjectScope`, `MetaScope` and `ShapeFactory` itself carry the `@SchemaDsl` marker: a block
+never sees the members of an outer scope of the DSL, so `schema { id = "leaked" }` inside a document does not
+compile, and neither does `obj { property("a", schema { nullable = true; string() }) }` (the `nullable` of the
+outer object would be the only candidate). The three scopes have an `internal constructor`: the DSL creates
+them, an integrator does not.
+
+## Error locations
+
+The DSL checks nothing itself: a scope hands every call to the builder of the core as it happens, so a document
+it refuses is refused for the same reason, at the same location and with the same message as the Java API — a
+property declared twice (``properties: `a` is declared twice``), a definition declared twice
+(`definitions.A: this definition is declared twice`), a document without a root
+(`root: a document needs a root shape`).
+
+A shape factory returns the built shape (the surface above), so a shape is built as soon as its factory is
+called, before the place it holds in the document is known. An inconsistency of the shape itself — an inverted
+bound, a pattern ECMAScript refuses — is therefore reported where the shape is completed, located by its own
+keywords: `minLength`, and not `definitions.Server.properties.port.minLength`. The Java API prefixes that
+location because it receives the builder of the shape and not the built shape. Everything the document checks
+itself runs on the built shapes and keeps the location of [data-model.md](../data-model.md), prefixed
+`definitions.<name>.` under a definition and without prefix at the root: `definitions.Server.properties.port`
+(a default that does not conform, a reference to a missing definition) or `properties.servers.items`. Both kinds
+are covered by `DslErrorsTest`.
+
 ## Example (same document as the Java example)
 
 ```kotlin
