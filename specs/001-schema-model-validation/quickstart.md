@@ -19,12 +19,16 @@ Verification guide, not implementation. The test class names are indicative; `ta
 Expected: green build; the last command shows **no** dependency (SC-004, FR-030). No `*-all.jar` in
 `modules/*/build/libs/` (no fat JAR). `modules/core` contains no `.kt` file.
 
+The publication is enabled by the `ntschema-publish` convention, which both modules apply: the POM tasks
+therefore exist, and no property has to be passed (gap E12).
+
 ```bash
-./gradlew :modules:core:generatePomFileForMavenJavaPublication -Ppublish   # if publication is enabled
+./gradlew :modules:core:generatePomFileForMavenPublication :modules:kotlin:generatePomFileForMavenPublication
 ```
 
-Expected: the POM of `ntschema-core` has no `<dependencies>` block; the one of `ntschema-kotlin` depends on
-`ntschema-core` and on `kotlin-stdlib` (US5 sc. 2).
+Expected: the POM of `ntschema-core` (`modules/core/build/publications/maven/pom-default.xml`) has no
+`<dependencies>` block; the one of `ntschema-kotlin` depends on `ntschema-core` and on `kotlin-stdlib`, both
+in `compile` scope (US5 sc. 2).
 
 ## 2. Scenarios per user story
 
@@ -57,5 +61,9 @@ Expected: the POM of `ntschema-core` has no `<dependencies>` block; the one of `
 - A golden changes without the model having changed (non-determinism).
 - A written schema is refused by its meta-schema.
 - A verdict differs from networknt without a documented exclusion (format case decided by the
-  JSON-Schema-Test-Suite, see [research.md](research.md) R7).
+  JSON-Schema-Test-Suite, see [research.md](research.md) R7). The exclusion table of
+  `ReferenceVerdictTest` is **empty**: gap E6 (`uuid` is not a draft-07 format) does not materialise, because
+  networknt asserts `format: "uuid"` in draft-07 as this library does, and a local date-time is written as a
+  `pattern`, which both agree on. A future divergence is documented there, with its gap, rather than worked
+  around.
 - An exception escapes `Validator.validate`.

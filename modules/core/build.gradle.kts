@@ -1,6 +1,7 @@
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.artifacts.result.ResolvedComponentResult
 import org.gradle.api.artifacts.result.ResolvedDependencyResult
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
 
 plugins {
     // Plain Java library: the core must run everywhere without a single dependency at run time
@@ -60,6 +61,31 @@ tasks.withType<Test>().configureEach {
     if (goldenUpdate.isPresent) {
         systemProperty("ntschema.golden.update", goldenUpdate.get())
     }
+}
+
+// SC-006 measures a time, and the agent of the test task would measure the instrumentation instead: the
+// measurement lives in its own task, which `test` skips and which runs without JaCoCo.
+tasks.test {
+    useJUnitPlatform {
+        excludeTags("performance")
+    }
+}
+
+val performanceTest = tasks.register<Test>("performanceTest") {
+    group = "verification"
+    description = "Validates 10,000 values and checks the time against SC-006, outside JaCoCo."
+    testClassesDirs = tasks.test.get().testClassesDirs
+    classpath = tasks.test.get().classpath
+    useJUnitPlatform {
+        includeTags("performance")
+    }
+    extensions.configure<JacocoTaskExtension> {
+        isEnabled = false
+    }
+}
+
+tasks.named("check") {
+    dependsOn(performanceTest)
 }
 
 /**
