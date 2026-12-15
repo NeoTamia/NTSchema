@@ -1,0 +1,79 @@
+{
+  "text": "hello",
+  "date": "2026-01-01",
+  "time": "10:00:00Z",
+  "date-time": "2026-01-01T10:00:00Z",
+  "uri": "https://example.com/a",
+  "email": "joe.bloggs@example.com",
+  "uuid": "2eb8aa08-aa98-11ea-b4aa-73b441d16380",
+  "count": 4,
+  "ratio": 1.0,
+  "flag": true,
+  "nothing": null,
+  "level": "hard",
+  "closed": {
+    "a": "x",
+    "$schema": "./s.json"
+  },
+  "open": {
+    "b": 1,
+    "anything": [
+      1,
+      2
+    ]
+  },
+  "typed": {
+    "c": "s",
+    "extra": 2
+  },
+  "list": [
+    "a",
+    "b"
+  ],
+  "set": [
+    "a",
+    "b"
+  ],
+  "tuple": [
+    "a",
+    1
+  ],
+  "dictionary": {
+    "k": "v"
+  },
+  "free": {
+    "nested": [
+      1,
+      null
+    ]
+  },
+  "nullable-text": "text",
+  "nullable-level": "high",
+  "server": {
+    "host": "h",
+    "port": 1
+  },
+  "loose": {
+    "note": "n"
+  },
+  "numeric-enum": 2.5,
+  "nullable-integer": 1,
+  "nullable-number": 0.5,
+  "nullable-boolean": false,
+  "nullable-object": {
+    "d": "s"
+  },
+  "nullable-list": [
+    "a"
+  ],
+  "nullable-tuple": [
+    "a",
+    1
+  ],
+  "nullable-map": {
+    "k": "v"
+  },
+  "nullable-server": {
+    "host": "h"
+  }
+}

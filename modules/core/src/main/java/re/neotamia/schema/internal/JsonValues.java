@@ -73,6 +73,19 @@ public final class JsonValues {
     }
 
     /**
+     * Tells whether a value is a scalar of the model: a text, a boolean, an integer or a finite decimal.
+     *
+     * <p>{@code null} is not a scalar here: the shapes decide of its acceptance, and a {@code NaN} or an
+     * infinity is outside the model.
+     *
+     * @param value the value, {@code null} included
+     * @return {@code true} for a text, a boolean, an integer or a finite decimal
+     */
+    public static boolean isScalar(Object value) {
+        return value instanceof String || value instanceof Boolean || isIntegerNumber(value) || isDecimalNumber(value);
+    }
+
+    /**
      * Tells whether a value is an integer of the model.
      *
      * @param value the value
@@ -205,7 +218,9 @@ public final class JsonValues {
      *
      * <p>Numbers are compared by mathematical value ({@code 1} equals {@code 1.0} and {@code 1.00}), texts
      * exactly, objects by their set of keys and values whatever the order, lists by order and values. The
-     * comparison is iterative, so a deeply nested value never overflows the stack.
+     * comparison is iterative, so a deeply nested value never overflows the stack, and it terminates on a
+     * cyclic value: a value is equal to itself by identity, and a pair of containers met again while it is
+     * being compared is taken as equal, since inequality aborts the whole comparison at once.
      *
      * @param left a value
      * @param right a value
@@ -213,17 +228,20 @@ public final class JsonValues {
      */
     public static boolean equalsJson(Object left, Object right) {
         final Deque<Object[]> pending = new ArrayDeque<>();
+        final Map<Object, Set<Object>> compared = new IdentityHashMap<>();
         pending.push(new Object[] {left, right});
         while (!pending.isEmpty()) {
-            final Object[] pair = pending.pop();
-            final Object first = pair[0];
-            final Object second = pair[1];
+            final Object[] frame = pending.pop();
+            final Object first = frame[0];
+            final Object second = frame[1];
+            if (first == second) continue;
             if (first instanceof Number && second instanceof Number) {
                 if (!numbersEqual((Number) first, (Number) second)) return false;
                 continue;
             }
             if (first instanceof Map<?, ?> firstMap && second instanceof Map<?, ?> secondMap) {
                 if (firstMap.size() != secondMap.size()) return false;
+                if (!isFirstComparison(compared, first, second)) continue;
                 for (Map.Entry<?, ?> entry : firstMap.entrySet()) {
                     if (!secondMap.containsKey(entry.getKey())) return false;
                     pending.push(new Object[] {entry.getValue(), secondMap.get(entry.getKey())});
@@ -232,6 +250,7 @@ public final class JsonValues {
             }
             if (first instanceof List<?> firstList && second instanceof List<?> secondList) {
                 if (firstList.size() != secondList.size()) return false;
+                if (!isFirstComparison(compared, first, second)) continue;
                 for (int index = 0; index < firstList.size(); index++) {
                     pending.push(new Object[] {firstList.get(index), secondList.get(index)});
                 }
@@ -240,6 +259,16 @@ public final class JsonValues {
             if (!Objects.equals(first, second)) return false;
         }
         return true;
+    }
+
+    /**
+     * Tells whether a pair of containers is met for the first time, and remembers it: the containers are held by
+     * identity, so two distinct but equal containers are two different pairs, a shared container is compared once
+     * per pair, and a cycle closes instead of looping.
+     */
+    private static boolean isFirstComparison(Map<Object, Set<Object>> compared, Object left, Object right) {
+        return compared.computeIfAbsent(left, key -> Collections.newSetFromMap(new IdentityHashMap<>()))
+                .add(right);
     }
 
     private static boolean numbersEqual(Number first, Number second) {

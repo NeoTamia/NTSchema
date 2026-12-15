@@ -1,0 +1,52 @@
+package re.neotamia.schema.internal;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The suggestions of the messages: the closest known value, so that an unknown key or a value outside an
+ * enumeration names the one the author probably meant (research.md R12).
+ *
+ * <p>The rule is the one of R12: a distance of at most two, or an equality ignoring the case; a tie is settled
+ * by the order of the candidates, so that the suggestion is deterministic.
+ */
+class SuggestionsTest {
+
+    @Test
+    void suggestsTheClosestName() {
+        assertEquals(Optional.of("port"), Suggestions.closest("prot", List.of("host", "port")));
+        assertEquals(Optional.of("host"), Suggestions.closest("ost", List.of("host", "port")));
+        assertEquals(Optional.of("port"), Suggestions.closest("port", List.of("host", "port")), "the same name");
+    }
+
+    @Test
+    void suggestsThroughTheCase() {
+        assertEquals(Optional.of("hard"), Suggestions.closest("Hard", List.of("easy", "normal", "hard")));
+        assertEquals(Optional.of("Hard"), Suggestions.closest("hard", List.of("easy", "normal", "Hard")));
+        assertEquals(Optional.of("port"), Suggestions.closest("Port", List.of("host", "port")));
+    }
+
+    @Test
+    void suggestsNothingBeyondADistanceOfTwo() {
+        assertEquals(Optional.empty(), Suggestions.closest("xyz", List.of("host", "port")));
+        assertEquals(Optional.empty(), Suggestions.closest("abcdef", List.of("xyzxyz")));
+        assertEquals(Optional.empty(), Suggestions.closest("prot", List.of()));
+        assertEquals(Optional.empty(), Suggestions.closest("prot", List.of("host")));
+    }
+
+    @Test
+    void settlesATieByTheOrderOfTheCandidates() {
+        assertEquals(Optional.of("abc"), Suggestions.closest("ab", List.of("abc", "abx")));
+        assertEquals(Optional.of("abx"), Suggestions.closest("ab", List.of("abx", "abc")));
+    }
+
+    @Test
+    void refusesANullArgument() {
+        assertThrows(NullPointerException.class, () -> Suggestions.closest(null, List.of("port")));
+        assertThrows(NullPointerException.class, () -> Suggestions.closest("prot", null));
+    }
+}

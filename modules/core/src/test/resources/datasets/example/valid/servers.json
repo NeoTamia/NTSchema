@@ -1,0 +1,12 @@
+{
+  "servers": [
+    {
+      "host": "localhost",
+      "port": 25565
+    },
+    {
+      "host": "example.com",
+      "port": 1
+    }
+  ]
+}

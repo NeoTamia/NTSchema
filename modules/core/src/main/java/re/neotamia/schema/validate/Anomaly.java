@@ -1,0 +1,303 @@
+package re.neotamia.schema.validate;
+
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import re.neotamia.schema.internal.JsonText;
+
+/**
+ * One anomaly of a validation: where, what, how serious, what was expected and what was found.
+ *
+ * <p>An anomaly is immutable. {@link #withSeverity(Severity)} and {@link #prefixed(Path)} return a copy,
+ * which is what an integrator needs to adjust the report of the validator without touching the model. The
+ * fields are the ones of the report-format contract: the text of {@link #message()} is <em>not</em>
+ * contractual, only the category, the path, {@link #expected()} and {@link #found()} are.
+ */
+public final class Anomaly {
+
+    /** The number of code points of a text after which {@link #render(Object)} truncates it. */
+    private static final int RENDERED_TEXT_LIMIT = 64;
+
+    private static final String ELLIPSIS = "…";
+
+    private final Path path;
+    private final Category category;
+    private final Severity severity;
+    private final String expected;
+    private final String found;
+    private final String message;
+
+    private Anomaly(Path path, Category category, Severity severity, String expected, String found, String message) {
+        this.path = path;
+        this.category = category;
+        this.severity = severity;
+        this.expected = expected;
+        this.found = found;
+        this.message = message;
+    }
+
+    /**
+     * A builder of anomaly, for the validator and for the integrators.
+     *
+     * @param path the path of the value in question, never {@code null}
+     * @param category the category, never {@code null}
+     * @return a new builder
+     */
+    public static Builder builder(Path path, Category category) {
+        return new Builder(
+                Objects.requireNonNull(path, "The path of an anomaly must not be null."),
+                Objects.requireNonNull(category, "The category of an anomaly must not be null."));
+    }
+
+    /**
+     * Where the anomaly is, as a JSONPath expression over the validated data.
+     *
+     * @return the path, for example {@code $.servers[2].port}
+     */
+    public Path path() {
+        return path;
+    }
+
+    /**
+     * The stable code of what is wrong.
+     *
+     * @return the category
+     */
+    public Category category() {
+        return category;
+    }
+
+    /**
+     * How serious the anomaly is: the severity of the category, unless the options or the builder replaced
+     * it.
+     *
+     * @return the severity
+     */
+    public Severity severity() {
+        return severity;
+    }
+
+    /**
+     * What was expected, as readable text.
+     *
+     * @return the expectation, for example {@code integer}; never {@code null}, possibly empty
+     */
+    public String expected() {
+        return expected;
+    }
+
+    /**
+     * What was found, rendered as the report-format contract states it.
+     *
+     * @return the rendering of the found value, for example {@code "abc"}, {@code 25565.0} or
+     *     {@code object (2 entries)}
+     */
+    public String found() {
+        return found;
+    }
+
+    /**
+     * The readable sentence of the anomaly. Not contractual: only its shape, one line, is.
+     *
+     * @return the message, never empty
+     */
+    public String message() {
+        return message;
+    }
+
+    /**
+     * A copy of this anomaly with another severity.
+     *
+     * @param severity the new severity, never {@code null}
+     * @return the copy
+     */
+    public Anomaly withSeverity(Severity severity) {
+        return new Anomaly(
+                path,
+                category,
+                Objects.requireNonNull(severity, "The severity of an anomaly must not be null."),
+                expected,
+                found,
+                message);
+    }
+
+    /**
+     * A copy of this anomaly whose path is moved under a base path.
+     *
+     * @param base the path to prepend, never {@code null}
+     * @return the copy
+     */
+    public Anomaly prefixed(Path base) {
+        return new Anomaly(
+                Objects.requireNonNull(base, "The base path must not be null.").resolve(path),
+                category,
+                severity,
+                expected,
+                found,
+                message);
+    }
+
+    /**
+     * Renders a value as the report-format contract states it, without ever throwing: a value outside the
+     * generic model is rendered by the name of its class, and a {@code NaN} or an infinity is rendered as such
+     * instead of being converted to a {@code BigDecimal}.
+     *
+     * @param value the found value, {@code null} included
+     * @return the rendering, for example {@code null}, {@code "abc"}, {@code 1.0E+20},
+     *     {@code object (2 entries)}, {@code list (3 items)} or {@code <java.time.LocalDate>}
+     */
+    public static String render(Object value) {
+        if (value == null) return "null";
+        if (value instanceof String text) return renderText(text);
+        if (value instanceof Boolean flag) return flag.booleanValue() ? "true" : "false";
+        if (value instanceof Double decimal) return renderDouble(decimal);
+        if (value instanceof Float decimal) return renderFloat(decimal);
+        if (value instanceof BigDecimal decimal) return decimal.toString();
+        if (value instanceof Number number) return renderNumber(number);
+        if (value instanceof Map<?, ?> map) return "object (" + map.size() + " entries)";
+        if (value instanceof List<?> list) return "list (" + list.size() + " items)";
+        return "<" + value.getClass().getName() + ">";
+    }
+
+    private static String renderDouble(double value) {
+        if (Double.isNaN(value)) return "NaN";
+        if (Double.isInfinite(value)) return value > 0 ? "Infinity" : "-Infinity";
+        return BigDecimal.valueOf(value).toString();
+    }
+
+    private static String renderFloat(float value) {
+        if (Float.isNaN(value)) return "NaN";
+        if (Float.isInfinite(value)) return value > 0 ? "Infinity" : "-Infinity";
+        return new BigDecimal(Float.toString(value)).toString();
+    }
+
+    private static String renderNumber(Number value) {
+        if (value instanceof Byte
+                || value instanceof Short
+                || value instanceof Integer
+                || value instanceof Long
+                || value instanceof BigInteger) {
+            return value.toString();
+        }
+        return "<" + value.getClass().getName() + ">";
+    }
+
+    private static String renderText(String text) {
+        final int codePoints = text.codePointCount(0, text.length());
+        if (codePoints <= RENDERED_TEXT_LIMIT) return JsonText.quote(text);
+        final int end = text.offsetByCodePoints(0, RENDERED_TEXT_LIMIT);
+        return JsonText.quote(text.substring(0, end) + ELLIPSIS);
+    }
+
+    /** Replaces the line breaks of a text by a space, so that a line of the report stays one line. */
+    private static String oneLine(String text) {
+        return text.replace("\r\n", " ").replace('\r', ' ').replace('\n', ' ');
+    }
+
+    private static String generateMessage(Category category, String expected, String found) {
+        if (Category.UNKNOWN_KEY.equals(category)) return "Unknown key " + found + ".";
+        if (expected.isEmpty()) return "Found " + found + ".";
+        return "Expected " + expected + ", found " + found + ".";
+    }
+
+    @Override
+    public String toString() {
+        return severity + " " + path + " [" + category.code() + "] " + message;
+    }
+
+    /**
+     * The builder of an anomaly.
+     */
+    public static final class Builder {
+
+        private final Path path;
+        private final Category category;
+        private Severity severity;
+        private String expected = "";
+        private String found;
+        private String message;
+
+        private Builder(Path path, Category category) {
+            this.path = path;
+            this.category = category;
+            this.severity = category.defaultSeverity();
+        }
+
+        /**
+         * Replaces the severity of the category.
+         *
+         * @param severity the severity, never {@code null}; the default is the one of the category
+         * @return this builder
+         */
+        public Builder severity(Severity severity) {
+            this.severity = Objects.requireNonNull(severity, "The severity of an anomaly must not be null.");
+            return this;
+        }
+
+        /**
+         * Sets what was expected, as readable text.
+         *
+         * @param expected the expectation, never {@code null}, possibly empty
+         * @return this builder
+         */
+        public Builder expected(String expected) {
+            this.expected = Objects.requireNonNull(expected, "The expectation of an anomaly must not be null.");
+            return this;
+        }
+
+        /**
+         * Sets the rendering of what was found.
+         *
+         * @param found the rendering, never {@code null}
+         * @return this builder
+         */
+        public Builder found(String found) {
+            this.found = Objects.requireNonNull(found, "The found value of an anomaly must not be null.");
+            return this;
+        }
+
+        /**
+         * Sets what was found from the value itself, through {@link Anomaly#render(Object)}.
+         *
+         * @param value the found value, {@code null} included
+         * @return this builder
+         */
+        public Builder foundValue(Object value) {
+            return found(render(value));
+        }
+
+        /**
+         * Sets the message of the anomaly. The line breaks are replaced by a space, since a line of
+         * {@code format()} holds on one line.
+         *
+         * @param message the sentence, never {@code null} nor empty; generated when it is not given
+         * @return this builder
+         */
+        public Builder message(String message) {
+            this.message = Objects.requireNonNull(message, "The message of an anomaly must not be null.");
+            return this;
+        }
+
+        /**
+         * Builds the anomaly.
+         *
+         * @return the anomaly
+         * @throws IllegalArgumentException if the message is empty
+         * @throws IllegalStateException if neither {@link #found(String)} nor {@link #foundValue(Object)} was
+         *     called: the found value is mandatory in the report format
+         */
+        public Anomaly build() {
+            Objects.requireNonNull(severity, "The severity of an anomaly must not be null.");
+            if (found == null) {
+                throw new IllegalStateException("The found value of an anomaly must be set.");
+            }
+            if (message != null && message.isEmpty()) {
+                throw new IllegalArgumentException("The message of an anomaly must not be empty.");
+            }
+            final String text = message == null ? generateMessage(category, expected, found) : oneLine(message);
+            return new Anomaly(path, category, severity, expected, found, text);
+        }
+    }
+}

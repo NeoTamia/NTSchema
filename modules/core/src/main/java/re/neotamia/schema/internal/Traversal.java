@@ -1,0 +1,673 @@
+package re.neotamia.schema.internal;
+
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Deque;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.regex.Pattern;
+import re.neotamia.schema.AnySchema;
+import re.neotamia.schema.ArraySchema;
+import re.neotamia.schema.BooleanSchema;
+import re.neotamia.schema.EnumSchema;
+import re.neotamia.schema.IntegerSchema;
+import re.neotamia.schema.MapSchema;
+import re.neotamia.schema.NullSchema;
+import re.neotamia.schema.NumberSchema;
+import re.neotamia.schema.ObjectSchema;
+import re.neotamia.schema.RefSchema;
+import re.neotamia.schema.Schema;
+import re.neotamia.schema.SchemaDocument;
+import re.neotamia.schema.StringFormat;
+import re.neotamia.schema.StringSchema;
+import re.neotamia.schema.TupleSchema;
+import re.neotamia.schema.validate.Anomaly;
+import re.neotamia.schema.validate.Category;
+import re.neotamia.schema.validate.Path;
+import re.neotamia.schema.validate.ValidationOptions;
+import re.neotamia.schema.validate.ValidationReport;
+
+/**
+ * The traversal of a value against a model: the whole of the validation, and the reason it never throws.
+ *
+ * <p>Not an API. The traversal is <strong>iterative</strong> (an explicit stack, research.md R11): a value
+ * nested over a hundred thousand levels, a cyclic value and ten thousand anomalies all produce a report
+ * instead of a {@code StackOverflowError} or an exception. The order is the one of the report-format contract
+ * "Order and no cascade": depth-first, in the order of the data; for one value, {@code missing-value} or
+ * {@code wrong-type} and nothing else, otherwise the constraints in a fixed order (format, pattern, length,
+ * bounds, multiple, enumeration, size, duplicates), then the unknown keys and the children <em>in the order of
+ * the data</em>.
+ *
+ * <p>Anomalies are pushed onto the same stack as the checks, so that the unknown keys and the children of an
+ * object interleave exactly as the data orders them. A container pushes an exit marker under its children,
+ * which keeps the set of the containers of the current path: a container met again gives one
+ * {@code cyclic-value} anomaly and is not traversed.
+ */
+public final class Traversal {
+
+    private final SchemaDocument document;
+    private final ValidationOptions options;
+    private final Map<StringSchema, Pattern> patterns;
+
+    /**
+     * A traversal of a document with its options.
+     *
+     * @param document the document, never {@code null}
+     * @param options the options, never {@code null}
+     */
+    public Traversal(SchemaDocument document, ValidationOptions options) {
+        this.document = document;
+        this.options = options;
+        this.patterns = compilePatterns(document);
+    }
+
+    /**
+     * Validates a value against the root of the document.
+     *
+     * @param data the value, {@code null} included
+     * @return the report of the anomalies
+     */
+    public ValidationReport validate(Object data) {
+        return validate(document.root(), data);
+    }
+
+    /**
+     * Validates a value against one shape of the document, at the root path. Also used by the check of the
+     * defaults of the document.
+     *
+     * @param schema the shape, never {@code null}
+     * @param data the value, {@code null} included
+     * @return the report of the anomalies
+     */
+    public ValidationReport validate(Schema schema, Object data) {
+        final List<Anomaly> anomalies = new ArrayList<>();
+        final Deque<Task> tasks = new ArrayDeque<>();
+        final Map<Object, Path> containers = new IdentityHashMap<>();
+        tasks.push(new Check(schema, data, Path.root()));
+        while (!tasks.isEmpty()) {
+            final Task task = tasks.pop();
+            if (task instanceof Exit exit) {
+                containers.remove(exit.container());
+            } else if (task instanceof Emit emit) {
+                anomalies.add(emit.anomaly());
+            } else {
+                check((Check) task, tasks, containers, anomalies);
+            }
+        }
+        return ValidationReport.of(anomalies);
+    }
+
+    private void check(Check check, Deque<Task> tasks, Map<Object, Path> containers, List<Anomaly> anomalies) {
+        final Schema schema = check.schema();
+        final Object value = check.value();
+        final Path path = check.path();
+        if (schema instanceof AnySchema) return;
+        if (value == null) {
+            if (schema.nullable()) return;
+            anomalies.add(anomaly(path, Category.MISSING_VALUE, typeName(schema), null));
+            return;
+        }
+        if (schema instanceof NullSchema) {
+            anomalies.add(anomaly(path, Category.WRONG_TYPE, "null", value));
+            return;
+        }
+        if (schema instanceof StringSchema text) {
+            checkText(text, value, path, anomalies);
+            return;
+        }
+        if (schema instanceof IntegerSchema integer) {
+            checkInteger(integer, value, path, anomalies);
+            return;
+        }
+        if (schema instanceof NumberSchema number) {
+            checkNumber(number, value, path, anomalies);
+            return;
+        }
+        if (schema instanceof BooleanSchema) {
+            if (!(value instanceof Boolean)) anomalies.add(anomaly(path, Category.WRONG_TYPE, "boolean", value));
+            return;
+        }
+        if (schema instanceof EnumSchema enumeration) {
+            checkEnumeration(enumeration, value, path, anomalies);
+            return;
+        }
+        if (schema instanceof ObjectSchema object) {
+            checkObject(object, value, path, tasks, containers, anomalies);
+            return;
+        }
+        if (schema instanceof ArraySchema array) {
+            checkArray(array, value, path, tasks, containers, anomalies);
+            return;
+        }
+        if (schema instanceof TupleSchema tuple) {
+            checkTuple(tuple, value, path, tasks, containers, anomalies);
+            return;
+        }
+        if (schema instanceof MapSchema dictionary) {
+            checkDictionary(dictionary, value, path, tasks, containers, anomalies);
+            return;
+        }
+        // A reference is the last shape of the sealed hierarchy: every other one has returned above.
+        tasks.push(new Check(document.resolve((RefSchema) schema), value, path));
+    }
+
+    private void checkText(StringSchema schema, Object value, Path path, List<Anomaly> anomalies) {
+        if (!(value instanceof String text)) {
+            anomalies.add(anomaly(path, Category.WRONG_TYPE, "text", value));
+            return;
+        }
+        final Optional<StringFormat> format = schema.format();
+        if (format.isPresent() && !Formats.matches(format.get(), text)) {
+            anomalies.add(anomaly(path, Category.INVALID_FORMAT, Formats.expected(format.get()), value));
+        }
+        final Optional<String> declared = schema.pattern();
+        if (declared.isPresent() && !patternOf(schema).matcher(text).find()) {
+            anomalies.add(anomaly(path, Category.PATTERN_MISMATCH, "match for " + declared.get(), value));
+        }
+        final int length = text.codePointCount(0, text.length());
+        if (schema.minLength().isPresent() && length < schema.minLength().getAsInt()) {
+            anomalies.add(anomaly(
+                    path,
+                    Category.INVALID_LENGTH,
+                    "length >= " + schema.minLength().getAsInt(),
+                    value));
+        }
+        if (schema.maxLength().isPresent() && length > schema.maxLength().getAsInt()) {
+            anomalies.add(anomaly(
+                    path,
+                    Category.INVALID_LENGTH,
+                    "length <= " + schema.maxLength().getAsInt(),
+                    value));
+        }
+    }
+
+    private void checkInteger(IntegerSchema schema, Object value, Path path, List<Anomaly> anomalies) {
+        final Bounds bounds = bounds(schema);
+        if (JsonValues.isIntegerNumber(value)) {
+            checkBounds(bounds, value, path, anomalies);
+            return;
+        }
+        if (!JsonValues.isDecimalNumber(value)) {
+            anomalies.add(anomaly(path, Category.WRONG_TYPE, "integer", value));
+            return;
+        }
+        if (JsonValues.toBigDecimal((Number) value).stripTrailingZeros().scale() > 0) {
+            anomalies.add(anomaly(path, Category.WRONG_TYPE, "integer", value));
+            return;
+        }
+        anomalies.add(anomaly(path, Category.DECIMAL_FOR_INTEGER, "integer", value));
+        checkBounds(bounds, value, path, anomalies);
+    }
+
+    private void checkNumber(NumberSchema schema, Object value, Path path, List<Anomaly> anomalies) {
+        if (!JsonValues.isIntegerNumber(value) && !JsonValues.isDecimalNumber(value)) {
+            anomalies.add(anomaly(path, Category.WRONG_TYPE, "decimal", value));
+            return;
+        }
+        checkBounds(bounds(schema), value, path, anomalies);
+    }
+
+    /** The bounds and the multiple of a numeric shape, in the order of the report-format contract. */
+    private void checkBounds(Bounds bounds, Object value, Path path, List<Anomaly> anomalies) {
+        final BigDecimal decimal = JsonValues.toBigDecimal((Number) value);
+        if (!bounds.respected(decimal)) {
+            anomalies.add(anomaly(path, Category.OUT_OF_RANGE, bounds.expected(), value));
+        }
+        if (bounds.multipleOf() != null) {
+            final BigDecimal multiple = JsonValues.toBigDecimal(bounds.multipleOf());
+            if (!isMultiple(decimal, multiple)) {
+                anomalies.add(anomaly(
+                        path, Category.NOT_MULTIPLE_OF, "multiple of " + Anomaly.render(bounds.multipleOf()), value));
+            }
+        }
+    }
+
+    /**
+     * Tells whether a value is an integral multiple of another without ever expanding them: a huge exponent makes
+     * {@link BigDecimal#remainder(BigDecimal)} allocate a number of the size of the exponent.
+     *
+     * <p>With {@code v = a·10^-s} and {@code m = b·10^-t} (unscaled values and scales, trailing zeros stripped),
+     * {@code v/m = (a/b)·10^(t-s)}. When {@code s > t} the divisor carries a power of ten that a stripped
+     * {@code a} never has, so the value is not a multiple; otherwise {@code b} must divide {@code a·10^(t-s)},
+     * which {@code modPow} decides in a logarithmic number of steps, whatever the exponent.
+     */
+    private static boolean isMultiple(BigDecimal value, BigDecimal multiple) {
+        final BigDecimal stripped = value.stripTrailingZeros();
+        final BigInteger unscaled = stripped.unscaledValue();
+        if (unscaled.signum() == 0) return true;
+        final BigDecimal divisor = multiple.stripTrailingZeros();
+        final BigInteger factor = divisor.unscaledValue();
+        final long shift = (long) stripped.scale() - divisor.scale();
+        if (shift > 0) return false;
+        final BigInteger remainder = unscaled.mod(factor);
+        if (shift == 0) return remainder.signum() == 0;
+        return remainder
+                        .multiply(BigInteger.TEN.modPow(BigInteger.valueOf(-shift), factor))
+                        .mod(factor)
+                        .signum()
+                == 0;
+    }
+
+    private void checkEnumeration(EnumSchema schema, Object value, Path path, List<Anomaly> anomalies) {
+        if (!JsonValues.isScalar(value)) {
+            anomalies.add(anomaly(path, Category.WRONG_TYPE, oneOf(schema.values()), value));
+            return;
+        }
+        for (Object declared : schema.values()) {
+            if (JsonValues.equalsJson(declared, value)) return;
+        }
+        final String expected = oneOf(schema.values());
+        final String found = Anomaly.render(value);
+        final StringBuilder message = new StringBuilder("Expected ")
+                .append(expected)
+                .append(", found ")
+                .append(found);
+        final List<String> candidates = new ArrayList<>();
+        for (Object declared : schema.values()) {
+            if (declared instanceof String text) candidates.add(text);
+        }
+        if (value instanceof String text) {
+            final StringBuilder withSuggestion = new StringBuilder(message);
+            suggestion(text, candidates, withSuggestion);
+            if (withSuggestion.length() > message.length()) {
+                anomalies.add(Anomaly.builder(path, Category.NOT_IN_ENUM)
+                        .severity(options.severityOf(Category.NOT_IN_ENUM))
+                        .expected(expected)
+                        .found(found)
+                        .message(withSuggestion.toString())
+                        .build());
+                return;
+            }
+        }
+        anomalies.add(Anomaly.builder(path, Category.NOT_IN_ENUM)
+                .severity(options.severityOf(Category.NOT_IN_ENUM))
+                .expected(expected)
+                .found(found)
+                .message(message.append('.').toString())
+                .build());
+    }
+
+    private void checkObject(
+            ObjectSchema schema,
+            Object value,
+            Path path,
+            Deque<Task> tasks,
+            Map<Object, Path> containers,
+            List<Anomaly> anomalies) {
+        if (!(value instanceof Map<?, ?> map)) {
+            anomalies.add(anomaly(path, Category.WRONG_TYPE, "object", value));
+            return;
+        }
+        final Path first = containers.get(value);
+        if (first != null) {
+            anomalies.add(cyclic(path, "object", first));
+            return;
+        }
+        final List<Task> children = new ArrayList<>();
+        final List<String> declared = admittedKeys(schema);
+        for (Map.Entry<?, ?> entry : map.entrySet()) {
+            if (!(entry.getKey() instanceof String name)) {
+                children.add(new Emit(textKey(path, entry.getKey())));
+                continue;
+            }
+            final Schema property = schema.properties().get(name);
+            if (property != null) {
+                children.add(new Check(property, entry.getValue(), path.key(name)));
+                continue;
+            }
+            if (schema.additional() instanceof ObjectSchema.Additional.Typed typed) {
+                children.add(new Check(typed.schema(), entry.getValue(), path.key(name)));
+            } else if (schema.additional() instanceof ObjectSchema.Additional.Closed) {
+                if (!schema.extraNames().contains(name)) {
+                    children.add(new Emit(unknownKey(path.key(name), name, declared)));
+                }
+            }
+        }
+        tasks.push(new Exit(value));
+        pushReverse(tasks, children);
+        containers.put(value, path);
+    }
+
+    private void checkArray(
+            ArraySchema schema,
+            Object value,
+            Path path,
+            Deque<Task> tasks,
+            Map<Object, Path> containers,
+            List<Anomaly> anomalies) {
+        final String kind = schema.unique() ? "set" : "list";
+        if (!(value instanceof List<?> list)) {
+            anomalies.add(anomaly(path, Category.WRONG_TYPE, kind, value));
+            return;
+        }
+        final Path first = containers.get(value);
+        if (first != null) {
+            anomalies.add(cyclic(path, "list", first));
+            return;
+        }
+        checkSize(path, value, list.size(), schema.minItems(), schema.maxItems(), anomalies);
+        if (schema.unique()) checkDuplicates(list, path, anomalies);
+        final List<Task> children = new ArrayList<>();
+        for (int index = 0; index < list.size(); index++) {
+            children.add(new Check(schema.items(), list.get(index), path.index(index)));
+        }
+        tasks.push(new Exit(value));
+        pushReverse(tasks, children);
+        containers.put(value, path);
+    }
+
+    private void checkTuple(
+            TupleSchema schema,
+            Object value,
+            Path path,
+            Deque<Task> tasks,
+            Map<Object, Path> containers,
+            List<Anomaly> anomalies) {
+        final List<Schema> shapes = schema.items();
+        if (!(value instanceof List<?> list)) {
+            anomalies.add(anomaly(path, Category.WRONG_TYPE, items(shapes.size()), value));
+            return;
+        }
+        final Path first = containers.get(value);
+        if (first != null) {
+            anomalies.add(cyclic(path, "list", first));
+            return;
+        }
+        if (list.size() != shapes.size()) {
+            anomalies.add(sized(path, "size == " + shapes.size(), Anomaly.render(value)));
+        }
+        final List<Task> children = new ArrayList<>();
+        for (int index = 0; index < Math.min(list.size(), shapes.size()); index++) {
+            children.add(new Check(shapes.get(index), list.get(index), path.index(index)));
+        }
+        tasks.push(new Exit(value));
+        pushReverse(tasks, children);
+        containers.put(value, path);
+    }
+
+    private void checkDictionary(
+            MapSchema schema,
+            Object value,
+            Path path,
+            Deque<Task> tasks,
+            Map<Object, Path> containers,
+            List<Anomaly> anomalies) {
+        if (!(value instanceof Map<?, ?> map)) {
+            anomalies.add(anomaly(path, Category.WRONG_TYPE, "object", value));
+            return;
+        }
+        final Path first = containers.get(value);
+        if (first != null) {
+            anomalies.add(cyclic(path, "object", first));
+            return;
+        }
+        checkSize(path, value, map.size(), schema.minEntries(), schema.maxEntries(), anomalies);
+        final List<Task> children = new ArrayList<>();
+        for (Map.Entry<?, ?> entry : map.entrySet()) {
+            if (!(entry.getKey() instanceof String name)) {
+                children.add(new Emit(textKey(path, entry.getKey())));
+                continue;
+            }
+            children.add(new Check(schema.values(), entry.getValue(), path.key(name)));
+        }
+        tasks.push(new Exit(value));
+        pushReverse(tasks, children);
+        containers.put(value, path);
+    }
+
+    /**
+     * The size of a container: one anomaly per bound, {@code found} being the rendering of the value itself
+     * ({@code list (6 items)}, {@code object (2 entries)}).
+     */
+    private void checkSize(
+            Path path, Object value, int size, OptionalInt minimum, OptionalInt maximum, List<Anomaly> anomalies) {
+        if (minimum.isPresent() && size < minimum.getAsInt()) {
+            anomalies.add(sized(path, "size >= " + minimum.getAsInt(), Anomaly.render(value)));
+        }
+        if (maximum.isPresent() && size > maximum.getAsInt()) {
+            anomalies.add(sized(path, "size <= " + maximum.getAsInt(), Anomaly.render(value)));
+        }
+    }
+
+    private void checkDuplicates(List<?> list, Path path, List<Anomaly> anomalies) {
+        for (int second = 0; second < list.size(); second++) {
+            if (!isComparable(list.get(second))) continue;
+            for (int previous = 0; previous < second; previous++) {
+                if (!isComparable(list.get(previous))) continue;
+                if (JsonValues.equalsJson(list.get(previous), list.get(second))) {
+                    anomalies.add(Anomaly.builder(path.index(second), Category.DUPLICATE)
+                            .severity(options.severityOf(Category.DUPLICATE))
+                            .expected("unique items")
+                            .foundValue(list.get(second))
+                            .build());
+                    break;
+                }
+            }
+        }
+    }
+
+    private Anomaly sized(Path path, String expected, String found) {
+        return Anomaly.builder(path, Category.INVALID_SIZE)
+                .severity(options.severityOf(Category.INVALID_SIZE))
+                .expected(expected)
+                .found(found)
+                .build();
+    }
+
+    /**
+     * A key of a {@code Map} that is not a text, reported at the path of the container that holds it: a path
+     * segment is a key or an index, and has no form for a non-text key (gap E10).
+     */
+    private Anomaly textKey(Path path, Object key) {
+        return Anomaly.builder(path, Category.WRONG_TYPE)
+                .severity(options.severityOf(Category.WRONG_TYPE))
+                .expected("text key")
+                .foundValue(key)
+                .build();
+    }
+
+    private Anomaly unknownKey(Path path, String name, List<String> declared) {
+        final String found = Anomaly.render(name);
+        final StringBuilder message = new StringBuilder("Unknown key ").append(found);
+        final StringBuilder withSuggestion = new StringBuilder(message);
+        suggestion(name, declared, withSuggestion);
+        final String text = withSuggestion.length() > message.length()
+                ? withSuggestion.toString()
+                : message.append('.').toString();
+        return Anomaly.builder(path, Category.UNKNOWN_KEY)
+                .severity(options.severityOf(Category.UNKNOWN_KEY))
+                .expected(declared.isEmpty() ? "no key" : "one of: " + String.join(", ", declared))
+                .found(found)
+                .message(text)
+                .build();
+    }
+
+    /**
+     * The keys a closed object admits: the declared properties, then the extra names, in model order. The
+     * model refuses an extra name that is already a property, so the second list never repeats the first.
+     */
+    private static List<String> admittedKeys(ObjectSchema schema) {
+        final List<String> keys = new ArrayList<>(schema.properties().keySet());
+        keys.addAll(schema.extraNames());
+        return keys;
+    }
+
+    /** {@code list of N items}, with the singular for a tuple of one shape. */
+    private static String items(int size) {
+        return "list of " + size + (size == 1 ? " item" : " items");
+    }
+
+    /**
+     * Tells whether a value of a container can be compared with another: a value outside the model is reported
+     * as {@code wrong-type} on its own, and never as a duplicate.
+     */
+    private static boolean isComparable(Object value) {
+        return value == null || JsonValues.isScalar(value) || value instanceof Map<?, ?> || value instanceof List<?>;
+    }
+
+    /** The compiled pattern of a shape: the constructor compiles every pattern the document declares. */
+    private Pattern patternOf(StringSchema schema) {
+        return Objects.requireNonNull(patterns.get(schema), "The pattern of a text shape of the document.");
+    }
+
+    /** Appends {@code ; did you mean "x"?} to a message when a candidate is close enough. */
+    private static void suggestion(String value, Collection<String> candidates, StringBuilder message) {
+        Suggestions.closest(value, candidates)
+                .ifPresent(suggestion -> message.append("; did you mean ")
+                        .append(JsonText.quote(suggestion))
+                        .append('?'));
+    }
+
+    private static void pushReverse(Deque<Task> tasks, List<Task> children) {
+        for (int index = children.size() - 1; index >= 0; index--) {
+            tasks.push(children.get(index));
+        }
+    }
+
+    private Anomaly cyclic(Path path, String kind, Path first) {
+        return Anomaly.builder(path, Category.CYCLIC_VALUE)
+                .severity(options.severityOf(Category.CYCLIC_VALUE))
+                .expected("acyclic value")
+                .found(kind + " (cycle to " + first + ")")
+                .build();
+    }
+
+    private Anomaly anomaly(Path path, Category category, String expected, Object found) {
+        return Anomaly.builder(path, category)
+                .severity(options.severityOf(category))
+                .expected(expected)
+                .foundValue(found)
+                .build();
+    }
+
+    /** The readable expectation of a shape, used by {@code missing-value} and {@code wrong-type}. */
+    private String typeName(Schema schema) {
+        if (schema instanceof StringSchema) return "text";
+        if (schema instanceof IntegerSchema) return "integer";
+        if (schema instanceof NumberSchema) return "decimal";
+        if (schema instanceof BooleanSchema) return "boolean";
+        if (schema instanceof NullSchema) return "null";
+        if (schema instanceof ObjectSchema) return "object";
+        if (schema instanceof ArraySchema array) return array.unique() ? "set" : "list";
+        if (schema instanceof TupleSchema tuple)
+            return "list of " + tuple.items().size() + " items";
+        if (schema instanceof MapSchema) return "object";
+        if (schema instanceof EnumSchema enumeration) return oneOf(enumeration.values());
+        if (schema instanceof RefSchema reference) return typeName(document.resolve(reference));
+        return "any value";
+    }
+
+    /** The readable list of an enumeration: {@code one of: "easy", "normal", "hard"}. */
+    private static String oneOf(List<Object> values) {
+        final StringBuilder expected = new StringBuilder("one of: ");
+        for (int index = 0; index < values.size(); index++) {
+            if (index > 0) expected.append(", ");
+            expected.append(Anomaly.render(values.get(index)));
+        }
+        return expected.toString();
+    }
+
+    /**
+     * The bounds of a numeric shape, exact beyond 64 bits. One shape gives one {@code out-of-range} anomaly at
+     * most, whose expectation lists the bounds it declares.
+     */
+    private record Bounds(
+            Number minimum, Number maximum, Number exclusiveMinimum, Number exclusiveMaximum, Number multipleOf) {
+
+        boolean respected(BigDecimal value) {
+            if (minimum != null && value.compareTo(JsonValues.toBigDecimal(minimum)) < 0) return false;
+            if (maximum != null && value.compareTo(JsonValues.toBigDecimal(maximum)) > 0) return false;
+            if (exclusiveMinimum != null && value.compareTo(JsonValues.toBigDecimal(exclusiveMinimum)) <= 0) {
+                return false;
+            }
+            return exclusiveMaximum == null || value.compareTo(JsonValues.toBigDecimal(exclusiveMaximum)) < 0;
+        }
+
+        String expected() {
+            final List<String> clauses = new ArrayList<>();
+            if (exclusiveMinimum != null) clauses.add("> " + Anomaly.render(exclusiveMinimum));
+            if (minimum != null) clauses.add(">= " + Anomaly.render(minimum));
+            if (maximum != null) clauses.add("<= " + Anomaly.render(maximum));
+            if (exclusiveMaximum != null) clauses.add("< " + Anomaly.render(exclusiveMaximum));
+            return String.join(" and ", clauses);
+        }
+    }
+
+    private static Bounds bounds(IntegerSchema schema) {
+        return new Bounds(
+                schema.minimum().orElse(null),
+                schema.maximum().orElse(null),
+                schema.exclusiveMinimum().orElse(null),
+                schema.exclusiveMaximum().orElse(null),
+                schema.multipleOf().orElse(null));
+    }
+
+    private static Bounds bounds(NumberSchema schema) {
+        return new Bounds(
+                schema.minimum().orElse(null),
+                schema.maximum().orElse(null),
+                schema.exclusiveMinimum().orElse(null),
+                schema.exclusiveMaximum().orElse(null),
+                schema.multipleOf().orElse(null));
+    }
+
+    private static Map<StringSchema, Pattern> compilePatterns(SchemaDocument document) {
+        final Map<StringSchema, Pattern> compiled = new IdentityHashMap<>();
+        final Deque<Schema> pending = new ArrayDeque<>();
+        pending.push(document.root());
+        for (Schema definition : document.definitions().values()) {
+            pending.push(definition);
+        }
+        while (!pending.isEmpty()) {
+            final Schema schema = pending.pop();
+            if (schema instanceof StringSchema text) {
+                text.pattern().ifPresent(pattern -> compiled.put(text, Patterns.compile(pattern, "pattern")));
+            } else if (schema instanceof ObjectSchema object) {
+                pending.addAll(object.properties().values());
+                if (object.additional() instanceof ObjectSchema.Additional.Typed typed) {
+                    pending.push(typed.schema());
+                }
+            } else if (schema instanceof ArraySchema array) {
+                pending.push(array.items());
+            } else if (schema instanceof TupleSchema tuple) {
+                pending.addAll(tuple.items());
+            } else if (schema instanceof MapSchema dictionary) {
+                pending.push(dictionary.values());
+            }
+        }
+        return compiled;
+    }
+
+    /** One unit of work of the traversal: a check of a value, an anomaly to emit in its turn, or an exit. */
+    private sealed interface Task permits Check, Emit, Exit {}
+
+    /**
+     * A value to check against a shape.
+     *
+     * @param schema the shape
+     * @param value the value, {@code null} included
+     * @param path the path of the value
+     */
+    private record Check(Schema schema, Object value, Path path) implements Task {}
+
+    /**
+     * An anomaly emitted in the order of the data, not at the time it is computed.
+     *
+     * @param anomaly the anomaly
+     */
+    private record Emit(Anomaly anomaly) implements Task {}
+
+    /**
+     * The end of the traversal of a container, which leaves the set of the containers of the current path.
+     *
+     * @param container the container
+     */
+    private record Exit(Object container) implements Task {}
+}
