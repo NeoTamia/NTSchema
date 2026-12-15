@@ -272,13 +272,15 @@ public final class TreeWriter {
         // draft-07 ignores every sibling of a `$ref`, so the reference is written inside `allOf` as soon as it
         // has a neighbour — and at the root, where `$schema` and the definitions are always there. 2020-12
         // allows the neighbours beside the `$ref`, which then comes first, in the order of the contract.
-        if (hasNeighbours(schema.metadata()) || (atRoot && dialect == Dialect.DRAFT_07)) {
-            if (dialect == Dialect.DRAFT_2020_12) {
-                out.put("$ref", reference);
+        if (dialect == Dialect.DRAFT_2020_12) {
+            out.put("$ref", reference);
+            if (hasNeighbours(schema.metadata())) {
                 head(out, schema.metadata(), dialect);
                 tail(out, schema.metadata());
-                return;
             }
+            return;
+        }
+        if (hasNeighbours(schema.metadata()) || atRoot) {
             head(out, schema.metadata(), dialect);
             out.put("allOf", List.of(ref(reference)));
             tail(out, schema.metadata());
