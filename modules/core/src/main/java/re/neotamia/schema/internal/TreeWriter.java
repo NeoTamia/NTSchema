@@ -98,7 +98,7 @@ public final class TreeWriter {
             case IntegerSchema integer -> wrapped(schema, context, out, () -> integer(integer, out));
             case NumberSchema number -> wrapped(schema, context, out, () -> number(number, out));
             case BooleanSchema ignored ->
-                    wrapped(schema, context, out, () -> out.put("type", type("boolean", schema.nullable())));
+                wrapped(schema, context, out, () -> out.put("type", type("boolean", schema.nullable())));
             case NullSchema ignored -> wrapped(schema, context, out, () -> out.put("type", "null"));
             case EnumSchema enumeration -> wrapped(schema, context, out, () -> enumeration(enumeration, out));
             case ObjectSchema object -> wrapped(schema, context, out, () -> object(object, context, out));
