@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -134,7 +135,23 @@ class AnomalyTest {
     void rendersANonFiniteNumberWithoutConvertingIt() {
         assertEquals("NaN", Anomaly.render(Double.NaN));
         assertEquals("Infinity", Anomaly.render(Double.POSITIVE_INFINITY));
+        assertEquals("-Infinity", Anomaly.render(Double.NEGATIVE_INFINITY));
+        assertEquals("NaN", Anomaly.render(Float.NaN));
+        assertEquals("Infinity", Anomaly.render(Float.POSITIVE_INFINITY));
         assertEquals("-Infinity", Anomaly.render(Float.NEGATIVE_INFINITY));
+    }
+
+    @Test
+    void rendersEveryIntegerTypeAndTheNumbersOutsideTheModel() {
+        assertEquals("1", Anomaly.render((byte) 1));
+        assertEquals("2", Anomaly.render((short) 2));
+        assertEquals("3", Anomaly.render(3));
+        assertEquals("4", Anomaly.render(4L));
+        assertEquals("9223372036854775808", Anomaly.render(new BigInteger("9223372036854775808")));
+        assertEquals(
+                "<java.util.concurrent.atomic.AtomicInteger>",
+                Anomaly.render(new AtomicInteger(1)),
+                "a Number the model does not hold is rendered as its class");
     }
 
     @Test

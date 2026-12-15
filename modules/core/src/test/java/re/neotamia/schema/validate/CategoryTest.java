@@ -73,6 +73,8 @@ class CategoryTest {
                 Category.of("ntconfig:precision-loss-2", Severity.ERROR));
         assertNotEquals(Category.UNKNOWN_KEY, Category.MISSING_VALUE);
         assertNotEquals(declared, Category.UNKNOWN_KEY);
+        assertNotEquals(Category.WRONG_TYPE, "wrong-type", "a category is never a text");
+        assertNotEquals(Category.WRONG_TYPE, null, "nor a null");
     }
 
     @Test

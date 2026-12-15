@@ -36,6 +36,20 @@ class JsonValuesTest {
     }
 
     @Test
+    void tellsWhetherAValueIsAScalar() {
+        assertTrue(JsonValues.isScalar("a"), "a text is a scalar");
+        assertTrue(JsonValues.isScalar(true), "a boolean is a scalar");
+        assertTrue(JsonValues.isScalar(1), "an integer is a scalar");
+        assertTrue(JsonValues.isScalar(1.5f), "a finite decimal is a scalar");
+
+        assertFalse(JsonValues.isScalar(null), "null is not a scalar: the shapes decide");
+        assertFalse(JsonValues.isScalar(Double.NaN), "a NaN is outside the model");
+        assertFalse(JsonValues.isScalar(List.of()), "a list is not a scalar");
+        assertFalse(JsonValues.isScalar(Map.of()), "an object is not a scalar");
+        assertFalse(JsonValues.isScalar(new AtomicInteger(1)), "a Number outside the model");
+    }
+
+    @Test
     void refusesWhatTheModelDoesNotContain() {
         assertFalse(JsonValues.isInModel(new AtomicInteger(1)), "a Number outside the model");
         assertFalse(JsonValues.isInModel(Double.NaN), "NaN is classified before any conversion");

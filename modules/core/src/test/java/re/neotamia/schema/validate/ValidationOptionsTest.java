@@ -1,6 +1,7 @@
 package re.neotamia.schema.validate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
@@ -62,6 +63,14 @@ class ValidationOptionsTest {
                 options.severityOf(Category.WRONG_TYPE),
                 "the built options copied the entries they had");
         assertEquals(Severity.WARNING, builder.build().severityOf(Category.WRONG_TYPE), "the builder kept the change");
+    }
+
+    @Test
+    void buildsTheDefaultOptionsWhenNothingIsReplaced() {
+        final ValidationOptions options = ValidationOptions.builder().build();
+
+        assertSame(ValidationOptions.defaults(), options, "nothing to replace, the default options themselves");
+        assertEquals(Severity.ERROR, options.severityOf(Category.WRONG_TYPE));
     }
 
     @Test
