@@ -9,6 +9,7 @@ import java.util.Deque;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.regex.Pattern;
@@ -96,8 +97,8 @@ public final class Traversal {
                 containers.remove(exit.container());
             } else if (task instanceof Emit emit) {
                 anomalies.add(emit.anomaly());
-            } else if (task instanceof Check check) {
-                check(check, tasks, containers, anomalies);
+            } else {
+                check((Check) task, tasks, containers, anomalies);
             }
         }
         return ValidationReport.of(anomalies);
@@ -153,9 +154,8 @@ public final class Traversal {
             checkDictionary(dictionary, value, path, tasks, containers, anomalies);
             return;
         }
-        if (schema instanceof RefSchema reference) {
-            tasks.push(new Check(document.resolve(reference), value, path));
-        }
+        // A reference is the last shape of the sealed hierarchy: every other one has returned above.
+        tasks.push(new Check(document.resolve((RefSchema) schema), value, path));
     }
 
     private void checkText(StringSchema schema, Object value, Path path, List<Anomaly> anomalies) {
@@ -489,12 +489,13 @@ public final class Traversal {
                 .build();
     }
 
-    /** The keys a closed object admits: the declared properties, then the extra names, in model order. */
+    /**
+     * The keys a closed object admits: the declared properties, then the extra names, in model order. The
+     * model refuses an extra name that is already a property, so the second list never repeats the first.
+     */
     private static List<String> admittedKeys(ObjectSchema schema) {
         final List<String> keys = new ArrayList<>(schema.properties().keySet());
-        for (String extra : schema.extraNames()) {
-            if (!keys.contains(extra)) keys.add(extra);
-        }
+        keys.addAll(schema.extraNames());
         return keys;
     }
 
@@ -511,11 +512,9 @@ public final class Traversal {
         return value == null || JsonValues.isScalar(value) || value instanceof Map<?, ?> || value instanceof List<?>;
     }
 
-    /** The compiled pattern of a shape, compiled on a miss rather than silently ignored. */
+    /** The compiled pattern of a shape: the constructor compiles every pattern the document declares. */
     private Pattern patternOf(StringSchema schema) {
-        final Pattern compiled = patterns.get(schema);
-        if (compiled != null) return compiled;
-        return Patterns.compile(schema.pattern().orElseThrow(), "pattern");
+        return Objects.requireNonNull(patterns.get(schema), "The pattern of a text shape of the document.");
     }
 
     /** Appends {@code ; did you mean "x"?} to a message when a candidate is close enough. */
