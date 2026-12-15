@@ -15,10 +15,11 @@ import kotlin.test.assertTrue
 /**
  * User Story 5, scenario 1: the DSL writes the same document as the Java API.
  *
- * <p>The module has no access to the test classes of the core, so the cases are rebuilt here, twice: once
+ * The module has no access to the test classes of the core, so the cases are rebuilt here, twice: once
  * with the DSL and once with the builders of the Java API called from Kotlin. Both must give the same text in
- * both dialects, and that text must be the golden file of the core, read from
- * `../core/src/test/resources/golden/` (the folder is an input of the test, so a modified golden reruns it).
+ * both dialects, and that text must be the golden file of the core, read from the folder the build script
+ * passes as the `goldenFolder` system property (it is also an input of the test, so a modified golden reruns
+ * it).
  */
 class DslEquivalenceTest {
     @Test
@@ -94,6 +95,8 @@ class DslEquivalenceTest {
                 "local-formats",
                 "ref-neighbors",
                 "definitions-named",
+                "definitions-extracted",
+                "extraction-scope",
                 "recursive"
             ),
             cases().map { it.name },
@@ -102,7 +105,10 @@ class DslEquivalenceTest {
     }
 
     private fun golden(name: String, dialect: String): String {
-        val file = File("../core/src/test/resources/golden/$name.$dialect.json")
+        val folder = requireNotNull(System.getProperty("goldenFolder")) {
+            "the `goldenFolder` system property, set by the build script"
+        }
+        val file = File(folder, "$name.$dialect.json")
         assertTrue(file.isFile, "the golden file $file exists")
         return file.readText()
     }
@@ -123,6 +129,8 @@ class DslEquivalenceTest {
             Case("local-formats", dslLocalFormats(), javaLocalFormats()),
             Case("ref-neighbors", dslRefNeighbors(), javaRefNeighbors()),
             Case("definitions-named", dslDefinitionsNamed(), javaDefinitionsNamed()),
+            Case("definitions-extracted", dslDefinitionsExtracted(), javaDefinitionsExtracted()),
+            Case("extraction-scope", dslExtractionScope(), javaExtractionScope()),
             Case("recursive", dslRecursive(), javaRecursive())
         )
 
@@ -577,6 +585,100 @@ class DslEquivalenceTest {
                 }
             )
         }
+
+    // ---------------------------------------------------- definitions-extracted
+
+    private fun javaDefinitionsExtracted(): SchemaDocument {
+        val host = Schemas.string().build()
+        val label = Schemas.string().build()
+        val tags = Schemas.string().minLength(1).build()
+        return SchemaDocument
+            .builder()
+            .define("servers.items", Schemas.string())
+            .define("Server", Schemas.`object`().property("host", Schemas.string()).property("tags", tags))
+            .define("Alias", Schemas.`object`().property("tags", tags))
+            .root(
+                Schemas
+                    .`object`()
+                    .property("servers", Schemas.list(host))
+                    .property("backups", Schemas.list(host))
+                    .property("my key", label)
+                    .property("labels", Schemas.list(label))
+                    .property("subtitle", Schemas.string().minLength(1))
+                    .property("title", Schemas.string().minLength(1))
+                    .property("delegate", Schemas.ref("Server"))
+            ).build()
+    }
+
+    private fun dslDefinitionsExtracted(): SchemaDocument {
+        // A shape reused twice is extracted, a shape built twice is not: the writer decides on the identity of
+        // the instances, which the DSL shares exactly as the Java API does.
+        val host = schema { string() }
+        val label = schema { string() }
+        val tags = schema { string(minLength = 1) }
+        return schemaDocument {
+            define("servers.items", schema { string() })
+            define(
+                "Server",
+                obj {
+                    property("host", string())
+                    property("tags", tags)
+                }
+            )
+            define("Alias", obj { property("tags", tags) })
+            root(
+                obj {
+                    property("servers", list(host))
+                    property("backups", list(host))
+                    property("my key", label)
+                    property("labels", list(label))
+                    property("subtitle", string(minLength = 1))
+                    property("title", string(minLength = 1))
+                    property("delegate", ref("Server"))
+                }
+            )
+        }
+    }
+
+    // -------------------------------------------------------- extraction-scope
+
+    private fun javaExtractionScope(): SchemaDocument {
+        val text = Schemas.string().minLength(2).build()
+        val level = Schemas.enumOf("low", "high").build()
+        val reference = Schemas.ref("Server").build()
+        return SchemaDocument
+            .builder()
+            .define("Server", Schemas.`object`().property("host", Schemas.string()))
+            .root(
+                Schemas
+                    .`object`()
+                    .property("first", text)
+                    .property("second", text)
+                    .property("level-a", level)
+                    .property("level-b", level)
+                    .property("one", reference)
+                    .property("two", reference)
+            ).build()
+    }
+
+    private fun dslExtractionScope(): SchemaDocument {
+        val text = schema { string(minLength = 2) }
+        val level = schema { enumOf("low", "high") }
+        val reference = schema { ref("Server") }
+        return schemaDocument {
+            define("Server", obj { property("host", string()) })
+            root(
+                obj {
+                    property("first", text)
+                    property("second", text)
+                    property("level-a", level)
+                    property("level-b", level)
+                    property("one", reference)
+                    property("two", reference)
+                }
+            )
+        }
+    }
 
     // ------------------------------------------------------------- recursive
 
