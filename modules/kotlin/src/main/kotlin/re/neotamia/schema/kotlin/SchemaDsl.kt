@@ -14,14 +14,26 @@ public annotation class SchemaDsl
 
 /**
  * The scope of a document: its identifier, its named definitions and its root.
+ *
+ * Every call is handed to the builder of the core as it happens, so the core stays the one that decides: two
+ * definitions of the same name are refused at `build()`, with the location and the message of the Java API
+ * (constitution II).
  */
 @SchemaDsl
-public class DocumentScope : ShapeFactory {
-    /** The identifier of the document, written as `$id` when it is set. */
-    public var id: String? = null
+public class DocumentScope internal constructor() : ShapeFactory {
+    private val builder: SchemaDocument.Builder = SchemaDocument.builder()
 
-    private var rootSchema: Schema? = null
-    private val definitions: MutableMap<String, Schema> = LinkedHashMap()
+    /**
+     * The identifier of the document, written as `$id` when it is set.
+     *
+     * It is handed to the builder of the core as soon as a value is assigned. The core offers no way to drop an
+     * identifier: assigning `null` leaves the document without one only if none was assigned before.
+     */
+    public var id: String? = null
+        set(value) {
+            field = value
+            if (value != null) builder.id(value)
+        }
 
     /**
      * Sets the root shape of the document.
@@ -29,7 +41,7 @@ public class DocumentScope : ShapeFactory {
      * @param schema the root, once built
      */
     public fun root(schema: Schema) {
-        rootSchema = schema
+        builder.root(schema)
     }
 
     /**
@@ -39,7 +51,7 @@ public class DocumentScope : ShapeFactory {
      * @param schema the shape of the definition
      */
     public fun define(name: String, schema: Schema) {
-        definitions[name] = schema
+        builder.define(name, schema)
     }
 
     /**
@@ -47,13 +59,7 @@ public class DocumentScope : ShapeFactory {
      *
      * @return the document
      */
-    internal fun build(): SchemaDocument {
-        val builder = SchemaDocument.builder()
-        id?.let { builder.id(it) }
-        definitions.forEach { (name, schema) -> builder.define(name, schema) }
-        rootSchema?.let { builder.root(it) }
-        return builder.build()
-    }
+    internal fun build(): SchemaDocument = builder.build()
 }
 
 /**

@@ -22,12 +22,12 @@ import java.math.BigInteger
 /**
  * The metadata and the accepted null value of a shape, written in the trailing block of every factory.
  *
- * <p>Assigning [default] — `null` included — declares a default value; leaving the properties untouched
+ * Assigning [default] — `null` included — declares a default value; leaving the properties untouched
  * declares nothing. The scope only records what the block wrote: it applies it to the builder of the core
  * afterwards, so the DSL never adds a rule of its own (constitution II).
  */
 @SchemaDsl
-public open class MetaScope {
+public open class MetaScope internal constructor() {
     /** The `title` of the shape. */
     public var title: String? = null
 
@@ -40,8 +40,9 @@ public open class MetaScope {
     /**
      * The `default` value of the shape.
      *
-     * <p>Assigning it, `null` included, marks the presence of a default: a `null` default is written only for
-     * a shape that accepts `null`.
+     * Assigning it, `null` included, marks the presence of a default. A `null` default is only accepted by a
+     * shape that accepts `null`: the document refuses any other one, because a default must conform to its
+     * shape (data-model.md, rule 3 of `SchemaDocument`).
      */
     public var default: Any? = null
         set(value) {
@@ -94,10 +95,23 @@ public open class MetaScope {
 /**
  * The factories of the shapes, available in every block of the DSL.
  *
- * <p>The named parameters are the constraints and the trailing block is the metadata; each factory calls
+ * The named parameters are the constraints and the trailing block is the metadata; each factory calls
  * exactly one builder of the core and returns the built shape, so a shape composes in place:
  * `property("servers", list(ref("Server")))`.
+ *
+ * It carries [SchemaDsl] like the scopes it is mixed into: a block received as a [ShapeFactory] does not see
+ * the members of an outer scope, so `schema { id = "leaked" }` inside a document does not compile. It is not
+ * sealed: the contract publishes it as an interface, and an integrator may implement it.
+ *
+ * A factory returns the built shape, so the shape is built there, before its place in the document is known:
+ * an inconsistency of the shape itself — an inverted bound, a pattern ECMAScript refuses — is located by its
+ * own keywords (`minLength`), not by its path (`definitions.Server.properties.port.minLength`). Everything the
+ * document checks itself works on the built shapes and keeps the location of the contract, for example
+ * `definitions.Server.properties.port` or `properties.servers.items`; the Java API prefixes the first kind
+ * because it receives the builder of the shape rather than the built shape. See the "Error locations" section
+ * of the kotlin-dsl contract.
  */
+@SchemaDsl
 public interface ShapeFactory {
     /**
      * A text shape.
@@ -155,7 +169,7 @@ public interface ShapeFactory {
     /**
      * An integer shape whose bounds go beyond 64 bits.
      *
-     * <p>A distinct name, because two overloads whose parameters all have a default would be ambiguous.
+     * A distinct name, because two overloads whose parameters all have a default would be ambiguous.
      *
      * @param min the smallest accepted value, inclusive
      * @param max the greatest accepted value, inclusive
@@ -324,85 +338,65 @@ public interface ShapeFactory {
 
 /**
  * An object shape being written: its properties, its additional properties and its metadata.
+ *
+ * Every call is handed to the builder of the core as it happens, so the core stays the one that decides: two
+ * properties of the same name are refused at `build()`, with the location and the message of the Java API
+ * (constitution II).
  */
 @SchemaDsl
-public class ObjectScope :
+public class ObjectScope internal constructor() :
     MetaScope(),
     ShapeFactory {
-    private val properties: MutableMap<String, Schema> = LinkedHashMap()
-    private val extraNames: MutableList<String> = ArrayList()
-    private var additional: Additional = Additional.Closed
+        private val builder: ObjectSchema.Builder = Schemas.`object`()
 
-    /**
-     * Declares a property, in the order of the calls.
-     *
-     * @param name the name of the property
-     * @param schema the shape of its value
-     */
-    public fun property(name: String, schema: Schema) {
-        properties[name] = schema
-    }
-
-    /** Closes the object: an undeclared key is refused. It is the default. */
-    public fun closed() {
-        additional = Additional.Closed
-    }
-
-    /** Opens the object: an undeclared key is accepted as it is. */
-    public fun open() {
-        additional = Additional.Open
-    }
-
-    /**
-     * Types the undeclared keys with one shape.
-     *
-     * @param schema the shape of the undeclared keys
-     */
-    public fun additional(schema: Schema) {
-        additional = Additional.Typed(schema)
-    }
-
-    /**
-     * Admits the given names on a closed object, as `true` schemas.
-     *
-     * @param names the admitted names
-     */
-    public fun allowExtra(vararg names: String) {
-        extraNames.addAll(names)
-    }
-
-    /**
-     * Builds the object shape.
-     *
-     * @return the shape
-     */
-    internal fun build(): ObjectSchema {
-        val builder = Schemas.`object`()
-        properties.forEach { (name, schema) -> builder.property(name, schema) }
-        when (val kind = additional) {
-            Additional.Closed -> builder.closed()
-            Additional.Open -> builder.open()
-            is Additional.Typed -> builder.additional(kind.schema)
+        /**
+         * Declares a property, in the order of the calls.
+         *
+         * @param name the name of the property, never declared twice
+         * @param schema the shape of its value
+         */
+        public fun property(name: String, schema: Schema) {
+            builder.property(name, schema)
         }
-        if (extraNames.isNotEmpty()) builder.allowExtra(*extraNames.toTypedArray())
-        applyTo(builder)
-        return builder.build()
+
+        /** Closes the object: an undeclared key is refused. It is the default. */
+        public fun closed() {
+            builder.closed()
+        }
+
+        /** Opens the object: an undeclared key is accepted as it is. */
+        public fun open() {
+            builder.open()
+        }
+
+        /**
+         * Types the undeclared keys with one shape.
+         *
+         * @param schema the shape of the undeclared keys
+         */
+        public fun additional(schema: Schema) {
+            builder.additional(schema)
+        }
+
+        /**
+         * Admits the given names on a closed object, as `true` schemas.
+         *
+         * @param names the admitted names
+         */
+        public fun allowExtra(vararg names: String) {
+            builder.allowExtra(*names)
+        }
+
+        /**
+         * Applies the metadata and the accepted null value, then builds the object shape.
+         *
+         * @return the shape
+         */
+        internal fun build(): ObjectSchema {
+            applyTo(builder)
+            return builder.build()
+        }
     }
-
-    /** What an object does with the keys it does not declare. */
-    private sealed interface Additional {
-        /** An undeclared key is refused. */
-        data object Closed : Additional
-
-        /** An undeclared key is accepted as it is. */
-        data object Open : Additional
-
-        /** An undeclared key follows one shape. */
-        data class Typed(
-            val schema: Schema
-        ) : Additional
-    }
-}
 
 /**
  * Builds a shape of the core, then applies the metadata block and the accepted null value to it.
