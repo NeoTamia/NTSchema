@@ -32,6 +32,7 @@ class PathTest {
         assertRendered(Path.root().key(""), "$['']", "$['']");
         assertRendered(Path.root().key("it's"), "$['it\\'s']", "$['it\\'s']");
         assertRendered(Path.root().key("_x1").key("é"), "$._x1.é", "$['_x1']['é']");
+        assertRendered(Path.root().key("Server").key("port"), "$.Server.port", "$['Server']['port']");
         assertRendered(Path.root().key("1st"), "$['1st']", "$['1st']");
     }
 
@@ -62,6 +63,29 @@ class PathTest {
     }
 
     @Test
+    void namesTheNullSegmentInTheMessage() {
+        final IllegalArgumentException failure =
+                assertThrows(IllegalArgumentException.class, () -> Path.of((Object) null), "a null segment");
+
+        assertTrue(failure.getMessage().contains("null"), "the message names it: " + failure.getMessage());
+    }
+
+    @Test
+    void writesACharacterAboveTheSurrogatesInTheShorthandForm() {
+        assertRendered(
+                Path.root().key("\ud83d\ude00"),
+                "$.\ud83d\ude00",
+                "$['\ud83d\ude00']",
+                "an emoji is a name character of U+0080 and above");
+    }
+
+    @Test
+    void escapesASurrogateThatSitsAtTheEdgeOfAKey() {
+        assertRendered(Path.root().key("x\ud800"), "$['x\\ud800']", "$['x\\ud800']", "a high surrogate at the end");
+        assertRendered(Path.root().key("\udc00x"), "$['\\udc00x']", "$['\\udc00x']", "a low surrogate at the head");
+    }
+
+    @Test
     void buildsAPathFromItsSegments() {
         final Path built = Path.of("servers", 2, "port");
         final Path chained = Path.root().key("servers").index(2).key("port");
@@ -75,6 +99,7 @@ class PathTest {
 
     @Test
     void refusesASegmentThatIsNotAKeyNorAnIndex() {
+        assertThrows(NullPointerException.class, () -> new PathSegment.Key(null), "a key needs a name");
         assertThrows(IllegalArgumentException.class, () -> Path.of(1.5), "a decimal is not a segment");
         assertThrows(IllegalArgumentException.class, () -> Path.root().index(-1), "a negative index");
         assertThrows(IllegalArgumentException.class, () -> Path.of("a", true), "a boolean is not a segment");
@@ -102,6 +127,7 @@ class PathTest {
     @Test
     void comparesBySegments() {
         assertEquals(Path.of("a", 1), Path.of("a", 1));
+        assertFalse(Path.of("a", 1).equals("not a path"), "a path is not equal to a value of another type");
         assertNotEquals(Path.of("a", 1), Path.of("a", 2));
         assertNotEquals(Path.root(), Path.root().key("a"));
         assertFalse(Path.root().key("a").isRoot());

@@ -1,6 +1,8 @@
 package re.neotamia.schema;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeout;
@@ -275,6 +277,50 @@ class SchemaDocumentTest {
                         Schemas.map(Schemas.integer().minimum(5).maximum(4)).build()));
 
         assertEquals("values.minimum", failure.location(), "the dictionary of the root");
+    }
+
+    @Test
+    void refusesToResolveANameThatIsNotADefinition() {
+        final SchemaDocument document = SchemaDocument.of(Schemas.string().build());
+
+        final IllegalArgumentException failure = assertThrows(
+                IllegalArgumentException.class,
+                () -> document.resolve(Schemas.ref("Missing").build()),
+                "a reference to a definition this document does not carry");
+        assertTrue(failure.getMessage().contains("Missing"), "the message names it: " + failure.getMessage());
+        assertThrows(NullPointerException.class, () -> document.resolve(null), "and null is refused");
+    }
+
+    @Test
+    void comparesTheRootTheDefinitionsAndTheIdentifier() {
+        final SchemaDocument document = SchemaDocument.builder()
+                .id("https://example.com/x.json")
+                .define("Server", Schemas.object().property("host", Schemas.string()))
+                .root(Schemas.list(Schemas.ref("Server")))
+                .build();
+
+        assertEquals(document, document, "a document is equal to itself");
+        assertFalse(document.equals(null), "and to no null");
+        assertFalse(document.equals("not a document"), "nor to a value of another type");
+        assertTrue(document.toString().contains("Server"), "the rendering names the definitions: " + document);
+
+        assertNotEquals(document, SchemaDocument.of(Schemas.string().build()), "another root, without definitions");
+        assertNotEquals(
+                document,
+                SchemaDocument.builder()
+                        .id("https://example.com/x.json")
+                        .define("Server", Schemas.object().property("name", Schemas.string()))
+                        .root(Schemas.list(Schemas.ref("Server")))
+                        .build(),
+                "another definition");
+        assertNotEquals(
+                document,
+                SchemaDocument.builder()
+                        .id("https://example.com/y.json")
+                        .define("Server", Schemas.object().property("host", Schemas.string()))
+                        .root(Schemas.list(Schemas.ref("Server")))
+                        .build(),
+                "another identifier");
     }
 
     @Test

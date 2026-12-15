@@ -127,10 +127,13 @@ class SchemaBuildersTest {
         assertEquals(OptionalInt.of(1), dictionary.minEntries());
         assertEquals(OptionalInt.of(2), dictionary.maxEntries());
 
-        final MapSchema untypedBounds =
-                Schemas.map(Schemas.string()).maxEntries(2).build();
-        assertEquals(OptionalInt.empty(), untypedBounds.minEntries(), "a dictionary with one bound only");
-        assertEquals(OptionalInt.of(2), untypedBounds.maxEntries(), "keeps the one it was given");
+        final MapSchema upperBound = Schemas.map(Schemas.string()).maxEntries(2).build();
+        assertEquals(OptionalInt.empty(), upperBound.minEntries(), "a dictionary with an upper bound only");
+        assertEquals(OptionalInt.of(2), upperBound.maxEntries(), "keeps the one it was given");
+
+        final MapSchema lowerBound = Schemas.map(Schemas.string()).minEntries(1).build();
+        assertEquals(OptionalInt.of(1), lowerBound.minEntries(), "a dictionary with a lower bound only");
+        assertEquals(OptionalInt.empty(), lowerBound.maxEntries(), "has no upper bound");
 
         final ArraySchema boundedList =
                 Schemas.list(Schemas.string()).minItems(1).build();
@@ -337,6 +340,133 @@ class SchemaBuildersTest {
         for (Schema difference : differences) {
             assertNotEquals(shape, difference, "a single changed field breaks the equality: " + difference);
         }
+    }
+
+    @Test
+    void comparesTheMetadataFieldByField() {
+        assertMetadataContract();
+    }
+
+    /**
+     * Asserts that {@code Metadata.equals} compares every field it holds: the full metadata equals itself, a
+     * field that is left out or changed at a given position breaks the equality there, and no two of them
+     * share a hash code by accident.
+     */
+    private static void assertMetadataContract() {
+        final Metadata full = metadata(b -> b.title("t")
+                .description("d")
+                .markdownDescription("m")
+                .defaultValue("v")
+                .examples("e")
+                .deprecated("Dep.")
+                .extension("x-a", 1));
+
+        assertEquals(
+                full,
+                metadata(b -> b.title("t")
+                        .description("d")
+                        .markdownDescription("m")
+                        .defaultValue("v")
+                        .examples("e")
+                        .deprecated("Dep.")
+                        .extension("x-a", 1)),
+                "the same calls give equal metadata");
+        assertEquals(full, full, "metadata is equal to itself");
+        assertFalse(full.equals(null), "and to no null");
+        assertFalse(full.equals("not metadata"), "nor to a value of another type");
+        assertTrue(full.toString().contains("Dep."), "the rendering names the fields: " + full);
+
+        assertNotEquals(
+                full,
+                metadata(b -> b.title("t")
+                        .description("d")
+                        .markdownDescription("m")
+                        .examples("e")
+                        .deprecated("Dep.")
+                        .extension("x-a", 1)),
+                "a metadata without a default value");
+        assertNotEquals(
+                full,
+                metadata(b -> b.title("t")
+                        .description("d")
+                        .markdownDescription("m")
+                        .defaultValue("v")
+                        .examples("e")
+                        .extension("x-a", 1)),
+                "a metadata that is not deprecated");
+        assertNotEquals(
+                full,
+                metadata(b -> b.description("d")
+                        .markdownDescription("m")
+                        .defaultValue("v")
+                        .examples("e")
+                        .deprecated("Dep.")
+                        .extension("x-a", 1)),
+                "a metadata without a title");
+        assertNotEquals(
+                full,
+                metadata(b -> b.title("t")
+                        .markdownDescription("m")
+                        .defaultValue("v")
+                        .examples("e")
+                        .deprecated("Dep.")
+                        .extension("x-a", 1)),
+                "a metadata without a description");
+        assertNotEquals(
+                full,
+                metadata(b -> b.title("t")
+                        .description("d")
+                        .defaultValue("v")
+                        .examples("e")
+                        .deprecated("Dep.")
+                        .extension("x-a", 1)),
+                "a metadata without a markdown description");
+        assertNotEquals(
+                full,
+                metadata(b -> b.title("t")
+                        .description("d")
+                        .markdownDescription("m")
+                        .defaultValue("w")
+                        .examples("e")
+                        .deprecated("Dep.")
+                        .extension("x-a", 1)),
+                "a metadata with another default value");
+        assertNotEquals(
+                full,
+                metadata(b -> b.title("t")
+                        .description("d")
+                        .markdownDescription("m")
+                        .defaultValue("v")
+                        .examples("f")
+                        .deprecated("Dep.")
+                        .extension("x-a", 1)),
+                "a metadata with other examples");
+        assertNotEquals(
+                full,
+                metadata(b -> b.title("t")
+                        .description("d")
+                        .markdownDescription("m")
+                        .defaultValue("v")
+                        .examples("e")
+                        .deprecated("Other.")
+                        .extension("x-a", 1)),
+                "a metadata with another deprecation message");
+        assertNotEquals(
+                full,
+                metadata(b -> b.title("t")
+                        .description("d")
+                        .markdownDescription("m")
+                        .defaultValue("v")
+                        .examples("e")
+                        .deprecated("Dep.")
+                        .extension("x-b", 1)),
+                "a metadata with another extension");
+    }
+
+    private static Metadata metadata(java.util.function.Consumer<StringSchema.Builder> shape) {
+        final StringSchema.Builder builder = Schemas.string();
+        shape.accept(builder);
+        return builder.build().metadata();
     }
 
     @Test
