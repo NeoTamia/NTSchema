@@ -150,15 +150,17 @@ public final class Path {
         for (PathSegment current : segments()) {
             if (current instanceof PathSegment.Index index) {
                 out.append('[').append(index.index()).append(']');
-            } else if (current instanceof PathSegment.Key key) {
-                if (isShorthand(key.name())) {
-                    out.append('.').append(key.name());
-                } else {
-                    out.append("['").append(escape(key.name())).append("']");
-                }
+            } else {
+                out.append(shorthand((PathSegment.Key) current));
             }
         }
         return out.toString();
+    }
+
+    /** The rendering of a key, dotted when RFC 9535 allows the shorthand, in brackets otherwise. */
+    private static String shorthand(PathSegment.Key key) {
+        if (isShorthand(key.name())) return "." + key.name();
+        return "['" + escape(key.name()) + "']";
     }
 
     /**
@@ -171,7 +173,8 @@ public final class Path {
         for (PathSegment current : segments()) {
             if (current instanceof PathSegment.Index index) {
                 out.append('[').append(index.index()).append(']');
-            } else if (current instanceof PathSegment.Key key) {
+            } else {
+                final PathSegment.Key key = (PathSegment.Key) current;
                 out.append("['").append(escape(key.name())).append("']");
             }
         }

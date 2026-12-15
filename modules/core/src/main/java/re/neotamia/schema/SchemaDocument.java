@@ -289,7 +289,6 @@ public final class SchemaDocument {
                                 "the references form a cycle without a container: " + seen + " -> " + ref.name());
                     }
                     current = definitions.get(ref.name());
-                    if (current == null) break;
                 }
             }
         }
