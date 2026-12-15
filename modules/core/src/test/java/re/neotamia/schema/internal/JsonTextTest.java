@@ -1,6 +1,7 @@
 package re.neotamia.schema.internal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -83,6 +84,21 @@ class JsonTextTest {
                 "1234567890123456789012.5",
                 JsonText.number(new BigDecimal("1234567890123456789012.5")),
                 "an exponent of 21 stays in decimal notation");
+    }
+
+    @Test
+    void escapesALowSurrogateThatIsNotPartOfAPair() {
+        assertEquals("\"\\udc00\"", JsonText.quote("\udc00"), "a low surrogate at the head of the text");
+        assertEquals("\"x\\udc00\"", JsonText.quote("x\udc00"), "and one that no high surrogate introduces");
+    }
+
+    @Test
+    void refusesAValueOutsideTheGenericTree() {
+        assertThrows(IllegalArgumentException.class, () -> JsonText.write(new Object()), "an arbitrary object");
+
+        final Map<Object, Object> nonTextKey = new LinkedHashMap<>();
+        nonTextKey.put(1, "a");
+        assertThrows(IllegalArgumentException.class, () -> JsonText.write(nonTextKey), "a key that is not a text");
     }
 
     private static List<Object> listOf(Object... values) {

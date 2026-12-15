@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import re.neotamia.schema.InvalidSchemaException;
 
@@ -43,6 +44,20 @@ class JsonValuesTest {
         assertFalse(JsonValues.isInModel(new Object()), "an arbitrary object");
         assertTrue(JsonValues.isInModel(null), "null is a generic value");
         assertTrue(JsonValues.isInModel(List.of(1, "a", true)), "a list of generic values");
+        assertTrue(JsonValues.isInModel(1.5d), "a decimal is a generic value");
+        assertTrue(JsonValues.isInModel(Map.of("a", List.of(1))), "an object of generic values");
+
+        final Map<Object, Object> nonTextKey = new LinkedHashMap<>();
+        nonTextKey.put(1, "a");
+        assertFalse(JsonValues.isInModel(nonTextKey), "a key that is not a text");
+
+        final Map<Object, Object> cyclicMap = new LinkedHashMap<>();
+        cyclicMap.put("self", cyclicMap);
+        assertFalse(JsonValues.isInModel(cyclicMap), "an object that contains itself");
+
+        final List<Object> cyclicList = new ArrayList<>();
+        cyclicList.add(cyclicList);
+        assertFalse(JsonValues.isInModel(cyclicList), "a list that contains itself");
     }
 
     @Test
@@ -58,6 +73,10 @@ class JsonValuesTest {
                 JsonValues.toBigDecimal(new BigDecimal("1.50")),
                 "a BigDecimal is kept exactly, its scale included");
         assertEquals(new BigDecimal("3"), JsonValues.toBigDecimal(3), "an integer");
+        assertEquals(new BigDecimal("3"), JsonValues.toBigDecimal(3L), "a Long");
+        assertEquals(new BigDecimal("3"), JsonValues.toBigDecimal((short) 3), "a Short");
+        assertEquals(new BigDecimal("3"), JsonValues.toBigDecimal((byte) 3), "a Byte");
+        assertEquals(new BigDecimal("3"), JsonValues.toBigDecimal(BigInteger.valueOf(3)), "a BigInteger");
     }
 
     @Test
@@ -65,6 +84,10 @@ class JsonValuesTest {
         assertThrows(IllegalArgumentException.class, () -> JsonValues.toBigDecimal(Double.NaN), "NaN");
         assertThrows(
                 IllegalArgumentException.class, () -> JsonValues.toBigDecimal(Double.POSITIVE_INFINITY), "an infinity");
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> JsonValues.toBigDecimal(new AtomicInteger(1)),
+                "a Number outside the model");
     }
 
     @Test
@@ -88,6 +111,9 @@ class JsonValuesTest {
                 () -> ((Map<?, ?>) copy.get("a")).clear(),
                 "the nested Map is unmodifiable");
         assertEquals(List.of(1, "two"), copy.get("b"), "the copy holds the same values");
+
+        assertEquals(Boolean.TRUE, JsonValues.copy(true, "default"), "a Boolean is copied as it is");
+        assertEquals("text", JsonValues.copy("text", "default"), "and so is a text");
     }
 
     @Test
@@ -142,6 +168,11 @@ class JsonValuesTest {
 
         assertTrue(JsonValues.equalsJson(List.of(1, 2), List.of(1, 2)), "a list by order and values");
         assertFalse(JsonValues.equalsJson(List.of(1, 2), List.of(2, 1)), "the order of a list is significant");
+
+        assertFalse(JsonValues.equalsJson(first, Map.of("a", 1)), "an object of another size");
+        assertFalse(JsonValues.equalsJson(first, Map.of("a", 1, "c", 2)), "an object with another key");
+        assertFalse(JsonValues.equalsJson(List.of(1, 2), List.of(1, 2, 3)), "a list of another size");
+        assertFalse(JsonValues.equalsJson(first, List.of(1)), "an object is not a list");
     }
 
     @Test
@@ -151,6 +182,49 @@ class JsonValuesTest {
 
         assertTrue(JsonValues.equalsJson(first, second), "100,000 levels of lists compare iteratively");
         assertFalse(JsonValues.equalsJson(first, nestedList(99_999)), "a different depth is a difference");
+    }
+
+    @Test
+    void comparesNumbersOutsideTheModelByTheirIdentity() {
+        final AtomicLong shared = new AtomicLong(1);
+
+        assertTrue(JsonValues.equalsJson(shared, shared), "a Number the model refuses falls back on identity");
+        assertFalse(
+                JsonValues.equalsJson(new AtomicLong(1), new AtomicLong(1)),
+                "two equal values of another Number subclass are distinct objects");
+    }
+
+    @Test
+    void normalisesTheNumbersOfTheGenericTree() {
+        assertEquals(1L, JsonValues.toTreeValue(1), "an int becomes a Long, never an Integer");
+        assertEquals(1L, JsonValues.toTreeValue((short) 1), "and so does a Short");
+        assertEquals(1L, JsonValues.toTreeValue((byte) 1), "and a Byte");
+        assertEquals(1L, JsonValues.toTreeValue(1L), "a Long stays one");
+        assertEquals(1L, JsonValues.toTreeValue(1.0d), "a whole decimal becomes a Long");
+        assertEquals(
+                BigInteger.TWO.pow(70),
+                JsonValues.toTreeValue(BigInteger.TWO.pow(70)),
+                "a whole number beyond 64 bits stays a BigInteger");
+        assertEquals(
+                new BigDecimal("1E+20").toBigIntegerExact(),
+                JsonValues.toTreeValue(new BigDecimal("1E+20")),
+                "and so does a whole decimal beyond 64 bits");
+        assertEquals(
+                new BigDecimal("1.50"),
+                JsonValues.toTreeValue(new BigDecimal("1.50")),
+                "a non-whole decimal keeps its scale");
+        assertEquals(Boolean.TRUE, JsonValues.toTreeValue(true), "a Boolean is kept");
+        assertEquals(null, JsonValues.toTreeValue(null), "a null is kept");
+
+        @SuppressWarnings("unchecked")
+        final Map<String, Object> copied = (Map<String, Object>) JsonValues.toTreeValue(Map.of("a", 1));
+        assertEquals(1L, copied.get("a"), "the values of an object are normalised");
+        assertEquals(List.of(1L, "a"), JsonValues.toTreeValue(List.of(1, "a")), "and those of a list");
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> JsonValues.toTreeValue(new Object()),
+                "a value outside the generic model");
     }
 
     private static Object nestedList(int depth) {
