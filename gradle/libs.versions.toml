@@ -8,6 +8,9 @@ mavenPublish = "0.37.0"
 shadow = "9.6.1"
 spotless = "8.12.0"
 versionsChecker = "0.67.0"
+junit = "6.1.3"
+networknt = "3.0.9"
+jackson = "3.1.8"
 
 [libraries]
 kotlinGradlePlugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
@@ -15,6 +18,11 @@ mavenPublishGradlePlugin = { module = "com.vanniktech:gradle-maven-publish-plugi
 shadowGradlePlugin = { module = "com.gradleup.shadow:shadow-gradle-plugin", version.ref = "shadow" }
 spotlessGradlePlugin = { module = "com.diffplug.spotless:spotless-plugin-gradle", version.ref = "spotless" }
 versionCheckerGradlePlugin = { module = "io.github.ben-manes.versions:io.github.ben-manes.versions.gradle.plugin", version.ref = "versionsChecker" }
+junitBom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junitJupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junitPlatformLauncher = { module = "org.junit.platform:junit-platform-launcher" }
+networkntJsonSchemaValidator = { module = "com.networknt:json-schema-validator", version.ref = "networknt" }
+jacksonDatabind = { module = "tools.jackson.core:jackson-databind", version.ref = "jackson" }
 
 [bundles]
 

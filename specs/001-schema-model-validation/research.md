@@ -81,7 +81,9 @@ Context of the [plan](plan.md).
   fixed escaping rules give a readable and deterministic text.
 - **Alternatives**: build the text directly from the model (two paths to keep consistent); escape
   everything as `\uXXXX` outside ASCII (unreadable in the editor); configurable writer (useless,
-  determinism comes first).
+  determinism comes first); the JSON library the host application already carries (Jackson 2 or 3,
+  kotlinx.serialization) — it cannot be borrowed without imposing a version, and the output would stop
+  being the format of the contract (see the "Host JSON libraries" open point of plan.md).
 
 ## R6. Numbers: exact representation and classification
 
@@ -93,9 +95,10 @@ Context of the [plan](plan.md).
   - writing, according to the **value** and not the Java type: a whole value (including `25565.0` or
     `BigDecimal("1E+3")`) is written in full digits (`9223372036854775807`, `1000`, never
     `9.223372036854776E18` nor `1E+3`); a non-whole value is written after `stripTrailingZeros()`, with
-    `toPlainString()` if its decimal exponent is in [-6, 21], otherwise in scientific notation `1.5E+300`
-    (valid JSON syntax). The bounds of an integer shape are stored in `BigInteger`, those of a decimal
-    shape in `BigDecimal`;
+    `toPlainString()` if its decimal exponent is in [-6, 21], otherwise in scientific notation `1.5E-7`
+    (valid JSON syntax). A whole value is always written in digits, whatever its exponent: a whole value
+    of 301 digits stays 301 digits, never an exponent. The bounds of an integer shape are stored in
+    `BigInteger`, those of a decimal shape in `BigDecimal`;
   - validated data: numbers are `Byte`, `Short`, `Integer`, `Long`, `BigInteger` (integers) and `Float`,
     `Double`, `BigDecimal` (finite decimals). A `NaN` or an infinity (`Float` or `Double`) is classified
     "wrong type" **before** any conversion to `BigDecimal` and is therefore never converted
@@ -255,8 +258,9 @@ Context of the [plan](plan.md).
 
 - **Decision**: **iterative** depth-first traversal (explicit stack), in data order (`Map` iteration order,
   list order). For each value: null → type → constraints in a fixed order (format, pattern, length, bounds,
-  multiple, enumeration, size, duplicates, keys) → children. After `wrong-type` or `missing-value`, the
-  constraints of that value are skipped (no cascade). Cyclic data: an identity set of the containers present
+  multiple, enumeration, size, duplicates), then the unknown keys and the children **in the order of the
+  data**, as the [report-format contract](contracts/report-format.md#order-and-no-cascade) states it. After
+  `wrong-type` or `missing-value`, the constraints of that value are skipped (no cascade). Cyclic data: an identity set of the containers present
   on the current path; a container met again gives a `cyclic-value` anomaly (error) and is not traversed.
   JSON equality (enumerations, duplicates) is iterative too. The validated model is prepared once
   (`Validator.of`) and reusable across threads.

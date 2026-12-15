@@ -142,10 +142,10 @@ reconciled (T010). Plan, "Build: steps" 1 to 7, and R1, R13.
   `test -f buildSrc/src/main/kotlin/ntschema-publish.gradle.kts && test ! -e buildSrc/src/main/kotlin/ntschema-build.gradle.kts`.
   Expected state: `./gradlew help` succeeds (no more `Plugin [id: 'ntschema-build'] was not found`, gap E4
   fixed by `76c0d53`, merged in `fd8d8ae`).
-- [ ] T002 Check the environment: `./gradlew --version` shows `Gradle 9.9.4` and a `Daemon JVM` line that
+- [X] T002 Check the environment: `./gradlew --version` shows `Gradle 9.9.4` and a `Daemon JVM` line that
   requires Java 21 (`gradle/gradle-daemon-jvm.properties`). **Done when**: both values are observed.
   Depends on T001.
-- [ ] T003 Complete `gradle/libs.versions.toml` (plan, step 1; R2, R13), keeping the camelCase names of the
+- [X] T003 Complete `gradle/libs.versions.toml` (plan, step 1; R2, R13), keeping the camelCase names of the
   existing keys and all the keys of the template (including `shadow`, gap E1):
   - `[versions]`: `junit` = latest stable 6.x, `networknt` = latest stable 3.x, `jackson` = the Jackson 3
     version that this networknt version brings. Check on Maven Central at the time of the task
@@ -160,7 +160,7 @@ reconciled (T010). Plan, "Build: steps" 1 to 7, and R1, R13.
 
   **Done when**: `grep -c 'junitBom\|networkntJsonSchemaValidator\|jacksonDatabind' gradle/libs.versions.toml`
   shows `3`. Depends on T001.
-- [ ] T004 [P] Remove the Kotlin example from the core and create the Java tree, with a first documented
+- [X] T004 [P] Remove the Kotlin example from the core and create the Java tree, with a first documented
   public type (without it, `javadocJar` fails on "No public or protected classes found to document", since
   `internal/` is excluded from the Javadoc):
   - `git rm modules/core/src/main/kotlin/re/neotamia/schema/core/Main.kt modules/core/src/test/kotlin/.gitkeep`;
@@ -174,7 +174,7 @@ reconciled (T010). Plan, "Build: steps" 1 to 7, and R1, R13.
 
   Keep `modules/core/src/main/resources/.gitkeep` and `modules/core/src/test/resources/.gitkeep`.
   **Done when**: `find modules/core -name '*.kt' | wc -l` shows `0`. Depends on T001.
-- [ ] T005 Rewrite `modules/core/build.gradle.kts` (plan, steps 2 and 4; gaps E1, E2):
+- [X] T005 Rewrite `modules/core/build.gradle.kts` (plan, steps 2 and 4; gaps E1, E2):
   - `plugins { id("ntschema-java"); id("ntschema-publish") }`, replacing `id("ntschema-kotlin")` which
     `main` already applies (since #3); keep `extra["localJarRepo"] = true`;
   - `group = "re.neotamia.schema"` (uniform group of the plan; the convention gives `….core`);
@@ -202,7 +202,7 @@ reconciled (T010). Plan, "Build: steps" 1 to 7, and R1, R13.
   `unzip -p "$(ls modules/core/build/libs/NTSchema-core-*.jar | grep -v -e -sources -e -javadoc)" META-INF/MANIFEST.MF | grep -q 'Automatic-Module-Name: re.neotamia.schema'`;
   Spotless counter-check: add two trailing spaces at the end of a line in `BuildSmokeTest.java`,
   `./gradlew :modules:core:spotlessCheck` MUST fail, then revert. Depends on T003 and T004.
-- [ ] T006 Add to `modules/core/build.gradle.kts` the `verifyNoRuntimeDependencies` task, wired to `check`
+- [X] T006 Add to `modules/core/build.gradle.kts` the `verifyNoRuntimeDependencies` task, wired to `check`
   (constitution I, FR-030, SC-004; plan, step 4):
   - input 1: the resolved graph of `runtimeClasspath`
     (`configurations.runtimeClasspath.flatMap { it.incoming.resolutionResult.rootComponent }`), reduced to
@@ -217,13 +217,13 @@ reconciled (T010). Plan, "Build: steps" 1 to 7, and R1, R13.
   `./gradlew :modules:core:dependencies --configuration runtimeClasspath` shows `No dependencies`.
   Depends on T005.
   **Commit (T003 to T006)**: `build(core): turn the core into a plain Java library`.
-- [ ] T007 Counter-check of T006, on the clean tree that follows the commit of T006, without committing: add
+- [X] T007 Counter-check of T006, on the clean tree that follows the commit of T006, without committing: add
   `implementation("org.jetbrains:annotations:26.0.2")` in `modules/core/build.gradle.kts`;
   `./gradlew :modules:core:verifyNoRuntimeDependencies` MUST fail while naming
   `org.jetbrains:annotations`; revert with `git checkout -- modules/core/build.gradle.kts`.
   **Done when**: the failure is observed and `git status --short modules/core` no longer shows the script,
   and `git diff HEAD` is empty. Depends on T006.
-- [ ] T008 Create the Kotlin module (plan, steps 3 and 5; gaps E1, E2):
+- [X] T008 Create the Kotlin module (plan, steps 3 and 5; gaps E1, E2):
   - `modules/kotlin/build.gradle.kts`: `plugins { id("ntschema-kotlin"); id("ntschema-publish") }`;
     `extra["localJarRepo"] = true`; `dependencies { api(projects.modules.core); api(kotlin("stdlib")); testImplementation(platform(libs.junitBom)) }`
     (`api` for the stdlib: the POM declares it in `compile`, kotlin-dsl contract); `kotlin { explicitApi() }`;
@@ -241,7 +241,7 @@ reconciled (T010). Plan, "Build: steps" 1 to 7, and R1, R13.
   (`modules/core/build/publications/maven/pom-default.xml`) has the group `re.neotamia.schema` and the
   artifact `ntschema-core`. Depends on T007.
   **Commit**: `build(kotlin): add the Kotlin DSL module`.
-- [ ] T009 [P] Update `AGENTS.md` (plan, step 6), keeping the synchronized structure (file in three-way
+- [X] T009 [P] Update `AGENTS.md` (plan, step 6), keeping the synchronized structure (file in three-way
   merge): "Technical Context" describes NTSchema and not the template (remove the sentences about
   `modules/core` in Kotlin and `modules/core-java`); `modules/core` in plain Java (`ntschema-java` +
   `ntschema-publish`, `verifyNoRuntimeDependencies`), `modules/kotlin` (`ntschema-kotlin` +
@@ -252,7 +252,7 @@ reconciled (T010). Plan, "Build: steps" 1 to 7, and R1, R13.
   `grep -q 'verifyNoRuntimeDependencies' AGENTS.md && grep -q 'constitution' AGENTS.md && ! grep -q 'core-java' AGENTS.md`.
   Depends on T008.
   **Commit**: `docs(agents): describe the Java core and the Kotlin module`.
-- [ ] T010 [P] Carry over into the source documents the decisions of gaps E7 to E12, without changing
+- [X] T010 [P] Carry over into the source documents the decisions of gaps E7 to E12, without changing
   anything else:
   - `specs/001-schema-model-validation/research.md` R11: the order becomes the one of the report-format
     contract (unknown keys and children mixed in the order of the data) (E7);
@@ -278,7 +278,7 @@ reconciled (T010). Plan, "Build: steps" 1 to 7, and R1, R13.
   shows `0` for both, and `grep -q 'properties.servers.items' specs/001-schema-model-validation/data-model.md`.
   **Commit**: `docs(specs): reconcile research and contracts with the task decisions`. Independent of the
   other tasks; to do before T016, T028 and T044.
-- [ ] T011 Phase verification (plan, step 7): `./gradlew spotlessApply build`.
+- [X] T011 Phase verification (plan, step 7): `./gradlew spotlessApply build`.
   **Done when**: exit code 0;
   `./gradlew :modules:core:dependencies --configuration runtimeClasspath` shows `No dependencies`;
   `ls modules/*/build/libs/ | grep -c -- '-all.jar'` shows `0`;
@@ -296,14 +296,14 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
 
 ### Test tooling
 
-- [ ] T012 Create `modules/core/src/test/java/re/neotamia/schema/testing/Golden.java`:
+- [X] T012 Create `modules/core/src/test/java/re/neotamia/schema/testing/Golden.java`:
   `assertMatches(String actual, String resourceName)` reads `golden/<resourceName>` in UTF-8 from the test
   resources and compares byte for byte; on a difference, the message gives the number of the first differing
   line and both lines. With `-Dntschema.golden.update=true`, it writes `actual` into
   `modules/core/src/test/resources/golden/<resourceName>` (path resolved from the `user.dir` of the module)
   **and still fails**, so that no regeneration passes silently. **Done when**:
   `./gradlew :modules:core:compileTestJava`. Depends on T011.
-- [ ] T013 Create `modules/core/src/test/java/re/neotamia/schema/testing/JsonFixtures.java`: reads a JSON
+- [X] T013 Create `modules/core/src/test/java/re/neotamia/schema/testing/JsonFixtures.java`: reads a JSON
   file of the test resources with Jackson 3 (`tools.jackson.databind`) and converts it into a generic value
   of data-model.md "Generic JSON value": `LinkedHashMap` (order of the file), `ArrayList`, `String`,
   `Integer`/`Long`/`BigInteger` (integers), `Double` (decimals, like night-config), `Boolean`, `null`. Also
@@ -312,7 +312,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
   gives `Integer`, `Double`, `Boolean`, `null`, `BigInteger`, order preserved.
   **Expected red**: `JsonFixturesTest` does not compile. **Done when**:
   `./gradlew :modules:core:test --tests '*JsonFixturesTest*'`. Depends on T011.
-- [ ] T014 [P] Copy the reference resources (R3, gap E5). Only task that uses the network.
+- [X] T014 [P] Copy the reference resources (R3, gap E5). Only task that uses the network.
   - `modules/core/src/test/resources/metaschemas/draft-07/schema.json` (from
     `http://json-schema.org/draft-07/schema`);
   - `modules/core/src/test/resources/metaschemas/2020-12/schema.json` and
@@ -331,7 +331,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
 
   **Done when**: `find modules/core/src/test/resources/metaschemas modules/core/src/test/resources/test-suite -name '*.json' | xargs -n1 jq empty`
   exits with code 0, and the JSON file count is `22`. Depends on T011.
-- [ ] T015 Write `modules/core/src/test/java/re/neotamia/schema/testing/ReferenceValidatorTest.java`, which
+- [X] T015 Write `modules/core/src/test/java/re/neotamia/schema/testing/ReferenceValidatorTest.java`, which
   must be red, then create the adapter (R2):
   - `modules/core/src/test/java/re/neotamia/schema/testing/ReferenceValidator.java`: interface
     `List<String> validate(String schemaJson, String instanceJson)` (empty = valid) and
@@ -350,7 +350,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
 
 ### Internal utilities (R5, R6, R10)
 
-- [ ] T016 Write `modules/core/src/test/java/re/neotamia/schema/internal/JsonTextTest.java`, json-schema-output
+- [X] T016 Write `modules/core/src/test/java/re/neotamia/schema/internal/JsonTextTest.java`, json-schema-output
   contract "JSON text" and R5, R6:
   - escaping: `"` → `\"`, `\` → `\\`, `\b \f \n \r \t` in short form, U+0001 and U+001F as `\u0001` and
     `\u001f` (lowercase), isolated surrogate `\uD800` as `\ud800`; written as is: surrogate pair (😀), `/`,
@@ -363,11 +363,11 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
     `15` followed by 299 zeros (gap E8).
 
   **Expected red**: does not compile (`JsonText` absent). Depends on T010 and T015.
-- [ ] T017 Create `modules/core/src/main/java/re/neotamia/schema/internal/JsonText.java` (`final`, private
+- [X] T017 Create `modules/core/src/main/java/re/neotamia/schema/internal/JsonText.java` (`final`, private
   constructor): writing of an ordered generic tree to an `Appendable`, rendering of a string and of a number
   according to T016; and `modules/core/src/main/java/re/neotamia/schema/internal/package-info.java` ("not an
   API"). **Done when**: `./gradlew :modules:core:test --tests '*JsonTextTest*'`. Depends on T016.
-- [ ] T018 Write `modules/core/src/test/java/re/neotamia/schema/internal/JsonValuesTest.java` (data-model.md
+- [X] T018 Write `modules/core/src/test/java/re/neotamia/schema/internal/JsonValuesTest.java` (data-model.md
   "Generic JSON value"; R6):
   - classification: `Byte`, `Short`, `Integer`, `Long`, `BigInteger` integers; `Float`, `Double`,
     `BigDecimal` decimals; `AtomicInteger`, `NaN`, `Double.POSITIVE_INFINITY` outside the model; a `NaN` or
@@ -383,12 +383,12 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
   - iterative equality: two lists nested over 100,000 levels compare without `StackOverflowError`.
 
   **Expected red**: does not compile. Depends on T011.
-- [ ] T019 Create `modules/core/src/main/java/re/neotamia/schema/internal/JsonValues.java` (classification,
+- [X] T019 Create `modules/core/src/main/java/re/neotamia/schema/internal/JsonValues.java` (classification,
   defensive copy, iterative JSON equality; exact conversion to `BigDecimal`: `BigDecimal.valueOf` for a
   `Double`, `new BigDecimal(Float.toString(f))` for a `Float`; `NaN` and the infinities are classified
   outside the model **before** any conversion and are never converted).
   **Done when**: `./gradlew :modules:core:test --tests '*JsonValuesTest*'`. Depends on T018.
-- [ ] T020 Write `modules/core/src/test/java/re/neotamia/schema/validate/PathTest.java` (report-format contract
+- [X] T020 Write `modules/core/src/test/java/re/neotamia/schema/validate/PathTest.java` (report-format contract
   "Path"; R10; data-model.md `Path.segments` and `PathSegment`):
   - each row of the table of the contract, for `toString()` and `toNormalizedPath()`;
   - escaping inside `'…'`: `\'`, `\\`, `\b`, `\f`, `\n`, `\r`, `\t`, U+0001 → `\u0001`;
@@ -400,7 +400,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
     `equals`/`hashCode` by segments.
 
   **Expected red**: does not compile. Depends on T011.
-- [ ] T021 Create `modules/core/src/main/java/re/neotamia/schema/validate/PathSegment.java` (`sealed
+- [X] T021 Create `modules/core/src/main/java/re/neotamia/schema/validate/PathSegment.java` (`sealed
   interface` with `record Key(String name)` and `record Index(int index)`, `index ≥ 0` checked) and
   `modules/core/src/main/java/re/neotamia/schema/validate/Path.java` (persistent linked list, child in O(1),
   renderings of T020), plus `modules/core/src/main/java/re/neotamia/schema/validate/package-info.java`.
@@ -409,7 +409,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
 
 ### Model, builders and document (java-api contract, data-model)
 
-- [ ] T022 Create the pattern tooling (R8), test first:
+- [X] T022 Create the pattern tooling (R8), test first:
   1. `modules/core/src/main/java/re/neotamia/schema/InvalidSchemaException.java` (`location()`,
      `serialVersionUID` — note of T005 — and Javadoc, since the class is public): created here, T025 no longer
      depends on it.
@@ -454,7 +454,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
     SC-002).
 
   **Done when**: `./gradlew :modules:core:test --tests '*PatternsTest*'`. Depends on T014 and T021.
-- [ ] T023 Write `modules/core/src/test/java/re/neotamia/schema/SchemaBuildersTest.java` (java-api contract
+- [X] T023 Write `modules/core/src/test/java/re/neotamia/schema/SchemaBuildersTest.java` (java-api contract
   "Shapes" and "Package `re.neotamia.schema`"):
   - for each shape, each builder method is found again in the matching accessor;
   - default values: data-model.md `Schema.nullable` (`false`), `ObjectSchema.additional` (`Closed`),
@@ -475,7 +475,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
   - a forbidden `null` argument throws `NullPointerException`.
 
   **Expected red**: does not compile. Depends on T022.
-- [ ] T024 Write `modules/core/src/test/java/re/neotamia/schema/SchemaConstructionRulesTest.java`: one
+- [X] T024 Write `modules/core/src/test/java/re/neotamia/schema/SchemaConstructionRulesTest.java`: one
   construction rule of data-model.md per case, each one throwing `InvalidSchemaException` at `build()` with
   an explicit message (FR-006, edge cases of spec.md):
   - data-model.md `StringSchema.minLength`, `StringSchema.maxLength` (negative; min > max),
@@ -499,7 +499,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
     an extension (`new Object()`, `Double.NaN`, cyclic list).
 
   **Expected red**: does not compile. Depends on T022.
-- [ ] T025 Create the base of the model, conforming to the java-api contract:
+- [X] T025 Create the base of the model, conforming to the java-api contract:
   `modules/core/src/main/java/re/neotamia/schema/Schema.java` (`sealed interface`, `permits` of the twelve
   shapes), `modules/core/src/main/java/re/neotamia/schema/SchemaBuilder.java` (self-typed sealed abstract
   class, `final` methods of metadata and `nullable`, gap E12),
@@ -508,7 +508,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
   `Metadata.deprecated`, `Metadata.deprecationMessage`, `Metadata.extensions`; deep copy by `JsonValues`),
   `modules/core/src/main/java/re/neotamia/schema/Schemas.java` (factories). Compiles only with T026 and T027.
   Depends on T019, T023 and T024.
-- [ ] T026 Create the scalar and free shapes, each one `final` with a private constructor, accessors,
+- [X] T026 Create the scalar and free shapes, each one `final` with a private constructor, accessors,
   `toBuilder()`, `equals`/`hashCode`/`toString`, and its nested `Builder`:
   `modules/core/src/main/java/re/neotamia/schema/StringSchema.java`,
   `modules/core/src/main/java/re/neotamia/schema/IntegerSchema.java` (bounds in `BigInteger`),
@@ -524,7 +524,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
   `StringSchema.Builder.pattern` carries the rule of R8 (whitelist of constructs read in ECMA-262 with `u`,
   translations of `$`, `.`, `\s`, `\b`, `\B` and `\u{…}`) and refers to `internal/Patterns` (T022), which
   compiles the pattern. Depends on T022 and T025.
-- [ ] T027 Create the container shapes and the reference:
+- [X] T027 Create the container shapes and the reference:
   `modules/core/src/main/java/re/neotamia/schema/ObjectSchema.java` (with `sealed interface Additional` and
   its records `Closed`, `Open`, `Typed`),
   `modules/core/src/main/java/re/neotamia/schema/ArraySchema.java`,
@@ -537,7 +537,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
   `[A-Za-z0-9._-]+`, existence checked by the document). **Done when** (T025 to T027):
   `./gradlew :modules:core:test --tests '*SchemaBuildersTest*' --tests '*SchemaConstructionRulesTest*' --tests '*PatternsTest*'`.
   Depends on T025.
-- [ ] T028 Write `modules/core/src/test/java/re/neotamia/schema/SchemaDocumentTest.java`, which must be red
+- [X] T028 Write `modules/core/src/test/java/re/neotamia/schema/SchemaDocumentTest.java`, which must be red
   (data-model.md `SchemaDocument`, rules 1 and 2; R9):
   - data-model.md `SchemaDocument.root`: `build()` without root throws `InvalidSchemaException`;
   - data-model.md `SchemaDocument.definitions`: declaration order preserved; name outside `[A-Za-z0-9._-]+`
@@ -551,7 +551,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
     the definition; `toBuilder().build()` equal.
 
   **Expected red**: does not compile (`SchemaDocument` absent). Depends on T027 and T010.
-- [ ] T029 Create `modules/core/src/main/java/re/neotamia/schema/SchemaDocument.java` (rules 1 and 2 of
+- [X] T029 Create `modules/core/src/main/java/re/neotamia/schema/SchemaDocument.java` (rules 1 and 2 of
   data-model.md `SchemaDocument`; rule 3 arrives with T048). Remove
   `modules/core/src/test/java/re/neotamia/schema/BuildSmokeTest.java`. **Done when**:
   `./gradlew :modules:core:test` exits with code 0. Depends on T028.
@@ -571,7 +571,7 @@ in Java in `modules/core/src/test/java/re/neotamia/schema/`.
 and every constraint, write it, compare it to a golden and validate it against the draft-07 meta-schema:
 `./gradlew :modules:core:test --tests '*SchemaWriterTest*' --tests '*MetaSchemaConformanceTest*'`.
 
-- [ ] T030 [US1] Create `modules/core/src/test/java/re/neotamia/schema/fixtures/SampleModels.java`: one static
+- [X] T030 [US1] Create `modules/core/src/test/java/re/neotamia/schema/fixtures/SampleModels.java`: one static
   method per case, returning a `SchemaDocument`, and a registry `SampleModels.all()`
   (`SequencedMap<String, SchemaDocument>`, case name → document, in the order below), used by T033, T050 and
   T053. The case name serves as golden name. Rules:
@@ -595,7 +595,9 @@ and every constraint, write it, compare it to a golden and validate it against t
     `deprecated("Use x.")`, two extensions (FR-008);
   - `numbers`: bounds `Long.MAX_VALUE`, `BigInteger` 2^70, default `25565.0` on an integer bounded `1..65535`,
     decimal bounds `0.5` and `0.000001` (edge cases of spec.md);
-  - `escaping`: descriptions with quotes, `\`, line break, U+0001, 😀, isolated surrogate;
+  - `escaping`: descriptions with quotes, `\`, line break, U+0001, 😀 — the isolated surrogate stays out of
+    the golden files, a lone surrogate not being UTF-8, and `SchemaWriterTest` asserts the `\ud800` escape of
+    a description directly;
   - `local-formats`: `LOCAL_DATE_TIME` and `LOCAL_TIME` (FR-009);
   - `ref-neighbors`: reference with description (rule `allOf` of R9), `nullable` reference, non-`nullable`
     reference to a `nullable` definition (`allOf` plus `{"not": {"type": "null"}}`, rule R9), the same with
@@ -603,7 +605,7 @@ and every constraint, write it, compare it to a golden and validate it against t
     root that is a reference.
 
   **Done when**: `./gradlew :modules:core:compileTestJava`. Depends on Phase 2.
-- [ ] T031 [P] [US1] Write by hand the draft-07 golden files, one per case of T030, in
+- [X] T031 [P] [US1] Write by hand the draft-07 golden files, one per case of T030, in
   `modules/core/src/test/resources/golden/{example,all-shapes,metadata,numbers,escaping,local-formats,ref-neighbors}.draft-07.json`,
   applying the json-schema-output contract: mapping of the shapes, `nullable` table (accepted null value and
   exclusion of `null`), metadata, keyword order, JSON text, patterns of R7 for the local formats, rules
@@ -611,7 +613,7 @@ and every constraint, write it, compare it to a golden and validate it against t
   `metadata.draft-07.json` carries `$id` right after `$schema`. **Done when**:
   `for f in modules/core/src/test/resources/golden/*.draft-07.json; do jq empty "$f"; done` exits with code 0.
   Depends on T030.
-- [ ] T032 [US1] Write `modules/core/src/test/java/re/neotamia/schema/write/SchemaWriterTest.java`, which must
+- [X] T032 [US1] Write `modules/core/src/test/java/re/neotamia/schema/write/SchemaWriterTest.java`, which must
   be red:
   - each case of T030: `SchemaWriter.draft07().toJson(doc)` == golden (`Golden.assertMatches`); the list
     traversed is the one of the cases that have a golden, not `SampleModels.all()` in full (the `formats` case
@@ -626,16 +628,16 @@ and every constraint, write it, compare it to a golden and validate it against t
 
   **Expected red**: does not compile (`SchemaWriter`, `Dialect` absent). Depends on T030; only runs usefully
   with the golden files of T031.
-- [ ] T033 [US1] Write `modules/core/src/test/java/re/neotamia/schema/write/MetaSchemaConformanceTest.java`
+- [X] T033 [US1] Write `modules/core/src/test/java/re/neotamia/schema/write/MetaSchemaConformanceTest.java`
   (SC-001): each `golden/*.draft-07.json` and each document of `SampleModels.all()` written in draft-07 is
   accepted by `ReferenceValidator.validateSchema`. Parameterized test (`@MethodSource`) that discovers the
   golden files by listing the folder, so that the cases added later (US3, US4) are covered without
   modification. **Expected red**: does not compile (`SchemaWriter` absent). Depends on T032 and T015.
-- [ ] T034 [US1] Create `modules/core/src/main/java/re/neotamia/schema/write/Dialect.java` (data-model.md
+- [X] T034 [US1] Create `modules/core/src/main/java/re/neotamia/schema/write/Dialect.java` (data-model.md
   `Dialect`; `DRAFT_07` and `DRAFT_2020_12`, `defaultDialect()`, `metaSchemaUri()`) and
   `modules/core/src/main/java/re/neotamia/schema/write/package-info.java`. **Done when**:
   `./gradlew :modules:core:compileJava`. Depends on T032.
-- [ ] T035 [US1] Create `modules/core/src/main/java/re/neotamia/schema/internal/TreeWriter.java` (model →
+- [X] T035 [US1] Create `modules/core/src/main/java/re/neotamia/schema/internal/TreeWriter.java` (model →
   ordered tree, draft-07 only for now: `DRAFT_2020_12` throws `UnsupportedOperationException` until T053;
   named definitions in declaration order under `definitions`, references `#/definitions/<name>`; local formats
   written by `LocalPatterns`; no automatic extraction before T058) and

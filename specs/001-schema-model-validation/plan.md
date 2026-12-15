@@ -110,7 +110,7 @@ modules/
 │   ├── build.gradle.kts             # id("ntschema-java") + verifyNoRuntimeDependencies
 │   └── src/
 │       ├── main/java/re/neotamia/schema/
-│       │   ├── Schema.java, Schemas.java, SchemaDocument.java, Metadata.java,
+│       │   ├── Schema.java, SchemaBuilder.java, Schemas.java, SchemaDocument.java, Metadata.java,
 │       │   ├── StringSchema.java, IntegerSchema.java, NumberSchema.java, BooleanSchema.java,
 │       │   ├── NullSchema.java, EnumSchema.java, ObjectSchema.java, ArraySchema.java,
 │       │   ├── TupleSchema.java, MapSchema.java, AnySchema.java, RefSchema.java,
@@ -196,6 +196,14 @@ documented as such in its `package-info` and excluded from the published Javadoc
   latest stable and the Java 21 compatibility).
 - **Published KDoc**: the Javadoc JAR of the Kotlin module will be empty without Dokka; add Dokka later if
   the publication requires it (build dependency only).
+- **Host JSON libraries** (Spring, Ktor, Minecraft integrations): the application usually already carries
+  Jackson 2 (`com.fasterxml.jackson`, Spring Boot 3), Jackson 3 (`tools.jackson`) or kotlinx.serialization
+  (Ktor), and `core` can borrow none of them without imposing a version — the two Jackson lines do not even
+  share a namespace. The integration point stays `toTree()`: the host serialises the tree with its own
+  mapper, which is why FR-012 exists. If a first-class bridge is wanted later, it belongs in a separate
+  optional module (`ntschema-jackson`, or a serialiser SPI injected into `SchemaWriter`), the dependency
+  living there and not in `core`, and the contract having to restate what byte-for-byte determinism
+  (FR-014) means on that path. Nothing to decide for 001: `toJson` remains the canonical output.
 
 ## Complexity Tracking
 

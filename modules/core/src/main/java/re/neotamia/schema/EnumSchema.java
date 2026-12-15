@@ -1,0 +1,126 @@
+package re.neotamia.schema;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+import re.neotamia.schema.internal.JsonValues;
+
+/**
+ * An enumeration shape: the expected value is one of the given scalar values.
+ *
+ * <p>A scalar is a text, a boolean, an integer or a finite decimal. {@code null} is not a value of the
+ * enumeration: a shape that accepts {@code null} says so with {@code nullable(true)}. Two values equal in
+ * the sense of JSON ({@code 1} and {@code 1.0}) are refused, since one of them would be unreachable.
+ */
+public final class EnumSchema implements Schema {
+
+    private final Metadata metadata;
+    private final boolean nullable;
+    private final List<Object> values;
+
+    private EnumSchema(Builder builder) {
+        this.metadata = builder.buildMetadata();
+        this.nullable = builder.isNullable();
+        this.values = Collections.unmodifiableList(new ArrayList<>(builder.values));
+    }
+
+    @Override
+    public Metadata metadata() {
+        return metadata;
+    }
+
+    @Override
+    public boolean nullable() {
+        return nullable;
+    }
+
+    /**
+     * The accepted values, in the order they were given.
+     *
+     * @return an unmodifiable list of scalar values
+     */
+    public List<Object> values() {
+        return values;
+    }
+
+    /**
+     * A builder holding the values of this shape.
+     *
+     * @return a new builder
+     */
+    public Builder toBuilder() {
+        final Builder builder = new Builder();
+        builder.copyOf(this);
+        builder.values.addAll(values);
+        return builder;
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        if (this == other) return true;
+        if (!(other instanceof EnumSchema that)) return false;
+        return nullable == that.nullable && metadata.equals(that.metadata) && values.equals(that.values);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(metadata, nullable, values);
+    }
+
+    @Override
+    public String toString() {
+        return "EnumSchema{metadata=" + metadata + ", nullable=" + nullable + ", values=" + values + '}';
+    }
+
+    /**
+     * The builder of an enumeration shape.
+     */
+    public static final class Builder extends SchemaBuilder<Builder, EnumSchema> {
+
+        private final List<Object> values = new ArrayList<>();
+
+        Builder() {}
+
+        Builder value(Object value) {
+            values.add(value);
+            return this;
+        }
+
+        @Override
+        public EnumSchema build() {
+            throwIfDeferred();
+            if (values.isEmpty()) {
+                throw new InvalidSchemaException("values", "an enumeration needs at least one value");
+            }
+            final List<Object> checked = new ArrayList<>(values.size());
+            for (Object value : values) {
+                if (value == null) {
+                    throw new InvalidSchemaException(
+                            "values", "an enumeration does not contain `null`: use `nullable(true)`");
+                }
+                if (!isScalar(value)) {
+                    throw new InvalidSchemaException(
+                            "values",
+                            "an enumeration only contains scalars, found "
+                                    + value.getClass().getName());
+                }
+                for (Object previous : checked) {
+                    if (JsonValues.equalsJson(previous, value)) {
+                        throw new InvalidSchemaException(
+                                "values", "`" + value + "` is given twice, in the sense of JSON equality");
+                    }
+                }
+                checked.add(value);
+            }
+            return new EnumSchema(this);
+        }
+
+        private static boolean isScalar(Object value) {
+            return value instanceof String
+                    || value instanceof Boolean
+                    || JsonValues.isIntegerNumber(value)
+                    || JsonValues.isDecimalNumber(value);
+        }
+    }
+}
