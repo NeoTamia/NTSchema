@@ -13,6 +13,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import re.neotamia.schema.RefSchema;
+import re.neotamia.schema.Schema;
 import re.neotamia.schema.SchemaDocument;
 import re.neotamia.schema.Schemas;
 import re.neotamia.schema.fixtures.SampleModels;
@@ -243,6 +245,130 @@ class SchemaWriterTest {
                 List.of(Map.of("$ref", "#/definitions/Node")),
                 tree.get("allOf"),
                 "the reference goes inside `allOf`, its neighbours stay beside it");
+    }
+
+    @Test
+    void refusesToWriteADialectItDoesNotKnowYet() {
+        final SchemaDocument document = SampleModels.all().get("example");
+
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> SchemaWriter.of(Dialect.DRAFT_2020_12).toTree(document),
+                "2020-12 is accepted by the writer but not written yet (T053)");
+    }
+
+    @Test
+    void writesAReferenceAloneAsItsRefAndWithANeighbourInsideAllOf() {
+        assertEquals(
+                Map.of("$ref", "#/definitions/Target"),
+                referenceTree(Schemas.ref("Target").build(), Schemas.string().build()),
+                "a reference alone");
+
+        for (Map.Entry<String, RefSchema> neighbour : referenceNeighbours().entrySet()) {
+            final Map<?, ?> tree =
+                    referenceTree(neighbour.getValue(), Schemas.string().build());
+            assertTrue(
+                    tree.containsKey("allOf"),
+                    "a `$ref` with the neighbour " + neighbour.getKey() + " goes inside `allOf`: " + tree);
+            assertEquals(
+                    List.of(Map.of("$ref", "#/definitions/Target")),
+                    tree.get("allOf"),
+                    "and the reference is its first entry, " + neighbour.getKey());
+        }
+    }
+
+    @Test
+    void excludesTheNullThatTheTargetOfAReferenceAccepts() {
+        for (Map.Entry<String, Schema> target : Map.of(
+                        "a free shape", (Schema) Schemas.any().build(),
+                        "a null shape", Schemas.nul().build(),
+                        "a nullable text", Schemas.string().nullable(true).build())
+                .entrySet()) {
+            final Map<?, ?> tree = referenceTree(Schemas.ref("Target").build(), target.getValue());
+            assertEquals(
+                    List.of(Map.of("$ref", "#/definitions/Target"), Map.of("not", Map.of("type", "null"))),
+                    tree.get("allOf"),
+                    "a target that accepts null is excluded through `not`, " + target.getKey());
+        }
+
+        final Map<?, ?> nullable = referenceTree(
+                Schemas.ref("Target").nullable(true).build(), Schemas.string().build());
+        assertEquals(
+                List.of(Map.of("$ref", "#/definitions/Target"), Map.of("type", "null")),
+                nullable.get("anyOf"),
+                "a nullable reference lists the reference and `null`");
+    }
+
+    /** One neighbour per metadata that {@code hasNeighbours} looks at, in the order it looks at them. */
+    private static Map<String, RefSchema> referenceNeighbours() {
+        final var neighbours = new java.util.LinkedHashMap<String, RefSchema>();
+        neighbours.put("a title", Schemas.ref("Target").title("t").build());
+        neighbours.put("a description", Schemas.ref("Target").description("d").build());
+        neighbours.put(
+                "a markdown description",
+                Schemas.ref("Target").markdownDescription("**d**").build());
+        neighbours.put("a deprecation", Schemas.ref("Target").deprecated().build());
+        neighbours.put(
+                "a default value", Schemas.ref("Target").defaultValue("v").build());
+        neighbours.put("examples", Schemas.ref("Target").examples("e").build());
+        neighbours.put(
+                "an extension", Schemas.ref("Target").extension("x-vendor", 1).build());
+        return neighbours;
+    }
+
+    /** The tree of a reference written under {@code properties.value}, next to its {@code Target}. */
+    private static Map<?, ?> referenceTree(RefSchema reference, Schema target) {
+        final SchemaDocument document = SchemaDocument.builder()
+                .define("Target", target)
+                .root(Schemas.object().property("value", reference))
+                .build();
+        final Map<?, ?> properties = assertInstanceOf(
+                Map.class, SchemaWriter.draft07().toTree(document).get("properties"));
+        return assertInstanceOf(Map.class, properties.get("value"));
+    }
+
+    @Test
+    void writesAnObjectWithoutPropertiesWithoutAPropertiesKeyword() {
+        final Map<String, Object> tree =
+                SchemaWriter.draft07().toTree(SchemaDocument.of(Schemas.object().build()));
+
+        assertEquals(
+                List.of("$schema", "type", "additionalProperties"),
+                new ArrayList<>(tree.keySet()),
+                "an object with no property and no extra name writes no `properties`");
+    }
+
+    @Test
+    void writesTheExtraNamesOfAnObjectThatDeclaresNoProperty() {
+        final Map<String, Object> tree = SchemaWriter.draft07()
+                .toTree(SchemaDocument.of(Schemas.object().allowExtra("$schema").build()));
+
+        assertEquals(
+                Map.of("$schema", true),
+                tree.get("properties"),
+                "an object of extra names alone still writes them, as `true`");
+    }
+
+    @Test
+    void writesEveryBoundOfADecimalShape() {
+        final SchemaDocument document = SchemaDocument.of(Schemas.number()
+                .minimum(0.5d)
+                .exclusiveMinimum(0.0d)
+                .maximum(10.0d)
+                .exclusiveMaximum(11.0d)
+                .multipleOf(0.5d)
+                .build());
+
+        final Map<String, Object> tree = SchemaWriter.draft07().toTree(document);
+        assertEquals(
+                List.of("$schema", "type", "minimum", "exclusiveMinimum", "maximum", "exclusiveMaximum", "multipleOf"),
+                new ArrayList<>(tree.keySet()),
+                "the keywords of a decimal with bounds");
+        assertEquals(new BigDecimal("0.5"), tree.get("minimum"), "an inclusive lower bound");
+        assertEquals(0L, tree.get("exclusiveMinimum"), "a whole decimal bound is a Long in the tree");
+        assertEquals(10L, tree.get("maximum"), "and so is a whole upper bound");
+        assertEquals(11L, tree.get("exclusiveMaximum"), "as well as a whole exclusive one");
+        assertEquals(new BigDecimal("0.5"), tree.get("multipleOf"), "the multiple");
     }
 
     @Test
