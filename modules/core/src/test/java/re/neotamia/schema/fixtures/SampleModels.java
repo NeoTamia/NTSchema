@@ -4,6 +4,7 @@ import java.math.BigInteger;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.SequencedMap;
+import re.neotamia.schema.Schema;
 import re.neotamia.schema.SchemaDocument;
 import re.neotamia.schema.Schemas;
 import re.neotamia.schema.StringFormat;
@@ -40,6 +41,10 @@ public final class SampleModels {
         cases.put("local-formats", localFormats());
         cases.put("ref-neighbors", refNeighbors());
         cases.put("formats", formats());
+        cases.put("definitions-named", definitionsNamed());
+        cases.put("definitions-extracted", definitionsExtracted());
+        cases.put("extraction-scope", extractionScope());
+        cases.put("recursive", recursive());
         return cases;
     }
 
@@ -261,8 +266,9 @@ public final class SampleModels {
 
     /**
      * The neighbours of a reference: a description, an accepted {@code null}, the exclusion of {@code null}
-     * for a non-{@code nullable} reference to a definition that accepts it, with and without a description,
-     * and a root that is a reference.
+     * for a non-{@code nullable} reference to a definition that accepts it, with and without a description, a
+     * {@code nullable} reference that carries metadata, a reference followed by a default, examples and an
+     * extension, and a root that is a reference (research.md R9; json-schema-output contract).
      *
      * @return the document
      */
@@ -276,12 +282,113 @@ public final class SampleModels {
                                 .property("exclusive", Schemas.ref("Tolerant"))
                                 .property(
                                         "described-exclusive",
-                                        Schemas.ref("Tolerant").description("Not null")))
+                                        Schemas.ref("Tolerant").description("Not null"))
+                                .property(
+                                        "described-nullable",
+                                        Schemas.ref("Server").nullable(true).description("A nullable server"))
+                                .property(
+                                        "defaulted",
+                                        Schemas.ref("Server")
+                                                .defaultValue(new LinkedHashMap<>())
+                                                .examples(Map.of("host", "example"))
+                                                .extension("x-order", 1)))
                 .define("Server", Schemas.object().property("host", Schemas.string()))
                 .define(
                         "Tolerant",
                         Schemas.object().property("note", Schemas.string()).nullable(true))
                 .root(Schemas.ref("Root"))
+                .build();
+    }
+
+    /**
+     * The named definitions: one used in three places, one used once and one never referenced (US4 scenarios 1
+     * and 2, FR-015; json-schema-output contract "Definitions").
+     *
+     * @return the document
+     */
+    public static SchemaDocument definitionsNamed() {
+        return SchemaDocument.builder()
+                .define(
+                        "Server",
+                        Schemas.object()
+                                .property("host", Schemas.string().minLength(1))
+                                .property("port", Schemas.integer().range(1, 65535)))
+                .define("Lone", Schemas.string().pattern("^[a-z]+$"))
+                .define("Unused", Schemas.integer().minimum(0))
+                .root(Schemas.object()
+                        .property("primary", Schemas.ref("Server"))
+                        .property("secondary", Schemas.ref("Server"))
+                        .property("backup", Schemas.ref("Server"))
+                        .property("note", Schemas.ref("Lone")))
+                .build();
+    }
+
+    /**
+     * The extraction of the anonymous instances met at least twice: one under {@code servers.items} and
+     * {@code backups.items}, one whose name collides with the explicit definition {@code servers.items}, one
+     * under a key that is not a legal name, two equal but distinct instances that stay inline, one whose
+     * first occurrence is inside a named definition, and a use of that definition from the root, so that the
+     * data sets reach the extracted definition nested in it (US4 scenarios 1 and 3; FR-015; R9).
+     *
+     * @return the document
+     */
+    public static SchemaDocument definitionsExtracted() {
+        final Schema host = Schemas.string().build();
+        final Schema label = Schemas.string().build();
+        final Schema tags = Schemas.string().minLength(1).build();
+        return SchemaDocument.builder()
+                .define("servers.items", Schemas.string())
+                .define(
+                        "Server",
+                        Schemas.object().property("host", Schemas.string()).property("tags", tags))
+                .define("Alias", Schemas.object().property("tags", tags))
+                .root(Schemas.object()
+                        .property("servers", Schemas.list(host))
+                        .property("backups", Schemas.list(host))
+                        .property("my key", label)
+                        .property("labels", Schemas.list(label))
+                        .property("subtitle", Schemas.string().minLength(1))
+                        .property("title", Schemas.string().minLength(1))
+                        .property("delegate", Schemas.ref("Server")))
+                .build();
+    }
+
+    /**
+     * The scope of the extraction: a {@code StringSchema} and an {@code EnumSchema} each used twice are
+     * extracted, a {@code RefSchema} used twice never is and stays a reference to its definition (R9).
+     *
+     * @return the document
+     */
+    public static SchemaDocument extractionScope() {
+        final Schema text = Schemas.string().minLength(2).build();
+        final Schema level = Schemas.enumOf("low", "high").build();
+        final Schema reference = Schemas.ref("Server").build();
+        return SchemaDocument.builder()
+                .define("Server", Schemas.object().property("host", Schemas.string()))
+                .root(Schemas.object()
+                        .property("first", text)
+                        .property("second", text)
+                        .property("level-a", level)
+                        .property("level-b", level)
+                        .property("one", reference)
+                        .property("two", reference))
+                .build();
+    }
+
+    /**
+     * A recursive shape: a node whose children are nodes of the same definition, referenced at the root (US4
+     * scenario 4, FR-028).
+     *
+     * @return the document
+     */
+    public static SchemaDocument recursive() {
+        return SchemaDocument.builder()
+                .define(
+                        "Node",
+                        Schemas.object()
+                                .property("name", Schemas.string())
+                                .property("children", Schemas.list(Schemas.ref("Node"))))
+                .root(Schemas.ref("Node"))
                 .build();
     }
 }

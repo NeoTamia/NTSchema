@@ -51,6 +51,31 @@
               }
             }
           ]
+        },
+        "described-nullable": {
+          "description": "A nullable server",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Server"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "defaulted": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Server"
+            }
+          ],
+          "default": {},
+          "examples": [
+            {
+              "host": "example"
+            }
+          ],
+          "x-order": 1
         }
       },
       "additionalProperties": false

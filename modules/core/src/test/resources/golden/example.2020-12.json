@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "servers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Server"
+      }
+    },
+    "$schema": true
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "Server": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "description": "Host name",
+          "type": "string",
+          "minLength": 1
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "default": 25565
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

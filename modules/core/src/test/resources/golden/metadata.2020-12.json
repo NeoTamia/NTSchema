@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/metadata.schema.json",
+  "type": "object",
+  "properties": {
+    "titled": {
+      "title": "A title",
+      "type": "string"
+    },
+    "described": {
+      "description": "A description",
+      "type": "string"
+    },
+    "formatted": {
+      "description": "A **formatted** description",
+      "markdownDescription": "A **formatted** description",
+      "type": "string"
+    },
+    "both": {
+      "description": "Plain",
+      "markdownDescription": "A **formatted** description",
+      "type": "string"
+    },
+    "with-default": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "object-default": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "default": {
+        "a": 1
+      }
+    },
+    "examples": {
+      "type": "integer",
+      "examples": [
+        1,
+        2
+      ]
+    },
+    "deprecated": {
+      "deprecated": true,
+      "deprecationMessage": "Deprecated.",
+      "type": "string"
+    },
+    "deprecated-message": {
+      "deprecated": true,
+      "deprecationMessage": "Use x.",
+      "type": "string"
+    },
+    "extension": {
+      "type": "string",
+      "x-vendor": 1,
+      "x-other": {
+        "k": "v"
+      }
+    }
+  },
+  "additionalProperties": false
+}

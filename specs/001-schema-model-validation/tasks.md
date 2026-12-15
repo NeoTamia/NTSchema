@@ -838,26 +838,26 @@ json-schema-output contract "Dialects").
 each output valid against its meta-schema; identical third-party verdicts:
 `./gradlew :modules:core:test --tests '*DialectTest*' --tests '*MetaSchemaConformanceTest*' --tests '*ReferenceVerdictTest*'`.
 
-- [ ] T051 [P] [US3] Write by hand
+- [X] T051 [P] [US3] Write by hand
   `modules/core/src/test/resources/golden/{example,all-shapes,metadata,numbers,escaping,local-formats,ref-neighbors}.2020-12.json`
   from the draft-07 golden files, applying only the "Dialects" table of the json-schema-output contract:
   `$schema`, `$defs`, `#/$defs/…`, `prefixItems` + `items: false`, `deprecated: true` + `deprecationMessage`,
   `$ref` with direct neighbors (except the exclusion of `null`, which keeps `allOf`). **Done when**:
   `for f in modules/core/src/test/resources/golden/*.2020-12.json; do jq empty "$f"; done`. Depends on US1.
-- [ ] T052 [US3] Write `modules/core/src/test/java/re/neotamia/schema/write/DialectTest.java`, which must be
+- [X] T052 [US3] Write `modules/core/src/test/java/re/neotamia/schema/write/DialectTest.java`, which must be
   red: each case of T031 in 2020-12 == golden; US3 sc. 1: `$defs` and 2020-12 `$schema` on `example`; US3 sc.
   2: `SchemaWriter.of(Dialect.defaultDialect())` writes draft-07; FR-011: for each case, the two trees are
   equal after normalization of the dialect keywords only (rename `$defs`, rewrite the references, bring back
   the tuple form and the deprecation, remove `$schema`). **Expected red**: `UnsupportedOperationException`
   (T035). Depends on T051.
-- [ ] T053 [US3] Implement the 2020-12 dialect in
+- [X] T053 [US3] Implement the 2020-12 dialect in
   `modules/core/src/main/java/re/neotamia/schema/internal/TreeWriter.java` (remove the
   `UnsupportedOperationException` of T035), and extend
   `modules/core/src/test/java/re/neotamia/schema/write/MetaSchemaConformanceTest.java` to also write each
   document of `SampleModels.all()` in 2020-12 (the 2020-12 golden files are already discovered by listing).
   **Done when**: `./gradlew :modules:core:test --tests '*DialectTest*' --tests '*MetaSchemaConformanceTest*'`
   (SC-001 in both dialects). Depends on T052.
-- [ ] T054 [US3] Extend `modules/core/src/test/java/re/neotamia/schema/validate/ReferenceVerdictTest.java` to
+- [X] T054 [US3] Extend `modules/core/src/test/java/re/neotamia/schema/validate/ReferenceVerdictTest.java` to
   2020-12 (US3 sc. 3): for each file, networknt draft-07 verdict == networknt 2020-12 verdict == `isSuccess()`.
   **Done when**: `./gradlew :modules:core:test --tests '*ReferenceVerdictTest*'`. Depends on T053 and T050.
   **Commit (T051 to T054)**: `feat(core): write schemas in the 2020-12 dialect`.
@@ -874,7 +874,7 @@ deterministic name, recursive shapes written and validated (FR-005, FR-015, FR-0
 **Independent Test** (spec.md): a recursive node written with a reference and without duplication; nested data
 over 50 levels validated: `./gradlew :modules:core:test --tests '*DefinitionsTest*' --tests '*RecursiveValidationTest*'`.
 
-- [ ] T055 [US4] Add to `modules/core/src/test/java/re/neotamia/schema/fixtures/SampleModels.java` the
+- [X] T055 [US4] Add to `modules/core/src/test/java/re/neotamia/schema/fixtures/SampleModels.java` the
   following cases, and write by hand their golden files
   `modules/core/src/test/resources/golden/{definitions-named,definitions-extracted,extraction-scope,recursive}.{draft-07,2020-12}.json`,
   and add them to `SampleModels.all()`:
@@ -885,7 +885,8 @@ over 50 levels validated: `./gradlew :modules:core:test --tests '*DefinitionsTes
     (extracted under `servers.items`); an explicit definition named `servers.items` which forces the suffix
     `-2`; a `my key` key which gives `_` in the generated name; two distinct but equal instances, written
     inline (scenario "two distinct but identical anonymous shapes"); an instance reused inside a named
-    definition (`Server.properties.tags`); generated definitions after the named ones;
+    definition (`Server.tags`); a reference to that definition from the root, so that the data sets reach the
+    extracted definition it nests; generated definitions after the named ones;
   - `extraction-scope` (scope of the extraction: any shape except `RefSchema`, one same anonymous instance
     encountered at least twice): one same instance of `StringSchema` and one same instance of `EnumSchema`,
     each used twice → extracted; one same instance of `RefSchema` used twice → never extracted, each use stays
@@ -893,25 +894,25 @@ over 50 levels validated: `./gradlew :modules:core:test --tests '*DefinitionsTes
   - `recursive`: `Node = object { name: string, children: list(ref(Node)) }`, root `ref(Node)`.
 
   **Done when**: `./gradlew :modules:core:compileTestJava` and `jq empty` on the eight files. Depends on US3.
-- [ ] T056 [US4] Write `modules/core/src/test/java/re/neotamia/schema/write/DefinitionsTest.java`, which must
+- [X] T056 [US4] Write `modules/core/src/test/java/re/neotamia/schema/write/DefinitionsTest.java`, which must
   be red: the four cases of T055 == golden in both dialects; number of `$ref` and of definitions counted in the
   tree (1 definition, 3 references); a model built twice gives the same generated names (FR-015); the cycle of
   references without container stays refused (pointer to `SchemaDocumentTest`, T028). **Expected red**:
   `definitions-extracted` differs from its golden (instances written inline). Depends on T055.
-- [ ] T057 [US4] Write `modules/core/src/test/java/re/neotamia/schema/validate/RecursiveValidationTest.java`
+- [X] T057 [US4] Write `modules/core/src/test/java/re/neotamia/schema/validate/RecursiveValidationTest.java`
   (US4, scenario "recursive shape"; FR-028): on `recursive`, data nested over 50 levels with an anomaly at the
   bottom carries the full path (`$.children[0].children[0]…name`, 50 `children[0]` segments); data of 100,000
   levels terminates without `StackOverflowError`. This test may be green from its creation (the validator
   resolves the references since T047): it pins FR-028 on a recursive model. **Done when**:
   `./gradlew :modules:core:test --tests '*RecursiveValidationTest*'`. Depends on T055.
-- [ ] T058 [US4] Create `modules/core/src/main/java/re/neotamia/schema/internal/DefinitionPlanner.java`
+- [X] T058 [US4] Create `modules/core/src/main/java/re/neotamia/schema/internal/DefinitionPlanner.java`
   (traversal root then definitions in order, properties in model order; scope: any shape except `RefSchema`,
   one same anonymous instance encountered at least twice, counted by identity; name = path of the first
   occurrence joined by `.`, characters outside `[A-Za-z0-9._-]` replaced by `_`, suffixes `-2`, `-3`…; R9)
   and wire it into `modules/core/src/main/java/re/neotamia/schema/internal/TreeWriter.java`. **Done when**:
   `./gradlew :modules:core:test --tests '*DefinitionsTest*' --tests '*MetaSchemaConformanceTest*'`.
   Depends on T056.
-- [ ] T059 [US4] Add the data set
+- [X] T059 [US4] Add the data set
   `modules/core/src/test/resources/datasets/recursive/{valid,invalid}/*.json` and `definitions-extracted`,
   covered by `ReferenceVerdictTest` in both dialects. **Done when**: `./gradlew :modules:core:test` exits with
   code 0. Depends on T058.
