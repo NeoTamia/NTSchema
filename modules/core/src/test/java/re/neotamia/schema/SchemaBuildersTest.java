@@ -3,6 +3,7 @@ package re.neotamia.schema;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -128,6 +129,74 @@ class SchemaBuildersTest {
 
         final RefSchema reference = Schemas.ref("Server").build();
         assertEquals("Server", reference.name());
+    }
+
+    @Test
+    void findsTheExactBoundAndMultipleMethodsOfTheNumericShapes() {
+        final IntegerSchema integer = Schemas.integer()
+                .exclusiveMinimum(BigInteger.ONE)
+                .multipleOf(BigInteger.TEN)
+                .build();
+        assertEquals(Optional.of(BigInteger.ONE), integer.exclusiveMinimum(), "the exact lower bound");
+        assertEquals(Optional.of(BigInteger.TEN), integer.multipleOf(), "the exact multiple");
+        assertEquals(Optional.empty(), integer.minimum(), "and no inclusive bound was declared");
+
+        final NumberSchema number = Schemas.number()
+                .exclusiveMinimum(new BigDecimal("0.5"))
+                .multipleOf(new BigDecimal("0.25"))
+                .build();
+        assertEquals(Optional.of(new BigDecimal("0.5")), number.exclusiveMinimum(), "the exact lower bound");
+        assertEquals(Optional.of(new BigDecimal("0.25")), number.multipleOf(), "the exact multiple");
+        assertEquals(Optional.empty(), number.minimum(), "and no inclusive bound was declared");
+    }
+
+    @Test
+    void comparesTheNumericShapesFieldByFieldAndRoundTripsThroughToBuilder() {
+        final NumberSchema number = Schemas.number()
+                .minimum(0.0d)
+                .maximum(10.0d)
+                .exclusiveMinimum(-1.0d)
+                .exclusiveMaximum(11.0d)
+                .multipleOf(0.5d)
+                .title("t")
+                .build();
+
+        assertEquals(number, number.toBuilder().build(), "toBuilder() then build() gives an equal shape");
+        assertEquals(number.hashCode(), number.toBuilder().build().hashCode(), "the hash code is structural");
+        assertTrue(number.toString().contains("multipleOf"), "the rendering names the keywords");
+        assertEquals(number, number, "a shape is equal to itself");
+        assertFalse(number.equals(Schemas.integer().build()), "a decimal shape is not an integer shape");
+        assertFalse(number.equals("NumberSchema"), "nor a value of another type");
+        assertNotEquals(number, number.toBuilder().nullable(true).build(), "the nullability is compared");
+        assertNotEquals(number, number.toBuilder().title("u").build(), "so are the metadata");
+        assertNotEquals(number, number.toBuilder().minimum(1.0d).build(), "and each bound");
+        assertNotEquals(number, number.toBuilder().maximum(9.0d).build(), "the upper one too");
+        assertNotEquals(number, number.toBuilder().exclusiveMinimum(-2.0d).build(), "and the exclusive lower bound");
+        assertNotEquals(number, number.toBuilder().exclusiveMaximum(12.0d).build(), "and each exclusive bound");
+        assertNotEquals(number, number.toBuilder().multipleOf(2.0d).build(), "and the multiple");
+
+        final IntegerSchema integer = Schemas.integer()
+                .minimum(0L)
+                .maximum(10L)
+                .exclusiveMinimum(-1L)
+                .exclusiveMaximum(11L)
+                .multipleOf(2L)
+                .title("t")
+                .build();
+
+        assertEquals(integer, integer.toBuilder().build(), "toBuilder() then build() gives an equal shape");
+        assertEquals(integer.hashCode(), integer.toBuilder().build().hashCode(), "the hash code is structural");
+        assertTrue(integer.toString().contains("multipleOf"), "the rendering names the keywords");
+        assertEquals(integer, integer, "a shape is equal to itself");
+        assertFalse(integer.equals(Schemas.number().build()), "an integer shape is not a decimal shape");
+        assertFalse(integer.equals("IntegerSchema"), "nor a value of another type");
+        assertNotEquals(integer, integer.toBuilder().nullable(true).build(), "the nullability is compared");
+        assertNotEquals(integer, integer.toBuilder().title("u").build(), "so are the metadata");
+        assertNotEquals(integer, integer.toBuilder().minimum(1L).build(), "and each bound");
+        assertNotEquals(integer, integer.toBuilder().maximum(9L).build(), "the upper one too");
+        assertNotEquals(integer, integer.toBuilder().exclusiveMinimum(-2L).build(), "and the exclusive lower bound");
+        assertNotEquals(integer, integer.toBuilder().exclusiveMaximum(12L).build(), "and each exclusive bound");
+        assertNotEquals(integer, integer.toBuilder().multipleOf(4L).build(), "and the multiple");
     }
 
     @Test

@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -126,6 +128,77 @@ class SchemaConstructionRulesTest {
     void refusesAnInvalidMultiplierOfAnInteger() {
         assertRefused(() -> Schemas.integer().multipleOf(0).build(), "a multiple of zero");
         assertRefused(() -> Schemas.integer().multipleOf(-3).build(), "a negative multiple");
+    }
+
+    @Test
+    void refusesAnIntervalThatAnExclusiveBoundLeavesEmpty() {
+        assertRefused(
+                () -> Schemas.integer()
+                        .minimum(5)
+                        .exclusiveMinimum(5)
+                        .maximum(5)
+                        .build(),
+                "an exclusive minimum equal to the inclusive one empties 5..5");
+        assertRefused(
+                () -> Schemas.integer()
+                        .minimum(5)
+                        .maximum(5)
+                        .exclusiveMaximum(5)
+                        .build(),
+                "an exclusive maximum equal to the inclusive one empties 5..5");
+        assertRefused(
+                () -> Schemas.number()
+                        .minimum(5.0d)
+                        .exclusiveMinimum(5.0d)
+                        .maximum(5.0d)
+                        .build(),
+                "an exclusive minimum equal to the inclusive one empties 5..5");
+        assertRefused(
+                () -> Schemas.number()
+                        .minimum(5.0d)
+                        .maximum(5.0d)
+                        .exclusiveMaximum(5.0d)
+                        .build(),
+                "an exclusive maximum equal to the inclusive one empties 5..5");
+        assertRefused(
+                () -> Schemas.number()
+                        .exclusiveMinimum(5.0d)
+                        .exclusiveMaximum(5.0d)
+                        .build(),
+                "two exclusive bounds that name the same value");
+    }
+
+    @Test
+    void keepsTheBoundThatWasDeclaredAndTheIntervalThatKeepsACandidate() {
+        final IntegerSchema lowerOnly = Schemas.integer().exclusiveMinimum(5).build();
+        assertEquals(Optional.of(BigInteger.valueOf(5)), lowerOnly.exclusiveMinimum(), "the exclusive bound");
+        assertEquals(Optional.empty(), lowerOnly.minimum(), "it is not an inclusive one");
+
+        final IntegerSchema upperOnly = Schemas.integer().exclusiveMaximum(8).build();
+        assertEquals(Optional.of(BigInteger.valueOf(8)), upperOnly.exclusiveMaximum(), "the exclusive bound");
+
+        final IntegerSchema wide =
+                Schemas.integer().exclusiveMinimum(5).exclusiveMaximum(8).build();
+        assertEquals(Optional.of(BigInteger.valueOf(5)), wide.exclusiveMinimum(), "5 and 8 leave 6 and 7");
+        assertEquals(Optional.of(BigInteger.valueOf(8)), wide.exclusiveMaximum(), "and the interval is kept");
+
+        final IntegerSchema halfOpen =
+                Schemas.integer().exclusiveMinimum(5).maximum(9).build();
+        assertEquals(Optional.of(BigInteger.valueOf(9)), halfOpen.maximum(), "an inclusive upper bound");
+        assertEquals(Optional.empty(), halfOpen.exclusiveMaximum(), "with no exclusive twin");
+
+        final IntegerSchema closed = Schemas.integer().minimum(1).maximum(3).build();
+        assertEquals(Optional.of(BigInteger.ONE), closed.minimum(), "a closed interval is kept as such");
+        assertEquals(Optional.of(BigInteger.valueOf(3)), closed.maximum(), "on both sides");
+
+        final IntegerSchema point = Schemas.integer().minimum(5).maximum(5).build();
+        assertEquals(Optional.of(BigInteger.valueOf(5)), point.minimum(), "a closed interval of one number");
+        assertEquals(Optional.of(BigInteger.valueOf(5)), point.maximum(), "is not empty");
+
+        final NumberSchema decimalPoint =
+                Schemas.number().minimum(5.0d).maximum(5.0d).build();
+        assertEquals(Optional.of(new BigDecimal("5.0")), decimalPoint.minimum(), "and neither is its decimal twin");
+        assertEquals(Optional.of(new BigDecimal("5.0")), decimalPoint.maximum(), "on both sides");
     }
 
     @Test
