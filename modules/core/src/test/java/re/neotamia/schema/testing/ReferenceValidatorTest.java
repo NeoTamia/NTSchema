@@ -95,6 +95,23 @@ class ReferenceValidatorTest {
     }
 
     @Test
+    void refusesAnUriInADependencySchema() {
+        final IllegalArgumentException failure = assertThrows(
+                IllegalArgumentException.class,
+                () -> validator.validateSchema("{\"$schema\": \"" + DRAFT_07
+                        + "\", \"dependencies\": {\"a\": {\"$ref\": \"http://example.com/x.json\"}}}"),
+                "each value of `dependencies` is a schema position of its own");
+        assertTrue(
+                failure.getMessage().contains("is not in the test resources"),
+                "the message names the refused URI as a resource that is absent");
+
+        assertDoesNotThrow(
+                () -> validator.validateSchema("{\"$schema\": \"" + DRAFT_07
+                        + "\", \"dependencies\": {\"a\": [\"b\"], \"c\": {\"type\": \"string\"}}}"),
+                "an array of property names is not a schema and is skipped");
+    }
+
+    @Test
     void keepsTheMetaSchemasUsableWithoutNetworkAccess() {
         assertDoesNotThrow(() -> validator.validateSchema("{\"$schema\": \"" + DRAFT_2020_12 + "\"}"));
     }

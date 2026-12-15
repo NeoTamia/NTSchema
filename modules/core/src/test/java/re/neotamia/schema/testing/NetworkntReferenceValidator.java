@@ -125,13 +125,13 @@ public final class NetworkntReferenceValidator implements ReferenceValidator {
 
     /** The keywords whose value is an object of schemas, by name. */
     private static final Set<String> SCHEMA_MAPS =
-            Set.of("properties", "patternProperties", "definitions", "$defs", "dependentSchemas");
+            Set.of("properties", "patternProperties", "definitions", "$defs", "dependentSchemas", "dependencies");
 
     /** The keywords whose value is an array of schemas. */
     private static final Set<String> SCHEMA_LISTS = Set.of("allOf", "anyOf", "oneOf", "prefixItems");
 
     /** The keywords whose value is a schema or an array of schemas. */
-    private static final Set<String> SCHEMA_OR_LIST = Set.of("items", "dependencies");
+    private static final Set<String> SCHEMA_OR_LIST = Set.of("items");
 
     private static String metaSchemaText(JsonNode schemaNode) {
         final JsonNode declared = schemaNode.get("$schema");
