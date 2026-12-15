@@ -3,6 +3,7 @@ package re.neotamia.schema.write;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -11,16 +12,23 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import re.neotamia.schema.SchemaDocument;
+import re.neotamia.schema.Schemas;
 import re.neotamia.schema.fixtures.SampleModels;
 import re.neotamia.schema.testing.Golden;
 
 /**
  * User Story 3: the same model written in 2020-12, where only the dialect keywords change (FR-010, FR-011).
  *
- * <p>Each golden case of {@code SchemaWriterTest} is written in both dialects: the 2020-12 text is compared
- * with its golden, and the two trees are compared after normalisation of the dialect keywords only — the
- * declaration, the keyword of the definitions, the reference, the form of a tuple, the deprecation and the
- * neighbours of a {@code $ref} — which is what "the dialect never changes the constraints expressed" means.
+ * <p>Every case of {@code SampleModels} is written in both dialects: the 2020-12 text of a case that has a
+ * golden is compared with it, and the two trees are compared after normalisation of the dialect keywords only
+ * — the declaration, the keyword of the definitions, the reference, the form of a tuple, the deprecation and
+ * the neighbours of a {@code $ref} — which is what "the dialect never changes the constraints expressed"
+ * means.
+ *
+ * <p>The comparison is only worth its name if the normalisation is strict: it walks the two trees in their own
+ * grammar (see {@link #asDraft07(Map)}), and it refuses a tree that carries a keyword of the other dialect
+ * instead of collapsing it onto the expected one. {@link #refusesThe202012TreesThatAreNot202012()} feeds it
+ * the shapes such a bug would produce.
  */
 class DialectTest {
 
@@ -89,88 +97,240 @@ class DialectTest {
 
     @Test
     void writesTheSameConstraintsInBothDialects() {
-        for (String name : SchemaWriterTest.GOLDEN_CASES) {
-            final SchemaDocument document = SampleModels.all().get(name);
-            final Map<String, Object> draft07 = SchemaWriter.draft07().toTree(document);
-            final Map<String, Object> draft202012 =
-                    SchemaWriter.of(Dialect.DRAFT_2020_12).toTree(document);
+        for (Map.Entry<String, SchemaDocument> entry : SampleModels.all().entrySet()) {
+            final SchemaDocument document = entry.getValue();
 
             assertEquals(
-                    asDraft07(draft07, true),
-                    asDraft07(draft202012, true),
-                    name + ": only the dialect keywords differ (FR-011)");
+                    withoutDeclaration(SchemaWriter.draft07().toTree(document)),
+                    asDraft07(SchemaWriter.of(Dialect.DRAFT_2020_12).toTree(document)),
+                    entry.getKey() + ": only the dialect keywords differ (FR-011)");
         }
+    }
+
+    @Test
+    void ordersTheRootReferenceAfterTheIdentifierAndBeforeTheMetadataOf202012() {
+        final SchemaDocument document = SchemaDocument.builder()
+                .id("https://example.com/root.schema.json")
+                .define("Node", Schemas.object().property("name", Schemas.string()))
+                .root(Schemas.ref("Node").title("A node"))
+                .build();
+
+        assertEquals(
+                List.of("$schema", "$id", "$ref", "title", "$defs"),
+                new ArrayList<>(
+                        SchemaWriter.of(Dialect.DRAFT_2020_12).toTree(document).keySet()),
+                "the keyword order of the contract: `$ref` after the identifier, the definitions last");
+
+        assertEquals(
+                List.of("$schema", "$id", "title", "allOf", "definitions"),
+                new ArrayList<>(SchemaWriter.draft07().toTree(document).keySet()),
+                "draft-07 keeps the metadata before the `allOf` that holds the reference");
+    }
+
+    /**
+     * The normalisation must not hide a wrong 2020-12 output: a tree that carries a keyword of draft-07, or
+     * that drops a keyword of its own dialect, is refused instead of being rewritten onto the expected shape.
+     */
+    @Test
+    void refusesThe202012TreesThatAreNot202012() {
+        assertRefused(
+                tree(
+                        "type",
+                        "array",
+                        "prefixItems",
+                        List.of(tree("type", "string")),
+                        "items",
+                        false,
+                        "additionalItems",
+                        false),
+                "an open tuple: `additionalItems` is a draft-07 keyword");
+        assertRefused(
+                tree("type", "array", "items", List.of(tree("type", "string"))),
+                "an array-valued `items`, which only draft-07 has");
+        assertRefused(
+                tree("type", "array", "prefixItems", List.of(tree("type", "string"))),
+                "a tuple that does not close with `items: false`");
+        assertRefused(
+                tree("type", "string", "deprecationMessage", "Gone."),
+                "a deprecation message without the standard flag");
+        assertRefused(tree("type", "string", "deprecated", true), "the standard flag without a message");
+        assertRefused(tree("type", "object", "definitions", tree()), "`definitions`, written `$defs` in 2020-12");
+        assertRefused(
+                tree("properties", tree("a", tree("$ref", "#/definitions/Server"))),
+                "a reference that still points into `#/definitions/`");
+        assertRefused(
+                tree("$ref", "#/$defs/Server", "allOf", List.of(tree("not", tree("type", "null")))),
+                "a `$ref` with neighbours while the object already carries an `allOf`");
+    }
+
+    @Test
+    void normalisesTheDialectKeywordsOfAKnownTree() {
+        assertEquals(
+                tree(
+                        "definitions", tree("Server", tree("type", "object")),
+                        "allOf", List.of(tree("$ref", "#/definitions/Server"))),
+                asDraft07(tree(
+                        "$schema", "https://json-schema.org/draft/2020-12/schema",
+                        "$defs", tree("Server", tree("type", "object")),
+                        "$ref", "#/$defs/Server")),
+                "the declaration is dropped, `$defs` renamed, the reference rewritten, and a `$ref` with "
+                        + "neighbours moved into `allOf`");
+        assertEquals(
+                tree("type", "array", "items", List.of(tree("type", "string")), "additionalItems", false),
+                asDraft07(tree("type", "array", "prefixItems", List.of(tree("type", "string")), "items", false)),
+                "the tuple of 2020-12 becomes `items` plus `additionalItems: false`");
+        assertEquals(
+                tree("type", "string", "description", "a text", "default", "#/$defs/kept"),
+                asDraft07(tree(
+                        "type", "string",
+                        "description", "a text",
+                        "default", "#/$defs/kept")),
+                "a value of `default` is data: it is never rewritten");
+    }
+
+    private static void assertRefused(Map<String, Object> broken, String what) {
+        assertThrows(AssertionError.class, () -> asDraft07(broken), what);
     }
 
     private static Map<?, ?> properties(Map<String, Object> tree) {
         return assertInstanceOf(Map.class, tree.get("properties"));
     }
 
+    private static Map<String, Object> tree(Object... keysAndValues) {
+        final Map<String, Object> out = new LinkedHashMap<>();
+        for (int index = 0; index < keysAndValues.length; index += 2) {
+            out.put((String) keysAndValues[index], keysAndValues[index + 1]);
+        }
+        return out;
+    }
+
+    /** A draft-07 tree without its declaration, which is the one keyword the dialect is expected to change. */
+    private static Map<String, Object> withoutDeclaration(Map<String, Object> tree) {
+        final Map<String, Object> out = new LinkedHashMap<>(tree);
+        out.remove("$schema");
+        return out;
+    }
+
     /**
-     * Rewrites a tree with the keywords of draft-07, and nothing else.
+     * Rewrites a 2020-12 tree with the keywords of draft-07, and nothing else.
      *
-     * <p>The five rows of the dialects table of the contract: the declaration is dropped, {@code $defs}
-     * becomes {@code definitions}, the references follow, {@code prefixItems} and {@code items: false} become
-     * {@code items} and {@code additionalItems: false}, {@code deprecated: true} disappears (draft-07 only
+     * <p>The six rows of the dialects table of the contract: the declaration is dropped, {@code $defs} becomes
+     * {@code definitions}, the references follow, {@code prefixItems} plus {@code items: false} become
+     * {@code items} plus {@code additionalItems: false}, {@code deprecated: true} disappears (draft-07 only
      * carries the message), and the neighbours of a {@code $ref} go back inside {@code allOf}.
      *
-     * <p>Applied to both trees, so the comparison ignores the dialect and keeps everything else: on a
-     * draft-07 tree it only drops the declaration. A key is only treated as a keyword where the grammar puts
-     * one — {@code $schema} and {@code $defs} at the root, {@code deprecated} when it is the boolean flag —
-     * because {@code example} has a property named {@code $schema} and {@code metadata} one named
-     * {@code deprecated}.
+     * <p>The tree is walked in its own grammar, so that a key is only read as a keyword where a keyword can
+     * stand: {@code properties} and {@code $defs} map names to schemas, {@code items},
+     * {@code additionalProperties} and {@code not} hold a schema, {@code prefixItems}, {@code allOf} and
+     * {@code anyOf} hold lists of schemas, and everything else — {@code default}, {@code examples},
+     * {@code enum}, an extension — is data, copied as it is and never rewritten. A boolean is a schema, which
+     * is how {@code example} writes the property named {@code $schema}.
+     *
+     * <p>A keyword of draft-07 met in this tree, a tuple that is not closed by {@code items: false}, a
+     * deprecation flag that does not match its message, or a {@code $ref} that cannot be moved into an
+     * {@code allOf} is refused: the comparison must fail rather than compare two normalised trees that agree
+     * on the wrong thing.
      */
-    private static Object asDraft07(Object value, boolean root) {
-        if (value instanceof Map<?, ?> map) {
-            final Map<String, Object> out = new LinkedHashMap<>();
-            map.forEach((key, element) -> {
-                switch ((String) key) {
-                    case "$schema" -> {
-                        if (!root) out.put("$schema", asDraft07(element, false));
+    private static Object asDraft07(Map<String, Object> tree) {
+        return schema(tree, true);
+    }
+
+    private static Object schema(Object value, boolean root) {
+        if (value instanceof Boolean) return value;
+        if (!(value instanceof Map<?, ?> map)) {
+            throw new AssertionError("A schema is an object or a boolean, not " + value);
+        }
+        final Map<String, Object> out = new LinkedHashMap<>();
+        boolean deprecated = false;
+        String reference = null;
+        for (Map.Entry<?, ?> entry : map.entrySet()) {
+            final String keyword = (String) entry.getKey();
+            final Object child = entry.getValue();
+            switch (keyword) {
+                case "$schema" -> {
+                    if (!root) {
+                        throw new AssertionError("`$schema` is only declared at the root: " + map);
                     }
-                    case "$defs" -> {
-                        if (root) {
-                            out.put("definitions", asDraft07(element, false));
-                        } else {
-                            out.put("$defs", asDraft07(element, false));
-                        }
-                    }
-                    case "deprecated" -> {
-                        if (!Boolean.TRUE.equals(element)) out.put("deprecated", asDraft07(element, false));
-                    }
-                    case "prefixItems" -> out.put("items", asDraft07(element, false));
-                    case "items" -> {
-                        if (Boolean.FALSE.equals(element)) {
-                            out.put("additionalItems", Boolean.FALSE);
-                        } else {
-                            out.put("items", asDraft07(element, false));
-                        }
-                    }
-                    default -> out.put((String) key, asDraft07(element, false));
                 }
-            });
-            final Object reference = out.remove("$ref");
-            if (reference != null) {
-                if (out.isEmpty()) {
-                    out.put("$ref", reference);
-                } else {
-                    final List<Object> allOf = new ArrayList<>();
-                    allOf.add(Map.of("$ref", reference));
-                    final Object existing = out.remove("allOf");
-                    if (existing instanceof List<?> list) allOf.addAll(list);
-                    out.put("allOf", allOf);
+                case "$defs" -> out.put("definitions", namedSchemas(child));
+                case "definitions" ->
+                    throw new AssertionError("2020-12 writes its definitions under `$defs`, not `definitions`: " + map);
+                case "additionalItems" ->
+                    throw new AssertionError(
+                            "2020-12 closes a tuple with `items: false`, not `additionalItems`: " + map);
+                case "prefixItems" -> out.put("prefixItems", schemas(child));
+                case "items" -> out.put("items", itemsOf(child));
+                case "properties" -> out.put("properties", namedSchemas(child));
+                case "additionalProperties", "not" -> out.put(keyword, schema(child, false));
+                case "allOf", "anyOf" -> out.put(keyword, schemas(child));
+                case "deprecated" -> {
+                    if (!Boolean.TRUE.equals(child)) {
+                        throw new AssertionError("`deprecated` is the standard flag, that is `true`: " + map);
+                    }
+                    deprecated = true;
                 }
+                case "$ref" -> reference = definitionReference(child);
+                default -> out.put(keyword, child);
             }
-            return out;
         }
-        if (value instanceof List<?> list) {
-            final List<Object> out = new ArrayList<>(list.size());
-            list.forEach(element -> out.add(asDraft07(element, false)));
-            return out;
+        if (out.containsKey("prefixItems")) {
+            if (!Boolean.FALSE.equals(out.get("items"))) {
+                throw new AssertionError("2020-12 closes a tuple with `items: false`: " + map);
+            }
+            out.remove("items");
+            out.put("items", out.remove("prefixItems"));
+            out.put("additionalItems", Boolean.FALSE);
+        } else if (Boolean.FALSE.equals(out.get("items"))) {
+            throw new AssertionError("`items: false` only closes the `prefixItems` of a tuple: " + map);
         }
-        if (value instanceof String text && text.startsWith("#/$defs/")) {
-            return "#/definitions/" + text.substring("#/$defs/".length());
+        if (deprecated != out.containsKey("deprecationMessage")) {
+            throw new AssertionError("`deprecated: true` comes exactly with `deprecationMessage`: " + map);
         }
-        return value;
+        if (reference == null) return out;
+        if (out.isEmpty()) {
+            final Map<String, Object> bare = new LinkedHashMap<>();
+            bare.put("$ref", reference);
+            return bare;
+        }
+        if (out.containsKey("allOf") || out.containsKey("anyOf")) {
+            throw new AssertionError("a `$ref` with neighbours cannot also carry an `allOf` or an `anyOf`: " + map);
+        }
+        final Map<String, Object> holder = new LinkedHashMap<>();
+        holder.put("$ref", reference);
+        out.put("allOf", List.of(holder));
+        return out;
+    }
+
+    private static Object itemsOf(Object value) {
+        if (value instanceof Boolean) return value;
+        if (value instanceof List<?>) {
+            throw new AssertionError("2020-12 has no array-valued `items`: " + value);
+        }
+        return schema(value, false);
+    }
+
+    private static List<Object> schemas(Object value) {
+        if (!(value instanceof List<?> list)) {
+            throw new AssertionError("A list of schemas, not " + value);
+        }
+        final List<Object> out = new ArrayList<>(list.size());
+        list.forEach(element -> out.add(schema(element, false)));
+        return out;
+    }
+
+    private static Map<String, Object> namedSchemas(Object value) {
+        if (!(value instanceof Map<?, ?> map)) {
+            throw new AssertionError("A map from names to schemas, not " + value);
+        }
+        final Map<String, Object> out = new LinkedHashMap<>();
+        map.forEach((name, element) -> out.put((String) name, schema(element, false)));
+        return out;
+    }
+
+    private static String definitionReference(Object value) {
+        if (!(value instanceof String text) || !text.startsWith("#/$defs/")) {
+            throw new AssertionError("A 2020-12 reference is `#/$defs/<name>`, not " + value);
+        }
+        return "#/definitions/" + text.substring("#/$defs/".length());
     }
 }
