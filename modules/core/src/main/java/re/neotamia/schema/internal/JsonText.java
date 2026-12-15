@@ -32,13 +32,8 @@ public final class JsonText {
      */
     public static String write(Object value) {
         final StringBuilder out = new StringBuilder();
-        try {
-            write(value, out);
-        } catch (IOException e) {
-            // A StringBuilder never throws on append.
-            throw new IllegalStateException("A StringBuilder cannot fail to append.", e);
-        }
-        return out.toString();
+        write(value, out, 0);
+        return out.append('\n').toString();
     }
 
     /**
@@ -50,11 +45,10 @@ public final class JsonText {
      * @throws IOException if the destination fails
      */
     public static void write(Object value, Appendable out) throws IOException {
-        write(value, out, 0);
-        out.append('\n');
+        out.append(write(value));
     }
 
-    private static void write(Object value, Appendable out, int depth) throws IOException {
+    private static void write(Object value, StringBuilder out, int depth) {
         if (value instanceof Map<?, ?> map) {
             writeObject(map, out, depth);
         } else if (value instanceof List<?> list) {
@@ -73,7 +67,7 @@ public final class JsonText {
         }
     }
 
-    private static void writeObject(Map<?, ?> map, Appendable out, int depth) throws IOException {
+    private static void writeObject(Map<?, ?> map, StringBuilder out, int depth) {
         if (map.isEmpty()) {
             out.append("{}");
             return;
@@ -96,7 +90,7 @@ public final class JsonText {
         out.append('}');
     }
 
-    private static void writeArray(List<?> list, Appendable out, int depth) throws IOException {
+    private static void writeArray(List<?> list, StringBuilder out, int depth) {
         if (list.isEmpty()) {
             out.append("[]");
             return;
@@ -112,7 +106,7 @@ public final class JsonText {
         out.append(']');
     }
 
-    private static void indent(Appendable out, int depth) throws IOException {
+    private static void indent(StringBuilder out, int depth) {
         for (int level = 0; level < depth; level++) out.append(INDENT);
     }
 

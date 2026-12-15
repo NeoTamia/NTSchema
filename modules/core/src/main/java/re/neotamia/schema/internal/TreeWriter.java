@@ -21,7 +21,6 @@ import re.neotamia.schema.ObjectSchema;
 import re.neotamia.schema.RefSchema;
 import re.neotamia.schema.Schema;
 import re.neotamia.schema.SchemaDocument;
-import re.neotamia.schema.StringFormat;
 import re.neotamia.schema.StringSchema;
 import re.neotamia.schema.TupleSchema;
 import re.neotamia.schema.write.Dialect;
@@ -76,34 +75,20 @@ public final class TreeWriter {
     private static void shape(
             Schema schema, SchemaDocument document, Map<String, Object> out, Dialect dialect, boolean atRoot) {
         head(out, schema.metadata());
-        if (schema instanceof RefSchema ref) {
-            reference(ref, document, out, dialect, atRoot);
-            tail(out, schema.metadata());
-            return;
-        }
-        if (schema instanceof StringSchema text) {
-            text(text, out);
-        } else if (schema instanceof IntegerSchema integer) {
-            integer(integer, out);
-        } else if (schema instanceof NumberSchema number) {
-            number(number, out);
-        } else if (schema instanceof BooleanSchema) {
-            out.put("type", type("boolean", schema.nullable()));
-        } else if (schema instanceof NullSchema) {
-            out.put("type", "null");
-        } else if (schema instanceof EnumSchema enumeration) {
-            enumeration(enumeration, out);
-        } else if (schema instanceof ObjectSchema object) {
-            object(object, document, out, dialect);
-        } else if (schema instanceof ArraySchema array) {
-            array(array, document, out, dialect);
-        } else if (schema instanceof TupleSchema tuple) {
-            tuple(tuple, document, out, dialect);
-        } else if (schema instanceof MapSchema dictionary) {
-            dictionary(dictionary, document, out, dialect);
-        } else if (!(schema instanceof AnySchema)) {
-            throw new IllegalStateException(
-                    "Unknown shape: " + schema.getClass().getName());
+        switch (schema) {
+            case RefSchema ref -> reference(ref, document, out, atRoot);
+            case StringSchema text -> text(text, out);
+            case IntegerSchema integer -> integer(integer, out);
+            case NumberSchema number -> number(number, out);
+            case BooleanSchema ignored -> out.put("type", type("boolean", schema.nullable()));
+            case NullSchema ignored -> out.put("type", "null");
+            case EnumSchema enumeration -> enumeration(enumeration, out);
+            case ObjectSchema object -> object(object, document, out, dialect);
+            case ArraySchema array -> array(array, document, out, dialect);
+            case TupleSchema tuple -> tuple(tuple, document, out, dialect);
+            case MapSchema dictionary -> dictionary(dictionary, document, out, dialect);
+            // A free shape accepts everything: it writes no keyword of its own.
+            case AnySchema ignored -> {}
         }
         tail(out, schema.metadata());
     }
@@ -134,30 +119,21 @@ public final class TreeWriter {
 
     private static void text(StringSchema schema, Map<String, Object> out) {
         out.put("type", type("string", schema.nullable()));
-        if (schema.format().isPresent()) {
-            final StringFormat format = schema.format().get();
+        schema.format().ifPresent(format -> {
             switch (format) {
                 case LOCAL_DATE_TIME -> out.put("pattern", LocalPatterns.LOCAL_DATE_TIME);
                 case LOCAL_TIME -> out.put("pattern", LocalPatterns.LOCAL_TIME);
-                default -> out.put("format", formatName(format));
+                case DATE -> out.put("format", "date");
+                case TIME -> out.put("format", "time");
+                case DATE_TIME -> out.put("format", "date-time");
+                case URI -> out.put("format", "uri");
+                case EMAIL -> out.put("format", "email");
+                case UUID -> out.put("format", "uuid");
             }
-        }
+        });
         schema.pattern().ifPresent(pattern -> out.put("pattern", pattern));
         schema.minLength().ifPresent(length -> out.put("minLength", (long) length));
         schema.maxLength().ifPresent(length -> out.put("maxLength", (long) length));
-    }
-
-    private static String formatName(StringFormat format) {
-        return switch (format) {
-            case DATE -> "date";
-            case TIME -> "time";
-            case DATE_TIME -> "date-time";
-            case URI -> "uri";
-            case EMAIL -> "email";
-            case UUID -> "uuid";
-            case LOCAL_DATE_TIME, LOCAL_TIME ->
-                throw new IllegalStateException("A local format is written as a pattern: " + format);
-        };
     }
 
     private static void integer(IntegerSchema schema, Map<String, Object> out) {
@@ -230,8 +206,7 @@ public final class TreeWriter {
         schema.maxEntries().ifPresent(size -> out.put("maxProperties", (long) size));
     }
 
-    private static void reference(
-            RefSchema schema, SchemaDocument document, Map<String, Object> out, Dialect dialect, boolean atRoot) {
+    private static void reference(RefSchema schema, SchemaDocument document, Map<String, Object> out, boolean atRoot) {
         final Map<String, Object> target = new LinkedHashMap<>();
         target.put("$ref", REFERENCE_PREFIX + schema.name());
         final boolean acceptsNull = acceptsNull(document.resolve(schema));
@@ -245,8 +220,7 @@ public final class TreeWriter {
         // In draft-07 a validator ignores every sibling of a `$ref`, so the reference is written inside
         // `allOf` as soon as it has a neighbour. At the root, `$schema` and `definitions` are always there.
         // 2020-12 allows the direct neighbours, and only the exclusion of `null` goes through `allOf`.
-        final boolean neighbours =
-                hasNeighbours(schema.metadata()) || acceptsNull || (atRoot && dialect == Dialect.DRAFT_07);
+        final boolean neighbours = hasNeighbours(schema.metadata()) || acceptsNull || atRoot;
         if (neighbours) {
             final List<Object> allOf = new ArrayList<>();
             allOf.add(target);
