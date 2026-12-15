@@ -266,8 +266,9 @@ public final class SampleModels {
 
     /**
      * The neighbours of a reference: a description, an accepted {@code null}, the exclusion of {@code null}
-     * for a non-{@code nullable} reference to a definition that accepts it, with and without a description,
-     * and a root that is a reference.
+     * for a non-{@code nullable} reference to a definition that accepts it, with and without a description, a
+     * {@code nullable} reference that carries metadata, a reference followed by a default, examples and an
+     * extension, and a root that is a reference (research.md R9; json-schema-output contract).
      *
      * @return the document
      */
@@ -281,7 +282,16 @@ public final class SampleModels {
                                 .property("exclusive", Schemas.ref("Tolerant"))
                                 .property(
                                         "described-exclusive",
-                                        Schemas.ref("Tolerant").description("Not null")))
+                                        Schemas.ref("Tolerant").description("Not null"))
+                                .property(
+                                        "described-nullable",
+                                        Schemas.ref("Server").nullable(true).description("A nullable server"))
+                                .property(
+                                        "defaulted",
+                                        Schemas.ref("Server")
+                                                .defaultValue(new LinkedHashMap<>())
+                                                .examples(Map.of("host", "example"))
+                                                .extension("x-order", 1)))
                 .define("Server", Schemas.object().property("host", Schemas.string()))
                 .define(
                         "Tolerant",
