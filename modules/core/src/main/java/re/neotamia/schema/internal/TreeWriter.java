@@ -35,6 +35,10 @@ import re.neotamia.schema.write.Dialect;
  * <p>The dialect changes the written keywords only — the declaration, the keyword of the definitions, the
  * reference, the form of a tuple, the deprecation and the neighbours of a {@code $ref} — never the
  * constraints expressed (FR-011).
+ *
+ * <p>The definitions are written from the plan of {@link DefinitionPlanner}: a shape that the plan names is
+ * written as a reference everywhere but in the definition it names, so that a reused instance is written once
+ * (FR-015).
  */
 public final class TreeWriter {
 
@@ -48,46 +52,61 @@ public final class TreeWriter {
      * @return the tree, deeply unmodifiable
      */
     public static Map<String, Object> write(SchemaDocument document, Dialect dialect) {
+        final Context context = new Context(document, dialect, DefinitionPlanner.plan(document));
         final Map<String, Object> root = new LinkedHashMap<>();
         root.put("$schema", dialect.metaSchemaUri());
         document.id().ifPresent(id -> root.put("$id", id));
-        shape(document.root(), document, root, dialect, true);
-        if (!document.definitions().isEmpty()) {
-            final Map<String, Object> definitions = new LinkedHashMap<>();
-            document.definitions().forEach((name, schema) -> definitions.put(name, tree(schema, document, dialect)));
-            root.put(definitionsKeyword(dialect), definitions);
+        shape(document.root(), context, root, true, null);
+        final SequencedMap<String, Schema> definitions = context.plan().definitions();
+        if (!definitions.isEmpty()) {
+            final Map<String, Object> written = new LinkedHashMap<>();
+            definitions.forEach((name, schema) -> written.put(name, tree(schema, context, name)));
+            root.put(definitionsKeyword(dialect), written);
         }
         @SuppressWarnings("unchecked")
         final Map<String, Object> frozen = (Map<String, Object>) freeze(root);
         return frozen;
     }
 
-    private static Object tree(Schema schema, SchemaDocument document, Dialect dialect) {
+    private static Object tree(Schema schema, Context context) {
+        return tree(schema, context, null);
+    }
+
+    private static Object tree(Schema schema, Context context, String ownName) {
         final Map<String, Object> out = new LinkedHashMap<>();
-        shape(schema, document, out, dialect, false);
+        shape(schema, context, out, false, ownName);
         return out;
     }
 
-    private static void shape(
-            Schema schema, SchemaDocument document, Map<String, Object> out, Dialect dialect, boolean atRoot) {
+    /**
+     * Writes one shape.
+     *
+     * @param ownName the name of the definition whose body this is, {@code null} outside a definition: a
+     *     shape the plan names is written as a reference, except in the definition it names
+     */
+    private static void shape(Schema schema, Context context, Map<String, Object> out, boolean atRoot, String ownName) {
+        final String named = context.plan().nameOf(schema);
+        if (named != null && !named.equals(ownName)) {
+            reference(named, out, atRoot, context.dialect());
+            return;
+        }
         switch (schema) {
             // A reference writes its own keywords: 2020-12 writes the `$ref` before its neighbours, draft-07
             // writes it inside `allOf` after them.
-            case RefSchema ref -> reference(ref, document, out, dialect, atRoot);
-            case StringSchema text -> wrapped(schema, dialect, out, () -> text(text, out));
-            case IntegerSchema integer -> wrapped(schema, dialect, out, () -> integer(integer, out));
-            case NumberSchema number -> wrapped(schema, dialect, out, () -> number(number, out));
+            case RefSchema ref -> reference(ref, context, out, atRoot);
+            case StringSchema text -> wrapped(schema, context, out, () -> text(text, out));
+            case IntegerSchema integer -> wrapped(schema, context, out, () -> integer(integer, out));
+            case NumberSchema number -> wrapped(schema, context, out, () -> number(number, out));
             case BooleanSchema ignored ->
-                    wrapped(schema, dialect, out, () -> out.put("type", type("boolean", schema.nullable())));
-            case NullSchema ignored -> wrapped(schema, dialect, out, () -> out.put("type", "null"));
-            case EnumSchema enumeration -> wrapped(schema, dialect, out, () -> enumeration(enumeration, out));
-            case ObjectSchema object -> wrapped(schema, dialect, out, () -> object(object, document, out, dialect));
-            case ArraySchema array -> wrapped(schema, dialect, out, () -> array(array, document, out, dialect));
-            case TupleSchema tuple -> wrapped(schema, dialect, out, () -> tuple(tuple, document, out, dialect));
-            case MapSchema dictionary ->
-                    wrapped(schema, dialect, out, () -> dictionary(dictionary, document, out, dialect));
+                    wrapped(schema, context, out, () -> out.put("type", type("boolean", schema.nullable())));
+            case NullSchema ignored -> wrapped(schema, context, out, () -> out.put("type", "null"));
+            case EnumSchema enumeration -> wrapped(schema, context, out, () -> enumeration(enumeration, out));
+            case ObjectSchema object -> wrapped(schema, context, out, () -> object(object, context, out));
+            case ArraySchema array -> wrapped(schema, context, out, () -> array(array, context, out));
+            case TupleSchema tuple -> wrapped(schema, context, out, () -> tuple(tuple, context, out));
+            case MapSchema dictionary -> wrapped(schema, context, out, () -> dictionary(dictionary, context, out));
             // A free shape accepts everything: it writes no keyword of its own.
-            case AnySchema ignored -> wrapped(schema, dialect, out, () -> {});
+            case AnySchema ignored -> wrapped(schema, context, out, () -> {});
         }
     }
 
@@ -95,12 +114,12 @@ public final class TreeWriter {
      * Writes the keywords of a shape between its head and its tail.
      *
      * @param schema the shape, never {@code null}
-     * @param dialect the dialect, which decides whether the metadata is deprecated
+     * @param context the document, the dialect and the plan of the write
      * @param out the object being written, never {@code null}
      * @param keywords the keywords of the shape, written after the head and before the tail
      */
-    private static void wrapped(Schema schema, Dialect dialect, Map<String, Object> out, Runnable keywords) {
-        head(out, schema.metadata(), dialect);
+    private static void wrapped(Schema schema, Context context, Map<String, Object> out, Runnable keywords) {
+        head(out, schema.metadata(), context.dialect());
         keywords.run();
         tail(out, schema.metadata());
     }
@@ -178,25 +197,25 @@ public final class TreeWriter {
         out.put("enum", values);
     }
 
-    private static void object(ObjectSchema schema, SchemaDocument document, Map<String, Object> out, Dialect dialect) {
+    private static void object(ObjectSchema schema, Context context, Map<String, Object> out) {
         out.put("type", type("object", schema.nullable()));
         final SequencedMap<String, Schema> properties = schema.properties();
         if (!properties.isEmpty() || !schema.extraNames().isEmpty()) {
             final Map<String, Object> written = new LinkedHashMap<>();
-            properties.forEach((name, property) -> written.put(name, tree(property, document, dialect)));
+            properties.forEach((name, property) -> written.put(name, tree(property, context)));
             schema.extraNames().forEach(name -> written.put(name, true));
             out.put("properties", written);
         }
         if (schema.additional() instanceof ObjectSchema.Additional.Closed) {
             out.put("additionalProperties", false);
         } else if (schema.additional() instanceof ObjectSchema.Additional.Typed typed) {
-            out.put("additionalProperties", tree(typed.schema(), document, dialect));
+            out.put("additionalProperties", tree(typed.schema(), context));
         }
     }
 
-    private static void array(ArraySchema schema, SchemaDocument document, Map<String, Object> out, Dialect dialect) {
+    private static void array(ArraySchema schema, Context context, Map<String, Object> out) {
         out.put("type", type("array", schema.nullable()));
-        out.put("items", tree(schema.items(), document, dialect));
+        out.put("items", tree(schema.items(), context));
         schema.minItems().ifPresent(size -> out.put("minItems", (long) size));
         schema.maxItems().ifPresent(size -> out.put("maxItems", (long) size));
         if (schema.unique()) {
@@ -204,11 +223,11 @@ public final class TreeWriter {
         }
     }
 
-    private static void tuple(TupleSchema schema, SchemaDocument document, Map<String, Object> out, Dialect dialect) {
+    private static void tuple(TupleSchema schema, Context context, Map<String, Object> out) {
         out.put("type", type("array", schema.nullable()));
         final List<Object> items = new ArrayList<>();
-        schema.items().forEach(item -> items.add(tree(item, document, dialect)));
-        if (dialect == Dialect.DRAFT_2020_12) {
+        schema.items().forEach(item -> items.add(tree(item, context)));
+        if (context.dialect() == Dialect.DRAFT_2020_12) {
             out.put("prefixItems", items);
             out.put("items", false);
         } else {
@@ -218,18 +237,17 @@ public final class TreeWriter {
         out.put("minItems", (long) schema.items().size());
     }
 
-    private static void dictionary(
-            MapSchema schema, SchemaDocument document, Map<String, Object> out, Dialect dialect) {
+    private static void dictionary(MapSchema schema, Context context, Map<String, Object> out) {
         out.put("type", type("object", schema.nullable()));
-        out.put("additionalProperties", tree(schema.values(), document, dialect));
+        out.put("additionalProperties", tree(schema.values(), context));
         schema.minEntries().ifPresent(size -> out.put("minProperties", (long) size));
         schema.maxEntries().ifPresent(size -> out.put("maxProperties", (long) size));
     }
 
-    private static void reference(
-            RefSchema schema, SchemaDocument document, Map<String, Object> out, Dialect dialect, boolean atRoot) {
+    private static void reference(RefSchema schema, Context context, Map<String, Object> out, boolean atRoot) {
+        final Dialect dialect = context.dialect();
         final String reference = referencePrefix(dialect) + schema.name();
-        final boolean acceptsNull = acceptsNull(document.resolve(schema));
+        final boolean acceptsNull = acceptsNull(context.document().resolve(schema));
         if (schema.nullable()) {
             head(out, schema.metadata(), dialect);
             final List<Object> anyOf = new ArrayList<>();
@@ -269,18 +287,23 @@ public final class TreeWriter {
         out.put("$ref", reference);
     }
 
+    /**
+     * Writes the reference that stands for a shape the plan names: the definition carries the shape itself, so
+     * the reference has neither a neighbour nor an exclusion of {@code null}.
+     */
+    private static void reference(String name, Map<String, Object> out, boolean atRoot, Dialect dialect) {
+        final String reference = referencePrefix(dialect) + name;
+        if (atRoot && dialect == Dialect.DRAFT_07) {
+            out.put("allOf", List.of(ref(reference)));
+            return;
+        }
+        out.put("$ref", reference);
+    }
+
     private static Map<String, Object> ref(String reference) {
         final Map<String, Object> target = new LinkedHashMap<>();
         target.put("$ref", reference);
         return target;
-    }
-
-    private static String definitionsKeyword(Dialect dialect) {
-        return dialect == Dialect.DRAFT_2020_12 ? "$defs" : "definitions";
-    }
-
-    private static String referencePrefix(Dialect dialect) {
-        return dialect == Dialect.DRAFT_2020_12 ? "#/$defs/" : "#/definitions/";
     }
 
     private static Map<String, Object> notNull() {
@@ -325,6 +348,14 @@ public final class TreeWriter {
         return JsonValues.toTreeValue(value);
     }
 
+    private static String definitionsKeyword(Dialect dialect) {
+        return dialect == Dialect.DRAFT_2020_12 ? "$defs" : "definitions";
+    }
+
+    private static String referencePrefix(Dialect dialect) {
+        return dialect == Dialect.DRAFT_2020_12 ? "#/$defs/" : "#/definitions/";
+    }
+
     private static Object freeze(Object value) {
         if (value instanceof Map<?, ?> map) {
             final Map<String, Object> copy = new LinkedHashMap<>();
@@ -338,4 +369,14 @@ public final class TreeWriter {
         }
         return value;
     }
+
+    /**
+     * What the writing needs besides the shape it writes: the document (to resolve the references), the
+     * dialect and the plan of the definitions.
+     *
+     * @param document the document
+     * @param dialect the dialect
+     * @param plan the plan of the definitions
+     */
+    private record Context(SchemaDocument document, Dialect dialect, DefinitionPlanner.Plan plan) {}
 }

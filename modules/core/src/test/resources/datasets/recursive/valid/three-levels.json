@@ -1,0 +1,14 @@
+{
+  "name": "root",
+  "children": [
+    {
+      "name": "child",
+      "children": [
+        {
+          "name": "grandchild",
+          "children": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "servers": [
+    "one",
+    "two"
+  ],
+  "labels": [
+    "three"
+  ]
+}

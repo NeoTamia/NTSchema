@@ -874,7 +874,7 @@ deterministic name, recursive shapes written and validated (FR-005, FR-015, FR-0
 **Independent Test** (spec.md): a recursive node written with a reference and without duplication; nested data
 over 50 levels validated: `./gradlew :modules:core:test --tests '*DefinitionsTest*' --tests '*RecursiveValidationTest*'`.
 
-- [ ] T055 [US4] Add to `modules/core/src/test/java/re/neotamia/schema/fixtures/SampleModels.java` the
+- [X] T055 [US4] Add to `modules/core/src/test/java/re/neotamia/schema/fixtures/SampleModels.java` the
   following cases, and write by hand their golden files
   `modules/core/src/test/resources/golden/{definitions-named,definitions-extracted,extraction-scope,recursive}.{draft-07,2020-12}.json`,
   and add them to `SampleModels.all()`:
@@ -893,25 +893,25 @@ over 50 levels validated: `./gradlew :modules:core:test --tests '*DefinitionsTes
   - `recursive`: `Node = object { name: string, children: list(ref(Node)) }`, root `ref(Node)`.
 
   **Done when**: `./gradlew :modules:core:compileTestJava` and `jq empty` on the eight files. Depends on US3.
-- [ ] T056 [US4] Write `modules/core/src/test/java/re/neotamia/schema/write/DefinitionsTest.java`, which must
+- [X] T056 [US4] Write `modules/core/src/test/java/re/neotamia/schema/write/DefinitionsTest.java`, which must
   be red: the four cases of T055 == golden in both dialects; number of `$ref` and of definitions counted in the
   tree (1 definition, 3 references); a model built twice gives the same generated names (FR-015); the cycle of
   references without container stays refused (pointer to `SchemaDocumentTest`, T028). **Expected red**:
   `definitions-extracted` differs from its golden (instances written inline). Depends on T055.
-- [ ] T057 [US4] Write `modules/core/src/test/java/re/neotamia/schema/validate/RecursiveValidationTest.java`
+- [X] T057 [US4] Write `modules/core/src/test/java/re/neotamia/schema/validate/RecursiveValidationTest.java`
   (US4, scenario "recursive shape"; FR-028): on `recursive`, data nested over 50 levels with an anomaly at the
   bottom carries the full path (`$.children[0].children[0]…name`, 50 `children[0]` segments); data of 100,000
   levels terminates without `StackOverflowError`. This test may be green from its creation (the validator
   resolves the references since T047): it pins FR-028 on a recursive model. **Done when**:
   `./gradlew :modules:core:test --tests '*RecursiveValidationTest*'`. Depends on T055.
-- [ ] T058 [US4] Create `modules/core/src/main/java/re/neotamia/schema/internal/DefinitionPlanner.java`
+- [X] T058 [US4] Create `modules/core/src/main/java/re/neotamia/schema/internal/DefinitionPlanner.java`
   (traversal root then definitions in order, properties in model order; scope: any shape except `RefSchema`,
   one same anonymous instance encountered at least twice, counted by identity; name = path of the first
   occurrence joined by `.`, characters outside `[A-Za-z0-9._-]` replaced by `_`, suffixes `-2`, `-3`…; R9)
   and wire it into `modules/core/src/main/java/re/neotamia/schema/internal/TreeWriter.java`. **Done when**:
   `./gradlew :modules:core:test --tests '*DefinitionsTest*' --tests '*MetaSchemaConformanceTest*'`.
   Depends on T056.
-- [ ] T059 [US4] Add the data set
+- [X] T059 [US4] Add the data set
   `modules/core/src/test/resources/datasets/recursive/{valid,invalid}/*.json` and `definitions-extracted`,
   covered by `ReferenceVerdictTest` in both dialects. **Done when**: `./gradlew :modules:core:test` exits with
   code 0. Depends on T058.
