@@ -153,6 +153,12 @@ class PatternsTest {
                 "a lone `&` is a single character and closes the range it ends");
         assertFalse(Patterns.compile("[!-&]", LOCATION).matcher("a").find(), "and the range stops at it");
         assertTrue(
+                Patterns.compile("[!-&-\\d]", LOCATION).matcher("&").find(),
+                "a lone `&` completes the range it ends, so the hyphen after it is a literal");
+        assertTrue(Patterns.compile("[!-&-\\d]", LOCATION).matcher("-").find(), "the literal hyphen");
+        assertTrue(Patterns.compile("[!-&-\\d]", LOCATION).matcher("5").find(), "and the class goes on");
+        assertFalse(Patterns.compile("[!-&-\\d]", LOCATION).matcher("a").find(), "outside the range it closes");
+        assertTrue(
                 Patterns.compile("[a-c-\\d]", LOCATION).matcher("-").find(),
                 "a hyphen right after a completed range is a literal");
         assertTrue(Patterns.compile("[a-c-\\d]", LOCATION).matcher("1").find(), "and the class goes on");

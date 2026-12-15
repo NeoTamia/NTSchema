@@ -103,8 +103,8 @@ public final class Patterns {
                         index++;
                         classAtoms = true;
                         lastAtomIsChar = true;
+                        rangeCompleted = pendingRange;
                         pendingRange = false;
-                        rangeCompleted = false;
                     }
                     case '-' -> {
                         // ECMA-262 reads a hyphen at the head of a class as a literal (`[-a]`, `[^-a]`),
