@@ -190,9 +190,11 @@ class SchemaWriterTest {
 
     @Test
     void walksTheWholeTreeOfEveryCase() {
-        for (Map.Entry<String, SchemaDocument> entry : SampleModels.all().entrySet()) {
-            final Map<String, Object> tree = SchemaWriter.draft07().toTree(entry.getValue());
-            walk(entry.getKey(), tree);
+        for (Dialect dialect : Dialect.values()) {
+            for (Map.Entry<String, SchemaDocument> entry : SampleModels.all().entrySet()) {
+                final Map<String, Object> tree = SchemaWriter.of(dialect).toTree(entry.getValue());
+                walk(dialect + "/" + entry.getKey(), tree);
+            }
         }
     }
 
@@ -245,16 +247,6 @@ class SchemaWriterTest {
                 List.of(Map.of("$ref", "#/definitions/Node")),
                 tree.get("allOf"),
                 "the reference goes inside `allOf`, its neighbours stay beside it");
-    }
-
-    @Test
-    void refusesToWriteADialectItDoesNotKnowYet() {
-        final SchemaDocument document = SampleModels.all().get("example");
-
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> SchemaWriter.of(Dialect.DRAFT_2020_12).toTree(document),
-                "2020-12 is accepted by the writer but not written yet (T053)");
     }
 
     @Test

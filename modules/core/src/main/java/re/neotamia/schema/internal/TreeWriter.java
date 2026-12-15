@@ -30,13 +30,13 @@ import re.neotamia.schema.write.Dialect;
  *
  * <p>Not an API. Every schema object is an ordered {@link LinkedHashMap}: the keywords appear in the order of
  * {@code contracts/json-schema-output.md}, the properties in the order of the model, and the values in the
- * order they had when the model was built, which is what makes the output deterministic (FR-014). Only
- * draft-07 is written for now.
+ * order they had when the model was built, which is what makes the output deterministic (FR-014).
+ *
+ * <p>The dialect changes the written keywords only — the declaration, the keyword of the definitions, the
+ * reference, the form of a tuple, the deprecation and the neighbours of a {@code $ref} — never the
+ * constraints expressed (FR-011).
  */
 public final class TreeWriter {
-
-    private static final String DEFINITIONS = "definitions";
-    private static final String REFERENCE_PREFIX = "#/definitions/";
 
     private TreeWriter() {}
 
@@ -44,14 +44,10 @@ public final class TreeWriter {
      * Writes a document as a generic tree.
      *
      * @param document the document, never {@code null}
-     * @param dialect the dialect, only {@link Dialect#DRAFT_07} for now
+     * @param dialect the dialect, never {@code null}
      * @return the tree, deeply unmodifiable
-     * @throws UnsupportedOperationException if the dialect is not draft-07 yet
      */
     public static Map<String, Object> write(SchemaDocument document, Dialect dialect) {
-        if (dialect != Dialect.DRAFT_07) {
-            throw new UnsupportedOperationException("Only draft-07 is written for now, not " + dialect + ".");
-        }
         final Map<String, Object> root = new LinkedHashMap<>();
         root.put("$schema", dialect.metaSchemaUri());
         document.id().ifPresent(id -> root.put("$id", id));
@@ -59,7 +55,7 @@ public final class TreeWriter {
         if (!document.definitions().isEmpty()) {
             final Map<String, Object> definitions = new LinkedHashMap<>();
             document.definitions().forEach((name, schema) -> definitions.put(name, tree(schema, document, dialect)));
-            root.put(DEFINITIONS, definitions);
+            root.put(definitionsKeyword(dialect), definitions);
         }
         @SuppressWarnings("unchecked")
         final Map<String, Object> frozen = (Map<String, Object>) freeze(root);
@@ -74,26 +70,42 @@ public final class TreeWriter {
 
     private static void shape(
             Schema schema, SchemaDocument document, Map<String, Object> out, Dialect dialect, boolean atRoot) {
-        head(out, schema.metadata());
         switch (schema) {
-            case RefSchema ref -> reference(ref, document, out, atRoot);
-            case StringSchema text -> text(text, out);
-            case IntegerSchema integer -> integer(integer, out);
-            case NumberSchema number -> number(number, out);
-            case BooleanSchema ignored -> out.put("type", type("boolean", schema.nullable()));
-            case NullSchema ignored -> out.put("type", "null");
-            case EnumSchema enumeration -> enumeration(enumeration, out);
-            case ObjectSchema object -> object(object, document, out, dialect);
-            case ArraySchema array -> array(array, document, out, dialect);
-            case TupleSchema tuple -> tuple(tuple, document, out, dialect);
-            case MapSchema dictionary -> dictionary(dictionary, document, out, dialect);
+            // A reference writes its own keywords: 2020-12 writes the `$ref` before its neighbours, draft-07
+            // writes it inside `allOf` after them.
+            case RefSchema ref -> reference(ref, document, out, dialect, atRoot);
+            case StringSchema text -> wrapped(schema, dialect, out, () -> text(text, out));
+            case IntegerSchema integer -> wrapped(schema, dialect, out, () -> integer(integer, out));
+            case NumberSchema number -> wrapped(schema, dialect, out, () -> number(number, out));
+            case BooleanSchema ignored ->
+                    wrapped(schema, dialect, out, () -> out.put("type", type("boolean", schema.nullable())));
+            case NullSchema ignored -> wrapped(schema, dialect, out, () -> out.put("type", "null"));
+            case EnumSchema enumeration -> wrapped(schema, dialect, out, () -> enumeration(enumeration, out));
+            case ObjectSchema object -> wrapped(schema, dialect, out, () -> object(object, document, out, dialect));
+            case ArraySchema array -> wrapped(schema, dialect, out, () -> array(array, document, out, dialect));
+            case TupleSchema tuple -> wrapped(schema, dialect, out, () -> tuple(tuple, document, out, dialect));
+            case MapSchema dictionary ->
+                    wrapped(schema, dialect, out, () -> dictionary(dictionary, document, out, dialect));
             // A free shape accepts everything: it writes no keyword of its own.
-            case AnySchema ignored -> {}
+            case AnySchema ignored -> wrapped(schema, dialect, out, () -> {});
         }
+    }
+
+    /**
+     * Writes the keywords of a shape between its head and its tail.
+     *
+     * @param schema the shape, never {@code null}
+     * @param dialect the dialect, which decides whether the metadata is deprecated
+     * @param out the object being written, never {@code null}
+     * @param keywords the keywords of the shape, written after the head and before the tail
+     */
+    private static void wrapped(Schema schema, Dialect dialect, Map<String, Object> out, Runnable keywords) {
+        head(out, schema.metadata(), dialect);
+        keywords.run();
         tail(out, schema.metadata());
     }
 
-    private static void head(Map<String, Object> out, Metadata metadata) {
+    private static void head(Map<String, Object> out, Metadata metadata, Dialect dialect) {
         metadata.title().ifPresent(title -> out.put("title", title));
         metadata.description().ifPresent(description -> out.put("description", description));
         metadata.markdownDescription().ifPresent(markdown -> {
@@ -102,6 +114,9 @@ public final class TreeWriter {
             }
             out.put("markdownDescription", markdown);
         });
+        if (metadata.deprecated() && dialect == Dialect.DRAFT_2020_12) {
+            out.put("deprecated", true);
+        }
         metadata.deprecationMessage().ifPresent(message -> out.put("deprecationMessage", message));
     }
 
@@ -193,8 +208,13 @@ public final class TreeWriter {
         out.put("type", type("array", schema.nullable()));
         final List<Object> items = new ArrayList<>();
         schema.items().forEach(item -> items.add(tree(item, document, dialect)));
-        out.put("items", items);
-        out.put("additionalItems", false);
+        if (dialect == Dialect.DRAFT_2020_12) {
+            out.put("prefixItems", items);
+            out.put("items", false);
+        } else {
+            out.put("items", items);
+            out.put("additionalItems", false);
+        }
         out.put("minItems", (long) schema.items().size());
     }
 
@@ -206,31 +226,61 @@ public final class TreeWriter {
         schema.maxEntries().ifPresent(size -> out.put("maxProperties", (long) size));
     }
 
-    private static void reference(RefSchema schema, SchemaDocument document, Map<String, Object> out, boolean atRoot) {
-        final Map<String, Object> target = new LinkedHashMap<>();
-        target.put("$ref", REFERENCE_PREFIX + schema.name());
+    private static void reference(
+            RefSchema schema, SchemaDocument document, Map<String, Object> out, Dialect dialect, boolean atRoot) {
+        final String reference = referencePrefix(dialect) + schema.name();
         final boolean acceptsNull = acceptsNull(document.resolve(schema));
         if (schema.nullable()) {
+            head(out, schema.metadata(), dialect);
             final List<Object> anyOf = new ArrayList<>();
-            anyOf.add(target);
+            anyOf.add(ref(reference));
             anyOf.add(Map.of("type", "null"));
             out.put("anyOf", anyOf);
+            tail(out, schema.metadata());
             return;
         }
-        // In draft-07 a validator ignores every sibling of a `$ref`, so the reference is written inside
-        // `allOf` as soon as it has a neighbour. At the root, `$schema` and `definitions` are always there.
-        // 2020-12 allows the direct neighbours, and only the exclusion of `null` goes through `allOf`.
-        final boolean neighbours = hasNeighbours(schema.metadata()) || acceptsNull || atRoot;
-        if (neighbours) {
+        // A bare `$ref` would accept `null` when the target accepts it, whereas the validator reports
+        // `missing-value` for a non-`nullable` value (FR-023): the reference excludes `null` itself, through
+        // `allOf` in both dialects, and the metadata of the use stay beside it.
+        if (acceptsNull) {
+            head(out, schema.metadata(), dialect);
             final List<Object> allOf = new ArrayList<>();
-            allOf.add(target);
-            if (acceptsNull) {
-                allOf.add(notNull());
-            }
+            allOf.add(ref(reference));
+            allOf.add(notNull());
             out.put("allOf", allOf);
+            tail(out, schema.metadata());
             return;
         }
-        out.put("$ref", REFERENCE_PREFIX + schema.name());
+        // draft-07 ignores every sibling of a `$ref`, so the reference is written inside `allOf` as soon as it
+        // has a neighbour — and at the root, where `$schema` and the definitions are always there. 2020-12
+        // allows the neighbours beside the `$ref`, which then comes first, in the order of the contract.
+        if (hasNeighbours(schema.metadata()) || (atRoot && dialect == Dialect.DRAFT_07)) {
+            if (dialect == Dialect.DRAFT_2020_12) {
+                out.put("$ref", reference);
+                head(out, schema.metadata(), dialect);
+                tail(out, schema.metadata());
+                return;
+            }
+            head(out, schema.metadata(), dialect);
+            out.put("allOf", List.of(ref(reference)));
+            tail(out, schema.metadata());
+            return;
+        }
+        out.put("$ref", reference);
+    }
+
+    private static Map<String, Object> ref(String reference) {
+        final Map<String, Object> target = new LinkedHashMap<>();
+        target.put("$ref", reference);
+        return target;
+    }
+
+    private static String definitionsKeyword(Dialect dialect) {
+        return dialect == Dialect.DRAFT_2020_12 ? "$defs" : "definitions";
+    }
+
+    private static String referencePrefix(Dialect dialect) {
+        return dialect == Dialect.DRAFT_2020_12 ? "#/$defs/" : "#/definitions/";
     }
 
     private static Map<String, Object> notNull() {

@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$ref": "#/$defs/Root",
+  "$defs": {
+    "Root": {
+      "type": "object",
+      "properties": {
+        "described": {
+          "$ref": "#/$defs/Server",
+          "description": "A server"
+        },
+        "nullable": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Server"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "exclusive": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Tolerant"
+            },
+            {
+              "not": {
+                "type": "null"
+              }
+            }
+          ]
+        },
+        "described-exclusive": {
+          "description": "Not null",
+          "allOf": [
+            {
+              "$ref": "#/$defs/Tolerant"
+            },
+            {
+              "not": {
+                "type": "null"
+              }
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Server": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Tolerant": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "note": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
