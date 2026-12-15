@@ -81,7 +81,9 @@ Context of the [plan](plan.md).
   fixed escaping rules give a readable and deterministic text.
 - **Alternatives**: build the text directly from the model (two paths to keep consistent); escape
   everything as `\uXXXX` outside ASCII (unreadable in the editor); configurable writer (useless,
-  determinism comes first).
+  determinism comes first); the JSON library the host application already carries (Jackson 2 or 3,
+  kotlinx.serialization) — it cannot be borrowed without imposing a version, and the output would stop
+  being the format of the contract (see the "Host JSON libraries" open point of plan.md).
 
 ## R6. Numbers: exact representation and classification
 
