@@ -326,8 +326,9 @@ public final class SampleModels {
     /**
      * The extraction of the anonymous instances met at least twice: one under {@code servers.items} and
      * {@code backups.items}, one whose name collides with the explicit definition {@code servers.items}, one
-     * under a key that is not a legal name, two equal but distinct instances that stay inline, and one whose
-     * first occurrence is inside a named definition (US4 scenarios 1 and 3; FR-015; R9).
+     * under a key that is not a legal name, two equal but distinct instances that stay inline, one whose
+     * first occurrence is inside a named definition, and a use of that definition from the root, so that the
+     * data sets reach the extracted definition nested in it (US4 scenarios 1 and 3; FR-015; R9).
      *
      * @return the document
      */
@@ -347,7 +348,8 @@ public final class SampleModels {
                         .property("my key", label)
                         .property("labels", Schemas.list(label))
                         .property("subtitle", Schemas.string().minLength(1))
-                        .property("title", Schemas.string().minLength(1)))
+                        .property("title", Schemas.string().minLength(1))
+                        .property("delegate", Schemas.ref("Server")))
                 .build();
     }
 

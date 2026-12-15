@@ -53,6 +53,7 @@ class RecursiveValidationTest {
                 2 * 100_000 + 1,
                 report.anomalies().get(0).path().segments().size(),
                 "one segment per descent, no StackOverflowError");
+        assertEquals(Category.WRONG_TYPE, report.anomalies().get(0).category(), "the innermost name is not a text");
     }
 
     @Test
