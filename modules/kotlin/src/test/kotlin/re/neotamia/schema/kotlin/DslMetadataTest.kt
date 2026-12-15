@@ -3,11 +3,15 @@ package re.neotamia.schema.kotlin
 import re.neotamia.schema.ObjectSchema
 import re.neotamia.schema.SchemaDocument
 import re.neotamia.schema.Schemas
+import re.neotamia.schema.StringFormat
 import re.neotamia.schema.StringSchema
 import re.neotamia.schema.validate.Category
 import re.neotamia.schema.validate.Severity
+import re.neotamia.schema.validate.ValidationOptions
 import re.neotamia.schema.validate.Validator
 import re.neotamia.schema.write.SchemaWriter
+import java.math.BigDecimal
+import java.math.BigInteger
 import java.util.Optional
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -81,6 +85,39 @@ class DslMetadataTest {
         assertEquals("two", extensions["x-other"])
     }
 
+    /**
+     * The scope only records what the block wrote: nothing is declared before the assignment, and an
+     * assignment is kept as it was written. The record is applied to the builder when the shape is completed.
+     */
+    @Test
+    fun recordsOnlyWhatTheBlockWrote() {
+        val scope = MetaScope()
+
+        assertEquals(null, scope.title, "no title before an assignment")
+        assertEquals(null, scope.description, "no description before an assignment")
+        assertEquals(null, scope.markdownDescription, "no markdown description before an assignment")
+        assertEquals(null, scope.default, "no default before an assignment")
+        assertEquals(emptyList(), scope.examples, "no example before an assignment")
+        assertEquals(null, scope.deprecated, "no deprecation before an assignment")
+        assertFalse(scope.nullable, "a shape refuses null until it is told to accept it")
+
+        scope.title = "A title"
+        scope.description = "A description"
+        scope.markdownDescription = "A **formatted** description"
+        scope.default = 1
+        scope.examples = listOf(1, 2)
+        scope.deprecated = "Use x."
+        scope.nullable = true
+
+        assertEquals("A title", scope.title)
+        assertEquals("A description", scope.description)
+        assertEquals("A **formatted** description", scope.markdownDescription)
+        assertEquals(1, scope.default)
+        assertEquals(listOf(1, 2), scope.examples)
+        assertEquals("Use x.", scope.deprecated)
+        assertTrue(scope.nullable)
+    }
+
     @Test
     fun buildsTheAdditionalPropertiesOfAnObject() {
         val closed = assertIs<ObjectSchema>(schema { obj { property("a", string()) } })
@@ -95,6 +132,17 @@ class DslMetadataTest {
             }
         )
         assertIs<ObjectSchema.Additional.Open>(open.additional())
+
+        val closedAgain = assertIs<ObjectSchema>(
+            schema {
+                obj {
+                    property("a", string())
+                    open()
+                    closed()
+                }
+            }
+        )
+        assertIs<ObjectSchema.Additional.Closed>(closedAgain.additional(), "`closed()` takes the object back")
 
         val typed = assertIs<ObjectSchema>(
             schema {
@@ -136,6 +184,23 @@ class DslMetadataTest {
         )
     }
 
+    /**
+     * The options are optional: without them the validation runs with the defaults of the core, which refuse
+     * an unknown key.
+     */
+    @Test
+    fun validatesWithTheDefaultsOfTheCore() {
+        val document = schemaDocument { root(obj { property("a", string()) }) }
+        val data = mapOf("b" to 1)
+
+        assertEquals(Validator.of(document).validate(data).format(), document.validate(data).format())
+        assertEquals(
+            Validator.of(document, ValidationOptions.defaults()).validate(data).format(),
+            document.validate(data).format()
+        )
+        assertFalse(document.validate(data).isSuccess, "an unknown key is refused by default")
+    }
+
     @Test
     fun writesTheTreeOfTheJavaApi() {
         val document = schemaDocument {
@@ -164,6 +229,144 @@ class DslMetadataTest {
         val withoutId = schemaDocument { root(obj {}) }
         assertEquals(Optional.empty<String>(), withoutId.id())
         assertFalse(withoutId.toJson().contains("\"${'$'}id\""), "no `\$id` without an identifier")
+    }
+
+    /**
+     * The scope records the identifier it was given and hands it to the core as soon as it is assigned. The
+     * core offers no way to drop one: a later `null` leaves the document as it was.
+     */
+    @Test
+    fun keepsTheIdentifierAssignedInTheBlock() {
+        var recorded: String? = null
+        val document = schemaDocument {
+            id = "https://example.com/kept.json"
+            recorded = id
+            id = null
+            root(obj {})
+        }
+
+        assertEquals("https://example.com/kept.json", recorded, "the scope records the identifier")
+        assertEquals("https://example.com/kept.json", document.id().orElse(null), "a later `null` keeps it")
+    }
+
+    /**
+     * Every factory calls exactly one builder of the core, handed the constraints the block named and the
+     * ones it left out: both give the shape the Java API builds with the same call.
+     */
+    @Test
+    fun buildsEveryFactoryLikeTheJavaApi() {
+        assertEquals(Schemas.string().build(), schema { string() })
+        assertEquals(
+            Schemas
+                .string()
+                .minLength(1)
+                .maxLength(4)
+                .pattern("^[a-z]+$")
+                .format(StringFormat.EMAIL)
+                .build(),
+            schema { string(minLength = 1, maxLength = 4, pattern = "^[a-z]+$", format = StringFormat.EMAIL) }
+        )
+
+        assertEquals(Schemas.integer().build(), schema { integer() })
+        assertEquals(
+            Schemas
+                .integer()
+                .minimum(1)
+                .maximum(9)
+                .exclusiveMinimum(0)
+                .exclusiveMaximum(10)
+                .multipleOf(2)
+                .build(),
+            schema { integer(min = 1, max = 9, exclusiveMin = 0, exclusiveMax = 10, multipleOf = 2) }
+        )
+
+        val beyond = BigInteger("1180591620717411303424")
+        val above = beyond.add(BigInteger.TEN)
+        assertEquals(Schemas.integer().build(), schema { bigInteger() })
+        assertEquals(
+            Schemas
+                .integer()
+                .minimum(beyond)
+                .maximum(above)
+                .exclusiveMinimum(beyond.subtract(BigInteger.ONE))
+                .exclusiveMaximum(above.add(BigInteger.ONE))
+                .multipleOf(BigInteger.TWO)
+                .build(),
+            schema {
+                bigInteger(
+                    min = beyond,
+                    max = above,
+                    exclusiveMin = beyond.subtract(BigInteger.ONE),
+                    exclusiveMax = above.add(BigInteger.ONE),
+                    multipleOf = BigInteger.TWO
+                )
+            }
+        )
+
+        assertEquals(Schemas.number().build(), schema { number() })
+        assertEquals(
+            Schemas
+                .number()
+                .minimum(BigDecimal("0.5"))
+                .maximum(BigDecimal("1.5"))
+                .exclusiveMinimum(BigDecimal("0.25"))
+                .exclusiveMaximum(BigDecimal("1.75"))
+                .multipleOf(BigDecimal("0.5"))
+                .build(),
+            schema {
+                number(
+                    min = BigDecimal("0.5"),
+                    max = BigDecimal("1.5"),
+                    exclusiveMin = BigDecimal("0.25"),
+                    exclusiveMax = BigDecimal("1.75"),
+                    multipleOf = BigDecimal("0.5")
+                )
+            }
+        )
+
+        assertEquals(Schemas.list(Schemas.string()).build(), schema { list(string()) })
+        assertEquals(
+            Schemas
+                .list(Schemas.string())
+                .minItems(1)
+                .maxItems(3)
+                .build(),
+            schema { list(string(), minItems = 1, maxItems = 3) }
+        )
+
+        assertEquals(Schemas.set(Schemas.string()).build(), schema { set(string()) })
+        assertEquals(
+            Schemas
+                .set(Schemas.string())
+                .minItems(1)
+                .maxItems(3)
+                .build(),
+            schema { set(string(), minItems = 1, maxItems = 3) }
+        )
+
+        assertEquals(Schemas.map(Schemas.integer()).build(), schema { map(integer()) })
+        assertEquals(
+            Schemas
+                .map(Schemas.integer())
+                .minEntries(1)
+                .maxEntries(2)
+                .build(),
+            schema { map(integer(), minEntries = 1, maxEntries = 2) }
+        )
+
+        assertEquals(Schemas.bool().build(), schema { bool() })
+        assertEquals(Schemas.nul().build(), schema { nul() })
+        assertEquals(Schemas.enumOf("a", "b").build(), schema { enumOf("a", "b") })
+        assertEquals(
+            Schemas.tuple(Schemas.string().build(), Schemas.integer().build()).build(),
+            schema { tuple(string(), integer()) }
+        )
+        assertEquals(Schemas.any().build(), schema { any() })
+        assertEquals(Schemas.ref("Server").build(), schema { ref("Server") })
+        assertEquals(
+            Schemas.`object`().property("a", Schemas.string()).build(),
+            schema { obj { property("a", string()) } }
+        )
     }
 
     @Test
