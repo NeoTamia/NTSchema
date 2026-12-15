@@ -26,6 +26,11 @@ class PatternsTest {
     private static final List<String[]> REFUSED = List.of(
             new String[] {"a]", "]"},
             new String[] {"a}", "}"},
+            new String[] {"a)", ")"},
+            new String[] {"a[", "["},
+            new String[] {"a\\", "\\"},
+            new String[] {"[a&", "["},
+            new String[] {"[a-", "["},
             new String[] {"[]a]", "[]"},
             new String[] {"\\-", "\\-"},
             new String[] {"\\1", "\\1"},
@@ -33,17 +38,42 @@ class PatternsTest {
             new String[] {"\\ca", "\\c"},
             new String[] {"\\0", "\\0"},
             new String[] {"\\01", "\\0"},
+            new String[] {"\\x", "\\x"},
+            new String[] {"\\x4", "\\x"},
+            new String[] {"\\x4Z", "\\x"},
+            new String[] {"\\xZZ", "\\x"},
+            new String[] {"\\u", "\\u"},
+            new String[] {"\\u12", "\\u"},
+            new String[] {"\\uZZZZ", "\\u"},
+            new String[] {"\\u{41", "\\u{"},
+            new String[] {"\\u{}", "\\u{}"},
+            new String[] {"\\u{zz}", "\\u{zz}"},
+            new String[] {"\\u{4G}", "\\u{4G}"},
+            new String[] {"\\u{g}", "\\u{g}"},
+            new String[] {"\\u{/}", "\\u{/}"},
             new String[] {"(?=a)*a", "*"},
             new String[] {"^*a", "*"},
             new String[] {"$*", "*"},
             new String[] {"\\b+a", "+"},
             new String[] {"(?<=a)*b", "*"},
             new String[] {"a{2}{3}", "{3}"},
+            new String[] {"^{2}a", "{2}"},
+            new String[] {"a{2", "{"},
+            new String[] {"a{2,3", "{"},
+            new String[] {"a{2,x}", "{"},
             new String[] {"[\\w-a]", "range"},
             new String[] {"[a-\\d]", "range"},
             new String[] {"[\\b]", "\\b"},
+            new String[] {"[\\B]", "\\B"},
             new String[] {"\\N{DIGIT ONE}", "\\N"},
             new String[] {"\\b{g}", "\\b"},
+            new String[] {"(", "("},
+            new String[] {"(a", "("},
+            new String[] {"(?", "(?"},
+            new String[] {"(?<", "(?<"},
+            new String[] {"(?[a]", "(?["},
+            new String[] {"(?i", "(?i"},
+            new String[] {"(?P<a>x)", "(?P"},
             new String[] {"++", "+"},
             new String[] {"a*+", "+"},
             new String[] {"(?>a)", "(?>"},
@@ -127,6 +157,32 @@ class PatternsTest {
                 "a hyphen right after a completed range is a literal");
         assertTrue(Patterns.compile("[a-c-\\d]", LOCATION).matcher("1").find(), "and the class goes on");
         assertFalse(Patterns.compile("[a-c-\\d]", LOCATION).matcher("d").find(), "without reopening the range");
+    }
+
+    @Test
+    void acceptsACapturingGroupAndTheNegativeLookbehind() {
+        assertTrue(Patterns.compile("(a)(b)", LOCATION).matcher("ab").find(), "a plain capturing group");
+        assertTrue(Patterns.compile("(?<!a)b", LOCATION).matcher("cb").find(), "a negative lookbehind");
+        assertFalse(Patterns.compile("(?<!a)b", LOCATION).matcher("ab").find(), "and what it excludes");
+    }
+
+    @Test
+    void readsTheHexadecimalEscapes() {
+        assertTrue(Patterns.compile("^\\x41$", LOCATION).matcher("A").find(), "a two-digit escape");
+        assertTrue(Patterns.compile("^\\u0041$", LOCATION).matcher("A").find(), "a four-digit escape");
+        assertFalse(Patterns.compile("^\\x41$", LOCATION).matcher("B").find(), "the code point is what it names");
+        assertTrue(
+                Patterns.compile("^\\u{ab}$", LOCATION).matcher("\u00ab").find(), "lowercase digits of a code point");
+    }
+
+    @Test
+    void readsTheEscapesThatOnlyAClassAccepts() {
+        assertTrue(Patterns.compile("[\\-]", LOCATION).matcher("-").find(), "an escaped hyphen");
+        assertFalse(Patterns.compile("[\\-]", LOCATION).matcher("a").find(), "and nothing else");
+        assertTrue(Patterns.compile("[a&b]", LOCATION).matcher("&").find(), "a lone `&` is an ordinary character");
+        assertTrue(Patterns.compile("[\\t-a]", LOCATION).matcher("a").find(), "an escape bounds a range");
+        assertFalse(Patterns.compile("[\\t-a]", LOCATION).matcher("b").find(), "and the range stops at it");
+        assertTrue(Patterns.compile("\\\\", LOCATION).matcher("\\").find(), "an escaped backslash");
     }
 
     @Test
