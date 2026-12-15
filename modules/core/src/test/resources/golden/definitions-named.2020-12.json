@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "primary": {
+      "$ref": "#/$defs/Server"
+    },
+    "secondary": {
+      "$ref": "#/$defs/Server"
+    },
+    "backup": {
+      "$ref": "#/$defs/Server"
+    },
+    "note": {
+      "$ref": "#/$defs/Lone"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "Server": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "type": "string",
+          "minLength": 1
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        }
+      },
+      "additionalProperties": false
+    },
+    "Lone": {
+      "type": "string",
+      "pattern": "^[a-z]+$"
+    },
+    "Unused": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

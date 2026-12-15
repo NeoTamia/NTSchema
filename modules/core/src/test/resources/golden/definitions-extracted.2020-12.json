@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "servers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/servers.items-2"
+      }
+    },
+    "backups": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/servers.items-2"
+      }
+    },
+    "my key": {
+      "$ref": "#/$defs/my_key"
+    },
+    "labels": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/my_key"
+      }
+    },
+    "subtitle": {
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "servers.items": {
+      "type": "string"
+    },
+    "Server": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "type": "string"
+        },
+        "tags": {
+          "$ref": "#/$defs/Server.tags"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Alias": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "$ref": "#/$defs/Server.tags"
+        }
+      },
+      "additionalProperties": false
+    },
+    "servers.items-2": {
+      "type": "string"
+    },
+    "my_key": {
+      "type": "string"
+    },
+    "Server.tags": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

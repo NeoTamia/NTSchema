@@ -1,0 +1,16 @@
+{
+  "servers": [
+    "one",
+    "two"
+  ],
+  "backups": [
+    "three"
+  ],
+  "my key": "a text",
+  "labels": [
+    "red",
+    "green"
+  ],
+  "subtitle": "s",
+  "title": "t"
+}

@@ -1,0 +1,44 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "primary": {
+      "$ref": "#/definitions/Server"
+    },
+    "secondary": {
+      "$ref": "#/definitions/Server"
+    },
+    "backup": {
+      "$ref": "#/definitions/Server"
+    },
+    "note": {
+      "$ref": "#/definitions/Lone"
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "Server": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "type": "string",
+          "minLength": 1
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        }
+      },
+      "additionalProperties": false
+    },
+    "Lone": {
+      "type": "string",
+      "pattern": "^[a-z]+$"
+    },
+    "Unused": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

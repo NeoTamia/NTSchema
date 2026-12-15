@@ -1,0 +1,72 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "servers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/servers.items-2"
+      }
+    },
+    "backups": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/servers.items-2"
+      }
+    },
+    "my key": {
+      "$ref": "#/definitions/my_key"
+    },
+    "labels": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/my_key"
+      }
+    },
+    "subtitle": {
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "servers.items": {
+      "type": "string"
+    },
+    "Server": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "type": "string"
+        },
+        "tags": {
+          "$ref": "#/definitions/Server.tags"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Alias": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "$ref": "#/definitions/Server.tags"
+        }
+      },
+      "additionalProperties": false
+    },
+    "servers.items-2": {
+      "type": "string"
+    },
+    "my_key": {
+      "type": "string"
+    },
+    "Server.tags": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

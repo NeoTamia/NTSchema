@@ -95,7 +95,8 @@ class ReferenceVerdictTest {
 
     @Test
     void everyCaseOfTheFixturesWithADatasetIsCompared() {
-        assertEquals(Set.of("example", "all-shapes", "numbers", "formats", "local-formats"), casesWithDatasets(), "the cases the comparison covers");
+        assertEquals(Set.of("example", "all-shapes", "numbers", "formats", "local-formats", "definitions-extracted", "recursive"), casesWithDatasets(),
+                "the cases the comparison covers");
     }
 
     @Test
