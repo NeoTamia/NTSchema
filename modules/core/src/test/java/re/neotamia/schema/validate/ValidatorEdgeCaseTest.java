@@ -71,6 +71,45 @@ class ValidatorEdgeCaseTest {
     }
 
     @Test
+    void reportsAnObjectDeclaredInTheModelThatContainsItself() {
+        final SchemaDocument document = SchemaDocument.builder()
+                .define("Loop", Schemas.object().property("self", Schemas.ref("Loop")))
+                .root(Schemas.ref("Loop"))
+                .build();
+        final Map<String, Object> cyclic = new LinkedHashMap<>();
+        cyclic.put("self", cyclic);
+
+        final ValidationReport report = assertTimeoutPreemptively(LIMIT, () -> validate(document, cyclic));
+
+        assertEquals(1, report.anomalies().size());
+        final Anomaly anomaly = report.anomalies().get(0);
+        assertEquals("$.self", anomaly.path().toString());
+        assertEquals(Category.CYCLIC_VALUE, anomaly.category());
+        assertEquals(Severity.ERROR, anomaly.severity());
+        assertEquals("acyclic value", anomaly.expected());
+        assertEquals("object (cycle to $)", anomaly.found());
+    }
+
+    @Test
+    void reportsATupleThatContainsItself() {
+        final SchemaDocument document = SchemaDocument.builder()
+                .define("Loop", Schemas.tuple(Schemas.ref("Loop").build()))
+                .root(Schemas.ref("Loop"))
+                .build();
+        final List<Object> cyclic = new ArrayList<>();
+        cyclic.add(cyclic);
+
+        final ValidationReport report = assertTimeoutPreemptively(LIMIT, () -> validate(document, cyclic));
+
+        assertEquals(1, report.anomalies().size());
+        final Anomaly anomaly = report.anomalies().get(0);
+        assertEquals("$[0]", anomaly.path().toString(), "the item that closes the cycle");
+        assertEquals(Category.CYCLIC_VALUE, anomaly.category());
+        assertEquals("acyclic value", anomaly.expected());
+        assertEquals("list (cycle to $)", anomaly.found());
+    }
+
+    @Test
     void validatesAValueNestedOverAHundredThousandLevels() {
         final SchemaDocument lists = SchemaDocument.builder()
                 .define("Node", Schemas.list(Schemas.ref("Node")))

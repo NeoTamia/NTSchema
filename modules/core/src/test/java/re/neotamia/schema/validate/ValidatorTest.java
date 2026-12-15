@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
+import re.neotamia.schema.Schema;
 import re.neotamia.schema.SchemaDocument;
 import re.neotamia.schema.Schemas;
 import re.neotamia.schema.StringFormat;
@@ -358,6 +359,23 @@ class ValidatorTest {
     }
 
     @Test
+    void refusesATextLongerThanItsMaximum() {
+        final SchemaDocument document =
+                SchemaDocument.of(Schemas.string().maxLength(3).build());
+
+        assertTrue(validate(document, "abc").isSuccess(), "three code points are within the maximum");
+
+        final ValidationReport report = validate(document, "abcd");
+
+        assertEquals(1, report.anomalies().size());
+        assertEquals(Category.INVALID_LENGTH, report.anomalies().get(0).category());
+        assertEquals(Severity.ERROR, report.anomalies().get(0).severity());
+        assertEquals("length <= 3", report.anomalies().get(0).expected());
+        assertEquals("\"abcd\"", report.anomalies().get(0).found());
+        assertFalse(report.isSuccess());
+    }
+
+    @Test
     void searchesThePatternWithoutAnchoring() {
         assertTrue(validate(SchemaDocument.of(Schemas.string().pattern("[a-z]+").build()), "123abc")
                 .isSuccess());
@@ -402,6 +420,19 @@ class ValidatorTest {
                 validate(document, 0.35).anomalies().get(0).category());
         assertEquals(
                 "multiple of 0.1", validate(document, 0.35).anomalies().get(0).expected());
+    }
+
+    @Test
+    void acceptsZeroAsAMultipleOfEveryShape() {
+        final SchemaDocument document =
+                SchemaDocument.of(Schemas.integer().multipleOf(5).build());
+
+        assertTrue(validate(document, 0).isSuccess(), "zero is a multiple of every non-zero number");
+        assertTrue(validate(document, new BigDecimal("0.00")).isSuccess());
+        assertEquals(
+                Category.NOT_MULTIPLE_OF,
+                validate(document, 1).anomalies().get(0).category(),
+                "the other values are still checked");
     }
 
     @Test
@@ -458,6 +489,29 @@ class ValidatorTest {
     }
 
     @Test
+    void checksAnExclusiveBound() {
+        final SchemaDocument exclusiveMinimum =
+                SchemaDocument.of(Schemas.integer().exclusiveMinimum(5).build());
+
+        final ValidationReport tooLow = validate(exclusiveMinimum, 5);
+        assertEquals(1, tooLow.anomalies().size());
+        assertEquals(Category.OUT_OF_RANGE, tooLow.anomalies().get(0).category());
+        assertEquals("> 5", tooLow.anomalies().get(0).expected(), "the clause of the exclusive bound alone");
+        assertEquals("5", tooLow.anomalies().get(0).found());
+        assertTrue(validate(exclusiveMinimum, 6).isSuccess());
+
+        final SchemaDocument exclusiveMaximum =
+                SchemaDocument.of(Schemas.integer().exclusiveMaximum(5).build());
+
+        final ValidationReport tooHigh = validate(exclusiveMaximum, 5);
+        assertEquals(1, tooHigh.anomalies().size());
+        assertEquals(Category.OUT_OF_RANGE, tooHigh.anomalies().get(0).category());
+        assertEquals("< 5", tooHigh.anomalies().get(0).expected());
+        assertEquals("5", tooHigh.anomalies().get(0).found());
+        assertTrue(validate(exclusiveMaximum, 4).isSuccess());
+    }
+
+    @Test
     void reportsATypeOutsideTheGenericModel() {
         final SchemaDocument primitive = SchemaDocument.of(Schemas.string().build());
 
@@ -500,6 +554,65 @@ class ValidatorTest {
         assertEquals(1, report.anomalies().size());
         assertEquals(Category.WRONG_TYPE, report.anomalies().get(0).category());
         assertEquals("null", report.anomalies().get(0).expected());
+    }
+
+    @Test
+    void refusesAValueOfAnotherTypeForABooleanShape() {
+        final SchemaDocument document = SchemaDocument.of(Schemas.bool().build());
+
+        assertTrue(validate(document, true).isSuccess());
+
+        final ValidationReport report = validate(document, "true");
+
+        assertEquals(1, report.anomalies().size());
+        assertEquals(Category.WRONG_TYPE, report.anomalies().get(0).category());
+        assertEquals("boolean", report.anomalies().get(0).expected());
+        assertEquals("\"true\"", report.anomalies().get(0).found());
+    }
+
+    @Test
+    void acceptsAnIntegerForADecimalShapeAndRefusesTheOtherTypes() {
+        final SchemaDocument document = SchemaDocument.of(Schemas.number().build());
+
+        assertTrue(validate(document, 1).isSuccess(), "an integer is a decimal");
+        assertTrue(validate(document, 1.5).isSuccess());
+
+        final ValidationReport report = validate(document, "1.5");
+
+        assertEquals(1, report.anomalies().size());
+        assertEquals(Category.WRONG_TYPE, report.anomalies().get(0).category());
+        assertEquals("decimal", report.anomalies().get(0).expected());
+        assertEquals("\"1.5\"", report.anomalies().get(0).found());
+    }
+
+    @Test
+    void namesTheShapeAMissingValueShouldHaveHad() {
+        assertEquals("text", expectationOfAMissingValue(Schemas.string().build()));
+        assertEquals("integer", expectationOfAMissingValue(Schemas.integer().build()));
+        assertEquals("decimal", expectationOfAMissingValue(Schemas.number().build()));
+        assertEquals("boolean", expectationOfAMissingValue(Schemas.bool().build()));
+        assertEquals(
+                "null",
+                expectationOfAMissingValue(SchemaDocument.builder()
+                        .define("Nothing", Schemas.nul().build())
+                        .root(Schemas.ref("Nothing"))
+                        .build()),
+                "a null shape always accepts null: only a reference to one can find it missing");
+        assertEquals("object", expectationOfAMissingValue(Schemas.object().build()));
+        assertEquals(
+                "object", expectationOfAMissingValue(Schemas.map(Schemas.any()).build()));
+        assertEquals(
+                "list", expectationOfAMissingValue(Schemas.list(Schemas.any()).build()));
+        assertEquals(
+                "set", expectationOfAMissingValue(Schemas.set(Schemas.any()).build()));
+        assertEquals(
+                "list of 2 items",
+                expectationOfAMissingValue(
+                        Schemas.tuple(Schemas.any().build(), Schemas.any().build())
+                                .build()));
+        assertEquals(
+                "one of: \"easy\", \"hard\"",
+                expectationOfAMissingValue(Schemas.enumOf("easy", "hard").build()));
     }
 
     @Test
@@ -546,6 +659,22 @@ class ValidatorTest {
         assertEquals(
                 Category.MISSING_VALUE,
                 validator.validate(null).anomalies().get(0).category());
+    }
+
+    /** The expectation a {@code null} value reports for one shape, which is the name of that shape. */
+    private static String expectationOfAMissingValue(Schema shape) {
+        return expectationOfAMissingValue(SchemaDocument.of(shape));
+    }
+
+    private static String expectationOfAMissingValue(SchemaDocument document) {
+        final ValidationReport report = validate(document, null);
+
+        assertEquals(1, report.anomalies().size());
+        assertEquals(Category.MISSING_VALUE, report.anomalies().get(0).category());
+        assertEquals("null", report.anomalies().get(0).found());
+        assertFalse(report.isSuccess());
+
+        return report.anomalies().get(0).expected();
     }
 
     private static ValidationReport validate(SchemaDocument document, Object data) {

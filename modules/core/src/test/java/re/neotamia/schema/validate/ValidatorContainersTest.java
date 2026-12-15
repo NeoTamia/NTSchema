@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -174,6 +175,12 @@ class ValidatorContainersTest {
         assertEquals(
                 Path.of(1),
                 validate(document, List.of("a", "b")).anomalies().get(0).path());
+
+        final ValidationReport notAList = validate(document, "a");
+        assertEquals(1, notAList.anomalies().size());
+        assertEquals(Category.WRONG_TYPE, notAList.anomalies().get(0).category());
+        assertEquals("list of 2 items", notAList.anomalies().get(0).expected());
+        assertEquals("\"a\"", notAList.anomalies().get(0).found());
     }
 
     @Test
@@ -204,6 +211,33 @@ class ValidatorContainersTest {
         final ValidationReport report = validate(document, List.of(Double.NaN, Double.NaN));
 
         assertEquals(List.of("$[0] wrong-type", "$[1] wrong-type"), positions(report));
+    }
+
+    @Test
+    void comparesTheContainersOfASetAndIgnoresTheValuesOutsideTheModel() {
+        final SchemaDocument document =
+                SchemaDocument.of(Schemas.set(Schemas.any()).build());
+        final List<Object> data = new ArrayList<>();
+        data.add(mapOf("a", 1));
+        data.add(List.of(1, 2));
+        data.add(mapOf("a", 1));
+        data.add(List.of(1, 2));
+        data.add(LocalDate.of(2026, 1, 1));
+        data.add(null);
+        data.add(1);
+        data.add(null);
+
+        final ValidationReport report = validate(document, data);
+
+        assertEquals(
+                List.of("$[2] duplicate", "$[3] duplicate", "$[7] duplicate"),
+                positions(report),
+                "an object and a list are compared by their content, a null with a null, and a value "
+                        + "outside the model is never a duplicate");
+        assertEquals("object (1 entries)", report.anomalies().get(0).found());
+        assertEquals("list (2 items)", report.anomalies().get(1).found());
+        assertEquals("null", report.anomalies().get(2).found());
+        assertEquals("unique items", report.anomalies().get(0).expected());
     }
 
     @Test
@@ -248,6 +282,25 @@ class ValidatorContainersTest {
         assertEquals(1, report.anomalies().size());
         final Anomaly anomaly = report.anomalies().get(0);
         assertEquals(Path.root(), anomaly.path(), "the dictionary holds no segment for it");
+        assertEquals(Category.WRONG_TYPE, anomaly.category());
+        assertEquals(Severity.ERROR, anomaly.severity());
+        assertEquals("text key", anomaly.expected());
+        assertEquals("2", anomaly.found());
+    }
+
+    @Test
+    void reportsANonTextKeyAtThePathOfAnObject() {
+        final SchemaDocument document = SchemaDocument.of(
+                Schemas.object().property("a", Schemas.integer()).build());
+        final Map<Object, Object> data = new LinkedHashMap<>();
+        data.put("a", 1);
+        data.put(2, 2);
+
+        final ValidationReport report = validate(document, data);
+
+        assertEquals(1, report.anomalies().size());
+        final Anomaly anomaly = report.anomalies().get(0);
+        assertEquals(Path.root(), anomaly.path(), "the object holds no segment for it");
         assertEquals(Category.WRONG_TYPE, anomaly.category());
         assertEquals(Severity.ERROR, anomaly.severity());
         assertEquals("text key", anomaly.expected());
