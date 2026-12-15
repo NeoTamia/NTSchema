@@ -13,11 +13,12 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * SC-001: every schema written by the tests is accepted by the official meta-schema of its dialect.
@@ -26,6 +27,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The golden files are discovered by listing the folder, so a case added later is covered without touching this test.
  */
 class MetaSchemaConformanceTest {
+
+    private static final String DRAFT_07_SUFFIX = ".draft-07.json";
+    private static final String DRAFT_2020_12_SUFFIX = ".2020-12.json";
 
     private static final ReferenceValidator VALIDATOR = new NetworkntReferenceValidator();
 
@@ -38,16 +42,36 @@ class MetaSchemaConformanceTest {
     }
 
     static Stream<Arguments> schemas() {
+        final List<Path> goldens = goldens();
         final List<Arguments> cases = new ArrayList<>();
-        for (Path golden : goldens()) {
+        for (Path golden : goldens) {
             cases.add(Arguments.of("golden/" + golden.getFileName(), read(golden)));
         }
         SampleModels.all().forEach((name, document) -> {
             cases.add(Arguments.of("model/" + name, SchemaWriter.draft07().toJson(document)));
             cases.add(Arguments.of("model/" + name + " (2020-12)", SchemaWriter.of(Dialect.DRAFT_2020_12).toJson(document)));
         });
-        assertTrue(cases.size() >= 21, "the goldens and the models of both dialects are covered");
+
+        final Set<String> expected = goldenCases();
+        assertEquals(expected, baseNames(goldens, DRAFT_07_SUFFIX), "one draft-07 golden per case");
+        assertEquals(expected, baseNames(goldens, DRAFT_2020_12_SUFFIX), "one 2020-12 golden per case");
+        assertEquals(2 * expected.size(), goldens.size(), "every golden file names a case of one of the two dialects");
+        assertEquals(2 * SampleModels.all().size(), cases.size() - goldens.size(), "each model is written in both dialects");
         return cases.stream();
+    }
+
+    /** The cases that have a golden in both dialects: those of the writer and those of the definitions. */
+    private static Set<String> goldenCases() {
+        final Set<String> names = new LinkedHashSet<>(SchemaWriterTest.GOLDEN_CASES);
+        names.addAll(DefinitionsTest.CASES);
+        return names;
+    }
+
+    private static Set<String> baseNames(List<Path> goldens, String suffix) {
+        final Set<String> names = new LinkedHashSet<>();
+        goldens.stream().map(path -> path.getFileName().toString()).filter(name -> name.endsWith(suffix))
+                .forEach(name -> names.add(name.substring(0, name.length() - suffix.length())));
+        return names;
     }
 
     private static List<Path> goldens() {

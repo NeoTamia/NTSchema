@@ -29,7 +29,7 @@ import re.neotamia.schema.testing.Golden;
 class DefinitionsTest {
 
     /** The cases of {@code SampleModels} that describe the definitions and the recursion. */
-    private static final List<String> CASES = List.of("definitions-named", "definitions-extracted", "extraction-scope", "recursive");
+    static final List<String> CASES = List.of("definitions-named", "definitions-extracted", "extraction-scope", "recursive");
 
     @Test
     void writesEachCaseAsItsGoldenInBothDialects() {
