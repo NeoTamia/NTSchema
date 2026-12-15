@@ -885,7 +885,8 @@ over 50 levels validated: `./gradlew :modules:core:test --tests '*DefinitionsTes
     (extracted under `servers.items`); an explicit definition named `servers.items` which forces the suffix
     `-2`; a `my key` key which gives `_` in the generated name; two distinct but equal instances, written
     inline (scenario "two distinct but identical anonymous shapes"); an instance reused inside a named
-    definition (`Server.properties.tags`); generated definitions after the named ones;
+    definition (`Server.tags`); a reference to that definition from the root, so that the data sets reach the
+    extracted definition it nests; generated definitions after the named ones;
   - `extraction-scope` (scope of the extraction: any shape except `RefSchema`, one same anonymous instance
     encountered at least twice): one same instance of `StringSchema` and one same instance of `EnumSchema`,
     each used twice → extracted; one same instance of `RefSchema` used twice → never extracted, each use stays
