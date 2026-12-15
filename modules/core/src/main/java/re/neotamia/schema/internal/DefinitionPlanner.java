@@ -83,7 +83,6 @@ final class DefinitionPlanner {
         final Set<String> taken = new LinkedHashSet<>(definitions.keySet());
         final Map<Schema, String> names = new IdentityHashMap<>(named);
         for (Schema schema : order) {
-            if (named.containsKey(schema)) continue;
             if (schema instanceof RefSchema) continue;
             if (counts.getOrDefault(schema, 0) < 2) continue;
             final String name = unique(nameOf(firstPaths.get(schema)), taken);
