@@ -127,6 +127,28 @@ class SchemaBuildersTest {
         assertEquals(OptionalInt.of(1), dictionary.minEntries());
         assertEquals(OptionalInt.of(2), dictionary.maxEntries());
 
+        final MapSchema untypedBounds =
+                Schemas.map(Schemas.string()).maxEntries(2).build();
+        assertEquals(OptionalInt.empty(), untypedBounds.minEntries(), "a dictionary with one bound only");
+        assertEquals(OptionalInt.of(2), untypedBounds.maxEntries(), "keeps the one it was given");
+
+        final ArraySchema boundedList =
+                Schemas.list(Schemas.string()).minItems(1).build();
+        assertEquals(OptionalInt.of(1), boundedList.minItems(), "a list with a lower bound only");
+        assertEquals(OptionalInt.empty(), boundedList.maxItems(), "has no upper bound");
+
+        final ArraySchema set = Schemas.set(Schemas.string().build()).build();
+        assertTrue(set.unique(), "a set takes an already built shape and marks it unique");
+        assertEquals(Schemas.string().build(), set.items(), "and keeps it as its items");
+
+        final MapSchema builtValues = Schemas.map(Schemas.string().build()).build();
+        assertEquals(Schemas.string().build(), builtValues.values(), "a dictionary takes a built shape too");
+
+        assertInstanceOf(
+                ObjectSchema.Additional.Closed.class,
+                Schemas.object().open().closed().build().additional(),
+                "closed() brings an open object back to the default");
+
         final RefSchema reference = Schemas.ref("Server").build();
         assertEquals("Server", reference.name());
     }
@@ -197,6 +219,124 @@ class SchemaBuildersTest {
         assertNotEquals(integer, integer.toBuilder().exclusiveMinimum(-2L).build(), "and the exclusive lower bound");
         assertNotEquals(integer, integer.toBuilder().exclusiveMaximum(12L).build(), "and each exclusive bound");
         assertNotEquals(integer, integer.toBuilder().multipleOf(4L).build(), "and the multiple");
+    }
+
+    @Test
+    void comparesTheTextAndTheScalarShapesStructurally() {
+        final StringSchema text = Schemas.string()
+                .minLength(1)
+                .maxLength(4)
+                .pattern("^[a-z]+$")
+                .format(StringFormat.EMAIL)
+                .build();
+        assertStructuralContract(
+                text,
+                text.toBuilder().build(),
+                text.toBuilder().nullable(true).build(),
+                text.toBuilder().title("t").build(),
+                text.toBuilder().minLength(2).build(),
+                text.toBuilder().maxLength(5).build(),
+                text.toBuilder().pattern("^[a-z]*$").build(),
+                text.toBuilder().format(StringFormat.URI).build());
+
+        final BooleanSchema flag = Schemas.bool().build();
+        assertStructuralContract(
+                flag,
+                flag.toBuilder().build(),
+                flag.toBuilder().nullable(true).build(),
+                flag.toBuilder().title("t").build());
+
+        final AnySchema any = Schemas.any().build();
+        assertStructuralContract(
+                any, any.toBuilder().build(), any.toBuilder().title("t").build());
+
+        final NullSchema nul = Schemas.nul().build();
+        assertStructuralContract(
+                nul, nul.toBuilder().build(), nul.toBuilder().title("t").build());
+    }
+
+    @Test
+    void comparesTheContainerShapesStructurally() {
+        final ArraySchema list =
+                Schemas.list(Schemas.string()).minItems(1).maxItems(3).build();
+        assertStructuralContract(
+                list,
+                list.toBuilder().build(),
+                list.toBuilder().nullable(true).build(),
+                list.toBuilder().unique(true).build(),
+                list.toBuilder().title("t").build(),
+                Schemas.list(Schemas.integer()).minItems(1).maxItems(3).build(),
+                list.toBuilder().minItems(2).build(),
+                list.toBuilder().maxItems(4).build());
+
+        final TupleSchema tuple = Schemas.tuple(
+                        Schemas.string().build(), Schemas.integer().build())
+                .build();
+        assertStructuralContract(
+                tuple,
+                tuple.toBuilder().build(),
+                tuple.toBuilder().nullable(true).build(),
+                tuple.toBuilder().title("t").build(),
+                Schemas.tuple(Schemas.string().build(), Schemas.bool().build()).build());
+
+        final MapSchema dictionary =
+                Schemas.map(Schemas.string()).minEntries(1).maxEntries(3).build();
+        assertStructuralContract(
+                dictionary,
+                dictionary.toBuilder().build(),
+                dictionary.toBuilder().nullable(true).build(),
+                dictionary.toBuilder().title("t").build(),
+                Schemas.map(Schemas.integer()).minEntries(1).maxEntries(3).build(),
+                dictionary.toBuilder().minEntries(2).build(),
+                dictionary.toBuilder().maxEntries(4).build());
+
+        final EnumSchema enumeration = Schemas.enumOf("easy", "normal").build();
+        assertStructuralContract(
+                enumeration,
+                enumeration.toBuilder().build(),
+                enumeration.toBuilder().nullable(true).build(),
+                enumeration.toBuilder().title("t").build(),
+                Schemas.enumOf("easy", "hard").build());
+
+        final RefSchema reference = Schemas.ref("Server").build();
+        assertStructuralContract(
+                reference,
+                reference.toBuilder().build(),
+                reference.toBuilder().nullable(true).build(),
+                reference.toBuilder().title("t").build(),
+                Schemas.ref("Client").build());
+
+        final ObjectSchema object = Schemas.object()
+                .property("a", Schemas.string())
+                .allowExtra("$schema")
+                .build();
+        assertStructuralContract(
+                object,
+                object.toBuilder().build(),
+                object.toBuilder().nullable(true).build(),
+                object.toBuilder().title("t").build(),
+                object.toBuilder().property("b", Schemas.string()).build(),
+                Schemas.object().property("a", Schemas.string()).open().build(),
+                object.toBuilder().allowExtra("$id").build());
+    }
+
+    /**
+     * Asserts the contract every shape shares: a round trip through {@code toBuilder()}, a structural hash
+     * code, a rendering that names the shape, and one broken equality per field {@code equals} compares, in
+     * the order it compares them.
+     */
+    private static void assertStructuralContract(Schema shape, Schema sameValues, Schema... differences) {
+        assertEquals(shape, sameValues, "toBuilder() then build() gives an equal shape");
+        assertEquals(shape.hashCode(), sameValues.hashCode(), "the hash code is structural");
+        assertEquals(shape, shape, "a shape is equal to itself");
+        assertFalse(shape.equals(null), "and to no null");
+        assertFalse(shape.equals("not a shape"), "nor to a value of another type");
+        assertTrue(
+                shape.toString().startsWith(shape.getClass().getSimpleName() + "{"),
+                "the rendering names the shape: " + shape);
+        for (Schema difference : differences) {
+            assertNotEquals(shape, difference, "a single changed field breaks the equality: " + difference);
+        }
     }
 
     @Test

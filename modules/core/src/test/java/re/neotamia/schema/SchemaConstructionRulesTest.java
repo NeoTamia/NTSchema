@@ -254,7 +254,14 @@ class SchemaConstructionRulesTest {
         assertRefused(
                 () -> Schemas.map(Schemas.string()).minEntries(5).maxEntries(4).build(), "minEntries > maxEntries");
         assertRefused(() -> Schemas.map(Schemas.string()).minEntries(-1).build(), "a negative minEntries");
+        assertRefused(() -> Schemas.map(Schemas.string()).maxEntries(-1).build(), "a negative maxEntries");
         assertRefused(() -> Schemas.tuple().build(), "a tuple without any item");
+    }
+
+    @Test
+    void acceptsAnEnumerationOfBooleans() {
+        final EnumSchema flags = Schemas.enumOf(true, false).build();
+        assertEquals(List.of(true, false), flags.values(), "a boolean is a scalar of the model");
     }
 
     @Test
