@@ -58,8 +58,12 @@ live in `specs/`.
   - Nothing is published by default. A module publishes only when it applies `ntschema-publish`;
     with no opt-in, `publish` fails with `Task 'publish' not found`.
   - Spotless, on Unix line endings, with the steps that are actually configured: Java gets
-    `removeUnusedImports`, then `cleanthat`, `formatAnnotations` and `palantirJavaFormat`;
-    Kotlin and the Gradle scripts (`*.gradle.kts`) get `ktlint`.
+    `removeUnusedImports`, `cleanthat`, `formatAnnotations`, `shortenFullyQualifiedTypes` and
+    `tableTestFormatter`, and **no formatter** — the layout follows `.editorconfig` (160 columns)
+    and the editor (IntelliJ); `palantirJavaFormat` was dropped because its style is fixed at 120
+    columns and kept disagreeing with the editor. Kotlin and the Gradle scripts (`*.gradle.kts`)
+    get `ktlint`, which does read `.editorconfig`. The tests are excluded from the Java steps
+    (`targetExclude("**/src/test/**")`).
 
 ## Module Conventions
 
@@ -89,10 +93,13 @@ Never apply the convention to an application or a standalone library: consumers 
 `NoClassDefFoundError: kotlin/jvm/internal/Intrinsics`.
 
 ## Development Rules
-1. **Code Style**: 
-   - Strictly follow the styles enforced by Spotless (`removeUnusedImports`, `cleanthat`,
-     `formatAnnotations` and `palantirJavaFormat` for Java, `ktlint` for Kotlin and
-     `*.gradle.kts`).
+1. **Code Style**:
+   - Follow the steps configured in Spotless (`removeUnusedImports`, `cleanthat`,
+     `formatAnnotations`, `shortenFullyQualifiedTypes`, `tableTestFormatter` for Java; `ktlint`
+     for Kotlin and `*.gradle.kts`).
+   - For Java, match the surrounding code by hand: there is no canonical formatter, the reference
+     is `.editorconfig` (4-space indent, 160 columns max, ~8-space continuation). Never reindent
+     or rewrap a file you did not otherwise change.
    - Always run `./gradlew spotlessApply` after any code modification.
    - Use Unix (LF) line endings.
 2. **Language Best Practices**:
