@@ -103,13 +103,8 @@ public final class NumberSchema implements Schema {
     public boolean equals(Object other) {
         if (this == other) return true;
         if (!(other instanceof NumberSchema that)) return false;
-        return nullable == that.nullable
-                && metadata.equals(that.metadata)
-                && minimum.equals(that.minimum)
-                && maximum.equals(that.maximum)
-                && exclusiveMinimum.equals(that.exclusiveMinimum)
-                && exclusiveMaximum.equals(that.exclusiveMaximum)
-                && multipleOf.equals(that.multipleOf);
+        return nullable == that.nullable && metadata.equals(that.metadata) && minimum.equals(that.minimum) && maximum.equals(that.maximum)
+                && exclusiveMinimum.equals(that.exclusiveMinimum) && exclusiveMaximum.equals(that.exclusiveMaximum) && multipleOf.equals(that.multipleOf);
     }
 
     @Override
@@ -119,14 +114,8 @@ public final class NumberSchema implements Schema {
 
     @Override
     public String toString() {
-        return "NumberSchema{metadata=" + metadata
-                + ", nullable=" + nullable
-                + ", minimum=" + minimum
-                + ", maximum=" + maximum
-                + ", exclusiveMinimum=" + exclusiveMinimum
-                + ", exclusiveMaximum=" + exclusiveMaximum
-                + ", multipleOf=" + multipleOf
-                + '}';
+        return "NumberSchema{metadata=" + metadata + ", nullable=" + nullable + ", minimum=" + minimum + ", maximum=" + maximum + ", exclusiveMinimum="
+                + exclusiveMinimum + ", exclusiveMaximum=" + exclusiveMaximum + ", multipleOf=" + multipleOf + '}';
     }
 
     /**
@@ -140,7 +129,8 @@ public final class NumberSchema implements Schema {
         private BigDecimal exclusiveMaximum;
         private BigDecimal multipleOf;
 
-        Builder() {}
+        Builder() {
+        }
 
         /**
          * Sets the inclusive lower bound.
@@ -334,12 +324,10 @@ public final class NumberSchema implements Schema {
             if (low != null && high != null) {
                 final int order = low.compareTo(high);
                 if (order > 0) {
-                    throw new InvalidSchemaException(
-                            "minimum", "the interval is empty: " + low + " is greater than " + high);
+                    throw new InvalidSchemaException("minimum", "the interval is empty: " + low + " is greater than " + high);
                 }
                 if (order == 0 && !(lowInclusive && highInclusive)) {
-                    throw new InvalidSchemaException(
-                            "minimum", "the interval is empty: " + low + " is the only candidate and it is excluded");
+                    throw new InvalidSchemaException("minimum", "the interval is empty: " + low + " is the only candidate and it is excluded");
                 }
             }
             return new NumberSchema(this);

@@ -55,28 +55,19 @@ class PathTest {
         assertRendered(Path.root().key("\ud800x"), "$['\\ud800x']", "$['\\ud800x']");
         assertRendered(Path.root().key("x\udc00"), "$['x\\udc00']", "$['x\\udc00']");
         assertRendered(Path.root().key("a\ud800b"), "$['a\\ud800b']", "$['a\\ud800b']");
-        assertRendered(
-                Path.root().key("\ud83d\ude00"),
-                "$.\ud83d\ude00",
-                "$['\ud83d\ude00']",
-                "a surrogate pair is one character, written as it is");
+        assertRendered(Path.root().key("\ud83d\ude00"), "$.\ud83d\ude00", "$['\ud83d\ude00']", "a surrogate pair is one character, written as it is");
     }
 
     @Test
     void namesTheNullSegmentInTheMessage() {
-        final IllegalArgumentException failure =
-                assertThrows(IllegalArgumentException.class, () -> Path.of((Object) null), "a null segment");
+        final IllegalArgumentException failure = assertThrows(IllegalArgumentException.class, () -> Path.of((Object) null), "a null segment");
 
         assertTrue(failure.getMessage().contains("null"), "the message names it: " + failure.getMessage());
     }
 
     @Test
     void writesACharacterAboveTheSurrogatesInTheShorthandForm() {
-        assertRendered(
-                Path.root().key("\ud83d\ude00"),
-                "$.\ud83d\ude00",
-                "$['\ud83d\ude00']",
-                "an emoji is a name character of U+0080 and above");
+        assertRendered(Path.root().key("\ud83d\ude00"), "$.\ud83d\ude00", "$['\ud83d\ude00']", "an emoji is a name character of U+0080 and above");
     }
 
     @Test
@@ -92,9 +83,7 @@ class PathTest {
 
         assertEquals(chained, built, "the two ways build the same path");
         assertEquals(chained.hashCode(), built.hashCode(), "the hash code follows the segments");
-        assertEquals(
-                List.of(new PathSegment.Key("servers"), new PathSegment.Index(2), new PathSegment.Key("port")),
-                built.segments());
+        assertEquals(List.of(new PathSegment.Key("servers"), new PathSegment.Index(2), new PathSegment.Key("port")), built.segments());
     }
 
     @Test

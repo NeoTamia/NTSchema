@@ -91,12 +91,8 @@ public final class StringSchema implements Schema {
     public boolean equals(Object other) {
         if (this == other) return true;
         if (!(other instanceof StringSchema that)) return false;
-        return nullable == that.nullable
-                && metadata.equals(that.metadata)
-                && minLength.equals(that.minLength)
-                && maxLength.equals(that.maxLength)
-                && pattern.equals(that.pattern)
-                && format.equals(that.format);
+        return nullable == that.nullable && metadata.equals(that.metadata) && minLength.equals(that.minLength) && maxLength.equals(that.maxLength)
+                && pattern.equals(that.pattern) && format.equals(that.format);
     }
 
     @Override
@@ -106,13 +102,8 @@ public final class StringSchema implements Schema {
 
     @Override
     public String toString() {
-        return "StringSchema{metadata=" + metadata
-                + ", nullable=" + nullable
-                + ", minLength=" + minLength
-                + ", maxLength=" + maxLength
-                + ", pattern=" + pattern
-                + ", format=" + format
-                + '}';
+        return "StringSchema{metadata=" + metadata + ", nullable=" + nullable + ", minLength=" + minLength + ", maxLength=" + maxLength + ", pattern=" + pattern
+                + ", format=" + format + '}';
     }
 
     /**
@@ -125,7 +116,8 @@ public final class StringSchema implements Schema {
         private String pattern;
         private StringFormat format;
 
-        Builder() {}
+        Builder() {
+        }
 
         /**
          * Sets the minimum length of the text, in code points.
@@ -188,20 +180,15 @@ public final class StringSchema implements Schema {
                 throw new InvalidSchemaException("maxLength", "the maximum length must be zero or more");
             }
             if (minLength.isPresent() && maxLength.isPresent() && minLength.getAsInt() > maxLength.getAsInt()) {
-                throw new InvalidSchemaException(
-                        "minLength",
-                        "the minimum length (" + minLength.getAsInt() + ") is greater than the maximum length ("
-                                + maxLength.getAsInt() + ")");
+                throw new InvalidSchemaException("minLength",
+                        "the minimum length (" + minLength.getAsInt() + ") is greater than the maximum length (" + maxLength.getAsInt() + ")");
             }
             if (pattern != null) {
                 Patterns.compile(pattern, "pattern");
             }
             if (format != null && isLocal(format) && pattern != null) {
-                throw new InvalidSchemaException(
-                        "pattern",
-                        "the local format " + format
-                                + " is written as a pattern: a shape cannot carry both a local format and an"
-                                + " explicit pattern");
+                throw new InvalidSchemaException("pattern",
+                        "the local format " + format + " is written as a pattern: a shape cannot carry both a local format and an" + " explicit pattern");
             }
             return new StringSchema(this);
         }

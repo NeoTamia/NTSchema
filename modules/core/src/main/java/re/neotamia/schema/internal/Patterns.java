@@ -22,8 +22,7 @@ import re.neotamia.schema.InvalidSchemaException;
 public final class Patterns {
 
     /** The WhiteSpace and LineTerminator code points of ECMA-262, without the enclosing brackets. */
-    static final String WHITE_SPACE =
-            "\\t\\n\\u000B\\f\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF";
+    static final String WHITE_SPACE = "\\t\\n\\u000B\\f\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF";
 
     private static final String WHITE_SPACE_CLASS = "[" + WHITE_SPACE + "]";
     private static final String NON_WHITE_SPACE_CLASS = "[^" + WHITE_SPACE + "]";
@@ -33,7 +32,8 @@ public final class Patterns {
     private static final String NON_WORD_BOUNDARY = "(?:(?<=\\w)(?=\\w)|(?<!\\w)(?!\\w))";
     private static final String SYNTAX_CHARACTERS = "^$\\.*+?()[]{}|";
 
-    private Patterns() {}
+    private Patterns() {
+    }
 
     /**
      * Checks a pattern against the whitelist, translates it and compiles it.
@@ -111,10 +111,7 @@ public final class Patterns {
                         // and so does java.util.regex: only a hyphen after an atom opens a range.
                         // A hyphen right after a completed range is a literal too (`[a-c-\d]`), in
                         // ECMA-262 as in java.util.regex: only a hyphen after a single atom opens a range.
-                        final boolean literalHyphen = !classAtoms
-                                || rangeCompleted
-                                || index + 1 >= pattern.length()
-                                || pattern.charAt(index + 1) == ']';
+                        final boolean literalHyphen = !classAtoms || rangeCompleted || index + 1 >= pattern.length() || pattern.charAt(index + 1) == ']';
                         if (literalHyphen) {
                             out.append('-');
                             index++;
@@ -216,10 +213,7 @@ public final class Patterns {
                         throw refuse(location, String.valueOf(character), "a possessive quantifier is not supported");
                     }
                     if (!canQuantify) {
-                        throw refuse(
-                                location,
-                                String.valueOf(character),
-                                "a quantifier must follow an atom, not an assertion");
+                        throw refuse(location, String.valueOf(character), "a quantifier must follow an atom, not an assertion");
                     }
                     out.append(character);
                     index++;
@@ -364,9 +358,7 @@ public final class Patterns {
                 if (start + 2 < pattern.length() && pattern.charAt(start + 2) == '{') {
                     throw refuse(location, "\\x{", "a `\\x{…}` escape is not supported");
                 }
-                if (start + 3 < pattern.length()
-                        && isHex(pattern.charAt(start + 2))
-                        && isHex(pattern.charAt(start + 3))) {
+                if (start + 3 < pattern.length() && isHex(pattern.charAt(start + 2)) && isHex(pattern.charAt(start + 3))) {
                     return new Escape(pattern.substring(start, start + 4), start + 4, true, true);
                 }
                 throw refuse(location, "\\x", "a `\\x` escape is followed by two hexadecimal digits");
@@ -394,8 +386,7 @@ public final class Patterns {
                     return new Escape(text, start + 2, true, true);
                 }
                 if (kind == '/') return new Escape("/", start + 2, true, true);
-                throw refuse(
-                        location, "\\" + kind, "the escape is not in the whitelist of the common ECMA-262 constructs");
+                throw refuse(location, "\\" + kind, "the escape is not in the whitelist of the common ECMA-262 constructs");
             }
         }
     }
@@ -418,10 +409,7 @@ public final class Patterns {
         for (int index = 0; index < digits.length(); index++) {
             value = value * 16 + hexValue(digits.charAt(index));
             if (value > Character.MAX_CODE_POINT) {
-                throw refuse(
-                        location,
-                        "\\u{" + digits + "}",
-                        "a code point escape stays at or below 10FFFF, this one is larger");
+                throw refuse(location, "\\u{" + digits + "}", "a code point escape stays at or below 10FFFF, this one is larger");
             }
         }
         return (int) value;
@@ -455,5 +443,6 @@ public final class Patterns {
      * @param atom whether it is an atom, which a quantifier may follow
      * @param rangeable whether it is a single character, which may bound a range of a class
      */
-    private record Escape(String text, int next, boolean atom, boolean rangeable) {}
+    private record Escape(String text, int next, boolean atom, boolean rangeable) {
+    }
 }

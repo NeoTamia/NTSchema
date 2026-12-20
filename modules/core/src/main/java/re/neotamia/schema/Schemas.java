@@ -19,7 +19,8 @@ import java.util.Objects;
  */
 public final class Schemas {
 
-    private Schemas() {}
+    private Schemas() {
+    }
 
     /**
      * Builds a nested shape and puts its location under the place it holds in the model.
@@ -138,8 +139,7 @@ public final class Schemas {
      * @return a new builder
      */
     public static ArraySchema.Builder list(SchemaBuilder<?, ?> items) {
-        return ArraySchema.Builder.nested(
-                Objects.requireNonNull(items, "The shape of the items must not be null."), "items.");
+        return ArraySchema.Builder.nested(Objects.requireNonNull(items, "The shape of the items must not be null."), "items.");
     }
 
     /**
@@ -194,8 +194,7 @@ public final class Schemas {
      * @return a new builder
      */
     public static MapSchema.Builder map(SchemaBuilder<?, ?> values) {
-        return MapSchema.Builder.nested(
-                Objects.requireNonNull(values, "The shape of the values must not be null."), "values.");
+        return MapSchema.Builder.nested(Objects.requireNonNull(values, "The shape of the values must not be null."), "values.");
     }
 
     /**
@@ -214,7 +213,6 @@ public final class Schemas {
      * @return a new builder
      */
     public static RefSchema.Builder ref(String definitionName) {
-        return new RefSchema.Builder(
-                Objects.requireNonNull(definitionName, "The name of the definition must not be null."));
+        return new RefSchema.Builder(Objects.requireNonNull(definitionName, "The name of the definition must not be null."));
     }
 }

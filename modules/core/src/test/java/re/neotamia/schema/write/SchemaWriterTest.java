@@ -20,6 +20,7 @@ import re.neotamia.schema.Schemas;
 import re.neotamia.schema.fixtures.SampleModels;
 import re.neotamia.schema.internal.JsonText;
 import re.neotamia.schema.testing.Golden;
+import java.util.LinkedHashMap;
 
 /**
  * The writing of a model in draft-07: every case against its golden file, the determinism of the text, the
@@ -28,8 +29,7 @@ import re.neotamia.schema.testing.Golden;
 class SchemaWriterTest {
 
     /** The cases that have a golden file, in the order of {@link SampleModels#all()}. */
-    static final List<String> GOLDEN_CASES =
-            List.of("example", "all-shapes", "metadata", "numbers", "escaping", "local-formats", "ref-neighbors");
+    static final List<String> GOLDEN_CASES = List.of("example", "all-shapes", "metadata", "numbers", "escaping", "local-formats", "ref-neighbors");
 
     @Test
     void writesEachCaseAsItsGolden() {
@@ -47,10 +47,7 @@ class SchemaWriterTest {
         final String second = SchemaWriter.draft07().toJson(document);
 
         assertEquals(first, second, "two writings of the same model are identical");
-        assertEquals(
-                first,
-                SchemaWriter.draft07().toJson(SampleModels.allShapes()),
-                "two models built the same way give the same text");
+        assertEquals(first, SchemaWriter.draft07().toJson(SampleModels.allShapes()), "two models built the same way give the same text");
     }
 
     @Test
@@ -72,47 +69,30 @@ class SchemaWriterTest {
             final SchemaDocument document = SampleModels.all().get(name);
             final Map<String, Object> tree = SchemaWriter.draft07().toTree(document);
 
-            assertEquals(
-                    SchemaWriter.draft07().toJson(document),
-                    JsonText.write(tree),
-                    "the tree of " + name + " gives back the text");
+            assertEquals(SchemaWriter.draft07().toJson(document), JsonText.write(tree), "the tree of " + name + " gives back the text");
 
-            assertThrows(
-                    UnsupportedOperationException.class,
-                    () -> tree.put("x", 1),
-                    "the tree of " + name + " is unmodifiable");
+            assertThrows(UnsupportedOperationException.class, () -> tree.put("x", 1), "the tree of " + name + " is unmodifiable");
         }
     }
 
     @Test
     void keepsTheOrderOfTheContractInTheTree() {
-        final Map<String, Object> tree =
-                SchemaWriter.draft07().toTree(SampleModels.all().get("all-shapes"));
-        assertEquals(
-                List.of("$schema", "type", "properties", "additionalProperties", "definitions"),
-                new ArrayList<>(tree.keySet()),
+        final Map<String, Object> tree = SchemaWriter.draft07().toTree(SampleModels.all().get("all-shapes"));
+        assertEquals(List.of("$schema", "type", "properties", "additionalProperties", "definitions"), new ArrayList<>(tree.keySet()),
                 "the keywords of the root");
 
         final Map<?, ?> properties = assertInstanceOf(Map.class, tree.get("properties"));
         final Map<?, ?> count = assertInstanceOf(Map.class, properties.get("count"));
-        assertEquals(
-                List.of("type", "minimum", "exclusiveMinimum", "maximum", "exclusiveMaximum", "multipleOf"),
-                new ArrayList<>(count.keySet()),
+        assertEquals(List.of("type", "minimum", "exclusiveMinimum", "maximum", "exclusiveMaximum", "multipleOf"), new ArrayList<>(count.keySet()),
                 "the keywords of an integer with bounds");
 
-        final Map<?, ?> definition = assertInstanceOf(
-                Map.class, assertInstanceOf(Map.class, tree.get("definitions")).get("Server"));
-        assertEquals(
-                List.of("type", "properties", "additionalProperties"),
-                new ArrayList<>(definition.keySet()),
-                "the keywords of a closed object");
+        final Map<?, ?> definition = assertInstanceOf(Map.class, assertInstanceOf(Map.class, tree.get("definitions")).get("Server"));
+        assertEquals(List.of("type", "properties", "additionalProperties"), new ArrayList<>(definition.keySet()), "the keywords of a closed object");
     }
 
     @Test
     void writesTheNumbersAsLongBigIntegerOrBigDecimal() {
-        final Map<?, ?> properties = assertInstanceOf(
-                Map.class,
-                SchemaWriter.draft07().toTree(SampleModels.all().get("numbers")).get("properties"));
+        final Map<?, ?> properties = assertInstanceOf(Map.class, SchemaWriter.draft07().toTree(SampleModels.all().get("numbers")).get("properties"));
 
         final Map<?, ?> max = assertInstanceOf(Map.class, properties.get("max"));
         assertInstanceOf(Long.class, max.get("maximum"), "a bound that fits a long");
@@ -130,12 +110,10 @@ class SchemaWriterTest {
 
     @Test
     void writesTheIdentifierRightAfterTheDialectAndOnlyWhenItIsPresent() {
-        final Map<String, Object> withId =
-                SchemaWriter.draft07().toTree(SampleModels.all().get("metadata"));
+        final Map<String, Object> withId = SchemaWriter.draft07().toTree(SampleModels.all().get("metadata"));
         assertEquals(List.of("$schema", "$id"), new ArrayList<>(withId.keySet()).subList(0, 2));
 
-        final Map<String, Object> withoutId =
-                SchemaWriter.draft07().toTree(SampleModels.all().get("example"));
+        final Map<String, Object> withoutId = SchemaWriter.draft07().toTree(SampleModels.all().get("example"));
         assertFalse(withoutId.containsKey("$id"), "no `$id` when the document has no identifier");
     }
 
@@ -150,41 +128,26 @@ class SchemaWriterTest {
 
     @Test
     void normalisesTheNumbersOfAnEnumeration() {
-        final SchemaDocument document = SchemaDocument.of(
-                Schemas.object().property("level", Schemas.enumOf(1, 2.5f, "a")).build());
-        final Map<?, ?> properties = assertInstanceOf(
-                Map.class, SchemaWriter.draft07().toTree(document).get("properties"));
+        final SchemaDocument document = SchemaDocument.of(Schemas.object().property("level", Schemas.enumOf(1, 2.5f, "a")).build());
+        final Map<?, ?> properties = assertInstanceOf(Map.class, SchemaWriter.draft07().toTree(document).get("properties"));
         final Map<?, ?> level = assertInstanceOf(Map.class, properties.get("level"));
 
-        assertEquals(
-                List.of(1L, new BigDecimal("2.5"), "a"),
-                level.get("enum"),
-                "the values are normalised like every other number of the tree");
-        assertTrue(
-                SchemaWriter.draft07()
-                        .toJson(document)
-                        .contains("\"enum\": [\n        1,\n        2.5,\n        \"a\"\n      ]"),
-                "and written in digits");
+        assertEquals(List.of(1L, new BigDecimal("2.5"), "a"), level.get("enum"), "the values are normalised like every other number of the tree");
+        assertTrue(SchemaWriter.draft07().toJson(document).contains("\"enum\": [\n        1,\n        2.5,\n        \"a\"\n      ]"), "and written in digits");
     }
 
     @Test
     void writesANullableBooleanAsATypeArray() {
-        final SchemaDocument document =
-                SchemaDocument.of(Schemas.bool().nullable(true).build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.bool().nullable(true).build());
 
-        assertEquals(
-                List.of("boolean", "null"),
-                SchemaWriter.draft07().toTree(document).get("type"),
-                "a nullable boolean accepts null like every other shape");
+        assertEquals(List.of("boolean", "null"), SchemaWriter.draft07().toTree(document).get("type"), "a nullable boolean accepts null like every other shape");
     }
 
     @Test
     void writesAnIsolatedSurrogateOfADescriptionAsAnEscape() {
-        final SchemaDocument document = SchemaDocument.of(
-                Schemas.string().description("an isolated \ud800 surrogate").build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.string().description("an isolated \ud800 surrogate").build());
 
-        assertTrue(
-                SchemaWriter.draft07().toJson(document).contains("\"description\": \"an isolated \\ud800 surrogate\""),
+        assertTrue(SchemaWriter.draft07().toJson(document).contains("\"description\": \"an isolated \\ud800 surrogate\""),
                 "the isolated surrogate is written as an escape, not as a raw code unit");
     }
 
@@ -199,10 +162,7 @@ class SchemaWriterTest {
     @SuppressWarnings("unchecked")
     private static void walk(String name, Object value) {
         if (value instanceof Map<?, ?> map) {
-            assertThrows(
-                    UnsupportedOperationException.class,
-                    () -> ((Map<String, Object>) map).put("added", 1),
-                    name + ": a map of the tree is unmodifiable");
+            assertThrows(UnsupportedOperationException.class, () -> ((Map<String, Object>) map).put("added", 1), name + ": a map of the tree is unmodifiable");
             map.forEach((key, element) -> {
                 assertInstanceOf(String.class, key, name + ": the keys are texts");
                 walk(name, element);
@@ -210,17 +170,12 @@ class SchemaWriterTest {
             return;
         }
         if (value instanceof List<?> list) {
-            assertThrows(
-                    UnsupportedOperationException.class,
-                    () -> ((List<Object>) list).add("added"),
-                    name + ": a list of the tree is unmodifiable");
+            assertThrows(UnsupportedOperationException.class, () -> ((List<Object>) list).add("added"), name + ": a list of the tree is unmodifiable");
             list.forEach(element -> walk(name, element));
             return;
         }
-        assertTrue(
-                value == null || value instanceof String || value instanceof Boolean || isNumber(value),
-                name + ": a leaf is a text, a boolean, null or a number, not "
-                        + (value == null ? "null" : value.getClass().getName()));
+        assertTrue(value == null || value instanceof String || value instanceof Boolean || isNumber(value),
+                name + ": a leaf is a text, a boolean, null or a number, not " + (value == null ? "null" : value.getClass().getName()));
     }
 
     private static boolean isNumber(Object value) {
@@ -229,140 +184,91 @@ class SchemaWriterTest {
 
     @Test
     void writesARootReferenceWithItsNeighboursAsAllOf() {
-        final SchemaDocument document = SchemaDocument.builder()
-                .id("https://example.com/root.schema.json")
-                .define("Node", Schemas.object().property("name", Schemas.string()))
-                .root(Schemas.ref("Node"))
-                .build();
+        final SchemaDocument document = SchemaDocument.builder().id("https://example.com/root.schema.json")
+                .define("Node", Schemas.object().property("name", Schemas.string())).root(Schemas.ref("Node")).build();
 
         final Map<String, Object> tree = SchemaWriter.draft07().toTree(document);
 
-        assertEquals(
-                List.of("$schema", "$id", "allOf", "definitions"),
-                new ArrayList<>(tree.keySet()),
+        assertEquals(List.of("$schema", "$id", "allOf", "definitions"), new ArrayList<>(tree.keySet()),
                 "draft-07 ignores the siblings of a `$ref`, `$schema` and `definitions` included");
-        assertEquals(
-                List.of(Map.of("$ref", "#/definitions/Node")),
-                tree.get("allOf"),
-                "the reference goes inside `allOf`, its neighbours stay beside it");
+        assertEquals(List.of(Map.of("$ref", "#/definitions/Node")), tree.get("allOf"), "the reference goes inside `allOf`, its neighbours stay beside it");
     }
 
     @Test
     void refusesToWriteADialectItDoesNotKnowYet() {
         final SchemaDocument document = SampleModels.all().get("example");
 
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> SchemaWriter.of(Dialect.DRAFT_2020_12).toTree(document),
+        assertThrows(UnsupportedOperationException.class, () -> SchemaWriter.of(Dialect.DRAFT_2020_12).toTree(document),
                 "2020-12 is accepted by the writer but not written yet (T053)");
     }
 
     @Test
     void writesAReferenceAloneAsItsRefAndWithANeighbourInsideAllOf() {
-        assertEquals(
-                Map.of("$ref", "#/definitions/Target"),
-                referenceTree(Schemas.ref("Target").build(), Schemas.string().build()),
-                "a reference alone");
+        assertEquals(Map.of("$ref", "#/definitions/Target"), referenceTree(Schemas.ref("Target").build(), Schemas.string().build()), "a reference alone");
 
         for (Map.Entry<String, RefSchema> neighbour : referenceNeighbours().entrySet()) {
-            final Map<?, ?> tree =
-                    referenceTree(neighbour.getValue(), Schemas.string().build());
-            assertTrue(
-                    tree.containsKey("allOf"),
-                    "a `$ref` with the neighbour " + neighbour.getKey() + " goes inside `allOf`: " + tree);
-            assertEquals(
-                    List.of(Map.of("$ref", "#/definitions/Target")),
-                    tree.get("allOf"),
-                    "and the reference is its first entry, " + neighbour.getKey());
+            final Map<?, ?> tree = referenceTree(neighbour.getValue(), Schemas.string().build());
+            assertTrue(tree.containsKey("allOf"), "a `$ref` with the neighbour " + neighbour.getKey() + " goes inside `allOf`: " + tree);
+            assertEquals(List.of(Map.of("$ref", "#/definitions/Target")), tree.get("allOf"), "and the reference is its first entry, " + neighbour.getKey());
         }
     }
 
     @Test
     void excludesTheNullThatTheTargetOfAReferenceAccepts() {
-        for (Map.Entry<String, Schema> target : Map.of(
-                        "a free shape", (Schema) Schemas.any().build(),
-                        "a null shape", Schemas.nul().build(),
-                        "a nullable text", Schemas.string().nullable(true).build())
-                .entrySet()) {
+        for (Map.Entry<String, Schema> target : Map.of("a free shape", (Schema) Schemas.any().build(), "a null shape", Schemas.nul().build(), "a nullable text",
+                Schemas.string().nullable(true).build()).entrySet()) {
             final Map<?, ?> tree = referenceTree(Schemas.ref("Target").build(), target.getValue());
-            assertEquals(
-                    List.of(Map.of("$ref", "#/definitions/Target"), Map.of("not", Map.of("type", "null"))),
-                    tree.get("allOf"),
+            assertEquals(List.of(Map.of("$ref", "#/definitions/Target"), Map.of("not", Map.of("type", "null"))), tree.get("allOf"),
                     "a target that accepts null is excluded through `not`, " + target.getKey());
         }
 
-        final Map<?, ?> nullable = referenceTree(
-                Schemas.ref("Target").nullable(true).build(), Schemas.string().build());
-        assertEquals(
-                List.of(Map.of("$ref", "#/definitions/Target"), Map.of("type", "null")),
-                nullable.get("anyOf"),
+        final Map<?, ?> nullable = referenceTree(Schemas.ref("Target").nullable(true).build(), Schemas.string().build());
+        assertEquals(List.of(Map.of("$ref", "#/definitions/Target"), Map.of("type", "null")), nullable.get("anyOf"),
                 "a nullable reference lists the reference and `null`");
     }
 
     /** One neighbour per metadata that {@code hasNeighbours} looks at, in the order it looks at them. */
     private static Map<String, RefSchema> referenceNeighbours() {
-        final var neighbours = new java.util.LinkedHashMap<String, RefSchema>();
+        final var neighbours = new LinkedHashMap<String, RefSchema>();
         neighbours.put("a title", Schemas.ref("Target").title("t").build());
         neighbours.put("a description", Schemas.ref("Target").description("d").build());
-        neighbours.put(
-                "a markdown description",
-                Schemas.ref("Target").markdownDescription("**d**").build());
+        neighbours.put("a markdown description", Schemas.ref("Target").markdownDescription("**d**").build());
         neighbours.put("a deprecation", Schemas.ref("Target").deprecated().build());
-        neighbours.put(
-                "a default value", Schemas.ref("Target").defaultValue("v").build());
+        neighbours.put("a default value", Schemas.ref("Target").defaultValue("v").build());
         neighbours.put("examples", Schemas.ref("Target").examples("e").build());
-        neighbours.put(
-                "an extension", Schemas.ref("Target").extension("x-vendor", 1).build());
+        neighbours.put("an extension", Schemas.ref("Target").extension("x-vendor", 1).build());
         return neighbours;
     }
 
     /** The tree of a reference written under {@code properties.value}, next to its {@code Target}. */
     private static Map<?, ?> referenceTree(RefSchema reference, Schema target) {
-        final SchemaDocument document = SchemaDocument.builder()
-                .define("Target", target)
-                .root(Schemas.object().property("value", reference))
-                .build();
-        final Map<?, ?> properties = assertInstanceOf(
-                Map.class, SchemaWriter.draft07().toTree(document).get("properties"));
+        final SchemaDocument document = SchemaDocument.builder().define("Target", target).root(Schemas.object().property("value", reference)).build();
+        final Map<?, ?> properties = assertInstanceOf(Map.class, SchemaWriter.draft07().toTree(document).get("properties"));
         return assertInstanceOf(Map.class, properties.get("value"));
     }
 
     @Test
     void writesAnObjectWithoutPropertiesWithoutAPropertiesKeyword() {
-        final Map<String, Object> tree =
-                SchemaWriter.draft07().toTree(SchemaDocument.of(Schemas.object().build()));
+        final Map<String, Object> tree = SchemaWriter.draft07().toTree(SchemaDocument.of(Schemas.object().build()));
 
-        assertEquals(
-                List.of("$schema", "type", "additionalProperties"),
-                new ArrayList<>(tree.keySet()),
+        assertEquals(List.of("$schema", "type", "additionalProperties"), new ArrayList<>(tree.keySet()),
                 "an object with no property and no extra name writes no `properties`");
     }
 
     @Test
     void writesTheExtraNamesOfAnObjectThatDeclaresNoProperty() {
-        final Map<String, Object> tree = SchemaWriter.draft07()
-                .toTree(SchemaDocument.of(Schemas.object().allowExtra("$schema").build()));
+        final Map<String, Object> tree = SchemaWriter.draft07().toTree(SchemaDocument.of(Schemas.object().allowExtra("$schema").build()));
 
-        assertEquals(
-                Map.of("$schema", true),
-                tree.get("properties"),
-                "an object of extra names alone still writes them, as `true`");
+        assertEquals(Map.of("$schema", true), tree.get("properties"), "an object of extra names alone still writes them, as `true`");
     }
 
     @Test
     void writesEveryBoundOfADecimalShape() {
-        final SchemaDocument document = SchemaDocument.of(Schemas.number()
-                .minimum(0.5d)
-                .exclusiveMinimum(0.0d)
-                .maximum(10.0d)
-                .exclusiveMaximum(11.0d)
-                .multipleOf(0.5d)
-                .build());
+        final SchemaDocument document = SchemaDocument
+                .of(Schemas.number().minimum(0.5d).exclusiveMinimum(0.0d).maximum(10.0d).exclusiveMaximum(11.0d).multipleOf(0.5d).build());
 
         final Map<String, Object> tree = SchemaWriter.draft07().toTree(document);
-        assertEquals(
-                List.of("$schema", "type", "minimum", "exclusiveMinimum", "maximum", "exclusiveMaximum", "multipleOf"),
-                new ArrayList<>(tree.keySet()),
+        assertEquals(List.of("$schema", "type", "minimum", "exclusiveMinimum", "maximum", "exclusiveMaximum", "multipleOf"), new ArrayList<>(tree.keySet()),
                 "the keywords of a decimal with bounds");
         assertEquals(new BigDecimal("0.5"), tree.get("minimum"), "an inclusive lower bound");
         assertEquals(0L, tree.get("exclusiveMinimum"), "a whole decimal bound is a Long in the tree");
@@ -375,10 +281,8 @@ class SchemaWriterTest {
     void startsWithTheDialectOfTheSchema() {
         for (String name : GOLDEN_CASES) {
             final String text = SchemaWriter.draft07().toJson(SampleModels.all().get(name));
-            assertTrue(
-                    text.startsWith("{\n  \"$schema\": \"http://json-schema.org/draft-07/schema#\","),
-                    "the text of " + name + " starts with its dialect: "
-                            + text.lines().findFirst().orElse(""));
+            assertTrue(text.startsWith("{\n  \"$schema\": \"http://json-schema.org/draft-07/schema#\","),
+                    "the text of " + name + " starts with its dialect: " + text.lines().findFirst().orElse(""));
         }
     }
 }

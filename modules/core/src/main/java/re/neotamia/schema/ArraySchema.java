@@ -90,12 +90,8 @@ public final class ArraySchema implements Schema {
     public boolean equals(Object other) {
         if (this == other) return true;
         if (!(other instanceof ArraySchema that)) return false;
-        return nullable == that.nullable
-                && unique == that.unique
-                && metadata.equals(that.metadata)
-                && items.equals(that.items)
-                && minItems.equals(that.minItems)
-                && maxItems.equals(that.maxItems);
+        return nullable == that.nullable && unique == that.unique && metadata.equals(that.metadata) && items.equals(that.items)
+                && minItems.equals(that.minItems) && maxItems.equals(that.maxItems);
     }
 
     @Override
@@ -105,13 +101,8 @@ public final class ArraySchema implements Schema {
 
     @Override
     public String toString() {
-        return "ArraySchema{metadata=" + metadata
-                + ", nullable=" + nullable
-                + ", items=" + items
-                + ", unique=" + unique
-                + ", minItems=" + minItems
-                + ", maxItems=" + maxItems
-                + '}';
+        return "ArraySchema{metadata=" + metadata + ", nullable=" + nullable + ", items=" + items + ", unique=" + unique + ", minItems=" + minItems
+                + ", maxItems=" + maxItems + '}';
     }
 
     /**
@@ -193,10 +184,8 @@ public final class ArraySchema implements Schema {
                 throw new InvalidSchemaException("maxItems", "the maximum size must be zero or more");
             }
             if (minItems.isPresent() && maxItems.isPresent() && minItems.getAsInt() > maxItems.getAsInt()) {
-                throw new InvalidSchemaException(
-                        "minItems",
-                        "the minimum size (" + minItems.getAsInt() + ") is greater than the maximum size ("
-                                + maxItems.getAsInt() + ")");
+                throw new InvalidSchemaException("minItems",
+                        "the minimum size (" + minItems.getAsInt() + ") is greater than the maximum size (" + maxItems.getAsInt() + ")");
             }
             return new ArraySchema(this);
         }

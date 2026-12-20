@@ -61,8 +61,8 @@ public final class Path {
             } else if (segment instanceof Integer index) {
                 path = path.index(index);
             } else {
-                throw new IllegalArgumentException("A segment is a String (a key) or an Integer (an index), found "
-                        + (segment == null ? "null" : segment.getClass().getName()) + ".");
+                throw new IllegalArgumentException(
+                        "A segment is a String (a key) or an Integer (an index), found " + (segment == null ? "null" : segment.getClass().getName()) + ".");
             }
         }
         return path;

@@ -90,10 +90,7 @@ public final class ObjectSchema implements Schema {
     public boolean equals(Object other) {
         if (this == other) return true;
         if (!(other instanceof ObjectSchema that)) return false;
-        return nullable == that.nullable
-                && metadata.equals(that.metadata)
-                && properties.equals(that.properties)
-                && additional.equals(that.additional)
+        return nullable == that.nullable && metadata.equals(that.metadata) && properties.equals(that.properties) && additional.equals(that.additional)
                 && extraNames.equals(that.extraNames);
     }
 
@@ -104,12 +101,8 @@ public final class ObjectSchema implements Schema {
 
     @Override
     public String toString() {
-        return "ObjectSchema{metadata=" + metadata
-                + ", nullable=" + nullable
-                + ", properties=" + properties.keySet()
-                + ", additional=" + additional
-                + ", extraNames=" + extraNames
-                + '}';
+        return "ObjectSchema{metadata=" + metadata + ", nullable=" + nullable + ", properties=" + properties.keySet() + ", additional=" + additional
+                + ", extraNames=" + extraNames + '}';
     }
 
     /**
@@ -120,12 +113,14 @@ public final class ObjectSchema implements Schema {
         /**
          * An undeclared key is refused.
          */
-        record Closed() implements Additional {}
+        record Closed() implements Additional {
+        }
 
         /**
          * An undeclared key is accepted, whatever its value.
          */
-        record Open() implements Additional {}
+        record Open() implements Additional {
+        }
 
         /**
          * An undeclared key is accepted, and its value must follow a shape.
@@ -156,7 +151,8 @@ public final class ObjectSchema implements Schema {
         private Additional additional = new Additional.Closed();
         private final SequencedSet<String> extraNames = new LinkedHashSet<>();
 
-        Builder() {}
+        Builder() {
+        }
 
         /**
          * Declares a property.
@@ -222,8 +218,7 @@ public final class ObjectSchema implements Schema {
          * @return this builder
          */
         public Builder additional(Schema schema) {
-            this.additional =
-                    new Additional.Typed(Objects.requireNonNull(schema, "The shape of the values must not be null."));
+            this.additional = new Additional.Typed(Objects.requireNonNull(schema, "The shape of the values must not be null."));
             return this;
         }
 
@@ -248,10 +243,8 @@ public final class ObjectSchema implements Schema {
                 throw new InvalidSchemaException("properties", "`" + duplicates.get(0) + "` is declared twice");
             }
             if (!extraNames.isEmpty() && !(additional instanceof Additional.Closed)) {
-                throw new InvalidSchemaException(
-                        "extraNames",
-                        "only a closed object allows extra names: this object is "
-                                + (additional instanceof Additional.Open ? "open" : "typed"));
+                throw new InvalidSchemaException("extraNames",
+                        "only a closed object allows extra names: this object is " + (additional instanceof Additional.Open ? "open" : "typed"));
             }
             for (String name : extraNames) {
                 if (properties.containsKey(name)) {

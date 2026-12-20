@@ -83,8 +83,7 @@ public final class RefSchema implements Schema {
         public RefSchema build() {
             throwIfDeferred();
             if (!SchemaDocument.isValidDefinitionName(name)) {
-                throw new InvalidSchemaException(
-                        "name", "the name of a definition is `[A-Za-z0-9._-]+`, found `" + name + "`");
+                throw new InvalidSchemaException("name", "the name of a definition is `[A-Za-z0-9._-]+`, found `" + name + "`");
             }
             return new RefSchema(this);
         }

@@ -26,7 +26,8 @@ public final class JsonFixtures {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    private JsonFixtures() {}
+    private JsonFixtures() {
+    }
 
     /**
      * Reads a JSON object of the test resources as a generic value.

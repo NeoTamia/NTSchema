@@ -163,7 +163,8 @@ public final class SchemaDocument {
         private final List<String> duplicates = new ArrayList<>();
         private String id;
 
-        private Builder() {}
+        private Builder() {
+        }
 
         /**
          * Sets the root shape.
@@ -183,8 +184,7 @@ public final class SchemaDocument {
          * @return this builder
          */
         public Builder root(SchemaBuilder<?, ?> root) {
-            return root(
-                    Objects.requireNonNull(root, "The root must not be null.").build());
+            return root(Objects.requireNonNull(root, "The root must not be null.").build());
         }
 
         /**
@@ -214,11 +214,8 @@ public final class SchemaDocument {
          */
         public Builder define(String name, SchemaBuilder<?, ?> schema) {
             Objects.requireNonNull(name, "The name of a definition must not be null.");
-            return define(
-                    name,
-                    Schemas.buildPrefixed(
-                            Objects.requireNonNull(schema, "The shape of a definition must not be null."),
-                            "definitions." + name + "."));
+            return define(name,
+                    Schemas.buildPrefixed(Objects.requireNonNull(schema, "The shape of a definition must not be null."), "definitions." + name + "."));
         }
 
         /**
@@ -256,13 +253,11 @@ public final class SchemaDocument {
             }
             for (String name : definitionNames) {
                 if (!isValidDefinitionName(name)) {
-                    throw new InvalidSchemaException(
-                            "definitions." + name, "the name of a definition is `[A-Za-z0-9._-]+`");
+                    throw new InvalidSchemaException("definitions." + name, "the name of a definition is `[A-Za-z0-9._-]+`");
                 }
             }
             if (!duplicates.isEmpty()) {
-                throw new InvalidSchemaException(
-                        "definitions." + duplicates.get(0), "this definition is declared twice");
+                throw new InvalidSchemaException("definitions." + duplicates.get(0), "this definition is declared twice");
             }
             refuseMissingReferences();
             refuseReferenceCycles();
@@ -272,8 +267,7 @@ public final class SchemaDocument {
         private void refuseMissingReferences() {
             for (SchemaLocation location : shapes()) {
                 if (location.schema() instanceof RefSchema ref && !definitions.containsKey(ref.name())) {
-                    throw new InvalidSchemaException(
-                            location.path(), "no definition named \"" + ref.name() + "\" in this document");
+                    throw new InvalidSchemaException(location.path(), "no definition named \"" + ref.name() + "\" in this document");
                 }
             }
         }
@@ -284,8 +278,7 @@ public final class SchemaDocument {
                 Schema current = definitions.get(name);
                 while (current instanceof RefSchema ref) {
                     if (!seen.add(ref.name())) {
-                        throw new InvalidSchemaException(
-                                "definitions." + name,
+                        throw new InvalidSchemaException("definitions." + name,
                                 "the references form a cycle without a container: " + seen + " -> " + ref.name());
                     }
                     current = definitions.get(ref.name());
@@ -299,8 +292,7 @@ public final class SchemaDocument {
             pending.add(new SchemaLocation("", root));
             final List<String> names = new ArrayList<>(definitions.keySet());
             for (int index = names.size() - 1; index >= 0; index--) {
-                pending.addFirst(
-                        new SchemaLocation("definitions." + names.get(index), definitions.get(names.get(index))));
+                pending.addFirst(new SchemaLocation("definitions." + names.get(index), definitions.get(names.get(index))));
             }
             final Set<Schema> visited = Collections.newSetFromMap(new IdentityHashMap<>());
             while (!pending.isEmpty()) {
@@ -316,8 +308,7 @@ public final class SchemaDocument {
             final String path = location.path();
             if (location.schema() instanceof ObjectSchema object) {
                 for (Map.Entry<String, Schema> property : object.properties().entrySet()) {
-                    pending.addLast(
-                            new SchemaLocation(join(path, "properties." + property.getKey()), property.getValue()));
+                    pending.addLast(new SchemaLocation(join(path, "properties." + property.getKey()), property.getValue()));
                 }
                 if (object.additional() instanceof ObjectSchema.Additional.Typed typed) {
                     pending.addLast(new SchemaLocation(join(path, "additionalProperties"), typed.schema()));
@@ -328,8 +319,7 @@ public final class SchemaDocument {
                 pending.addLast(new SchemaLocation(join(path, "values"), dictionary.values()));
             } else if (location.schema() instanceof TupleSchema tuple) {
                 for (int item = 0; item < tuple.items().size(); item++) {
-                    pending.addLast(new SchemaLocation(
-                            join(path, "items[" + item + "]"), tuple.items().get(item)));
+                    pending.addLast(new SchemaLocation(join(path, "items[" + item + "]"), tuple.items().get(item)));
                 }
             }
         }
@@ -345,5 +335,6 @@ public final class SchemaDocument {
      * @param path the location, for example {@code properties.servers.items}
      * @param schema the shape
      */
-    private record SchemaLocation(String path, Schema schema) {}
+    private record SchemaLocation(String path, Schema schema) {
+    }
 }

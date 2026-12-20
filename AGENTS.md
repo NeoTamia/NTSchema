@@ -61,9 +61,11 @@ live in `specs/`.
     `removeUnusedImports`, `cleanthat`, `formatAnnotations`, `shortenFullyQualifiedTypes` and
     `tableTestFormatter`, and **no formatter** — the layout follows `.editorconfig` (160 columns)
     and the editor (IntelliJ); `palantirJavaFormat` was dropped because its style is fixed at 120
-    columns and kept disagreeing with the editor. Kotlin and the Gradle scripts (`*.gradle.kts`)
-    get `ktlint`, which does read `.editorconfig`. The tests are excluded from the Java steps
-    (`targetExclude("**/src/test/**")`).
+    columns and kept disagreeing with the editor, and `eclipse()` takes its place with the values of
+    `.editorconfig` set explicitly (160 columns, 4-space indent, 8-space continuation, comments left
+    as written). Kotlin and the Gradle scripts (`*.gradle.kts`) get `ktlint`, which does read
+    `.editorconfig`. The convention excludes the tests (`targetExclude`), but `modules/core` clears
+    that exclusion on purpose: the core tests are formatted too.
 
 ## Module Conventions
 
@@ -97,9 +99,8 @@ Never apply the convention to an application or a standalone library: consumers 
    - Follow the steps configured in Spotless (`removeUnusedImports`, `cleanthat`,
      `formatAnnotations`, `shortenFullyQualifiedTypes`, `tableTestFormatter` for Java; `ktlint`
      for Kotlin and `*.gradle.kts`).
-   - For Java, match the surrounding code by hand: there is no canonical formatter, the reference
-     is `.editorconfig` (4-space indent, 160 columns max, ~8-space continuation). Never reindent
-     or rewrap a file you did not otherwise change.
+   - For Java, `eclipse()` is the formatter: run `./gradlew spotlessApply` and let it decide the
+     layout (4-space indent, 8-space continuation, 160 columns, comments untouched).
    - Always run `./gradlew spotlessApply` after any code modification.
    - Use Unix (LF) line endings.
 2. **Language Best Practices**:

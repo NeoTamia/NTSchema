@@ -61,14 +61,10 @@ class JsonTextTest {
     @Test
     void writesAWholeNumberInDigits() {
         assertEquals("9223372036854775807", JsonText.number(Long.MAX_VALUE), "the limit of a long");
-        assertEquals(
-                "1180591620717411303424", JsonText.number(BigInteger.TWO.pow(70)), "a whole number beyond 64 bits");
+        assertEquals("1180591620717411303424", JsonText.number(BigInteger.TWO.pow(70)), "a whole number beyond 64 bits");
         assertEquals("25565", JsonText.number(25565.0d), "a whole decimal value, without `.0`");
         assertEquals("1000", JsonText.number(new BigDecimal("1E+3")), "a whole value with an exponent");
-        assertEquals(
-                "15" + "0".repeat(299),
-                JsonText.number(new BigDecimal("1.5E+300")),
-                "a whole value of 301 digits stays 301 digits (gap E8)");
+        assertEquals("15" + "0".repeat(299), JsonText.number(new BigDecimal("1.5E+300")), "a whole value of 301 digits stays 301 digits (gap E8)");
     }
 
     @Test
@@ -76,14 +72,9 @@ class JsonTextTest {
         assertEquals("1.5", JsonText.number(new BigDecimal("1.50")), "the trailing zeros are dropped");
         assertEquals("0.000001", JsonText.number(0.000001d), "a small exponent, in decimal notation");
         assertEquals("1.5E-7", JsonText.number(new BigDecimal("1.5E-7")), "beyond the decimal notation");
-        assertEquals(
-                "1.23456789012345678901235E+22",
-                JsonText.number(new BigDecimal("12345678901234567890123.5")),
+        assertEquals("1.23456789012345678901235E+22", JsonText.number(new BigDecimal("12345678901234567890123.5")),
                 "an exponent above 21 is written in scientific notation");
-        assertEquals(
-                "1234567890123456789012.5",
-                JsonText.number(new BigDecimal("1234567890123456789012.5")),
-                "an exponent of 21 stays in decimal notation");
+        assertEquals("1234567890123456789012.5", JsonText.number(new BigDecimal("1234567890123456789012.5")), "an exponent of 21 stays in decimal notation");
     }
 
     @Test

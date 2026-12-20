@@ -17,13 +17,13 @@ public final class LocalPatterns {
      * A local date-time, for example {@code 2026-01-01T10:00}, {@code 2026-02-31T10:00:00} or
      * {@code 2026-01-01T10:00:00.123456789}.
      */
-    public static final String LOCAL_DATE_TIME =
-            "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]{1,9})?)?$";
+    public static final String LOCAL_DATE_TIME = "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]{1,9})?)?$";
 
     /**
      * A local time, for example {@code 10:00} or {@code 10:00:00.123456789}.
      */
     public static final String LOCAL_TIME = "^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]{1,9})?)?$";
 
-    private LocalPatterns() {}
+    private LocalPatterns() {
+    }
 }

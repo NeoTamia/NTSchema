@@ -77,6 +77,34 @@ spotless {
         cleanthat()
         formatAnnotations()
         shortenFullyQualifiedTypes()
+        // The Eclipse JDT formatter, with the values of `.editorconfig` that Eclipse does not read by
+        // itself: 4-space indent, an 8-space continuation, 160 columns for the code and the comments.
+        eclipse()
+                .configProperties(
+                        "org.eclipse.jdt.core.formatter.lineSplit=160",
+                        "org.eclipse.jdt.core.formatter.comment.line_length=160",
+                        // The Javadoc is written by hand, with its own `<p>` placement: Eclipse would
+                        // move every `<p>` to a line of its own and merge the paragraphs.
+                        "org.eclipse.jdt.core.formatter.comment.format_javadoc_comments=false",
+                        "org.eclipse.jdt.core.formatter.comment.format_block_comments=false",
+                        "org.eclipse.jdt.core.formatter.comment.format_line_comments=false",
+                        "org.eclipse.jdt.core.formatter.comment.format_header=false",
+                        "org.eclipse.jdt.core.formatter.tabulation.char=space",
+                        "org.eclipse.jdt.core.formatter.tabulation.size=4",
+                        "org.eclipse.jdt.core.formatter.indentation.size=4",
+                        "org.eclipse.jdt.core.formatter.continuation_indentation=2",
+                        "org.eclipse.jdt.core.formatter.continuation_indentation_for_array_initializer=2",
+                        "org.eclipse.jdt.core.formatter.insert_new_line_at_end_of_file_if_missing=insert",
+                        // The constructs the sources write on one line stay on one line.
+                        "org.eclipse.jdt.core.formatter.keep_simple_if_on_one_line=true",
+                        "org.eclipse.jdt.core.formatter.keep_then_statement_on_same_line=true",
+                        "org.eclipse.jdt.core.formatter.keep_else_statement_on_same_line=true",
+                        "org.eclipse.jdt.core.formatter.keep_simple_for_body_on_same_line=true",
+                        "org.eclipse.jdt.core.formatter.keep_simple_while_body_on_same_line=true",
+                        "org.eclipse.jdt.core.formatter.keep_guardian_clause_on_one_line=true",
+                        "org.eclipse.jdt.core.formatter.keep_empty_array_initializer_on_one_line=true",
+                        "org.eclipse.jdt.core.formatter.compact_else_if=true",
+                        "org.eclipse.jdt.core.formatter.number_of_empty_lines_to_preserve=1")
         // Formats the `@TableTest` tables; the step reads `.editorconfig`, with a fallback indent
         // style and size when the lookup fails.
         tableTestFormatter()

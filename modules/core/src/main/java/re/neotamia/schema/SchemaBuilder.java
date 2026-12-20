@@ -21,18 +21,8 @@ import re.neotamia.schema.internal.JsonValues;
  * @param <S> the shape this builder builds
  */
 public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S extends Schema>
-        permits StringSchema.Builder,
-                IntegerSchema.Builder,
-                NumberSchema.Builder,
-                BooleanSchema.Builder,
-                NullSchema.Builder,
-                EnumSchema.Builder,
-                ObjectSchema.Builder,
-                ArraySchema.Builder,
-                TupleSchema.Builder,
-                MapSchema.Builder,
-                AnySchema.Builder,
-                RefSchema.Builder {
+        permits StringSchema.Builder, IntegerSchema.Builder, NumberSchema.Builder, BooleanSchema.Builder, NullSchema.Builder, EnumSchema.Builder,
+        ObjectSchema.Builder, ArraySchema.Builder, TupleSchema.Builder, MapSchema.Builder, AnySchema.Builder, RefSchema.Builder {
 
     /** The default message of {@link #deprecated()}. */
     static final String DEFAULT_DEPRECATION_MESSAGE = "Deprecated.";
@@ -47,71 +37,13 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
      * took {@code required} or {@code const} would make the written schema say something else than the model.
      * See {@code contracts/json-schema-output.md} ("Reserved keywords").
      */
-    static final Set<String> RESERVED_KEYWORDS = Set.of(
-            "$anchor",
-            "$comment",
-            "$defs",
-            "$dynamicAnchor",
-            "$dynamicRef",
-            "$id",
-            "$recursiveAnchor",
-            "$recursiveRef",
-            "$ref",
-            "$schema",
-            "$vocabulary",
-            "additionalItems",
-            "additionalProperties",
-            "allOf",
-            "anyOf",
-            "const",
-            "contains",
-            "contentEncoding",
-            "contentMediaType",
-            "contentSchema",
-            "default",
-            "definitions",
-            "dependencies",
-            "dependentRequired",
-            "dependentSchemas",
-            "deprecated",
-            "deprecationMessage",
-            "description",
-            "else",
-            "enum",
-            "examples",
-            "exclusiveMaximum",
-            "exclusiveMinimum",
-            "format",
-            "if",
-            "items",
-            "markdownDescription",
-            "maxContains",
-            "maxItems",
-            "maxLength",
-            "maxProperties",
-            "maximum",
-            "minContains",
-            "minItems",
-            "minLength",
-            "minProperties",
-            "minimum",
-            "multipleOf",
-            "not",
-            "oneOf",
-            "pattern",
-            "patternProperties",
-            "prefixItems",
-            "properties",
-            "propertyNames",
-            "readOnly",
-            "required",
-            "then",
-            "title",
-            "type",
-            "unevaluatedItems",
-            "unevaluatedProperties",
-            "uniqueItems",
-            "writeOnly");
+    static final Set<String> RESERVED_KEYWORDS = Set.of("$anchor", "$comment", "$defs", "$dynamicAnchor", "$dynamicRef", "$id", "$recursiveAnchor",
+            "$recursiveRef", "$ref", "$schema", "$vocabulary", "additionalItems", "additionalProperties", "allOf", "anyOf", "const", "contains",
+            "contentEncoding", "contentMediaType", "contentSchema", "default", "definitions", "dependencies", "dependentRequired", "dependentSchemas",
+            "deprecated", "deprecationMessage", "description", "else", "enum", "examples", "exclusiveMaximum", "exclusiveMinimum", "format", "if", "items",
+            "markdownDescription", "maxContains", "maxItems", "maxLength", "maxProperties", "maximum", "minContains", "minItems", "minLength", "minProperties",
+            "minimum", "multipleOf", "not", "oneOf", "pattern", "patternProperties", "prefixItems", "properties", "propertyNames", "readOnly", "required",
+            "then", "title", "type", "unevaluatedItems", "unevaluatedProperties", "uniqueItems", "writeOnly");
 
     private String title;
     private String description;
@@ -126,7 +58,8 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
     private InvalidSchemaException deferred;
 
     /** Creates a builder without any value: the factories of {@link Schemas} are the entry point. */
-    SchemaBuilder() {}
+    SchemaBuilder() {
+    }
 
     /**
      * Sets the title of the shape.
@@ -295,12 +228,10 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
         throwIfDeferred();
         for (String keyword : extensions.keySet()) {
             if (keyword.startsWith("$")) {
-                throw new InvalidSchemaException(
-                        "extension." + keyword, "an extension keyword must not start with `$`");
+                throw new InvalidSchemaException("extension." + keyword, "an extension keyword must not start with `$`");
             }
             if (RESERVED_KEYWORDS.contains(keyword)) {
-                throw new InvalidSchemaException(
-                        "extension." + keyword, "`" + keyword + "` is a keyword that NTSchema writes itself");
+                throw new InvalidSchemaException("extension." + keyword, "`" + keyword + "` is a keyword that NTSchema writes itself");
             }
         }
         final Object copiedDefault = hasDefault ? copy(defaultValue, "defaultValue") : null;
@@ -312,15 +243,7 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
         for (Map.Entry<String, Object> entry : extensions.entrySet()) {
             copiedExtensions.put(entry.getKey(), copy(entry.getValue(), "extension." + entry.getKey()));
         }
-        return new Metadata(
-                title,
-                description,
-                markdownDescription,
-                hasDefault,
-                copiedDefault,
-                copiedExamples,
-                deprecated,
-                deprecationMessage,
+        return new Metadata(title, description, markdownDescription, hasDefault, copiedDefault, copiedExamples, deprecated, deprecationMessage,
                 copiedExtensions);
     }
 

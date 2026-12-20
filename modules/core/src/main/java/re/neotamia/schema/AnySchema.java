@@ -58,7 +58,8 @@ public final class AnySchema implements Schema {
      */
     public static final class Builder extends SchemaBuilder<Builder, AnySchema> {
 
-        Builder() {}
+        Builder() {
+        }
 
         @Override
         public AnySchema build() {

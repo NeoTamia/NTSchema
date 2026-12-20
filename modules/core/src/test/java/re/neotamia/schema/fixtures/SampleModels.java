@@ -21,7 +21,8 @@ import re.neotamia.schema.StringFormat;
  */
 public final class SampleModels {
 
-    private SampleModels() {}
+    private SampleModels() {
+    }
 
     /**
      * The cases, by name, in the order the goldens are listed.
@@ -49,17 +50,10 @@ public final class SampleModels {
      */
     public static SchemaDocument example() {
         return SchemaDocument.builder()
-                .define(
-                        "Server",
-                        Schemas.object()
-                                .property("host", Schemas.string().minLength(1).description("Host name"))
-                                .property(
-                                        "port",
-                                        Schemas.integer().range(1, 65535).defaultValue(25565)))
-                .root(Schemas.object()
-                        .property("servers", Schemas.list(Schemas.ref("Server")))
-                        .allowExtra("$schema"))
-                .build();
+                .define("Server",
+                        Schemas.object().property("host", Schemas.string().minLength(1).description("Host name")).property("port",
+                                Schemas.integer().range(1, 65535).defaultValue(25565)))
+                .root(Schemas.object().property("servers", Schemas.list(Schemas.ref("Server"))).allowExtra("$schema")).build();
     }
 
     /**
@@ -71,82 +65,28 @@ public final class SampleModels {
      */
     public static SchemaDocument allShapes() {
         return SchemaDocument.builder()
-                .define(
-                        "Server",
-                        Schemas.object()
-                                .property("host", Schemas.string().minLength(1))
-                                .property("port", Schemas.integer().range(1, 65535)))
-                .define(
-                        "Loose",
-                        Schemas.object().property("note", Schemas.string()).nullable(true))
-                .root(Schemas.object()
-                        .property(
-                                "text",
-                                Schemas.string().minLength(1).maxLength(10).pattern("^[a-z]+$"))
-                        .property("date", Schemas.string().format(StringFormat.DATE))
-                        .property("time", Schemas.string().format(StringFormat.TIME))
-                        .property("date-time", Schemas.string().format(StringFormat.DATE_TIME))
-                        .property("uri", Schemas.string().format(StringFormat.URI))
-                        .property("email", Schemas.string().format(StringFormat.EMAIL))
-                        .property("uuid", Schemas.string().format(StringFormat.UUID))
-                        .property(
-                                "count",
-                                Schemas.integer()
-                                        .minimum(1)
-                                        .exclusiveMinimum(0)
-                                        .maximum(10)
-                                        .exclusiveMaximum(11)
-                                        .multipleOf(2))
-                        .property("ratio", Schemas.number().minimum(0.5d).maximum(1.5d))
-                        .property("flag", Schemas.bool())
-                        .property("nothing", Schemas.nul())
+                .define("Server", Schemas.object().property("host", Schemas.string().minLength(1)).property("port", Schemas.integer().range(1, 65535)))
+                .define("Loose", Schemas.object().property("note", Schemas.string()).nullable(true))
+                .root(Schemas.object().property("text", Schemas.string().minLength(1).maxLength(10).pattern("^[a-z]+$"))
+                        .property("date", Schemas.string().format(StringFormat.DATE)).property("time", Schemas.string().format(StringFormat.TIME))
+                        .property("date-time", Schemas.string().format(StringFormat.DATE_TIME)).property("uri", Schemas.string().format(StringFormat.URI))
+                        .property("email", Schemas.string().format(StringFormat.EMAIL)).property("uuid", Schemas.string().format(StringFormat.UUID))
+                        .property("count", Schemas.integer().minimum(1).exclusiveMinimum(0).maximum(10).exclusiveMaximum(11).multipleOf(2))
+                        .property("ratio", Schemas.number().minimum(0.5d).maximum(1.5d)).property("flag", Schemas.bool()).property("nothing", Schemas.nul())
                         .property("level", Schemas.enumOf("easy", "normal", "hard"))
-                        .property(
-                                "closed",
-                                Schemas.object().property("a", Schemas.string()).allowExtra("$schema"))
-                        .property(
-                                "open",
-                                Schemas.object()
-                                        .property("b", Schemas.integer())
-                                        .open())
-                        .property(
-                                "typed",
-                                Schemas.object()
-                                        .property("c", Schemas.string())
-                                        .additional(Schemas.integer().build()))
-                        .property(
-                                "list",
-                                Schemas.list(Schemas.string()).minItems(1).maxItems(3))
-                        .property("set", Schemas.set(Schemas.string()))
-                        .property(
-                                "tuple",
-                                Schemas.tuple(
-                                        Schemas.string().build(),
-                                        Schemas.integer().build()))
-                        .property(
-                                "dictionary",
-                                Schemas.map(Schemas.string()).minEntries(1).maxEntries(2))
-                        .property("free", Schemas.any())
-                        .property("nullable-text", Schemas.string().nullable(true))
-                        .property(
-                                "nullable-level", Schemas.enumOf("high", "low").nullable(true))
-                        .property("server", Schemas.ref("Server"))
-                        .property("loose", Schemas.ref("Loose"))
-                        .property("numeric-enum", Schemas.enumOf(1, 2.5f, "a"))
-                        .property("nullable-integer", Schemas.integer().nullable(true))
-                        .property("nullable-number", Schemas.number().nullable(true))
-                        .property("nullable-boolean", Schemas.bool().nullable(true))
-                        .property(
-                                "nullable-object",
-                                Schemas.object().property("d", Schemas.string()).nullable(true))
-                        .property(
-                                "nullable-list", Schemas.list(Schemas.string()).nullable(true))
-                        .property(
-                                "nullable-tuple",
-                                Schemas.tuple(
-                                                Schemas.string().build(),
-                                                Schemas.integer().build())
-                                        .nullable(true))
+                        .property("closed", Schemas.object().property("a", Schemas.string()).allowExtra("$schema"))
+                        .property("open", Schemas.object().property("b", Schemas.integer()).open())
+                        .property("typed", Schemas.object().property("c", Schemas.string()).additional(Schemas.integer().build()))
+                        .property("list", Schemas.list(Schemas.string()).minItems(1).maxItems(3)).property("set", Schemas.set(Schemas.string()))
+                        .property("tuple", Schemas.tuple(Schemas.string().build(), Schemas.integer().build()))
+                        .property("dictionary", Schemas.map(Schemas.string()).minEntries(1).maxEntries(2)).property("free", Schemas.any())
+                        .property("nullable-text", Schemas.string().nullable(true)).property("nullable-level", Schemas.enumOf("high", "low").nullable(true))
+                        .property("server", Schemas.ref("Server")).property("loose", Schemas.ref("Loose"))
+                        .property("numeric-enum", Schemas.enumOf(1, 2.5f, "a")).property("nullable-integer", Schemas.integer().nullable(true))
+                        .property("nullable-number", Schemas.number().nullable(true)).property("nullable-boolean", Schemas.bool().nullable(true))
+                        .property("nullable-object", Schemas.object().property("d", Schemas.string()).nullable(true))
+                        .property("nullable-list", Schemas.list(Schemas.string()).nullable(true))
+                        .property("nullable-tuple", Schemas.tuple(Schemas.string().build(), Schemas.integer().build()).nullable(true))
                         .property("nullable-map", Schemas.map(Schemas.string()).nullable(true))
                         .property("nullable-server", Schemas.ref("Server").nullable(true)))
                 .build();
@@ -163,28 +103,14 @@ public final class SampleModels {
         extensionValue.put("k", "v");
         final Map<String, Object> objectDefault = new LinkedHashMap<>();
         objectDefault.put("a", 1);
-        return SchemaDocument.builder()
-                .id("https://example.com/metadata.schema.json")
-                .root(Schemas.object()
-                        .property("titled", Schemas.string().title("A title"))
-                        .property("described", Schemas.string().description("A description"))
-                        .property("formatted", Schemas.string().markdownDescription("A **formatted** description"))
-                        .property(
-                                "both",
-                                Schemas.string()
-                                        .description("Plain")
-                                        .markdownDescription("A **formatted** description"))
-                        .property(
-                                "with-default", Schemas.string().nullable(true).defaultValue(null))
-                        .property(
-                                "object-default", Schemas.map(Schemas.integer()).defaultValue(objectDefault))
-                        .property("examples", Schemas.integer().examples(1, 2))
-                        .property("deprecated", Schemas.string().deprecated())
-                        .property("deprecated-message", Schemas.string().deprecated("Use x."))
-                        .property(
-                                "extension",
-                                Schemas.string().extension("x-vendor", 1).extension("x-other", extensionValue)))
-                .build();
+        return SchemaDocument.builder().id("https://example.com/metadata.schema.json").root(Schemas.object()
+                .property("titled", Schemas.string().title("A title")).property("described", Schemas.string().description("A description"))
+                .property("formatted", Schemas.string().markdownDescription("A **formatted** description"))
+                .property("both", Schemas.string().description("Plain").markdownDescription("A **formatted** description"))
+                .property("with-default", Schemas.string().nullable(true).defaultValue(null))
+                .property("object-default", Schemas.map(Schemas.integer()).defaultValue(objectDefault)).property("examples", Schemas.integer().examples(1, 2))
+                .property("deprecated", Schemas.string().deprecated()).property("deprecated-message", Schemas.string().deprecated("Use x."))
+                .property("extension", Schemas.string().extension("x-vendor", 1).extension("x-other", extensionValue))).build();
     }
 
     /**
@@ -195,11 +121,9 @@ public final class SampleModels {
      */
     public static SchemaDocument numbers() {
         return SchemaDocument.builder()
-                .root(Schemas.object()
-                        .property("max", Schemas.integer().maximum(Long.MAX_VALUE))
+                .root(Schemas.object().property("max", Schemas.integer().maximum(Long.MAX_VALUE))
                         .property("beyond", Schemas.integer().minimum(new BigInteger("1180591620717411303424")))
-                        .property("port", Schemas.integer().range(1, 65535).defaultValue(25565.0d))
-                        .property("min", Schemas.number().minimum(0.5d))
+                        .property("port", Schemas.integer().range(1, 65535).defaultValue(25565.0d)).property("min", Schemas.number().minimum(0.5d))
                         .property("tiny", Schemas.number().maximum(0.000001d)))
                 .build();
     }
@@ -212,13 +136,9 @@ public final class SampleModels {
      * @return the document
      */
     public static SchemaDocument escaping() {
-        return SchemaDocument.builder()
-                .root(Schemas.object()
-                        .property("quotes", Schemas.string().description("a \"quoted\" text"))
-                        .property("backslash", Schemas.string().description("a \\ backslash"))
-                        .property("lines", Schemas.string().description("first\nsecond"))
-                        .property("control", Schemas.string().description("a \u0001 control"))
-                        .property("emoji", Schemas.string().description("an \ud83d\ude00 emoji")))
+        return SchemaDocument.builder().root(Schemas.object().property("quotes", Schemas.string().description("a \"quoted\" text"))
+                .property("backslash", Schemas.string().description("a \\ backslash")).property("lines", Schemas.string().description("first\nsecond"))
+                .property("control", Schemas.string().description("a \u0001 control")).property("emoji", Schemas.string().description("an \ud83d\ude00 emoji")))
                 .build();
     }
 
@@ -228,11 +148,8 @@ public final class SampleModels {
      * @return the document
      */
     public static SchemaDocument localFormats() {
-        return SchemaDocument.builder()
-                .root(Schemas.object()
-                        .property("when", Schemas.string().format(StringFormat.LOCAL_DATE_TIME))
-                        .property("at", Schemas.string().format(StringFormat.LOCAL_TIME)))
-                .build();
+        return SchemaDocument.builder().root(Schemas.object().property("when", Schemas.string().format(StringFormat.LOCAL_DATE_TIME)).property("at",
+                Schemas.string().format(StringFormat.LOCAL_TIME))).build();
     }
 
     /**
@@ -243,21 +160,10 @@ public final class SampleModels {
      * @return the document
      */
     public static SchemaDocument refNeighbors() {
-        return SchemaDocument.builder()
-                .define(
-                        "Root",
-                        Schemas.object()
-                                .property("described", Schemas.ref("Server").description("A server"))
-                                .property("nullable", Schemas.ref("Server").nullable(true))
-                                .property("exclusive", Schemas.ref("Tolerant"))
-                                .property(
-                                        "described-exclusive",
-                                        Schemas.ref("Tolerant").description("Not null")))
+        return SchemaDocument.builder().define("Root",
+                Schemas.object().property("described", Schemas.ref("Server").description("A server")).property("nullable", Schemas.ref("Server").nullable(true))
+                        .property("exclusive", Schemas.ref("Tolerant")).property("described-exclusive", Schemas.ref("Tolerant").description("Not null")))
                 .define("Server", Schemas.object().property("host", Schemas.string()))
-                .define(
-                        "Tolerant",
-                        Schemas.object().property("note", Schemas.string()).nullable(true))
-                .root(Schemas.ref("Root"))
-                .build();
+                .define("Tolerant", Schemas.object().property("note", Schemas.string()).nullable(true)).root(Schemas.ref("Root")).build();
     }
 }

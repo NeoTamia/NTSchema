@@ -28,8 +28,7 @@ public final class NetworkntReferenceValidator implements ReferenceValidator {
 
     private static final String DRAFT_07_URI = "http://json-schema.org/draft-07/schema";
     private static final String DRAFT_2020_12_URI = "https://json-schema.org/draft/2020-12/schema";
-    private static final String VOCABULARIES =
-            "core,applicator,unevaluated,validation,meta-data,format-annotation,content";
+    private static final String VOCABULARIES = "core,applicator,unevaluated,validation,meta-data,format-annotation,content";
 
     /** Canonical URI to resource path, for the documents a schema of these dialects may designate. */
     private static final Map<String, String> DOCUMENTS = documents();
@@ -42,12 +41,8 @@ public final class NetworkntReferenceValidator implements ReferenceValidator {
     public NetworkntReferenceValidator() {
         final Map<String, String> schemas = new HashMap<>();
         DOCUMENTS.forEach((uri, resource) -> schemas.put(uri, JsonFixtures.readText(resource)));
-        this.registry = SchemaRegistry.withDefaultDialect(
-                SpecificationVersion.DRAFT_7,
-                builder -> builder.schemaRegistryConfig(SchemaRegistryConfig.builder()
-                                .formatAssertionsEnabled(Boolean.TRUE)
-                                .build())
-                        .schemas(schemas)
+        this.registry = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_7,
+                builder -> builder.schemaRegistryConfig(SchemaRegistryConfig.builder().formatAssertionsEnabled(Boolean.TRUE).build()).schemas(schemas)
                         .schemaLoader(loader -> loader.fetchRemoteResources(false)));
     }
 
@@ -89,8 +84,7 @@ public final class NetworkntReferenceValidator implements ReferenceValidator {
                 if ("$ref".equals(keyword) && value.isString()) {
                     final String uri = withoutFragment(value.asString());
                     if (uri.contains("://") && !DOCUMENTS.containsKey(uri)) {
-                        throw new IllegalArgumentException(
-                                "The reference \"" + uri + "\" is not in the test resources.");
+                        throw new IllegalArgumentException("The reference \"" + uri + "\" is not in the test resources.");
                     }
                 } else if (SCHEMA_KEYWORDS.contains(keyword)) {
                     pending.add(value);
@@ -110,22 +104,11 @@ public final class NetworkntReferenceValidator implements ReferenceValidator {
     }
 
     /** The keywords whose value is a schema. */
-    private static final Set<String> SCHEMA_KEYWORDS = Set.of(
-            "not",
-            "if",
-            "then",
-            "else",
-            "contains",
-            "additionalProperties",
-            "additionalItems",
-            "unevaluatedItems",
-            "unevaluatedProperties",
-            "propertyNames",
-            "contentSchema");
+    private static final Set<String> SCHEMA_KEYWORDS = Set.of("not", "if", "then", "else", "contains", "additionalProperties", "additionalItems",
+            "unevaluatedItems", "unevaluatedProperties", "propertyNames", "contentSchema");
 
     /** The keywords whose value is an object of schemas, by name. */
-    private static final Set<String> SCHEMA_MAPS =
-            Set.of("properties", "patternProperties", "definitions", "$defs", "dependentSchemas", "dependencies");
+    private static final Set<String> SCHEMA_MAPS = Set.of("properties", "patternProperties", "definitions", "$defs", "dependentSchemas", "dependencies");
 
     /** The keywords whose value is an array of schemas. */
     private static final Set<String> SCHEMA_LISTS = Set.of("allOf", "anyOf", "oneOf", "prefixItems");
@@ -159,9 +142,7 @@ public final class NetworkntReferenceValidator implements ReferenceValidator {
         documents.put(DRAFT_07_URI, "metaschemas/draft-07/schema.json");
         documents.put(DRAFT_2020_12_URI, "metaschemas/2020-12/schema.json");
         for (String vocabulary : VOCABULARIES.split(",")) {
-            documents.put(
-                    "https://json-schema.org/draft/2020-12/meta/" + vocabulary,
-                    "metaschemas/2020-12/meta/" + vocabulary + ".json");
+            documents.put("https://json-schema.org/draft/2020-12/meta/" + vocabulary, "metaschemas/2020-12/meta/" + vocabulary + ".json");
         }
         return Map.copyOf(documents);
     }

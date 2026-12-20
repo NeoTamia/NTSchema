@@ -65,49 +65,36 @@ class ReferenceValidatorTest {
     void refusesAnUriThatIsNotInTheResources() {
         final String schema = "{\"$schema\": \"" + DRAFT_07 + "\", \"$ref\": \"http://example.com/x.json\"}";
 
-        final RuntimeException failure =
-                assertThrows(RuntimeException.class, () -> validator.validateSchema(schema), "no network access");
+        final RuntimeException failure = assertThrows(RuntimeException.class, () -> validator.validateSchema(schema), "no network access");
         assertTrue(failure.getMessage().contains("example.com"), "the message names the refused URI");
     }
 
     @Test
     void refusesAnUriOnlyInASchemaPosition() {
-        assertThrows(
-                RuntimeException.class,
-                () -> validator.validateSchema("{\"$schema\": \"" + DRAFT_07
-                        + "\", \"properties\": {\"a\": {\"$ref\": \"http://example.com/x.json\"}}}"),
+        assertThrows(RuntimeException.class,
+                () -> validator.validateSchema("{\"$schema\": \"" + DRAFT_07 + "\", \"properties\": {\"a\": {\"$ref\": \"http://example.com/x.json\"}}}"),
                 "a reference held by a sub-schema is refused too");
 
         assertDoesNotThrow(
-                () -> validator.validateSchema("{\"$schema\": \"" + DRAFT_07
-                        + "\", \"default\": {\"$ref\": \"http://example.com/x.json\"},"
-                        + " \"examples\": [{\"$ref\": \"http://example.com/y.json\"}],"
-                        + " \"const\": {\"$ref\": \"http://example.com/z.json\"},"
-                        + " \"enum\": [{\"$ref\": \"http://example.com/w.json\"}],"
-                        + " \"x-vendor\": {\"$ref\": \"http://example.com/v.json\"}}"),
+                () -> validator.validateSchema("{\"$schema\": \"" + DRAFT_07 + "\", \"default\": {\"$ref\": \"http://example.com/x.json\"},"
+                        + " \"examples\": [{\"$ref\": \"http://example.com/y.json\"}]," + " \"const\": {\"$ref\": \"http://example.com/z.json\"},"
+                        + " \"enum\": [{\"$ref\": \"http://example.com/w.json\"}]," + " \"x-vendor\": {\"$ref\": \"http://example.com/v.json\"}}"),
                 "a `$ref` inside data is data, not a reference of the schema");
 
-        assertDoesNotThrow(
-                () -> validator.validateSchema("{\"$schema\": \"" + DRAFT_07
-                        + "\", \"definitions\": {\"x\": {\"type\": \"string\"}},"
-                        + " \"items\": {\"$ref\": \"#/definitions/x\"}}"),
+        assertDoesNotThrow(() -> validator.validateSchema(
+                "{\"$schema\": \"" + DRAFT_07 + "\", \"definitions\": {\"x\": {\"type\": \"string\"}}," + " \"items\": {\"$ref\": \"#/definitions/x\"}}"),
                 "a fragment reference stays local and is accepted");
     }
 
     @Test
     void refusesAnUriInADependencySchema() {
-        final IllegalArgumentException failure = assertThrows(
-                IllegalArgumentException.class,
-                () -> validator.validateSchema("{\"$schema\": \"" + DRAFT_07
-                        + "\", \"dependencies\": {\"a\": {\"$ref\": \"http://example.com/x.json\"}}}"),
+        final IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+                () -> validator.validateSchema("{\"$schema\": \"" + DRAFT_07 + "\", \"dependencies\": {\"a\": {\"$ref\": \"http://example.com/x.json\"}}}"),
                 "each value of `dependencies` is a schema position of its own");
-        assertTrue(
-                failure.getMessage().contains("is not in the test resources"),
-                "the message names the refused URI as a resource that is absent");
+        assertTrue(failure.getMessage().contains("is not in the test resources"), "the message names the refused URI as a resource that is absent");
 
         assertDoesNotThrow(
-                () -> validator.validateSchema("{\"$schema\": \"" + DRAFT_07
-                        + "\", \"dependencies\": {\"a\": [\"b\"], \"c\": {\"type\": \"string\"}}}"),
+                () -> validator.validateSchema("{\"$schema\": \"" + DRAFT_07 + "\", \"dependencies\": {\"a\": [\"b\"], \"c\": {\"type\": \"string\"}}}"),
                 "an array of property names is not a schema and is skipped");
     }
 

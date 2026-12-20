@@ -29,7 +29,8 @@ import re.neotamia.schema.InvalidSchemaException;
  */
 public final class JsonValues {
 
-    private JsonValues() {}
+    private JsonValues() {
+    }
 
     /**
      * Tells whether a value belongs to the generic model, deeply.
@@ -40,7 +41,7 @@ public final class JsonValues {
     public static boolean isInModel(Object value) {
         final Set<Object> path = Collections.newSetFromMap(new IdentityHashMap<>());
         final Deque<Object[]> pending = new ArrayDeque<>();
-        pending.push(new Object[] {value, Boolean.FALSE});
+        pending.push(new Object[]{value, Boolean.FALSE});
         while (!pending.isEmpty()) {
             final Object[] frame = pending.pop();
             final Object current = frame[0];
@@ -52,18 +53,18 @@ public final class JsonValues {
             if (isIntegerNumber(current) || isDecimalNumber(current)) continue;
             if (current instanceof Map<?, ?> map) {
                 if (!path.add(current)) return false;
-                pending.push(new Object[] {current, Boolean.TRUE});
+                pending.push(new Object[]{current, Boolean.TRUE});
                 for (Map.Entry<?, ?> entry : map.entrySet()) {
                     if (!(entry.getKey() instanceof String)) return false;
-                    pending.push(new Object[] {entry.getValue(), Boolean.FALSE});
+                    pending.push(new Object[]{entry.getValue(), Boolean.FALSE});
                 }
                 continue;
             }
             if (current instanceof List<?> list) {
                 if (!path.add(current)) return false;
-                pending.push(new Object[] {current, Boolean.TRUE});
+                pending.push(new Object[]{current, Boolean.TRUE});
                 for (Object element : list) {
-                    pending.push(new Object[] {element, Boolean.FALSE});
+                    pending.push(new Object[]{element, Boolean.FALSE});
                 }
                 continue;
             }
@@ -80,11 +81,7 @@ public final class JsonValues {
      *     {@link BigInteger}
      */
     public static boolean isIntegerNumber(Object value) {
-        return value instanceof Byte
-                || value instanceof Short
-                || value instanceof Integer
-                || value instanceof Long
-                || value instanceof BigInteger;
+        return value instanceof Byte || value instanceof Short || value instanceof Integer || value instanceof Long || value instanceof BigInteger;
     }
 
     /**
@@ -123,9 +120,7 @@ public final class JsonValues {
             final Map<String, Object> copy = new LinkedHashMap<>();
             for (Map.Entry<?, ?> entry : map.entrySet()) {
                 if (!(entry.getKey() instanceof String key)) {
-                    throw refuse(
-                            location,
-                            "the keys of an object of the model must be texts, found " + describe(entry.getKey()));
+                    throw refuse(location, "the keys of an object of the model must be texts, found " + describe(entry.getKey()));
                 }
                 copy.put(key, copy(entry.getValue(), location + "." + key, path));
             }
@@ -141,9 +136,7 @@ public final class JsonValues {
             path.remove(list);
             return Collections.unmodifiableList(copy);
         }
-        throw refuse(
-                location,
-                "not a value of the generic model: " + value.getClass().getName());
+        throw refuse(location, "not a value of the generic model: " + value.getClass().getName());
     }
 
     private static String describe(Object key) {
@@ -183,8 +176,7 @@ public final class JsonValues {
             list.forEach(element -> copy.add(toTreeValue(element)));
             return copy;
         }
-        throw new IllegalArgumentException(
-                "Not a value of the generic model: " + value.getClass().getName() + ".");
+        throw new IllegalArgumentException("Not a value of the generic model: " + value.getClass().getName() + ".");
     }
 
     private static Object toTreeNumber(Number value) {
@@ -213,7 +205,7 @@ public final class JsonValues {
      */
     public static boolean equalsJson(Object left, Object right) {
         final Deque<Object[]> pending = new ArrayDeque<>();
-        pending.push(new Object[] {left, right});
+        pending.push(new Object[]{left, right});
         while (!pending.isEmpty()) {
             final Object[] pair = pending.pop();
             final Object first = pair[0];
@@ -226,14 +218,14 @@ public final class JsonValues {
                 if (firstMap.size() != secondMap.size()) return false;
                 for (Map.Entry<?, ?> entry : firstMap.entrySet()) {
                     if (!secondMap.containsKey(entry.getKey())) return false;
-                    pending.push(new Object[] {entry.getValue(), secondMap.get(entry.getKey())});
+                    pending.push(new Object[]{entry.getValue(), secondMap.get(entry.getKey())});
                 }
                 continue;
             }
             if (first instanceof List<?> firstList && second instanceof List<?> secondList) {
                 if (firstList.size() != secondList.size()) return false;
                 for (int index = 0; index < firstList.size(); index++) {
-                    pending.push(new Object[] {firstList.get(index), secondList.get(index)});
+                    pending.push(new Object[]{firstList.get(index), secondList.get(index)});
                 }
                 continue;
             }
@@ -275,8 +267,7 @@ public final class JsonValues {
         if (value instanceof Long || value instanceof Integer || value instanceof Short || value instanceof Byte) {
             return BigDecimal.valueOf(value.longValue());
         }
-        throw new IllegalArgumentException(
-                "Not a number of the generic model: " + value.getClass().getName() + ".");
+        throw new IllegalArgumentException("Not a number of the generic model: " + value.getClass().getName() + ".");
     }
 
     private static void refuseNonFinite(boolean finite, Number value) {

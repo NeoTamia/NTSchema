@@ -38,7 +38,8 @@ public final class TreeWriter {
     private static final String DEFINITIONS = "definitions";
     private static final String REFERENCE_PREFIX = "#/definitions/";
 
-    private TreeWriter() {}
+    private TreeWriter() {
+    }
 
     /**
      * Writes a document as a generic tree.
@@ -72,8 +73,7 @@ public final class TreeWriter {
         return out;
     }
 
-    private static void shape(
-            Schema schema, SchemaDocument document, Map<String, Object> out, Dialect dialect, boolean atRoot) {
+    private static void shape(Schema schema, SchemaDocument document, Map<String, Object> out, Dialect dialect, boolean atRoot) {
         head(out, schema.metadata());
         switch (schema) {
             case RefSchema ref -> reference(ref, document, out, atRoot);
@@ -88,7 +88,8 @@ public final class TreeWriter {
             case TupleSchema tuple -> tuple(tuple, document, out, dialect);
             case MapSchema dictionary -> dictionary(dictionary, document, out, dialect);
             // A free shape accepts everything: it writes no keyword of its own.
-            case AnySchema ignored -> {}
+            case AnySchema ignored -> {
+            }
         }
         tail(out, schema.metadata());
     }
@@ -198,8 +199,7 @@ public final class TreeWriter {
         out.put("minItems", (long) schema.items().size());
     }
 
-    private static void dictionary(
-            MapSchema schema, SchemaDocument document, Map<String, Object> out, Dialect dialect) {
+    private static void dictionary(MapSchema schema, SchemaDocument document, Map<String, Object> out, Dialect dialect) {
         out.put("type", type("object", schema.nullable()));
         out.put("additionalProperties", tree(schema.values(), document, dialect));
         schema.minEntries().ifPresent(size -> out.put("minProperties", (long) size));
@@ -247,13 +247,8 @@ public final class TreeWriter {
     }
 
     private static boolean hasNeighbours(Metadata metadata) {
-        return metadata.title().isPresent()
-                || metadata.description().isPresent()
-                || metadata.markdownDescription().isPresent()
-                || metadata.deprecated()
-                || metadata.hasDefault()
-                || !metadata.examples().isEmpty()
-                || !metadata.extensions().isEmpty();
+        return metadata.title().isPresent() || metadata.description().isPresent() || metadata.markdownDescription().isPresent() || metadata.deprecated()
+                || metadata.hasDefault() || !metadata.examples().isEmpty() || !metadata.extensions().isEmpty();
     }
 
     private static Object type(String type, boolean nullable) {

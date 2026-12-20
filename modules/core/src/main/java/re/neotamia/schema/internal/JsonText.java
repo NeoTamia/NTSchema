@@ -8,26 +8,27 @@ import java.util.Map;
 /**
  * The writer of a generic JSON tree as text, and the rendering of a string and of a number.
  *
- * <p>Not an API. The rules are the ones of {@code contracts/json-schema-output.md} ("JSON text") and of
- * research.md R5 and R6: two-space indentation, {@code ": "} between a key and its value, one entry per line,
- * an empty object and an empty array on one line, {@code \n} everywhere and a final line break.
+ * <p>
+ * Not an API. The rules are the ones of {@code contracts/json-schema-output.md} ("JSON text") and of research.md R5 and R6: two-space indentation, {@code ": "}
+ * between a key and its value, one entry per line, an empty object and an empty array on one line, {@code \n} everywhere and a final line break.
  *
- * <p>A number is written according to its **value** and not to its Java type: a whole value is written in
- * digits, whatever its exponent ({@code 25565.0} gives {@code 25565}, and a whole value of 301 digits stays
- * 301 digits); a non-whole value is written without trailing zeros, in decimal notation when its decimal
+ * <p>
+ * A number is written according to its **value** and not to its Java type: a whole value is written in digits, whatever its exponent ({@code 25565.0} gives
+ * {@code 25565}, and a whole value of 301 digits stays 301 digits); a non-whole value is written without trailing zeros, in decimal notation when its decimal
  * exponent falls in [-6, 21], in scientific notation otherwise.
  */
 public final class JsonText {
 
     private static final String INDENT = "  ";
 
-    private JsonText() {}
+    private JsonText() {
+    }
 
     /**
      * Writes a generic JSON tree as indented JSON text.
      *
-     * @param value the tree: {@link Map} with text keys, {@link List}, {@link String}, {@link Number},
-     *     {@link Boolean} or {@code null}
+     * @param value
+     *            the tree: {@link Map} with text keys, {@link List}, {@link String}, {@link Number}, {@link Boolean} or {@code null}
      * @return the text, with a final line break
      */
     public static String write(Object value) {
@@ -39,31 +40,26 @@ public final class JsonText {
     /**
      * Writes a generic JSON tree as indented JSON text.
      *
-     * @param value the tree: {@link Map} with text keys, {@link List}, {@link String}, {@link Number},
-     *     {@link Boolean} or {@code null}
-     * @param out the destination
-     * @throws IOException if the destination fails
+     * @param value
+     *            the tree: {@link Map} with text keys, {@link List}, {@link String}, {@link Number}, {@link Boolean} or {@code null}
+     * @param out
+     *            the destination
+     * @throws IOException
+     *             if the destination fails
      */
     public static void write(Object value, Appendable out) throws IOException {
         out.append(write(value));
     }
 
     private static void write(Object value, StringBuilder out, int depth) {
-        if (value instanceof Map<?, ?> map) {
-            writeObject(map, out, depth);
-        } else if (value instanceof List<?> list) {
-            writeArray(list, out, depth);
-        } else if (value instanceof String text) {
-            out.append(quote(text));
-        } else if (value instanceof Number number) {
-            out.append(number(number));
-        } else if (value instanceof Boolean flag) {
-            out.append(flag.booleanValue() ? "true" : "false");
-        } else if (value == null) {
-            out.append("null");
-        } else {
-            throw new IllegalArgumentException(
-                    "Not a generic JSON value: " + value.getClass().getName());
+        switch (value) {
+            case Map<?, ?> map -> writeObject(map, out, depth);
+            case List<?> list -> writeArray(list, out, depth);
+            case String text -> out.append(quote(text));
+            case Number number -> out.append(number(number));
+            case Boolean flag -> out.append(flag);
+            case null -> out.append("null");
+            default -> throw new IllegalArgumentException("Not a generic JSON value: " + value.getClass().getName());
         }
     }
 
@@ -76,8 +72,7 @@ public final class JsonText {
         boolean first = true;
         for (Map.Entry<?, ?> entry : map.entrySet()) {
             if (!(entry.getKey() instanceof String key)) {
-                throw new IllegalArgumentException(
-                        "Not a text key: " + entry.getKey().getClass().getName());
+                throw new IllegalArgumentException("Not a text key: " + entry.getKey().getClass().getName());
             }
             if (!first) out.append(",\n");
             first = false;
@@ -107,13 +102,14 @@ public final class JsonText {
     }
 
     private static void indent(StringBuilder out, int depth) {
-        for (int level = 0; level < depth; level++) out.append(INDENT);
+        out.repeat(INDENT, Math.max(0, depth));
     }
 
     /**
      * Renders a text as a JSON string literal, with the escaping of RFC 8259.
      *
-     * @param text the text, never {@code null}
+     * @param text
+     *            the text, never {@code null}
      * @return the literal, quotes included
      */
     public static String quote(String text) {
@@ -154,14 +150,15 @@ public final class JsonText {
     private static void appendUnicodeEscape(StringBuilder out, char character) {
         out.append("\\u");
         final String hex = Integer.toHexString(character);
-        for (int pad = hex.length(); pad < 4; pad++) out.append('0');
+        out.repeat("0", 4 - hex.length());
         out.append(hex);
     }
 
     /**
      * Renders a number according to its value.
      *
-     * @param value the number, never {@code null} and never {@code NaN} nor infinite
+     * @param value
+     *            the number, never {@code null} and never {@code NaN} nor infinite
      * @return the JSON number, in digits for a whole value
      */
     public static String number(Number value) {

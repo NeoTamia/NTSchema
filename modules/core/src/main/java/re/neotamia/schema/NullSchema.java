@@ -58,7 +58,8 @@ public final class NullSchema implements Schema {
      */
     public static final class Builder extends SchemaBuilder<Builder, NullSchema> {
 
-        Builder() {}
+        Builder() {
+        }
 
         @Override
         public NullSchema build() {

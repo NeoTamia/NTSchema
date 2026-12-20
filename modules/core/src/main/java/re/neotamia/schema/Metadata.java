@@ -26,16 +26,8 @@ public final class Metadata {
     private final String deprecationMessage;
     private final SequencedMap<String, Object> extensions;
 
-    Metadata(
-            String title,
-            String description,
-            String markdownDescription,
-            boolean hasDefault,
-            Object defaultValue,
-            List<Object> examples,
-            boolean deprecated,
-            String deprecationMessage,
-            SequencedMap<String, Object> extensions) {
+    Metadata(String title, String description, String markdownDescription, boolean hasDefault, Object defaultValue, List<Object> examples, boolean deprecated,
+            String deprecationMessage, SequencedMap<String, Object> extensions) {
         this.title = title;
         this.description = description;
         this.markdownDescription = markdownDescription;
@@ -136,42 +128,21 @@ public final class Metadata {
     public boolean equals(Object other) {
         if (this == other) return true;
         if (!(other instanceof Metadata that)) return false;
-        return hasDefault == that.hasDefault
-                && deprecated == that.deprecated
-                && Objects.equals(title, that.title)
-                && Objects.equals(description, that.description)
-                && Objects.equals(markdownDescription, that.markdownDescription)
-                && Objects.equals(defaultValue, that.defaultValue)
-                && examples.equals(that.examples)
-                && Objects.equals(deprecationMessage, that.deprecationMessage)
-                && extensions.equals(that.extensions);
+        return hasDefault == that.hasDefault && deprecated == that.deprecated && Objects.equals(title, that.title)
+                && Objects.equals(description, that.description) && Objects.equals(markdownDescription, that.markdownDescription)
+                && Objects.equals(defaultValue, that.defaultValue) && examples.equals(that.examples)
+                && Objects.equals(deprecationMessage, that.deprecationMessage) && extensions.equals(that.extensions);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(
-                title,
-                description,
-                markdownDescription,
-                hasDefault,
-                defaultValue,
-                examples,
-                deprecated,
-                deprecationMessage,
-                extensions);
+        return Objects.hash(title, description, markdownDescription, hasDefault, defaultValue, examples, deprecated, deprecationMessage, extensions);
     }
 
     @Override
     public String toString() {
-        return "Metadata{title=" + title
-                + ", description=" + description
-                + ", markdownDescription=" + markdownDescription
-                + ", hasDefault=" + hasDefault
-                + ", defaultValue=" + defaultValue
-                + ", examples=" + examples
-                + ", deprecated=" + deprecated
-                + ", deprecationMessage=" + deprecationMessage
-                + ", extensions=" + extensions
-                + '}';
+        return "Metadata{title=" + title + ", description=" + description + ", markdownDescription=" + markdownDescription + ", hasDefault=" + hasDefault
+                + ", defaultValue=" + defaultValue + ", examples=" + examples + ", deprecated=" + deprecated + ", deprecationMessage=" + deprecationMessage
+                + ", extensions=" + extensions + '}';
     }
 }

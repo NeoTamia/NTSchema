@@ -75,7 +75,8 @@ public final class TupleSchema implements Schema {
 
         private final List<Schema> items = new ArrayList<>();
 
-        Builder() {}
+        Builder() {
+        }
 
         Builder item(Schema schema) {
             items.add(schema);

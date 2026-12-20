@@ -76,10 +76,7 @@ public final class MapSchema implements Schema {
     public boolean equals(Object other) {
         if (this == other) return true;
         if (!(other instanceof MapSchema that)) return false;
-        return nullable == that.nullable
-                && metadata.equals(that.metadata)
-                && values.equals(that.values)
-                && minEntries.equals(that.minEntries)
+        return nullable == that.nullable && metadata.equals(that.metadata) && values.equals(that.values) && minEntries.equals(that.minEntries)
                 && maxEntries.equals(that.maxEntries);
     }
 
@@ -90,11 +87,7 @@ public final class MapSchema implements Schema {
 
     @Override
     public String toString() {
-        return "MapSchema{metadata=" + metadata
-                + ", nullable=" + nullable
-                + ", values=" + values
-                + ", minEntries=" + minEntries
-                + ", maxEntries=" + maxEntries
+        return "MapSchema{metadata=" + metadata + ", nullable=" + nullable + ", values=" + values + ", minEntries=" + minEntries + ", maxEntries=" + maxEntries
                 + '}';
     }
 
@@ -165,10 +158,8 @@ public final class MapSchema implements Schema {
                 throw new InvalidSchemaException("maxEntries", "the maximum size must be zero or more");
             }
             if (minEntries.isPresent() && maxEntries.isPresent() && minEntries.getAsInt() > maxEntries.getAsInt()) {
-                throw new InvalidSchemaException(
-                        "minEntries",
-                        "the minimum size (" + minEntries.getAsInt() + ") is greater than the maximum size ("
-                                + maxEntries.getAsInt() + ")");
+                throw new InvalidSchemaException("minEntries",
+                        "the minimum size (" + minEntries.getAsInt() + ") is greater than the maximum size (" + maxEntries.getAsInt() + ")");
             }
             return new MapSchema(this);
         }

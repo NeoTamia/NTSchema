@@ -80,7 +80,8 @@ public final class EnumSchema implements Schema {
 
         private final List<Object> values = new ArrayList<>();
 
-        Builder() {}
+        Builder() {
+        }
 
         Builder value(Object value) {
             values.add(value);
@@ -96,19 +97,14 @@ public final class EnumSchema implements Schema {
             final List<Object> checked = new ArrayList<>(values.size());
             for (Object value : values) {
                 if (value == null) {
-                    throw new InvalidSchemaException(
-                            "values", "an enumeration does not contain `null`: use `nullable(true)`");
+                    throw new InvalidSchemaException("values", "an enumeration does not contain `null`: use `nullable(true)`");
                 }
                 if (!isScalar(value)) {
-                    throw new InvalidSchemaException(
-                            "values",
-                            "an enumeration only contains scalars, found "
-                                    + value.getClass().getName());
+                    throw new InvalidSchemaException("values", "an enumeration only contains scalars, found " + value.getClass().getName());
                 }
                 for (Object previous : checked) {
                     if (JsonValues.equalsJson(previous, value)) {
-                        throw new InvalidSchemaException(
-                                "values", "`" + value + "` is given twice, in the sense of JSON equality");
+                        throw new InvalidSchemaException("values", "`" + value + "` is given twice, in the sense of JSON equality");
                     }
                 }
                 checked.add(value);
@@ -117,10 +113,7 @@ public final class EnumSchema implements Schema {
         }
 
         private static boolean isScalar(Object value) {
-            return value instanceof String
-                    || value instanceof Boolean
-                    || JsonValues.isIntegerNumber(value)
-                    || JsonValues.isDecimalNumber(value);
+            return value instanceof String || value instanceof Boolean || JsonValues.isIntegerNumber(value) || JsonValues.isDecimalNumber(value);
         }
     }
 }

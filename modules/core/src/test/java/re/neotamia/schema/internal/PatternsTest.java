@@ -23,93 +23,32 @@ class PatternsTest {
     private static final String LOCATION = "$.pattern";
 
     /** A pattern refused by the whitelist, and the construct the message must name. */
-    private static final List<String[]> REFUSED = List.of(
-            new String[] {"a]", "]"},
-            new String[] {"a}", "}"},
-            new String[] {"a)", ")"},
-            new String[] {"a[", "["},
-            new String[] {"a\\", "\\"},
-            new String[] {"[a&", "["},
-            new String[] {"[a-", "["},
-            new String[] {"[]a]", "[]"},
-            new String[] {"\\-", "\\-"},
-            new String[] {"\\1", "\\1"},
-            new String[] {"\\k<n>", "\\k"},
-            new String[] {"\\ca", "\\c"},
-            new String[] {"\\0", "\\0"},
-            new String[] {"\\01", "\\0"},
-            new String[] {"\\x", "\\x"},
-            new String[] {"\\x4", "\\x"},
-            new String[] {"\\x4Z", "\\x"},
-            new String[] {"\\xZZ", "\\x"},
-            new String[] {"\\u", "\\u"},
-            new String[] {"\\u12", "\\u"},
-            new String[] {"\\uZZZZ", "\\u"},
-            new String[] {"\\u{41", "\\u{"},
-            new String[] {"\\u{}", "\\u{}"},
-            new String[] {"\\u{zz}", "\\u{zz}"},
-            new String[] {"\\u{4G}", "\\u{4G}"},
-            new String[] {"\\u{g}", "\\u{g}"},
-            new String[] {"\\u{/}", "\\u{/}"},
-            new String[] {"(?=a)*a", "*"},
-            new String[] {"^*a", "*"},
-            new String[] {"$*", "*"},
-            new String[] {"\\b+a", "+"},
-            new String[] {"(?<=a)*b", "*"},
-            new String[] {"a{2}{3}", "{3}"},
-            new String[] {"^{2}a", "{2}"},
-            new String[] {"a{2", "{"},
-            new String[] {"a{2,3", "{"},
-            new String[] {"a{2,x}", "{"},
-            new String[] {"[\\w-a]", "range"},
-            new String[] {"[a-\\d]", "range"},
-            new String[] {"[\\b]", "\\b"},
-            new String[] {"[\\B]", "\\B"},
-            new String[] {"\\N{DIGIT ONE}", "\\N"},
-            new String[] {"\\b{g}", "\\b"},
-            new String[] {"(", "("},
-            new String[] {"(a", "("},
-            new String[] {"(?", "(?"},
-            new String[] {"(?<", "(?<"},
-            new String[] {"(?[a]", "(?["},
-            new String[] {"(?i", "(?i"},
-            new String[] {"(?P<a>x)", "(?P"},
-            new String[] {"++", "+"},
-            new String[] {"a*+", "+"},
-            new String[] {"(?>a)", "(?>"},
-            new String[] {"(?i)a", "(?i"},
-            new String[] {"(?i:a)", "(?i:"},
-            new String[] {"\\Qa\\E", "\\Q"},
-            new String[] {"\\p{L}", "\\p"},
-            new String[] {"\\p{Alpha}", "\\p"},
-            new String[] {"\\P{L}", "\\P"},
-            new String[] {"[a-z&&[^e]]", "&&"},
-            new String[] {"[a[b]]", "["},
-            new String[] {"\\h", "\\h"},
-            new String[] {"\\H", "\\H"},
-            new String[] {"\\v", "\\v"},
-            new String[] {"\\V", "\\V"},
-            new String[] {"\\R", "\\R"},
-            new String[] {"\\X", "\\X"},
-            new String[] {"\\e", "\\e"},
-            new String[] {"\\a", "\\a"},
-            new String[] {"\\x{41}", "\\x{"},
-            new String[] {"\\A", "\\A"},
-            new String[] {"\\z", "\\z"},
-            new String[] {"\\Z", "\\Z"},
-            new String[] {"\\G", "\\G"},
-            new String[] {"a{", "{"});
+    private static final List<String[]> REFUSED = List.of(new String[]{"a]", "]"}, new String[]{"a}", "}"}, new String[]{"a)", ")"}, new String[]{"a[", "["},
+            new String[]{"a\\", "\\"}, new String[]{"[a&", "["}, new String[]{"[a-", "["}, new String[]{"[]a]", "[]"}, new String[]{"\\-", "\\-"},
+            new String[]{"\\1", "\\1"}, new String[]{"\\k<n>", "\\k"}, new String[]{"\\ca", "\\c"}, new String[]{"\\0", "\\0"}, new String[]{"\\01", "\\0"},
+            new String[]{"\\x", "\\x"}, new String[]{"\\x4", "\\x"}, new String[]{"\\x4Z", "\\x"}, new String[]{"\\xZZ", "\\x"}, new String[]{"\\u", "\\u"},
+            new String[]{"\\u12", "\\u"}, new String[]{"\\uZZZZ", "\\u"}, new String[]{"\\u{41", "\\u{"}, new String[]{"\\u{}", "\\u{}"},
+            new String[]{"\\u{zz}", "\\u{zz}"}, new String[]{"\\u{4G}", "\\u{4G}"}, new String[]{"\\u{g}", "\\u{g}"}, new String[]{"\\u{/}", "\\u{/}"},
+            new String[]{"(?=a)*a", "*"}, new String[]{"^*a", "*"}, new String[]{"$*", "*"}, new String[]{"\\b+a", "+"}, new String[]{"(?<=a)*b", "*"},
+            new String[]{"a{2}{3}", "{3}"}, new String[]{"^{2}a", "{2}"}, new String[]{"a{2", "{"}, new String[]{"a{2,3", "{"}, new String[]{"a{2,x}", "{"},
+            new String[]{"[\\w-a]", "range"}, new String[]{"[a-\\d]", "range"}, new String[]{"[\\b]", "\\b"}, new String[]{"[\\B]", "\\B"},
+            new String[]{"\\N{DIGIT ONE}", "\\N"}, new String[]{"\\b{g}", "\\b"}, new String[]{"(", "("}, new String[]{"(a", "("}, new String[]{"(?", "(?"},
+            new String[]{"(?<", "(?<"}, new String[]{"(?[a]", "(?["}, new String[]{"(?i", "(?i"}, new String[]{"(?P<a>x)", "(?P"}, new String[]{"++", "+"},
+            new String[]{"a*+", "+"}, new String[]{"(?>a)", "(?>"}, new String[]{"(?i)a", "(?i"}, new String[]{"(?i:a)", "(?i:"},
+            new String[]{"\\Qa\\E", "\\Q"}, new String[]{"\\p{L}", "\\p"}, new String[]{"\\p{Alpha}", "\\p"}, new String[]{"\\P{L}", "\\P"},
+            new String[]{"[a-z&&[^e]]", "&&"}, new String[]{"[a[b]]", "["}, new String[]{"\\h", "\\h"}, new String[]{"\\H", "\\H"}, new String[]{"\\v", "\\v"},
+            new String[]{"\\V", "\\V"}, new String[]{"\\R", "\\R"}, new String[]{"\\X", "\\X"}, new String[]{"\\e", "\\e"}, new String[]{"\\a", "\\a"},
+            new String[]{"\\x{41}", "\\x{"}, new String[]{"\\A", "\\A"}, new String[]{"\\z", "\\z"}, new String[]{"\\Z", "\\Z"}, new String[]{"\\G", "\\G"},
+            new String[]{"a{", "{"});
 
     @Test
     void refusesEveryConstructOutsideTheWhitelist() {
         final List<String> failures = new ArrayList<>();
         for (String[] refused : REFUSED) {
             final String pattern = refused[0];
-            final InvalidSchemaException failure = assertThrows(
-                    InvalidSchemaException.class, () -> Patterns.compile(pattern, LOCATION), "refused: " + pattern);
+            final InvalidSchemaException failure = assertThrows(InvalidSchemaException.class, () -> Patterns.compile(pattern, LOCATION), "refused: " + pattern);
             if (!failure.getMessage().contains(refused[1])) {
-                failures.add(
-                        pattern + " -> expected the message to name " + refused[1] + ", got " + failure.getMessage());
+                failures.add(pattern + " -> expected the message to name " + refused[1] + ", got " + failure.getMessage());
             }
             if (!LOCATION.equals(failure.location())) {
                 failures.add(pattern + " -> expected the location " + LOCATION + ", got " + failure.location());
@@ -120,10 +59,7 @@ class PatternsTest {
 
     @Test
     void wrapsThePatternsThatTheWhitelistAcceptsButJavaRefuses() {
-        assertThrows(
-                InvalidSchemaException.class,
-                () -> Patterns.compile("(?<n_1>a)", LOCATION),
-                "Java group names do not allow `_`");
+        assertThrows(InvalidSchemaException.class, () -> Patterns.compile("(?<n_1>a)", LOCATION), "Java group names do not allow `_`");
     }
 
     @Test
@@ -138,29 +74,19 @@ class PatternsTest {
         assertTrue(Patterns.compile("a{2,3}?", LOCATION).matcher("aaa").find(), "a lazy quantifier");
         assertTrue(Patterns.compile("(?:a|b)+", LOCATION).matcher("ab").find(), "a non-capturing group");
         assertTrue(Patterns.compile("(?!a)b", LOCATION).matcher("b").find(), "a negative lookahead");
-        assertTrue(
-                Patterns.compile("^[-+]?[0-9]+$", LOCATION).matcher("-12").find(),
-                "a hyphen at the head of a class is a literal");
+        assertTrue(Patterns.compile("^[-+]?[0-9]+$", LOCATION).matcher("-12").find(), "a hyphen at the head of a class is a literal");
         assertTrue(Patterns.compile("^[-+]?[0-9]+$", LOCATION).matcher("+12").find(), "and the rest of the class");
-        assertFalse(
-                Patterns.compile("[^-a]", LOCATION).matcher("-").find(),
-                "a hyphen at the head of a negated class is a literal");
+        assertFalse(Patterns.compile("[^-a]", LOCATION).matcher("-").find(), "a hyphen at the head of a negated class is a literal");
         assertFalse(Patterns.compile("[^-a]", LOCATION).matcher("a").find(), "the negated character");
         assertTrue(Patterns.compile("[^-a]", LOCATION).matcher("b").find(), "anything but `-` and `a`");
         assertTrue(Patterns.compile("[-a]", LOCATION).matcher("-").find(), "a hyphen alone at the head");
-        assertTrue(
-                Patterns.compile("[!-&]", LOCATION).matcher("$").find(),
-                "a lone `&` is a single character and closes the range it ends");
+        assertTrue(Patterns.compile("[!-&]", LOCATION).matcher("$").find(), "a lone `&` is a single character and closes the range it ends");
         assertFalse(Patterns.compile("[!-&]", LOCATION).matcher("a").find(), "and the range stops at it");
-        assertTrue(
-                Patterns.compile("[!-&-\\d]", LOCATION).matcher("&").find(),
-                "a lone `&` completes the range it ends, so the hyphen after it is a literal");
+        assertTrue(Patterns.compile("[!-&-\\d]", LOCATION).matcher("&").find(), "a lone `&` completes the range it ends, so the hyphen after it is a literal");
         assertTrue(Patterns.compile("[!-&-\\d]", LOCATION).matcher("-").find(), "the literal hyphen");
         assertTrue(Patterns.compile("[!-&-\\d]", LOCATION).matcher("5").find(), "and the class goes on");
         assertFalse(Patterns.compile("[!-&-\\d]", LOCATION).matcher("a").find(), "outside the range it closes");
-        assertTrue(
-                Patterns.compile("[a-c-\\d]", LOCATION).matcher("-").find(),
-                "a hyphen right after a completed range is a literal");
+        assertTrue(Patterns.compile("[a-c-\\d]", LOCATION).matcher("-").find(), "a hyphen right after a completed range is a literal");
         assertTrue(Patterns.compile("[a-c-\\d]", LOCATION).matcher("1").find(), "and the class goes on");
         assertFalse(Patterns.compile("[a-c-\\d]", LOCATION).matcher("d").find(), "without reopening the range");
     }
@@ -177,8 +103,7 @@ class PatternsTest {
         assertTrue(Patterns.compile("^\\x41$", LOCATION).matcher("A").find(), "a two-digit escape");
         assertTrue(Patterns.compile("^\\u0041$", LOCATION).matcher("A").find(), "a four-digit escape");
         assertFalse(Patterns.compile("^\\x41$", LOCATION).matcher("B").find(), "the code point is what it names");
-        assertTrue(
-                Patterns.compile("^\\u{ab}$", LOCATION).matcher("\u00ab").find(), "lowercase digits of a code point");
+        assertTrue(Patterns.compile("^\\u{ab}$", LOCATION).matcher("\u00ab").find(), "lowercase digits of a code point");
     }
 
     @Test
@@ -207,9 +132,7 @@ class PatternsTest {
 
     @Test
     void translatesTheDotToTheEcma262LineTerminators() {
-        assertTrue(
-                Patterns.compile("^.$", LOCATION).matcher("\u0085").find(),
-                "U+0085 is a line terminator in Java but not in ECMA-262");
+        assertTrue(Patterns.compile("^.$", LOCATION).matcher("\u0085").find(), "U+0085 is a line terminator in Java but not in ECMA-262");
         assertFalse(Patterns.compile("^.$", LOCATION).matcher("\n").find(), "a line feed");
         assertFalse(Patterns.compile("^.$", LOCATION).matcher("\u2028").find(), "a line separator");
     }
@@ -228,41 +151,22 @@ class PatternsTest {
 
     @Test
     void translatesTheCodePointEscape() {
-        assertTrue(
-                Patterns.compile("^\\u{1F600}$", LOCATION)
-                        .matcher("\ud83d\ude00")
-                        .find(),
-                "an emoji");
-        assertTrue(
-                Patterns.compile("^\\u{00000061}$", LOCATION).matcher("a").find(),
+        assertTrue(Patterns.compile("^\\u{1F600}$", LOCATION).matcher("\ud83d\ude00").find(), "an emoji");
+        assertTrue(Patterns.compile("^\\u{00000061}$", LOCATION).matcher("a").find(),
                 "leading zeros are allowed: the value is what counts, not the number of digits");
-        assertTrue(
-                Patterns.compile("^\\u{10FFFF}$", LOCATION)
-                        .matcher(new String(Character.toChars(0x10FFFF)))
-                        .find(),
-                "the last code point");
-        assertThrows(
-                InvalidSchemaException.class,
-                () -> Patterns.compile("^\\u{110000}$", LOCATION),
+        assertTrue(Patterns.compile("^\\u{10FFFF}$", LOCATION).matcher(new String(Character.toChars(0x10FFFF))).find(), "the last code point");
+        assertThrows(InvalidSchemaException.class, () -> Patterns.compile("^\\u{110000}$", LOCATION),
                 "one past the last code point, whatever the number of digits");
-        assertThrows(
-                InvalidSchemaException.class,
-                () -> Patterns.compile("^\\u{00000000000000000000000000000000000000110000}$", LOCATION),
+        assertThrows(InvalidSchemaException.class, () -> Patterns.compile("^\\u{00000000000000000000000000000000000000110000}$", LOCATION),
                 "and the digits are read as a number, without overflowing");
-        assertThrows(
-                InvalidSchemaException.class,
-                () -> Patterns.compile("^\\u{FFFFFFFFFFFFFFFFFFFFFFFF}$", LOCATION),
+        assertThrows(InvalidSchemaException.class, () -> Patterns.compile("^\\u{FFFFFFFFFFFFFFFFFFFFFFFF}$", LOCATION),
                 "a long run of digits is refused on its value, not by an overflow");
     }
 
     @Test
     void translatesTheWordBoundariesOfEcma262() {
-        assertTrue(
-                Patterns.compile("\\bcafe\\b", LOCATION).matcher("cafe\u0301").find(),
-                "ECMA-262 does not count a combining mark as a word character");
-        assertFalse(
-                Patterns.compile("e\\B", LOCATION).matcher("e\u0301").find(),
-                "so `e` followed by a combining mark is a boundary");
+        assertTrue(Patterns.compile("\\bcafe\\b", LOCATION).matcher("cafe\u0301").find(), "ECMA-262 does not count a combining mark as a word character");
+        assertFalse(Patterns.compile("e\\B", LOCATION).matcher("e\u0301").find(), "so `e` followed by a combining mark is a boundary");
     }
 
     @Test
@@ -270,8 +174,8 @@ class PatternsTest {
     void agreesWithTheCorpusOfEachDialect() {
         final List<String> failures = new ArrayList<>();
         for (String dialect : List.of("draft7", "draft2020-12")) {
-            final List<Map<String, Object>> groups = (List<Map<String, Object>>)
-                    (List<?>) JsonFixtures.readList("test-suite/" + dialect + "/optional/ecmascript-regex.json");
+            final List<Map<String, Object>> groups = (List<Map<String, Object>>) (List<?>) JsonFixtures
+                    .readList("test-suite/" + dialect + "/optional/ecmascript-regex.json");
             int withPattern = 0;
             for (Map<String, Object> group : groups) {
                 if (((Map<?, ?>) group.get("schema")).get("pattern") != null) {
@@ -281,10 +185,7 @@ class PatternsTest {
             }
             assertEquals(15, withPattern, dialect + ": 15 groups carry a pattern");
             assertEquals(20, groups.size(), dialect + ": the corpus has 20 groups, 5 of them with patternProperties");
-            assertEquals(
-                    4,
-                    EXPECTED_REFUSALS.size(),
-                    dialect + ": 4 groups are refused by the whitelist, so 11 are checked");
+            assertEquals(4, EXPECTED_REFUSALS.size(), dialect + ": 4 groups are refused by the whitelist, so 11 are checked");
         }
         assertEquals(List.of(), failures, "the verdicts of the corpus of ECMA-262 patterns");
     }
@@ -324,6 +225,5 @@ class PatternsTest {
      * The four groups of the corpus whose pattern the whitelist of R8 refuses on purpose: a control escape
      * and a Unicode property, which have no equivalent in the common subset of ECMA-262 and Java.
      */
-    private static final List<String> EXPECTED_REFUSALS =
-            List.of("^\\cC$", "^\\cc$", "\\p{Letter}cole", "^\\p{digit}+$");
+    private static final List<String> EXPECTED_REFUSALS = List.of("^\\cC$", "^\\cc$", "\\p{Letter}cole", "^\\p{digit}+$");
 }

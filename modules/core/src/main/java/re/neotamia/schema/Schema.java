@@ -8,19 +8,8 @@ package re.neotamia.schema;
  * (see {@link Schemas}) and frozen by {@code build()}; adding a shape would break the exhaustive switches of
  * the integrators, so it is a major change of the contract.
  */
-public sealed interface Schema
-        permits StringSchema,
-                IntegerSchema,
-                NumberSchema,
-                BooleanSchema,
-                NullSchema,
-                EnumSchema,
-                ObjectSchema,
-                ArraySchema,
-                TupleSchema,
-                MapSchema,
-                AnySchema,
-                RefSchema {
+public sealed interface Schema permits StringSchema, IntegerSchema, NumberSchema, BooleanSchema, NullSchema, EnumSchema, ObjectSchema, ArraySchema, TupleSchema,
+        MapSchema, AnySchema, RefSchema {
 
     /**
      * The metadata of the shape: title, descriptions, default value, examples, deprecation and extensions.

@@ -63,15 +63,9 @@ class JsonValuesTest {
     @Test
     void convertsToAnExactDecimal() {
         assertEquals(new BigDecimal("0.3"), JsonValues.toBigDecimal(0.3f), "0.3f is 0.3, not 0.30000001192092896");
-        assertEquals(
-                0,
-                JsonValues.toBigDecimal(0.3f).remainder(new BigDecimal("0.1")).signum(),
-                "0.3f is a multiple of 0.1");
+        assertEquals(0, JsonValues.toBigDecimal(0.3f).remainder(new BigDecimal("0.1")).signum(), "0.3f is a multiple of 0.1");
         assertEquals(new BigDecimal("0.1"), JsonValues.toBigDecimal(0.1d), "the shortest representation of a Double");
-        assertEquals(
-                new BigDecimal("1.50"),
-                JsonValues.toBigDecimal(new BigDecimal("1.50")),
-                "a BigDecimal is kept exactly, its scale included");
+        assertEquals(new BigDecimal("1.50"), JsonValues.toBigDecimal(new BigDecimal("1.50")), "a BigDecimal is kept exactly, its scale included");
         assertEquals(new BigDecimal("3"), JsonValues.toBigDecimal(3), "an integer");
         assertEquals(new BigDecimal("3"), JsonValues.toBigDecimal(3L), "a Long");
         assertEquals(new BigDecimal("3"), JsonValues.toBigDecimal((short) 3), "a Short");
@@ -82,12 +76,8 @@ class JsonValuesTest {
     @Test
     void neverConvertsANonFinite() {
         assertThrows(IllegalArgumentException.class, () -> JsonValues.toBigDecimal(Double.NaN), "NaN");
-        assertThrows(
-                IllegalArgumentException.class, () -> JsonValues.toBigDecimal(Double.POSITIVE_INFINITY), "an infinity");
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> JsonValues.toBigDecimal(new AtomicInteger(1)),
-                "a Number outside the model");
+        assertThrows(IllegalArgumentException.class, () -> JsonValues.toBigDecimal(Double.POSITIVE_INFINITY), "an infinity");
+        assertThrows(IllegalArgumentException.class, () -> JsonValues.toBigDecimal(new AtomicInteger(1)), "a Number outside the model");
     }
 
     @Test
@@ -102,14 +92,8 @@ class JsonValuesTest {
 
         assertEquals(List.of("b", "a"), new ArrayList<>(copy.keySet()), "the iteration order is preserved");
         assertThrows(UnsupportedOperationException.class, () -> copy.put("c", 1), "the Map is unmodifiable");
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> ((List<?>) copy.get("b")).clear(),
-                "the List is unmodifiable");
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> ((Map<?, ?>) copy.get("a")).clear(),
-                "the nested Map is unmodifiable");
+        assertThrows(UnsupportedOperationException.class, () -> ((List<?>) copy.get("b")).clear(), "the List is unmodifiable");
+        assertThrows(UnsupportedOperationException.class, () -> ((Map<?, ?>) copy.get("a")).clear(), "the nested Map is unmodifiable");
         assertEquals(List.of(1, "two"), copy.get("b"), "the copy holds the same values");
 
         assertEquals(Boolean.TRUE, JsonValues.copy(true, "default"), "a Boolean is copied as it is");
@@ -119,15 +103,9 @@ class JsonValuesTest {
     @Test
     void refusesWhatCannotBeAValueOfTheModel() {
         assertThrows(IllegalArgumentException.class, () -> JsonValues.copy(new Object(), "default"), "an object");
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> JsonValues.copy(new LinkedHashMap<>(Map.of(1, "a")), "default"),
-                "a non-text key");
+        assertThrows(IllegalArgumentException.class, () -> JsonValues.copy(new LinkedHashMap<>(Map.of(1, "a")), "default"), "a non-text key");
         assertThrows(IllegalArgumentException.class, () -> JsonValues.copy(Double.NaN, "default"), "NaN");
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> JsonValues.copy(new AtomicInteger(1), "default"),
-                "another Number");
+        assertThrows(IllegalArgumentException.class, () -> JsonValues.copy(new AtomicInteger(1), "default"), "another Number");
 
         final List<Object> cyclic = new ArrayList<>();
         cyclic.add(cyclic);
@@ -140,8 +118,7 @@ class JsonValuesTest {
         value.put(null, "a");
         value.put("b", 1);
 
-        final InvalidSchemaException failure =
-                assertThrows(InvalidSchemaException.class, () -> JsonValues.copy(value, "default"));
+        final InvalidSchemaException failure = assertThrows(InvalidSchemaException.class, () -> JsonValues.copy(value, "default"));
 
         assertEquals("default", failure.location(), "the location is kept, the key has none to give");
         assertTrue(failure.getMessage().contains("found null"), "the message names the key: " + failure.getMessage());
@@ -189,9 +166,7 @@ class JsonValuesTest {
         final AtomicLong shared = new AtomicLong(1);
 
         assertTrue(JsonValues.equalsJson(shared, shared), "a Number the model refuses falls back on identity");
-        assertFalse(
-                JsonValues.equalsJson(new AtomicLong(1), new AtomicLong(1)),
-                "two equal values of another Number subclass are distinct objects");
+        assertFalse(JsonValues.equalsJson(new AtomicLong(1), new AtomicLong(1)), "two equal values of another Number subclass are distinct objects");
     }
 
     @Test
@@ -201,18 +176,10 @@ class JsonValuesTest {
         assertEquals(1L, JsonValues.toTreeValue((byte) 1), "and a Byte");
         assertEquals(1L, JsonValues.toTreeValue(1L), "a Long stays one");
         assertEquals(1L, JsonValues.toTreeValue(1.0d), "a whole decimal becomes a Long");
-        assertEquals(
-                BigInteger.TWO.pow(70),
-                JsonValues.toTreeValue(BigInteger.TWO.pow(70)),
-                "a whole number beyond 64 bits stays a BigInteger");
-        assertEquals(
-                new BigDecimal("1E+20").toBigIntegerExact(),
-                JsonValues.toTreeValue(new BigDecimal("1E+20")),
+        assertEquals(BigInteger.TWO.pow(70), JsonValues.toTreeValue(BigInteger.TWO.pow(70)), "a whole number beyond 64 bits stays a BigInteger");
+        assertEquals(new BigDecimal("1E+20").toBigIntegerExact(), JsonValues.toTreeValue(new BigDecimal("1E+20")),
                 "and so does a whole decimal beyond 64 bits");
-        assertEquals(
-                new BigDecimal("1.50"),
-                JsonValues.toTreeValue(new BigDecimal("1.50")),
-                "a non-whole decimal keeps its scale");
+        assertEquals(new BigDecimal("1.50"), JsonValues.toTreeValue(new BigDecimal("1.50")), "a non-whole decimal keeps its scale");
         assertEquals(Boolean.TRUE, JsonValues.toTreeValue(true), "a Boolean is kept");
         assertEquals(null, JsonValues.toTreeValue(null), "a null is kept");
 
@@ -221,10 +188,7 @@ class JsonValuesTest {
         assertEquals(1L, copied.get("a"), "the values of an object are normalised");
         assertEquals(List.of(1L, "a"), JsonValues.toTreeValue(List.of(1, "a")), "and those of a list");
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> JsonValues.toTreeValue(new Object()),
-                "a value outside the generic model");
+        assertThrows(IllegalArgumentException.class, () -> JsonValues.toTreeValue(new Object()), "a value outside the generic model");
     }
 
     private static Object nestedList(int depth) {
