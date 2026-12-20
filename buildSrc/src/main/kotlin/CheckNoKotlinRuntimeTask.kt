@@ -71,9 +71,13 @@ abstract class CheckNoKotlinRuntimeTask : DefaultTask() {
                 runtimeClasspathLeaks.get().sorted().forEach { add("runtimeClasspath -> $it") }
                 metadataFiles.files.sortedBy { it.name }.forEach { file ->
                     when {
-                        file.name == "module.json" || file.name.endsWith(".module") ->
+                        file.name == "module.json" || file.name.endsWith(".module") -> {
                             addAll(KotlinRuntimeLeaks.moduleMetadataLeaks(file))
-                        file.name.endsWith(".pom") || file.name.endsWith(".xml") -> addAll(KotlinRuntimeLeaks.pomLeaks(file))
+                        }
+
+                        file.name.endsWith(".pom") || file.name.endsWith(".xml") -> {
+                            addAll(KotlinRuntimeLeaks.pomLeaks(file))
+                        }
                     }
                 }
             }.distinct()

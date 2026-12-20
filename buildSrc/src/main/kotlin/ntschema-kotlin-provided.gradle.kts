@@ -44,15 +44,16 @@ private val kotlinStdlibPrefix = "kotlin-stdlib"
 // it only aligns versions and carries no runtime. The version may be absent (the Kotlin plugin aligns
 // it), hence the conditional suffix.
 fun kotlinDeclarations(configuration: String): List<String> =
-    configurations.getByName(configuration).allDependencies
+    configurations
+        .getByName(configuration)
+        .allDependencies
         .filter { dependency ->
             val category = (dependency as? ModuleDependency)
                 ?.attributes
                 ?.getAttribute(Category.CATEGORY_ATTRIBUTE)
                 ?.name
             KotlinRuntimeLeaks.isRuntimeArtifact(dependency.group, dependency.name, category)
-        }
-        .map { "${it.group}:${it.name}" + (it.version?.let { version -> ":$version" } ?: "") }
+        }.map { "${it.group}:${it.name}" + (it.version?.let { version -> ":$version" } ?: "") }
 
 // The resolved graph is the only place a transitive leak appears: a project that applies
 // `ntschema-kotlin`, or a library built against Kotlin, brings the stdlib in without any change to
@@ -103,7 +104,7 @@ val checkNoKotlinRuntime = tasks.register<CheckNoKotlinRuntimeTask>("checkNoKotl
     // publication declared after this plugin is still picked up.
     metadataFiles.from(
         tasks.withType<GenerateMavenPom>(),
-        tasks.withType<GenerateModuleMetadata>(),
+        tasks.withType<GenerateModuleMetadata>()
     )
 }
 
@@ -125,7 +126,7 @@ tasks.named("check") {
 project.afterEvaluate {
     checkNoKotlinRuntime.configure {
         moduleCoordinates.set(
-            "${project.group}:${mavenArtifactId(TEMPLATE_NAME, project.path, project.name)}",
+            "${project.group}:${mavenArtifactId(TEMPLATE_NAME, project.path, project.name)}"
         )
         apiElementsDependencies.set(kotlinDeclarations("apiElements"))
         runtimeElementsDependencies.set(kotlinDeclarations("runtimeElements"))

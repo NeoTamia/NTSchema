@@ -28,3 +28,5 @@ jacksonDatabind = { module = "tools.jackson.core:jackson-databind", version.ref 
 
 
 [plugins]
+# Applied by `buildSrc` to its own sources, so that the build logic is formatted like the modules.
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }

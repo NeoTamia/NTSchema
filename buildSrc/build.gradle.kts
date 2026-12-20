@@ -1,5 +1,7 @@
 plugins {
     `kotlin-dsl`
+    // The build logic formats itself with the same rules it gives the modules.
+    alias(libs.plugins.spotless)
 }
 
 repositories {
@@ -29,4 +31,18 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+}
+
+spotless {
+    kotlin {
+        // `build/generated-sources` holds the classes `kotlin-dsl` generates from the precompiled
+        // scripts: formatting them would be lost on the next build.
+        target("src/**/*.kt")
+        ktlint()
+    }
+
+    kotlinGradle {
+        target("src/**/*.gradle.kts")
+        ktlint()
+    }
 }
