@@ -58,14 +58,19 @@ live in `specs/`.
   - Nothing is published by default. A module publishes only when it applies `ntschema-publish`;
     with no opt-in, `publish` fails with `Task 'publish' not found`.
   - Spotless, on Unix line endings, with the steps that are actually configured: Java gets
-    `removeUnusedImports`, `cleanthat`, `formatAnnotations`, `shortenFullyQualifiedTypes` and
-    `tableTestFormatter`, and **no formatter** — the layout follows `.editorconfig` (160 columns)
-    and the editor (IntelliJ); `palantirJavaFormat` was dropped because its style is fixed at 120
-    columns and kept disagreeing with the editor, and `eclipse()` takes its place with the values of
-    `.editorconfig` set explicitly (160 columns, 4-space indent, 8-space continuation, comments left
-    as written). Kotlin and the Gradle scripts (`*.gradle.kts`) get `ktlint`, which does read
-    `.editorconfig`. The convention excludes the tests (`targetExclude`), but `modules/core` clears
-    that exclusion on purpose: the core tests are formatted too.
+    `removeUnusedImports`, `forbidWildcardImports`, `cleanthat`, `formatAnnotations`,
+    `shortenFullyQualifiedTypes`, `tableTestFormatter` and the Eclipse formatter. `eclipse()` takes
+    the values of `.editorconfig` explicitly (160 columns for the code and the comments, 4-space
+    indent, 8-space continuation) and formats the Javadoc as well, the description of a tag staying
+    on the line of its tag; the plain block and line comments are left as written.
+    `palantirJavaFormat` was dropped because its style is fixed at 120 columns and kept disagreeing
+    with the editor. A wildcard import fails the check instead of being expanded:
+    `expandWildcardImports()` resolves through a javaparser symbol solver that only sees the
+    compilation classpath, so it lints on the types of the module itself. `.editorconfig` keeps them
+    out of the editor: the "count to use import on demand" thresholds are 999 and no package is
+    forced to a wildcard. Kotlin and the Gradle scripts (`*.gradle.kts`) get `ktlint`, which does
+    read `.editorconfig`. The convention excludes the tests (`targetExclude`), but `modules/core`
+    clears that exclusion on purpose: the core tests are formatted too.
 
 ## Module Conventions
 
@@ -96,11 +101,14 @@ Never apply the convention to an application or a standalone library: consumers 
 
 ## Development Rules
 1. **Code Style**:
-   - Follow the steps configured in Spotless (`removeUnusedImports`, `cleanthat`,
-     `formatAnnotations`, `shortenFullyQualifiedTypes`, `tableTestFormatter` for Java; `ktlint`
-     for Kotlin and `*.gradle.kts`).
+   - Follow the steps configured in Spotless (`removeUnusedImports`, `forbidWildcardImports`,
+     `cleanthat`, `formatAnnotations`, `shortenFullyQualifiedTypes`, `tableTestFormatter`,
+     `eclipse()` for Java; `ktlint` for Kotlin and `*.gradle.kts`).
    - For Java, `eclipse()` is the formatter: run `./gradlew spotlessApply` and let it decide the
-     layout (4-space indent, 8-space continuation, 160 columns, comments untouched).
+     layout (4-space indent, 8-space continuation, 160 columns, the Javadoc reflowed, the plain
+     comments untouched).
+   - Never write a wildcard import: the check refuses it, and `.editorconfig` asks the editor for
+     one import per type.
    - Always run `./gradlew spotlessApply` after any code modification.
    - Use Unix (LF) line endings.
 2. **Language Best Practices**:

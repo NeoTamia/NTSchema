@@ -73,6 +73,11 @@ spotless {
         targetExclude("**/src/test/**")
 
         removeUnusedImports()
+        // Wildcards are refused rather than expanded: `expandWildcardImports()` resolves through a
+        // javaparser symbol solver that only sees the compilation classpath, so it fails on the types
+        // of the module itself (`SchemaBuilder<B, S>`, a lambda in an argument) and turns every such
+        // call into a lint. The IDE keeps them out through `.editorconfig`.
+        forbidWildcardImports()
         // Cleanthat refactors the code; with no formatter behind it, the layout stays as it was written.
         cleanthat()
         formatAnnotations()
@@ -83,9 +88,13 @@ spotless {
             .configProperties(
                 "org.eclipse.jdt.core.formatter.lineSplit=160",
                 "org.eclipse.jdt.core.formatter.comment.line_length=160",
-                // The Javadoc is written by hand, with its own `<p>` placement: Eclipse would
-                // move every `<p>` to a line of its own and merge the paragraphs.
-                "org.eclipse.jdt.core.formatter.comment.format_javadoc_comments=false",
+                // The Javadoc is formatted as well, so that the IDE and the check agree on the
+                // wrapping of a paragraph and on the placement of `<p>`. Plain block and line
+                // comments stay exactly as they are written.
+                "org.eclipse.jdt.core.formatter.comment.format_javadoc_comments=true",
+                // The description of a tag stays on the line of the tag (`@param name the shape`),
+                // which is how the Javadoc of the sources is written.
+                "org.eclipse.jdt.core.formatter.comment.insert_new_line_for_parameter=false",
                 "org.eclipse.jdt.core.formatter.comment.format_block_comments=false",
                 "org.eclipse.jdt.core.formatter.comment.format_line_comments=false",
                 "org.eclipse.jdt.core.formatter.comment.format_header=false",
