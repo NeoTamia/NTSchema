@@ -73,10 +73,14 @@ spotless {
         targetExclude("**/src/test/**")
 
         removeUnusedImports()
-        // Cleanthat will refactor your code, but it may break your style: apply it before your formatter
+        // Cleanthat refactors the code; with no formatter behind it, the layout stays as it was written.
         cleanthat()
         formatAnnotations()
-        palantirJavaFormat()
+        // No Java formatter on purpose: `.editorconfig` and the IntelliJ formatter are the reference
+        // for the layout (160 columns). `palantirJavaFormat()` was dropped because its style is fixed
+        // (120 columns, structural line breaks): the IDE and `spotlessJavaCheck` kept disagreeing, so
+        // every save produced code the check rewrapped. `eclipse().configFile(...)` is the way back in
+        // if the layout ever has to be enforced by CI rather than by the editor.
     }
 
     kotlin {
