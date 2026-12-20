@@ -3,8 +3,9 @@ package re.neotamia.schema.validate;
 /**
  * One segment of a {@link Path}: the name of a key of an object, or the index of an item of a list.
  *
- * <p>The two implementations are frozen single-component records: they cannot gain a component without
- * breaking their canonical constructor, and that is exactly what is wanted here.
+ * <p>
+ * The two implementations are frozen single-component records: they cannot gain a component without breaking their canonical constructor, and that is exactly
+ * what is wanted here.
  */
 public sealed interface PathSegment {
 

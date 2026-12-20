@@ -1,28 +1,30 @@
 package re.neotamia.schema.internal;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
+import re.neotamia.schema.InvalidSchemaException;
+import re.neotamia.schema.testing.JsonFixtures;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
-import org.junit.jupiter.api.Test;
-import re.neotamia.schema.InvalidSchemaException;
-import re.neotamia.schema.testing.JsonFixtures;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The patterns of the model: the whitelist of research.md R8, the translations of the constructs whose
- * meaning differs between ECMA-262 and {@code java.util.regex}, and the corpus
- * {@code optional/ecmascript-regex.json} of the JSON-Schema-Test-Suite.
+ * The patterns of the model: the whitelist of research.md R8, the translations of the constructs whose meaning differs between ECMA-262 and
+ * {@code java.util.regex}, and the corpus {@code optional/ecmascript-regex.json} of the JSON-Schema-Test-Suite.
  */
 class PatternsTest {
 
     private static final String LOCATION = "$.pattern";
 
-    /** A pattern refused by the whitelist, and the construct the message must name. */
+    /**
+     * A pattern refused by the whitelist, and the construct the message must name.
+     */
     private static final List<String[]> REFUSED = List.of(new String[]{"a]", "]"}, new String[]{"a}", "}"}, new String[]{"a)", ")"}, new String[]{"a[", "["},
             new String[]{"a\\", "\\"}, new String[]{"[a&", "["}, new String[]{"[a-", "["}, new String[]{"[]a]", "[]"}, new String[]{"\\-", "\\-"},
             new String[]{"\\1", "\\1"}, new String[]{"\\k<n>", "\\k"}, new String[]{"\\ca", "\\c"}, new String[]{"\\0", "\\0"}, new String[]{"\\01", "\\0"},
@@ -222,8 +224,8 @@ class PatternsTest {
     }
 
     /**
-     * The four groups of the corpus whose pattern the whitelist of R8 refuses on purpose: a control escape
-     * and a Unicode property, which have no equivalent in the common subset of ECMA-262 and Java.
+     * The four groups of the corpus whose pattern the whitelist of R8 refuses on purpose: a control escape and a Unicode property, which have no equivalent in
+     * the common subset of ECMA-262 and Java.
      */
     private static final List<String> EXPECTED_REFUSALS = List.of("^\\cC$", "^\\cc$", "\\p{Letter}cole", "^\\p{digit}+$");
 }

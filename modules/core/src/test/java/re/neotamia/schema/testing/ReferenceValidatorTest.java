@@ -1,17 +1,18 @@
 package re.neotamia.schema.testing;
 
+import org.junit.jupiter.api.Test;
+
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import org.junit.jupiter.api.Test;
-
 /**
  * The reference validator of SC-002, on the cases that the comparison of the verdicts relies on.
  *
- * <p>Everything runs offline: the meta-schemas and the dialect documents are the copies of the test
- * resources, and an URI that is not one of them is refused instead of being fetched.
+ * <p>
+ * Everything runs offline: the meta-schemas and the dialect documents are the copies of the test resources, and an URI that is not one of them is refused
+ * instead of being fetched.
  */
 class ReferenceValidatorTest {
 

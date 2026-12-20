@@ -1,8 +1,6 @@
 package re.neotamia.schema;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -10,17 +8,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The construction rules of the data model: one case per rule, refused at {@code build()} with an
- * {@link InvalidSchemaException} whose message says why (FR-006 and the edge cases of the specification).
+ * The construction rules of the data model: one case per rule, refused at {@code build()} with an {@link InvalidSchemaException} whose message says why (FR-006
+ * and the edge cases of the specification).
  */
 class SchemaConstructionRulesTest {
 
     /**
-     * The keywords of both dialects: every name of the {@code properties} of the bundled meta-schemas, which
-     * are the documents a validator of either dialect reads.
+     * The keywords of both dialects: every name of the {@code properties} of the bundled meta-schemas, which are the documents a validator of either dialect
+     * reads.
      */
     private static final List<String> STANDARD_KEYWORDS = List.of("additionalItems", "additionalProperties", "allOf", "anyOf", "const", "contains",
             "contentEncoding", "contentMediaType", "contentSchema", "default", "definitions", "dependencies", "dependentRequired", "dependentSchemas",

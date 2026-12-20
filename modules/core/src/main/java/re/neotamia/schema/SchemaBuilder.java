@@ -1,21 +1,23 @@
 package re.neotamia.schema;
 
+import re.neotamia.schema.internal.JsonValues;
+
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.SequencedMap;
 import java.util.Set;
-import re.neotamia.schema.internal.JsonValues;
 
 /**
  * The common base of the builders: the metadata, the {@code nullable} flag and the self-typed return.
  *
- * <p>A builder is mutable and not thread-safe; the shape it builds is immutable. The values given to a
- * builder are deep-copied when the shape is built, so that modifying a list or a map afterwards does not
- * change the shape. An inconsistent model is refused by {@code build()} with an
- * {@link InvalidSchemaException} that says where the inconsistency is.
+ * <p>
+ * A builder is mutable and not thread-safe; the shape it builds is immutable. The values given to a builder are deep-copied when the shape is built, so that
+ * modifying a list or a map afterwards does not change the shape. An inconsistent model is refused by {@code build()} with an {@link InvalidSchemaException}
+ * that says where the inconsistency is.
  *
  * @param <B> the type of the builder itself, for a fluent API that keeps the concrete type
  * @param <S> the shape this builder builds
@@ -24,18 +26,19 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
         permits StringSchema.Builder, IntegerSchema.Builder, NumberSchema.Builder, BooleanSchema.Builder, NullSchema.Builder, EnumSchema.Builder,
         ObjectSchema.Builder, ArraySchema.Builder, TupleSchema.Builder, MapSchema.Builder, AnySchema.Builder, RefSchema.Builder {
 
-    /** The default message of {@link #deprecated()}. */
+    /**
+     * The default message of {@link #deprecated()}.
+     */
     static final String DEFAULT_DEPRECATION_MESSAGE = "Deprecated.";
 
     /**
-     * The keywords an extension may not use: every keyword of the two dialects, plus the two that NTSchema
-     * writes itself.
+     * The keywords an extension may not use: every keyword of the two dialects, plus the two that NTSchema writes itself.
      *
-     * <p>The list is the union of the {@code properties} of the bundled meta-schemas
-     * ({@code metaschemas/draft-07/schema.json} and {@code metaschemas/2020-12/**}), so a reserved word of
-     * either dialect is refused even where the writer of this version does not emit it yet: an extension that
-     * took {@code required} or {@code const} would make the written schema say something else than the model.
-     * See {@code contracts/json-schema-output.md} ("Reserved keywords").
+     * <p>
+     * The list is the union of the {@code properties} of the bundled meta-schemas ({@code metaschemas/draft-07/schema.json} and
+     * {@code metaschemas/2020-12/**}), so a reserved word of either dialect is refused even where the writer of this version does not emit it yet: an extension
+     * that took {@code required} or {@code const} would make the written schema say something else than the model. See {@code contracts/json-schema-output.md}
+     * ("Reserved keywords").
      */
     static final Set<String> RESERVED_KEYWORDS = Set.of("$anchor", "$comment", "$defs", "$dynamicAnchor", "$dynamicRef", "$id", "$recursiveAnchor",
             "$recursiveRef", "$ref", "$schema", "$vocabulary", "additionalItems", "additionalProperties", "allOf", "anyOf", "const", "contains",
@@ -57,7 +60,9 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
     private boolean nullable;
     private InvalidSchemaException deferred;
 
-    /** Creates a builder without any value: the factories of {@link Schemas} are the entry point. */
+    /**
+     * Creates a builder without any value: the factories of {@link Schemas} are the entry point.
+     */
     SchemaBuilder() {
     }
 
@@ -97,8 +102,8 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
     /**
      * Sets the default value of the shape.
      *
-     * <p>A {@code null} value is a default value, as long as the shape accepts {@code null}: it is not the
-     * same as giving no default at all.
+     * <p>
+     * A {@code null} value is a default value, as long as the shape accepts {@code null}: it is not the same as giving no default at all.
      *
      * @param value a generic JSON value, possibly {@code null}
      * @return this builder
@@ -117,9 +122,7 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
      */
     public final B examples(Object... values) {
         Objects.requireNonNull(values, "The examples must not be null.");
-        for (Object value : values) {
-            examples.add(value);
-        }
+        Collections.addAll(examples, values);
         return self();
     }
 
@@ -160,8 +163,8 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
     /**
      * Adds an extension keyword to the shape, copied as it is when writing.
      *
-     * <p>The name may not start with {@code $} and may not be a keyword that NTSchema writes itself; the
-     * value is a generic JSON value.
+     * <p>
+     * The name may not start with {@code $} and may not be a keyword that NTSchema writes itself; the value is a generic JSON value.
      *
      * @param keyword the keyword, never {@code null}
      * @param value the value, possibly {@code null}
@@ -197,8 +200,8 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
     /**
      * Refuses the build later, at {@code build()}, with an {@link InvalidSchemaException}.
      *
-     * <p>It is how a setter keeps the error at the construction of the shape even when it detects the problem
-     * itself, for example {@code minimum(Double.NaN)}.
+     * <p>
+     * It is how a setter keeps the error at the construction of the shape even when it detects the problem itself, for example {@code minimum(Double.NaN)}.
      *
      * @param location the location of the inconsistency
      * @param reason why the model is inconsistent
@@ -252,8 +255,7 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
     }
 
     /**
-     * Copies the metadata and the {@code nullable} flag of an existing shape into this builder, for
-     * {@code toBuilder()}.
+     * Copies the metadata and the {@code nullable} flag of an existing shape into this builder, for {@code toBuilder()}.
      *
      * @param schema the shape to copy from
      */

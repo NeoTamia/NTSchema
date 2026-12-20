@@ -6,15 +6,15 @@ import java.util.Objects;
 /**
  * The entry point of the model: one factory per shape.
  *
- * <p>A shape is described with the builder a factory returns and frozen by its {@code build()}:
+ * <p>
+ * A shape is described with the builder a factory returns and frozen by its {@code build()}:
  *
  * <pre>{@code
  * SchemaDocument document = SchemaDocument.builder()
- *     .define("Server", Schemas.object()
- *         .property("host", Schemas.string().minLength(1).description("Host name"))
- *         .property("port", Schemas.integer().range(1, 65535).defaultValue(25565)))
- *     .root(Schemas.object().property("servers", Schemas.list(Schemas.ref("Server"))))
- *     .build();
+ *         .define("Server",
+ *                 Schemas.object().property("host", Schemas.string().minLength(1).description("Host name")).property("port",
+ *                         Schemas.integer().range(1, 65535).defaultValue(25565)))
+ *         .root(Schemas.object().property("servers", Schemas.list(Schemas.ref("Server")))).build();
  * }</pre>
  */
 public final class Schemas {
@@ -25,9 +25,9 @@ public final class Schemas {
     /**
      * Builds a nested shape and puts its location under the place it holds in the model.
      *
-     * <p>The builders build a shape as soon as it is handed to them, so an error inside a property, the items
-     * of a list or the values of a dictionary would otherwise report the keyword alone ({@code minimum})
-     * instead of the path of the shape ({@code definitions.Server.properties.port.minimum}).
+     * <p>
+     * The builders build a shape as soon as it is handed to them, so an error inside a property, the items of a list or the values of a dictionary would
+     * otherwise report the keyword alone ({@code minimum}) instead of the path of the shape ({@code definitions.Server.properties.port.minimum}).
      *
      * @param builder the builder of the nested shape, never {@code null}
      * @param prefix the place of the shape in the model, for example {@code properties.port.} or {@code items.}

@@ -5,9 +5,9 @@ import java.util.Objects;
 /**
  * A reference to a named definition of the document.
  *
- * <p>The name follows the syntax {@code [A-Za-z0-9._-]+}: it needs neither a JSON Pointer escape nor a URI
- * encoding, which keeps the written reference readable by every editor. The existence of the definition is
- * checked by the document, not by the shape.
+ * <p>
+ * The name follows the syntax {@code [A-Za-z0-9._-]+}: it needs neither a JSON Pointer escape nor a URI encoding, which keeps the written reference readable by
+ * every editor. The existence of the definition is checked by the document, not by the shape.
  */
 public final class RefSchema implements Schema {
 

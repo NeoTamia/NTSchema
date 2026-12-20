@@ -12,11 +12,10 @@ import java.util.SequencedSet;
 /**
  * An object shape: the expected value is a map with text keys, whose properties are declared.
  *
- * <p>An object is <strong>closed</strong> by default: an undeclared key is refused. It is the common case of
- * a configuration, and {@code $schema} or another editor key is allowed with
- * {@link Builder#allowExtra(String...)}. {@link Builder#open()} and {@link Builder#additional(Schema)} make it
- * open or typed instead. An object never has a mandatory property: the absence of a key is not a notion of
- * the model.
+ * <p>
+ * An object is <strong>closed</strong> by default: an undeclared key is refused. It is the common case of a configuration, and {@code $schema} or another
+ * editor key is allowed with {@link Builder#allowExtra(String...)}. {@link Builder#open()} and {@link Builder#additional(Schema)} make it open or typed
+ * instead. An object never has a mandatory property: the absence of a key is not a notion of the model.
  */
 public final class ObjectSchema implements Schema {
 

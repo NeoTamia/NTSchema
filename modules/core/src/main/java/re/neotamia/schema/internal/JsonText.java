@@ -27,8 +27,7 @@ public final class JsonText {
     /**
      * Writes a generic JSON tree as indented JSON text.
      *
-     * @param value
-     *            the tree: {@link Map} with text keys, {@link List}, {@link String}, {@link Number}, {@link Boolean} or {@code null}
+     * @param value the tree: {@link Map} with text keys, {@link List}, {@link String}, {@link Number}, {@link Boolean} or {@code null}
      * @return the text, with a final line break
      */
     public static String write(Object value) {
@@ -40,12 +39,9 @@ public final class JsonText {
     /**
      * Writes a generic JSON tree as indented JSON text.
      *
-     * @param value
-     *            the tree: {@link Map} with text keys, {@link List}, {@link String}, {@link Number}, {@link Boolean} or {@code null}
-     * @param out
-     *            the destination
-     * @throws IOException
-     *             if the destination fails
+     * @param value the tree: {@link Map} with text keys, {@link List}, {@link String}, {@link Number}, {@link Boolean} or {@code null}
+     * @param out the destination
+     * @throws IOException if the destination fails
      */
     public static void write(Object value, Appendable out) throws IOException {
         out.append(write(value));
@@ -108,8 +104,7 @@ public final class JsonText {
     /**
      * Renders a text as a JSON string literal, with the escaping of RFC 8259.
      *
-     * @param text
-     *            the text, never {@code null}
+     * @param text the text, never {@code null}
      * @return the literal, quotes included
      */
     public static String quote(String text) {
@@ -157,8 +152,7 @@ public final class JsonText {
     /**
      * Renders a number according to its value.
      *
-     * @param value
-     *            the number, never {@code null} and never {@code NaN} nor infinite
+     * @param value the number, never {@code null} and never {@code NaN} nor infinite
      * @return the JSON number, in digits for a whole value
      */
     public static String number(Number value) {

@@ -1,7 +1,11 @@
 package re.neotamia.schema.write;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import re.neotamia.schema.fixtures.SampleModels;
+import re.neotamia.schema.testing.NetworkntReferenceValidator;
+import re.neotamia.schema.testing.ReferenceValidator;
 
 import java.io.File;
 import java.io.IOException;
@@ -11,18 +15,15 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
-import re.neotamia.schema.fixtures.SampleModels;
-import re.neotamia.schema.testing.NetworkntReferenceValidator;
-import re.neotamia.schema.testing.ReferenceValidator;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * SC-001: every schema written by the tests is accepted by the official meta-schema of its dialect.
  *
- * <p>The golden files are discovered by listing the folder, so a case added later is covered without touching
- * this test.
+ * <p>
+ * The golden files are discovered by listing the folder, so a case added later is covered without touching this test.
  */
 class MetaSchemaConformanceTest {
 

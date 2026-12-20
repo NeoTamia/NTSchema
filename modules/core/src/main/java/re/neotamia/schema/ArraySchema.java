@@ -6,7 +6,8 @@ import java.util.OptionalInt;
 /**
  * A list shape: the expected value is a {@link java.util.List} whose items follow one shape.
  *
- * <p>With {@code unique(true)} the shape describes a set: two items equal in the sense of JSON are refused.
+ * <p>
+ * With {@code unique(true)} the shape describes a set: two items equal in the sense of JSON are refused.
  */
 public final class ArraySchema implements Schema {
 
@@ -120,12 +121,11 @@ public final class ArraySchema implements Schema {
         }
 
         /**
-         * A builder of a list whose items come from a builder, the error of which is located under
-         * {@code items.}.
+         * A builder of a list whose items come from a builder, the error of which is located under {@code items.}.
          *
-         * <p>The error is deferred to the {@code build()} of this builder, and not thrown here, so that the
-         * place the list itself holds in the model can prefix it: an invalid item of {@code servers} is located
-         * {@code properties.servers.items.minLength}, not {@code items.minLength}.
+         * <p>
+         * The error is deferred to the {@code build()} of this builder, and not thrown here, so that the place the list itself holds in the model can prefix
+         * it: an invalid item of {@code servers} is located {@code properties.servers.items.minLength}, not {@code items.minLength}.
          *
          * @param items the builder of the shape of the items
          * @param prefix the place of the items in the model

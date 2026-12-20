@@ -1,17 +1,18 @@
 package re.neotamia.schema;
 
+import re.neotamia.schema.internal.JsonValues;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import re.neotamia.schema.internal.JsonValues;
 
 /**
  * An enumeration shape: the expected value is one of the given scalar values.
  *
- * <p>A scalar is a text, a boolean, an integer or a finite decimal. {@code null} is not a value of the
- * enumeration: a shape that accepts {@code null} says so with {@code nullable(true)}. Two values equal in
- * the sense of JSON ({@code 1} and {@code 1.0}) are refused, since one of them would be unreachable.
+ * <p>
+ * A scalar is a text, a boolean, an integer or a finite decimal. {@code null} is not a value of the enumeration: a shape that accepts {@code null} says so with
+ * {@code nullable(true)}. Two values equal in the sense of JSON ({@code 1} and {@code 1.0}) are refused, since one of them would be unreachable.
  */
 public final class EnumSchema implements Schema {
 

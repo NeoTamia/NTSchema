@@ -1,7 +1,6 @@
 package re.neotamia.schema.internal;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -9,11 +8,13 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * The JSON text writer: the escaping, the layout and the rendering of a number, as the contract
- * "JSON text" of the json-schema-output document and research.md R5 and R6 state them.
+ * The JSON text writer: the escaping, the layout and the rendering of a number, as the contract "JSON text" of the json-schema-output document and research.md
+ * R5 and R6 state them.
  */
 class JsonTextTest {
 

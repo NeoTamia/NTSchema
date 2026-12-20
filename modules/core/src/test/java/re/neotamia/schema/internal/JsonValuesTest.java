@@ -1,9 +1,7 @@
 package re.neotamia.schema.internal;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
+import re.neotamia.schema.InvalidSchemaException;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -13,12 +11,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
-import org.junit.jupiter.api.Test;
-import re.neotamia.schema.InvalidSchemaException;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The generic JSON value: the classification of a number, the exact conversion to a decimal, the defensive
- * copy of the model and the JSON equality (data-model.md "Generic JSON value"; research.md R6).
+ * The generic JSON value: the classification of a number, the exact conversion to a decimal, the defensive copy of the model and the JSON equality
+ * (data-model.md "Generic JSON value"; research.md R6).
  */
 class JsonValuesTest {
 

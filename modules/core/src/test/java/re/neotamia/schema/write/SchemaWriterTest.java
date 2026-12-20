@@ -1,17 +1,5 @@
 package re.neotamia.schema.write;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import java.io.IOException;
-import java.math.BigDecimal;
-import java.math.BigInteger;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import re.neotamia.schema.RefSchema;
 import re.neotamia.schema.Schema;
@@ -20,15 +8,29 @@ import re.neotamia.schema.Schemas;
 import re.neotamia.schema.fixtures.SampleModels;
 import re.neotamia.schema.internal.JsonText;
 import re.neotamia.schema.testing.Golden;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The writing of a model in draft-07: every case against its golden file, the determinism of the text, the
- * generic tree and the dialect.
+ * The writing of a model in draft-07: every case against its golden file, the determinism of the text, the generic tree and the dialect.
  */
 class SchemaWriterTest {
 
-    /** The cases that have a golden file, in the order of {@link SampleModels#all()}. */
+    /**
+     * The cases that have a golden file, in the order of {@link SampleModels#all()}.
+     */
     static final List<String> GOLDEN_CASES = List.of("example", "all-shapes", "metadata", "numbers", "escaping", "local-formats", "ref-neighbors");
 
     @Test
@@ -227,7 +229,9 @@ class SchemaWriterTest {
                 "a nullable reference lists the reference and `null`");
     }
 
-    /** One neighbour per metadata that {@code hasNeighbours} looks at, in the order it looks at them. */
+    /**
+     * One neighbour per metadata that {@code hasNeighbours} looks at, in the order it looks at them.
+     */
     private static Map<String, RefSchema> referenceNeighbours() {
         final var neighbours = new LinkedHashMap<String, RefSchema>();
         neighbours.put("a title", Schemas.ref("Target").title("t").build());
@@ -240,7 +244,9 @@ class SchemaWriterTest {
         return neighbours;
     }
 
-    /** The tree of a reference written under {@code properties.value}, next to its {@code Target}. */
+    /**
+     * The tree of a reference written under {@code properties.value}, next to its {@code Target}.
+     */
     private static Map<?, ?> referenceTree(RefSchema reference, Schema target) {
         final SchemaDocument document = SchemaDocument.builder().define("Target", target).root(Schemas.object().property("value", reference)).build();
         final Map<?, ?> properties = assertInstanceOf(Map.class, SchemaWriter.draft07().toTree(document).get("properties"));

@@ -20,30 +20,30 @@ import java.util.regex.Pattern;
 /**
  * A whole schema: one root shape, named definitions and an optional identifier.
  *
- * <p>The definitions are kept in their declaration order, and every one of them is written, even when it is
- * used only once or never. The construction refuses an inconsistent model, and says where:
+ * <p>
+ * The definitions are kept in their declaration order, and every one of them is written, even when it is used only once or never. The construction refuses an
+ * inconsistent model, and says where:
  *
  * <ol>
- *   <li>a reference to a definition that does not exist;
- *   <li>a cycle of references that crosses no container ({@code A = ref(B)} and {@code B = ref(A)}), which
- *       would make the validation loop without consuming any data.
+ * <li>a reference to a definition that does not exist;
+ * <li>a cycle of references that crosses no container ({@code A = ref(B)} and {@code B = ref(A)}), which would make the validation loop without consuming any
+ * data.
  * </ol>
  *
- * <p>The location of the inconsistency is the path of the shape in the model, for example
- * {@code definitions.Server.properties.port} or {@code properties.servers.items}.
+ * <p>
+ * The location of the inconsistency is the path of the shape in the model, for example {@code definitions.Server.properties.port} or
+ * {@code properties.servers.items}.
+ *
+ * @param root the root shape, never {@code null}
+ * @param definitions the named definitions, kept in their declaration order
+ * @param id the identifier of the document, if any
  */
-public final class SchemaDocument {
+public record SchemaDocument(Schema root, SequencedMap<String, Schema> definitions, Optional<String> id) {
 
     private static final Pattern DEFINITION_NAME = Pattern.compile("[A-Za-z0-9._-]+");
 
-    private final Schema root;
-    private final SequencedMap<String, Schema> definitions;
-    private final Optional<String> id;
-
     private SchemaDocument(Schema root, SequencedMap<String, Schema> definitions, String id) {
-        this.root = root;
-        this.definitions = Collections.unmodifiableSequencedMap(new LinkedHashMap<>(definitions));
-        this.id = Optional.ofNullable(id);
+        this(root, Collections.unmodifiableSequencedMap(new LinkedHashMap<>(definitions)), Optional.ofNullable(id));
     }
 
     /**
@@ -70,6 +70,7 @@ public final class SchemaDocument {
      *
      * @return the root, never {@code null}
      */
+    @Override
     public Schema root() {
         return root;
     }
@@ -79,6 +80,7 @@ public final class SchemaDocument {
      *
      * @return an unmodifiable map
      */
+    @Override
     public SequencedMap<String, Schema> definitions() {
         return definitions;
     }
@@ -88,6 +90,7 @@ public final class SchemaDocument {
      *
      * @return the identifier, or an empty {@link Optional}
      */
+    @Override
     public Optional<String> id() {
         return id;
     }
@@ -95,8 +98,8 @@ public final class SchemaDocument {
     /**
      * The definition a reference designates.
      *
-     * <p>After {@code build()} every reference targets an existing definition, so this never fails on a built
-     * document.
+     * <p>
+     * After {@code build()} every reference targets an existing definition, so this never fails on a built document.
      *
      * @param ref the reference
      * @return the shape of the definition
@@ -130,11 +133,6 @@ public final class SchemaDocument {
         if (this == other) return true;
         if (!(other instanceof SchemaDocument that)) return false;
         return root.equals(that.root) && definitions.equals(that.definitions) && id.equals(that.id);
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(root, definitions, id);
     }
 
     @Override
@@ -221,8 +219,9 @@ public final class SchemaDocument {
         /**
          * Sets the identifier of the schema, written as {@code $id}.
          *
-         * <p>The identifier must be a URI reference: an absolute one or a relative one, as the meta-schema of
-         * both dialects requires. {@link #build()} refuses anything a {@link URI} cannot parse.
+         * <p>
+         * The identifier must be a URI reference: an absolute one or a relative one, as the meta-schema of both dialects requires. {@link #build()} refuses
+         * anything a {@link URI} cannot parse.
          *
          * @param id the identifier, never {@code null}
          * @return this builder
@@ -310,8 +309,8 @@ public final class SchemaDocument {
                 for (Map.Entry<String, Schema> property : object.properties().entrySet()) {
                     pending.addLast(new SchemaLocation(join(path, "properties." + property.getKey()), property.getValue()));
                 }
-                if (object.additional() instanceof ObjectSchema.Additional.Typed typed) {
-                    pending.addLast(new SchemaLocation(join(path, "additionalProperties"), typed.schema()));
+                if (object.additional() instanceof ObjectSchema.Additional.Typed(Schema schema)) {
+                    pending.addLast(new SchemaLocation(join(path, "additionalProperties"), schema));
                 }
             } else if (location.schema() instanceof ArraySchema array) {
                 pending.addLast(new SchemaLocation(join(path, "items"), array.items()));

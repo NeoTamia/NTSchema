@@ -4,6 +4,9 @@ import com.networknt.schema.Error;
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SchemaRegistryConfig;
 import com.networknt.schema.SpecificationVersion;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -11,16 +14,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 
 /**
  * The reference validator: networknt {@code json-schema-validator}, draft-07 and 2020-12 (research.md R2).
  *
- * <p>Everything is local: the documents of the two dialects are the copies of {@code metaschemas/},
- * registered by their canonical URI, and the fetcher of remote resources is disabled, so a schema that
- * refers to a URI absent from the resources fails instead of opening a connection. The assertion of
- * {@code format} is enabled in both dialects, which is not the default in 2020-12.
+ * <p>
+ * Everything is local: the documents of the two dialects are the copies of {@code metaschemas/}, registered by their canonical URI, and the fetcher of remote
+ * resources is disabled, so a schema that refers to a URI absent from the resources fails instead of opening a connection. The assertion of {@code format} is
+ * enabled in both dialects, which is not the default in 2020-12.
  */
 public final class NetworkntReferenceValidator implements ReferenceValidator {
 
@@ -30,7 +31,9 @@ public final class NetworkntReferenceValidator implements ReferenceValidator {
     private static final String DRAFT_2020_12_URI = "https://json-schema.org/draft/2020-12/schema";
     private static final String VOCABULARIES = "core,applicator,unevaluated,validation,meta-data,format-annotation,content";
 
-    /** Canonical URI to resource path, for the documents a schema of these dialects may designate. */
+    /**
+     * Canonical URI to resource path, for the documents a schema of these dialects may designate.
+     */
     private static final Map<String, String> DOCUMENTS = documents();
 
     private final SchemaRegistry registry;
@@ -65,12 +68,13 @@ public final class NetworkntReferenceValidator implements ReferenceValidator {
     /**
      * Refuses an absolute {@code $ref} that is not one of the documents of the resources.
      *
-     * <p>networknt would fetch it, or fail later, depending on when it needs the target: refusing it up
-     * front is what makes "no network access" a property of this adapter and not of the patience of the
-     * library. A fragment reference ({@code #/definitions/x}) is not concerned.
+     * <p>
+     * networknt would fetch it, or fail later, depending on when it needs the target: refusing it up front is what makes "no network access" a property of this
+     * adapter and not of the patience of the library. A fragment reference ({@code #/definitions/x}) is not concerned.
      *
-     * <p>Only the schema positions are walked: a {@code $ref} inside {@code default}, {@code examples},
-     * {@code const}, {@code enum} or an extension is data, and the validator never resolves it.
+     * <p>
+     * Only the schema positions are walked: a {@code $ref} inside {@code default}, {@code examples}, {@code const}, {@code enum} or an extension is data, and
+     * the validator never resolves it.
      */
     private static void refuseUnknownReferences(JsonNode root) {
         final ArrayDeque<JsonNode> pending = new ArrayDeque<>();
@@ -103,17 +107,25 @@ public final class NetworkntReferenceValidator implements ReferenceValidator {
         }
     }
 
-    /** The keywords whose value is a schema. */
+    /**
+     * The keywords whose value is a schema.
+     */
     private static final Set<String> SCHEMA_KEYWORDS = Set.of("not", "if", "then", "else", "contains", "additionalProperties", "additionalItems",
             "unevaluatedItems", "unevaluatedProperties", "propertyNames", "contentSchema");
 
-    /** The keywords whose value is an object of schemas, by name. */
+    /**
+     * The keywords whose value is an object of schemas, by name.
+     */
     private static final Set<String> SCHEMA_MAPS = Set.of("properties", "patternProperties", "definitions", "$defs", "dependentSchemas", "dependencies");
 
-    /** The keywords whose value is an array of schemas. */
+    /**
+     * The keywords whose value is an array of schemas.
+     */
     private static final Set<String> SCHEMA_LISTS = Set.of("allOf", "anyOf", "oneOf", "prefixItems");
 
-    /** The keywords whose value is a schema or an array of schemas. */
+    /**
+     * The keywords whose value is a schema or an array of schemas.
+     */
     private static final Set<String> SCHEMA_OR_LIST = Set.of("items");
 
     private static String metaSchemaText(JsonNode schemaNode) {

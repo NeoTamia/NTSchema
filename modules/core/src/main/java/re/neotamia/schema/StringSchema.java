@@ -1,9 +1,10 @@
 package re.neotamia.schema;
 
+import re.neotamia.schema.internal.Patterns;
+
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
-import re.neotamia.schema.internal.Patterns;
 
 /**
  * A text shape: the expected value is a {@link String}, with an optional length, pattern and format.
@@ -144,12 +145,11 @@ public final class StringSchema implements Schema {
         /**
          * Sets the pattern the text must match.
          *
-         * <p>The pattern is read as an ECMA-262 regular expression with the {@code u} flag, which is what an
-         * editor evaluates: only the constructs whose meaning is the same in ECMA-262 and in
-         * {@code java.util.regex} are accepted, and a construct outside that whitelist is refused when the
-         * shape is built, with the name of the construct (research.md R8). The constructs whose meaning
-         * differs are translated for the internal check only; the written schema keeps the pattern as it was
-         * declared. A text shape may not combine a local format with a pattern.
+         * <p>
+         * The pattern is read as an ECMA-262 regular expression with the {@code u} flag, which is what an editor evaluates: only the constructs whose meaning
+         * is the same in ECMA-262 and in {@code java.util.regex} are accepted, and a construct outside that whitelist is refused when the shape is built, with
+         * the name of the construct (research.md R8). The constructs whose meaning differs are translated for the internal check only; the written schema keeps
+         * the pattern as it was declared. A text shape may not combine a local format with a pattern.
          *
          * @param regex the pattern, never {@code null}
          * @return this builder

@@ -1,18 +1,19 @@
 package re.neotamia.schema.write;
 
-import java.io.IOException;
-import java.util.Map;
-import java.util.Objects;
 import re.neotamia.schema.SchemaDocument;
 import re.neotamia.schema.internal.JsonText;
 import re.neotamia.schema.internal.TreeWriter;
 
+import java.io.IOException;
+import java.util.Map;
+import java.util.Objects;
+
 /**
  * Writes a schema model as JSON Schema, in the chosen dialect.
  *
- * <p>The same model always gives the same text byte for byte: the keyword order is fixed, the properties
- * follow the model, and the numbers are written according to their value. The text and the tree come from the
- * same traversal, so {@code toJson} is exactly the tree written by the JSON text writer (FR-012).
+ * <p>
+ * The same model always gives the same text byte for byte: the keyword order is fixed, the properties follow the model, and the numbers are written according
+ * to their value. The text and the tree come from the same traversal, so {@code toJson} is exactly the tree written by the JSON text writer (FR-012).
  */
 public final class SchemaWriter {
 
@@ -34,9 +35,9 @@ public final class SchemaWriter {
     /**
      * A writer of the given dialect.
      *
-     * <p>Only {@link Dialect#DRAFT_07} is written for now: {@link Dialect#DRAFT_2020_12} is accepted here and
-     * by {@link #of(Dialect)} but throws {@link UnsupportedOperationException} on the first write, until the
-     * 2020-12 keywords are added (T053).
+     * <p>
+     * Only {@link Dialect#DRAFT_07} is written for now: {@link Dialect#DRAFT_2020_12} is accepted here and by {@link #of(Dialect)} but throws
+     * {@link UnsupportedOperationException} on the first write, until the 2020-12 keywords are added (T053).
      *
      * @param dialect the dialect, never {@code null}
      * @return a writer
@@ -79,8 +80,8 @@ public final class SchemaWriter {
     }
 
     /**
-     * Writes a document as a generic tree: unmodifiable maps in the order of the contract, lists, strings,
-     * booleans, {@link Long}, {@link java.math.BigInteger} and {@link java.math.BigDecimal}.
+     * Writes a document as a generic tree: unmodifiable maps in the order of the contract, lists, strings, booleans, {@link Long}, {@link java.math.BigInteger}
+     * and {@link java.math.BigDecimal}.
      *
      * @param document the document, never {@code null}
      * @return the tree, deeply unmodifiable

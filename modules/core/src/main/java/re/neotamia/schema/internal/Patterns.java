@@ -1,27 +1,30 @@
 package re.neotamia.schema.internal;
 
+import re.neotamia.schema.InvalidSchemaException;
+
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
-import re.neotamia.schema.InvalidSchemaException;
 
 /**
  * The compiler of the patterns of the model.
  *
- * <p>Not an API. A pattern is interpreted as an ECMA-262 regular expression with the {@code u} flag, as the
- * editors and the JSON-Schema-Test-Suite do, then compiled with {@link Pattern}: the whitelist of research.md
- * R8 refuses every construct that has no demonstrated common meaning, and the constructs whose meaning
- * differs are translated. The written schema always keeps the pattern as it was declared.
+ * <p>
+ * Not an API. A pattern is interpreted as an ECMA-262 regular expression with the {@code u} flag, as the editors and the JSON-Schema-Test-Suite do, then
+ * compiled with {@link Pattern}: the whitelist of research.md R8 refuses every construct that has no demonstrated common meaning, and the constructs whose
+ * meaning differs are translated. The written schema always keeps the pattern as it was declared.
  *
- * <p>The translations are: {@code $} becomes the strict end of the text; {@code .} excludes the four line
- * terminators of ECMA-262 and no more; the white-space and word-boundary escapes become the sets and the
- * assertions of ECMA-262, inside a character class included; a code point escape becomes an hexadecimal
- * escape. The patterns are searched without anchoring, as JSON Schema requires.
+ * <p>
+ * The translations are: {@code $} becomes the strict end of the text; {@code .} excludes the four line terminators of ECMA-262 and no more; the white-space and
+ * word-boundary escapes become the sets and the assertions of ECMA-262, inside a character class included; a code point escape becomes an hexadecimal escape.
+ * The patterns are searched without anchoring, as JSON Schema requires.
  */
 public final class Patterns {
 
-    /** The WhiteSpace and LineTerminator code points of ECMA-262, without the enclosing brackets. */
+    /**
+     * The WhiteSpace and LineTerminator code points of ECMA-262, without the enclosing brackets.
+     */
     static final String WHITE_SPACE = "\\t\\n\\u000B\\f\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF";
 
     private static final String WHITE_SPACE_CLASS = "[" + WHITE_SPACE + "]";
@@ -41,8 +44,7 @@ public final class Patterns {
      * @param pattern the pattern, in the syntax of ECMA-262 with the {@code u} flag
      * @param location the location of the pattern in the model, for the message
      * @return the compiled pattern
-     * @throws InvalidSchemaException if the pattern is outside the whitelist, or refused by
-     *     {@link Pattern#compile(String)}
+     * @throws InvalidSchemaException if the pattern is outside the whitelist, or refused by {@link Pattern#compile(String)}
      */
     public static Pattern compile(String pattern, String location) {
         final String translated = translate(pattern, location);
@@ -396,8 +398,8 @@ public final class Patterns {
     }
 
     /**
-     * The code point a run of hexadecimal digits names, read as a number: leading zeros are allowed and a
-     * long run of digits is refused on its value before it can overflow.
+     * The code point a run of hexadecimal digits names, read as a number: leading zeros are allowed and a long run of digits is refused on its value before it
+     * can overflow.
      *
      * @param digits the hexadecimal digits, not empty
      * @param location the location of the pattern, for the message

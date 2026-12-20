@@ -1,5 +1,7 @@
 package re.neotamia.schema.internal;
 
+import re.neotamia.schema.InvalidSchemaException;
+
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayDeque;
@@ -12,20 +14,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import re.neotamia.schema.InvalidSchemaException;
 
 /**
- * The generic JSON value: its classification, its exact decimal conversion, its defensive copy and its
- * equality.
+ * The generic JSON value: its classification, its exact decimal conversion, its defensive copy and its equality.
  *
- * <p>Not an API. The table is the one of {@code data-model.md} "Generic JSON value": an object is a
- * {@link Map} with text keys, a list is a {@link List}, a text is a {@link String}, an integer is a
- * {@link Byte}, {@link Short}, {@link Integer}, {@link Long} or {@link BigInteger}, a decimal is a finite
- * {@link Float}, {@link Double} or {@link BigDecimal}, and a boolean is a {@link Boolean}. Everything else,
- * including {@code NaN} and the infinities, is outside the model.
+ * <p>
+ * Not an API. The table is the one of {@code data-model.md} "Generic JSON value": an object is a {@link Map} with text keys, a list is a {@link List}, a text
+ * is a {@link String}, an integer is a {@link Byte}, {@link Short}, {@link Integer}, {@link Long} or {@link BigInteger}, a decimal is a finite {@link Float},
+ * {@link Double} or {@link BigDecimal}, and a boolean is a {@link Boolean}. Everything else, including {@code NaN} and the infinities, is outside the model.
  *
- * <p>{@code NaN} and an infinity are classified outside the model **before** any conversion: they are never
- * handed to {@link BigDecimal}, which would throw {@link NumberFormatException}.
+ * <p>
+ * {@code NaN} and an infinity are classified outside the model **before** any conversion: they are never handed to {@link BigDecimal}, which would throw
+ * {@link NumberFormatException}.
  */
 public final class JsonValues {
 
@@ -77,8 +77,7 @@ public final class JsonValues {
      * Tells whether a value is an integer of the model.
      *
      * @param value the value
-     * @return {@code true} for a {@link Byte}, {@link Short}, {@link Integer}, {@link Long} or
-     *     {@link BigInteger}
+     * @return {@code true} for a {@link Byte}, {@link Short}, {@link Integer}, {@link Long} or {@link BigInteger}
      */
     public static boolean isIntegerNumber(Object value) {
         return value instanceof Byte || value instanceof Short || value instanceof Integer || value instanceof Long || value instanceof BigInteger;
@@ -100,12 +99,11 @@ public final class JsonValues {
     /**
      * Copies a value of the model deeply into unmodifiable collections.
      *
-     * @param value the value: {@link Map} with text keys, {@link List}, {@link String}, {@link Number},
-     *     {@link Boolean} or {@code null}
+     * @param value the value: {@link Map} with text keys, {@link List}, {@link String}, {@link Number}, {@link Boolean} or {@code null}
      * @param location the location of the value in the model, for the message
      * @return the copy, unmodifiable at every level
-     * @throws InvalidSchemaException if the value is not a value of the model, if a key is not a text or if the
-     *     structure is cyclic; the location goes down to the faulty value
+     * @throws InvalidSchemaException if the value is not a value of the model, if a key is not a text or if the structure is cyclic; the location goes down to
+     *             the faulty value
      */
     public static Object copy(Object value, String location) {
         return copy(value, location, Collections.newSetFromMap(new IdentityHashMap<>()));
@@ -154,11 +152,12 @@ public final class JsonValues {
     }
 
     /**
-     * Renders a value of the model as a value of the generic tree: whole numbers as {@link Long} (or
-     * {@link BigInteger} beyond 64 bits), non-whole numbers as {@link BigDecimal}.
+     * Renders a value of the model as a value of the generic tree: whole numbers as {@link Long} (or {@link BigInteger} beyond 64 bits), non-whole numbers as
+     * {@link BigDecimal}.
      *
-     * <p>The rule is the one of the contract "Generic tree (<code>toTree</code>)": the tree never carries an
-     * {@link Integer} where a {@link Long} is expected, so that a consumer does not have to guess.
+     * <p>
+     * The rule is the one of the contract "Generic tree (<code>toTree</code>)": the tree never carries an {@link Integer} where a {@link Long} is expected, so
+     * that a consumer does not have to guess.
      *
      * @param value a value of the model
      * @return the value, with its numbers normalised
@@ -195,9 +194,9 @@ public final class JsonValues {
     /**
      * Compares two generic values with the JSON equality of the model.
      *
-     * <p>Numbers are compared by mathematical value ({@code 1} equals {@code 1.0} and {@code 1.00}), texts
-     * exactly, objects by their set of keys and values whatever the order, lists by order and values. The
-     * comparison is iterative, so a deeply nested value never overflows the stack.
+     * <p>
+     * Numbers are compared by mathematical value ({@code 1} equals {@code 1.0} and {@code 1.00}), texts exactly, objects by their set of keys and values
+     * whatever the order, lists by order and values. The comparison is iterative, so a deeply nested value never overflows the stack.
      *
      * @param left a value
      * @param right a value
@@ -245,9 +244,9 @@ public final class JsonValues {
     /**
      * Converts a number of the model to its exact decimal value.
      *
-     * <p>A {@link Double} goes through {@link BigDecimal#valueOf}, which keeps the shortest decimal
-     * representation a JSON parser read, and a {@link Float} through {@link Float#toString}: widening
-     * {@code 0.3f} to a {@code double} would give {@code 0.30000001192092896}.
+     * <p>
+     * A {@link Double} goes through {@link BigDecimal#valueOf}, which keeps the shortest decimal representation a JSON parser read, and a {@link Float} through
+     * {@link Float#toString}: widening {@code 0.3f} to a {@code double} would give {@code 0.30000001192092896}.
      *
      * @param value the number, never {@code NaN} nor infinite
      * @return the exact decimal value

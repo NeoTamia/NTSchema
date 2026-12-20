@@ -1,13 +1,6 @@
 package re.neotamia.schema;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -17,13 +10,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
-import org.junit.jupiter.api.Test;
 import java.util.function.Consumer;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 /**
- * The builders of the model: every method is found again in the matching accessor, the defaults are the ones
- * of the data model, the metadata are copied, and the built objects are immutable, distinct and structurally
- * comparable.
+ * The builders of the model: every method is found again in the matching accessor, the defaults are the ones of the data model, the metadata are copied, and
+ * the built objects are immutable, distinct and structurally comparable.
  */
 class SchemaBuildersTest {
 
@@ -221,9 +221,8 @@ class SchemaBuildersTest {
     }
 
     /**
-     * Asserts the contract every shape shares: a round trip through {@code toBuilder()}, a structural hash
-     * code, a rendering that names the shape, and one broken equality per field {@code equals} compares, in
-     * the order it compares them.
+     * Asserts the contract every shape shares: a round trip through {@code toBuilder()}, a structural hash code, a rendering that names the shape, and one
+     * broken equality per field {@code equals} compares, in the order it compares them.
      */
     private static void assertStructuralContract(Schema shape, Schema sameValues, Schema... differences) {
         assertEquals(shape, sameValues, "toBuilder() then build() gives an equal shape");
@@ -243,9 +242,8 @@ class SchemaBuildersTest {
     }
 
     /**
-     * Asserts that {@code Metadata.equals} compares every field it holds: the full metadata equals itself, a
-     * field that is left out or changed at a given position breaks the equality there, and no two of them
-     * share a hash code by accident.
+     * Asserts that {@code Metadata.equals} compares every field it holds: the full metadata equals itself, a field that is left out or changed at a given
+     * position breaks the equality there, and no two of them share a hash code by accident.
      */
     private static void assertMetadataContract() {
         final Metadata full = metadata(

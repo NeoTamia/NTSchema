@@ -5,8 +5,9 @@ import java.util.List;
 /**
  * A third-party JSON Schema validator, used as the reference of the verdicts (SC-002, research.md R2).
  *
- * <p>It is a test tool: it is behind this interface so that the implementation can be swapped without
- * touching the tests, and it is a test dependency of the core only, never a runtime dependency.
+ * <p>
+ * It is a test tool: it is behind this interface so that the implementation can be swapped without touching the tests, and it is a test dependency of the core
+ * only, never a runtime dependency.
  */
 public interface ReferenceValidator {
 

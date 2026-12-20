@@ -11,8 +11,8 @@ import java.util.SequencedMap;
 /**
  * The metadata of a shape: what the shape is documented as, and the values attached to it.
  *
- * <p>Immutable: the collections returned are unmodifiable copies of the values given to the builder, and a
- * default value is deep-copied when the shape is built.
+ * <p>
+ * Immutable: the collections returned are unmodifiable copies of the values given to the builder, and a default value is deep-copied when the shape is built.
  */
 public final class Metadata {
 
@@ -69,8 +69,8 @@ public final class Metadata {
     /**
      * Tells whether a default value was given.
      *
-     * <p>{@code false} means "no default", which is not the same as a default value of {@code null}: a
-     * property without a default is simply not written.
+     * <p>
+     * {@code false} means "no default", which is not the same as a default value of {@code null}: a property without a default is simply not written.
      *
      * @return {@code true} when {@link #defaultValue()} is meaningful
      */
@@ -117,8 +117,7 @@ public final class Metadata {
     /**
      * The extension keywords of the shape, copied as they are when writing.
      *
-     * @return an unmodifiable map, in the order of the calls to
-     *     {@link SchemaBuilder#extension(String, Object)}
+     * @return an unmodifiable map, in the order of the calls to {@link SchemaBuilder#extension(String, Object)}
      */
     public SequencedMap<String, Object> extensions() {
         return extensions;

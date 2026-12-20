@@ -9,21 +9,20 @@ import java.util.Optional;
 /**
  * The path of a value in the validated data: a sequence of keys and indices, from the root to the value.
  *
- * <p>A path is immutable and shared: {@link #key(String)} and {@link #index(int)} create a child in constant
- * time, which is what makes a report on deeply nested data cheap. The default rendering is an
- * <a href="https://www.rfc-editor.org/rfc/rfc9535">RFC 9535</a> JSONPath expression in the shorthand form
- * ({@code $.servers[2].port}, {@code $['view-distance']}, {@code $['a.b'].port}, {@code $['']});
- * {@link #toNormalizedPath()} gives the normalized form, where every key is bracketed
- * ({@code $['servers'][2]['port']}).
+ * <p>
+ * A path is immutable and shared: {@link #key(String)} and {@link #index(int)} create a child in constant time, which is what makes a report on deeply nested
+ * data cheap. The default rendering is an <a href="https://www.rfc-editor.org/rfc/rfc9535">RFC 9535</a> JSONPath expression in the shorthand form
+ * ({@code $.servers[2].port}, {@code $['view-distance']}, {@code $['a.b'].port}, {@code $['']}); {@link #toNormalizedPath()} gives the normalized form, where
+ * every key is bracketed ({@code $['servers'][2]['port']}).
  *
- * <p>A key is written in the dotted form only when it follows the {@code member-name-shorthand} of RFC 9535:
- * a first character that is a letter, {@code _} or a character of U+0080 and above outside the surrogates,
- * then the same characters or digits. Any other key uses the bracket form, which removes any ambiguity
+ * <p>
+ * A key is written in the dotted form only when it follows the {@code member-name-shorthand} of RFC 9535: a first character that is a letter, {@code _} or a
+ * character of U+0080 and above outside the surrogates, then the same characters or digits. Any other key uses the bracket form, which removes any ambiguity
  * between {@code $['a.b']} (one key named {@code a.b}) and {@code $.a.b} (three keys).
  *
- * <p>A key that holds an isolated surrogate (a code unit of U+D800-U+DFFF without its pair) is written with
- * that escape, {@code $['\ud800x']}: RFC 9535 has no valid selector for such a key, so the rendering is a
- * diagnostic form, but a lone surrogate is never written raw.
+ * <p>
+ * A key that holds an isolated surrogate (a code unit of U+D800-U+DFFF without its pair) is written with that escape, {@code $['\ud800x']}: RFC 9535 has no
+ * valid selector for such a key, so the rendering is a diagnostic form, but a lone surrogate is never written raw.
  */
 public final class Path {
 
@@ -148,8 +147,8 @@ public final class Path {
     public String toString() {
         final StringBuilder out = new StringBuilder("$");
         for (PathSegment current : segments()) {
-            if (current instanceof PathSegment.Index index) {
-                out.append('[').append(index.index()).append(']');
+            if (current instanceof PathSegment.Index(int index1)) {
+                out.append('[').append(index1).append(']');
             } else {
                 out.append(shorthand((PathSegment.Key) current));
             }
@@ -157,7 +156,9 @@ public final class Path {
         return out.toString();
     }
 
-    /** The rendering of a key, dotted when RFC 9535 allows the shorthand, in brackets otherwise. */
+    /**
+     * The rendering of a key, dotted when RFC 9535 allows the shorthand, in brackets otherwise.
+     */
     private static String shorthand(PathSegment.Key key) {
         if (isShorthand(key.name())) return "." + key.name();
         return "['" + escape(key.name()) + "']";
@@ -171,8 +172,8 @@ public final class Path {
     public String toNormalizedPath() {
         final StringBuilder out = new StringBuilder("$");
         for (PathSegment current : segments()) {
-            if (current instanceof PathSegment.Index index) {
-                out.append('[').append(index.index()).append(']');
+            if (current instanceof PathSegment.Index(int index1)) {
+                out.append('[').append(index1).append(']');
             } else {
                 final PathSegment.Key key = (PathSegment.Key) current;
                 out.append("['").append(escape(key.name())).append("']");

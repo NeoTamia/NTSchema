@@ -1,5 +1,12 @@
 package re.neotamia.schema;
 
+import org.junit.jupiter.api.Test;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -8,15 +15,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.time.Duration;
-import java.util.ArrayList;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
-import java.util.List;
-
 /**
- * The document: a root shape, named definitions and an optional identifier, with the rules of its
- * construction (data-model.md "SchemaDocument", rules 1 and 2; research.md R9).
+ * The document: a root shape, named definitions and an optional identifier, with the rules of its construction (data-model.md "SchemaDocument", rules 1 and 2;
+ * research.md R9).
  */
 class SchemaDocumentTest {
 

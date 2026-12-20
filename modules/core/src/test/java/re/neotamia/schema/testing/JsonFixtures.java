@@ -1,5 +1,8 @@
 package re.neotamia.schema.testing;
 
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -9,17 +12,14 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 
 /**
  * Reader of the JSON files of the test resources, as the generic value of the data model.
  *
- * <p>Jackson is a test dependency only: the library itself never reads nor writes JSON. The value produced
- * here follows the table "Generic JSON value" of
- * {@code specs/001-schema-model-validation/data-model.md}: a {@link LinkedHashMap} for an object (the order of
- * the file), an {@link ArrayList} for a list, a {@link String}, an {@link Integer}, a {@link Long} or a
- * {@link BigInteger} for a whole number, a {@link Double} for a decimal (as the reader of night-config
+ * <p>
+ * Jackson is a test dependency only: the library itself never reads nor writes JSON. The value produced here follows the table "Generic JSON value" of
+ * {@code specs/001-schema-model-validation/data-model.md}: a {@link LinkedHashMap} for an object (the order of the file), an {@link ArrayList} for a list, a
+ * {@link String}, an {@link Integer}, a {@link Long} or a {@link BigInteger} for a whole number, a {@link Double} for a decimal (as the reader of night-config
  * produces), a {@link Boolean} or {@code null}.
  */
 public final class JsonFixtures {

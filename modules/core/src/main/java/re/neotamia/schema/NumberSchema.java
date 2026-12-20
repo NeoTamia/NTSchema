@@ -1,9 +1,10 @@
 package re.neotamia.schema;
 
+import re.neotamia.schema.internal.JsonValues;
+
 import java.math.BigDecimal;
 import java.util.Objects;
 import java.util.Optional;
-import re.neotamia.schema.internal.JsonValues;
 
 /**
  * A decimal shape: the expected value is a number, with exact bounds beyond the precision of a {@code double}.
@@ -135,9 +136,9 @@ public final class NumberSchema implements Schema {
         /**
          * Sets the inclusive lower bound.
          *
-         * <p>A {@code float} argument is widened to its {@code double} value, so {@code 0.3f} becomes
-         * {@code 0.30000001192092896}: pass a {@code double} literal or a {@link BigDecimal} for an exact
-         * decimal.
+         * <p>
+         * A {@code float} argument is widened to its {@code double} value, so {@code 0.3f} becomes {@code 0.30000001192092896}: pass a {@code double} literal
+         * or a {@link BigDecimal} for an exact decimal.
          *
          * @param value the bound, finite
          * @return this builder
@@ -161,9 +162,9 @@ public final class NumberSchema implements Schema {
         /**
          * Sets the inclusive upper bound.
          *
-         * <p>A {@code float} argument is widened to its {@code double} value, so {@code 0.3f} becomes
-         * {@code 0.30000001192092896}: pass a {@code double} literal or a {@link BigDecimal} for an exact
-         * decimal.
+         * <p>
+         * A {@code float} argument is widened to its {@code double} value, so {@code 0.3f} becomes {@code 0.30000001192092896}: pass a {@code double} literal
+         * or a {@link BigDecimal} for an exact decimal.
          *
          * @param value the bound, finite
          * @return this builder
@@ -187,9 +188,9 @@ public final class NumberSchema implements Schema {
         /**
          * Sets the exclusive lower bound.
          *
-         * <p>A {@code float} argument is widened to its {@code double} value, so {@code 0.3f} becomes
-         * {@code 0.30000001192092896}: pass a {@code double} literal or a {@link BigDecimal} for an exact
-         * decimal.
+         * <p>
+         * A {@code float} argument is widened to its {@code double} value, so {@code 0.3f} becomes {@code 0.30000001192092896}: pass a {@code double} literal
+         * or a {@link BigDecimal} for an exact decimal.
          *
          * @param value the bound, finite
          * @return this builder
@@ -213,9 +214,9 @@ public final class NumberSchema implements Schema {
         /**
          * Sets the exclusive upper bound.
          *
-         * <p>A {@code float} argument is widened to its {@code double} value, so {@code 0.3f} becomes
-         * {@code 0.30000001192092896}: pass a {@code double} literal or a {@link BigDecimal} for an exact
-         * decimal.
+         * <p>
+         * A {@code float} argument is widened to its {@code double} value, so {@code 0.3f} becomes {@code 0.30000001192092896}: pass a {@code double} literal
+         * or a {@link BigDecimal} for an exact decimal.
          *
          * @param value the bound, finite
          * @return this builder
@@ -239,9 +240,9 @@ public final class NumberSchema implements Schema {
         /**
          * Sets inclusive bounds.
          *
-         * <p>A {@code float} argument is widened to its {@code double} value, so {@code 0.3f} becomes
-         * {@code 0.30000001192092896}: pass a {@code double} literal or a {@link BigDecimal} for an exact
-         * decimal.
+         * <p>
+         * A {@code float} argument is widened to its {@code double} value, so {@code 0.3f} becomes {@code 0.30000001192092896}: pass a {@code double} literal
+         * or a {@link BigDecimal} for an exact decimal.
          *
          * @param min the inclusive lower bound, finite
          * @param max the inclusive upper bound, finite
@@ -254,9 +255,9 @@ public final class NumberSchema implements Schema {
         /**
          * Sets the positive value the number must be a multiple of.
          *
-         * <p>A {@code float} argument is widened to its {@code double} value, so {@code 0.3f} becomes
-         * {@code 0.30000001192092896}: pass a {@code double} literal or a {@link BigDecimal} for an exact
-         * decimal.
+         * <p>
+         * A {@code float} argument is widened to its {@code double} value, so {@code 0.3f} becomes {@code 0.30000001192092896}: pass a {@code double} literal
+         * or a {@link BigDecimal} for an exact decimal.
          *
          * @param value the multiple, finite
          * @return this builder

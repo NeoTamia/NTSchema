@@ -1,23 +1,24 @@
 package re.neotamia.schema.fixtures;
 
-import java.math.BigInteger;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.SequencedMap;
 import re.neotamia.schema.SchemaDocument;
 import re.neotamia.schema.Schemas;
 import re.neotamia.schema.StringFormat;
 
+import java.math.BigInteger;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.SequencedMap;
+
 /**
- * The models the tests of the writer compare with the golden files, and the ones the verdict tests validate
- * data against.
+ * The models the tests of the writer compare with the golden files, and the ones the verdict tests validate data against.
  *
- * <p>No shape instance is shared, neither between two cases nor inside one: every method builds its own
- * shapes. The extraction by identity of a shared anonymous shape is a property of the writer, and a static
- * shape would change the golden files without the model changing.
+ * <p>
+ * No shape instance is shared, neither between two cases nor inside one: every method builds its own shapes. The extraction by identity of a shared anonymous
+ * shape is a property of the writer, and a static shape would change the golden files without the model changing.
  *
- * <p>Each default value follows its shape (a default that does not is refused when the document is built),
- * and a {@code null} default is only set on a shape that accepts {@code null}.
+ * <p>
+ * Each default value follows its shape (a default that does not is refused when the document is built), and a {@code null} default is only set on a shape that
+ * accepts {@code null}.
  */
 public final class SampleModels {
 
@@ -27,7 +28,8 @@ public final class SampleModels {
     /**
      * The cases, by name, in the order the goldens are listed.
      *
-     * <p>The name of a case is also the name of its golden file.
+     * <p>
+     * The name of a case is also the name of its golden file.
      *
      * @return an unmodifiable map from the case name to its document, in a deterministic order
      */
@@ -57,9 +59,8 @@ public final class SampleModels {
     }
 
     /**
-     * One property per shape and per constraint, with a {@code nullable} variant of every typed shape and of
-     * a reference, an enumeration of numbers, and a {@code nullable} definition targeted by a
-     * non-{@code nullable} reference.
+     * One property per shape and per constraint, with a {@code nullable} variant of every typed shape and of a reference, an enumeration of numbers, and a
+     * {@code nullable} definition targeted by a non-{@code nullable} reference.
      *
      * @return the document
      */
@@ -93,8 +94,7 @@ public final class SampleModels {
     }
 
     /**
-     * The metadata: an identifier, the three descriptions, a default value, examples, the deprecation and two
-     * extensions.
+     * The metadata: an identifier, the three descriptions, a default value, examples, the deprecation and two extensions.
      *
      * @return the document
      */
@@ -114,8 +114,7 @@ public final class SampleModels {
     }
 
     /**
-     * The numbers at the limits: a bound at {@code Long.MAX_VALUE}, a bound beyond 64 bits, a whole default
-     * written in digits, and decimal bounds.
+     * The numbers at the limits: a bound at {@code Long.MAX_VALUE}, a bound beyond 64 bits, a whole default written in digits, and decimal bounds.
      *
      * @return the document
      */
@@ -129,9 +128,8 @@ public final class SampleModels {
     }
 
     /**
-     * The escaping of a text: a quote, a reverse solidus, a line break, a control character and a character
-     * outside the basic plane. The isolated surrogate is covered by {@code JsonTextTest}: a golden file must
-     * stay valid JSON, and a lone surrogate escape is not.
+     * The escaping of a text: a quote, a reverse solidus, a line break, a control character and a character outside the basic plane. The isolated surrogate is
+     * covered by {@code JsonTextTest}: a golden file must stay valid JSON, and a lone surrogate escape is not.
      *
      * @return the document
      */
@@ -153,9 +151,8 @@ public final class SampleModels {
     }
 
     /**
-     * The neighbours of a reference: a description, an accepted {@code null}, the exclusion of {@code null}
-     * for a non-{@code nullable} reference to a definition that accepts it, with and without a description,
-     * and a root that is a reference.
+     * The neighbours of a reference: a description, an accepted {@code null}, the exclusion of {@code null} for a non-{@code nullable} reference to a
+     * definition that accepts it, with and without a description, and a root that is a reference.
      *
      * @return the document
      */

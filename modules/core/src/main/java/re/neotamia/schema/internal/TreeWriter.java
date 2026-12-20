@@ -1,13 +1,5 @@
 package re.neotamia.schema.internal;
 
-import java.math.BigDecimal;
-import java.math.BigInteger;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.SequencedMap;
 import re.neotamia.schema.AnySchema;
 import re.neotamia.schema.ArraySchema;
 import re.neotamia.schema.BooleanSchema;
@@ -25,13 +17,23 @@ import re.neotamia.schema.StringSchema;
 import re.neotamia.schema.TupleSchema;
 import re.neotamia.schema.write.Dialect;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.SequencedMap;
+import java.util.UUID;
+
 /**
  * The traversal of a model that produces the generic tree of a JSON Schema document.
  *
- * <p>Not an API. Every schema object is an ordered {@link LinkedHashMap}: the keywords appear in the order of
- * {@code contracts/json-schema-output.md}, the properties in the order of the model, and the values in the
- * order they had when the model was built, which is what makes the output deterministic (FR-014). Only
- * draft-07 is written for now.
+ * <p>
+ * Not an API. Every schema object is an ordered {@link LinkedHashMap}: the keywords appear in the order of {@code contracts/json-schema-output.md}, the
+ * properties in the order of the model, and the values in the order they had when the model was built, which is what makes the output deterministic (FR-014).
+ * Only draft-07 is written for now.
  */
 public final class TreeWriter {
 
@@ -175,8 +177,8 @@ public final class TreeWriter {
         }
         if (schema.additional() instanceof ObjectSchema.Additional.Closed) {
             out.put("additionalProperties", false);
-        } else if (schema.additional() instanceof ObjectSchema.Additional.Typed typed) {
-            out.put("additionalProperties", tree(typed.schema(), document, dialect));
+        } else if (schema.additional() instanceof ObjectSchema.Additional.Typed(Schema schema1)) {
+            out.put("additionalProperties", tree(schema1, document, dialect));
         }
     }
 

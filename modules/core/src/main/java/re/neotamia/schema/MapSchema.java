@@ -105,12 +105,11 @@ public final class MapSchema implements Schema {
         }
 
         /**
-         * A builder of a dictionary whose values come from a builder, the error of which is located under
-         * {@code values.}.
+         * A builder of a dictionary whose values come from a builder, the error of which is located under {@code values.}.
          *
-         * <p>The error is deferred to the {@code build()} of this builder, for the reason given by
-         * {@link ArraySchema.Builder#nested(SchemaBuilder, String)}: the place the dictionary holds in the
-         * model has to prefix it.
+         * <p>
+         * The error is deferred to the {@code build()} of this builder, for the reason given by {@link ArraySchema.Builder#nested(SchemaBuilder, String)}: the
+         * place the dictionary holds in the model has to prefix it.
          *
          * @param values the builder of the shape of the values
          * @param prefix the place of the values in the model

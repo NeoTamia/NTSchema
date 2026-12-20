@@ -3,9 +3,9 @@ package re.neotamia.schema.write;
 /**
  * The dialect of the written JSON Schema.
  *
- * <p>The dialect changes the written keywords only — the declaration, the keyword of the definitions, the
- * reference, the form of a tuple and the deprecation — never the constraints expressed (FR-011). draft-07 is
- * the default, because the JSON service built into VS Code does not handle 2020-12 properly.
+ * <p>
+ * The dialect changes the written keywords only — the declaration, the keyword of the definitions, the reference, the form of a tuple and the deprecation —
+ * never the constraints expressed (FR-011). draft-07 is the default, because the JSON service built into VS Code does not handle 2020-12 properly.
  */
 public enum Dialect {
 
