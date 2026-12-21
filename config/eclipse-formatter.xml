@@ -22,6 +22,16 @@
         <setting id="org.eclipse.jdt.core.formatter.comment.format_line_comments" value="false"/>
         <setting id="org.eclipse.jdt.core.formatter.comment.format_header" value="false"/>
 
+        <!-- A single annotation stays on the line of what it annotates — a field, a parameter, a
+             local variable, an enum constant — which is the "chop down if long" of the editor, with
+             "do not wrap after single annotation" ticked for fields and parameters. A method and a
+             type keep theirs above, "wrap always". -->
+        <setting id="org.eclipse.jdt.core.formatter.insert_new_line_after_annotation_on_field" value="do not insert"/>
+        <setting id="org.eclipse.jdt.core.formatter.insert_new_line_after_annotation_on_parameter" value="do not insert"/>
+        <setting id="org.eclipse.jdt.core.formatter.insert_new_line_after_annotation_on_local_variable" value="do not insert"/>
+        <setting id="org.eclipse.jdt.core.formatter.insert_new_line_after_annotation_on_enum_constant" value="do not insert"/>
+        <setting id="org.eclipse.jdt.core.formatter.insert_new_line_after_type_annotation" value="do not insert"/>
+
         <!-- The constructs the sources write on one line stay on one line. -->
         <setting id="org.eclipse.jdt.core.formatter.keep_simple_if_on_one_line" value="true"/>
         <setting id="org.eclipse.jdt.core.formatter.keep_then_statement_on_same_line" value="true"/>

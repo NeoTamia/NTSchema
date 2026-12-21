@@ -88,8 +88,7 @@ class JsonValuesTest {
         source.put("b", items);
         source.put("a", new LinkedHashMap<>(Map.of("k", 2.5d)));
 
-        @SuppressWarnings("unchecked")
-        final Map<String, Object> copy = (Map<String, Object>) JsonValues.copy(source, "default");
+        @SuppressWarnings("unchecked") final Map<String, Object> copy = (Map<String, Object>) JsonValues.copy(source, "default");
 
         assertEquals(List.of("b", "a"), new ArrayList<>(copy.keySet()), "the iteration order is preserved");
         assertThrows(UnsupportedOperationException.class, () -> copy.put("c", 1), "the Map is unmodifiable");
@@ -184,8 +183,7 @@ class JsonValuesTest {
         assertEquals(Boolean.TRUE, JsonValues.toTreeValue(true), "a Boolean is kept");
         assertEquals(null, JsonValues.toTreeValue(null), "a null is kept");
 
-        @SuppressWarnings("unchecked")
-        final Map<String, Object> copied = (Map<String, Object>) JsonValues.toTreeValue(Map.of("a", 1));
+        @SuppressWarnings("unchecked") final Map<String, Object> copied = (Map<String, Object>) JsonValues.toTreeValue(Map.of("a", 1));
         assertEquals(1L, copied.get("a"), "the values of an object are normalised");
         assertEquals(List.of(1L, "a"), JsonValues.toTreeValue(List.of(1, "a")), "and those of a list");
 

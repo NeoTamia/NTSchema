@@ -63,8 +63,7 @@ public final class TreeWriter {
             document.definitions().forEach((name, schema) -> definitions.put(name, tree(schema, document, dialect)));
             root.put(DEFINITIONS, definitions);
         }
-        @SuppressWarnings("unchecked")
-        final Map<String, Object> frozen = (Map<String, Object>) freeze(root);
+        @SuppressWarnings("unchecked") final Map<String, Object> frozen = (Map<String, Object>) freeze(root);
         return frozen;
     }
 
