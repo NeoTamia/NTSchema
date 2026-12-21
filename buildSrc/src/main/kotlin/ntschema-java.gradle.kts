@@ -73,23 +73,11 @@ spotless {
         targetExclude("**/src/test/**")
 
         removeUnusedImports()
-        // Wildcards are refused rather than expanded: `expandWildcardImports()` resolves through a
-        // javaparser symbol solver that only sees the compilation classpath, so it fails on the types
-        // of the module itself (`SchemaBuilder<B, S>`, a lambda in an argument) and turns every such
-        // call into a lint. The IDE keeps them out through `.editorconfig`.
         forbidWildcardImports()
-        // Cleanthat refactors the code; with no formatter behind it, the layout stays as it was written.
         cleanthat()
         formatAnnotations()
         shortenFullyQualifiedTypes()
-        // The Eclipse JDT formatter, driven by the profile of `config/eclipse-formatter.xml`: the
-        // values of `.editorconfig` Eclipse does not read by itself (4-space indent, an 8-space
-        // continuation, 160 columns for the code and the comments) and the formatted Javadoc. The
-        // file is an Eclipse formatter profile, so the same rules can be imported in the IDE.
-        eclipse()
-            .configFile(rootProject.file("config/eclipse-formatter.xml"))
-        // Formats the `@TableTest` tables; the step reads `.editorconfig`, with a fallback indent
-        // style and size when the lookup fails.
+        eclipse().configFile(rootProject.file("config/eclipse-formatter.xml"))
         tableTestFormatter()
     }
 
