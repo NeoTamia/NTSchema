@@ -120,6 +120,8 @@ ij_java_doc_add_p_tag_on_empty_lines = true
 ij_java_doc_align_exception_comments = true
 ij_java_doc_align_param_comments = true
 ij_java_doc_do_not_wrap_if_one_line = false
+# A re-export from the IDE writes `true` back here, so this value is intent more than effect: the
+# switch that counts is the "Enable Javadoc formatting" checkbox of Code Style → Java.
 ij_java_doc_enable_formatting = false
 ij_java_doc_enable_leading_asterisks = true
 ij_java_doc_indent_on_continuation = false
@@ -131,6 +133,8 @@ ij_java_doc_keep_invalid_tags = true
 ij_java_doc_param_description_on_new_line = false
 ij_java_doc_preserve_line_breaks = false
 ij_java_doc_use_throws_not_exception_tag = true
+# The Javadoc of the sources is the block form; the Markdown form (`///`) is never generated.
+ij_java_documentation_line_comment_preferred = false
 ij_java_else_on_new_line = false
 ij_java_entity_dd_prefix =
 ij_java_entity_dd_suffix = EJB
@@ -172,6 +176,7 @@ ij_java_indent_case_from_switch = true
 ij_java_insert_inner_class_imports = false
 ij_java_insert_override_annotation = true
 ij_java_keep_blank_lines_before_right_brace = 2
+ij_java_keep_blank_lines_between_imports = false
 ij_java_keep_blank_lines_between_package_declaration_and_header = 2
 ij_java_keep_blank_lines_in_code = 2
 ij_java_keep_blank_lines_in_declarations = 2
@@ -336,6 +341,7 @@ ij_java_spaces_within_while_parentheses = false
 ij_java_special_else_if_treatment = true
 ij_java_static_field_name_prefix =
 ij_java_static_field_name_suffix =
+ij_java_strip_whitespace_from_blank_lines_in_text_blocks = false
 ij_java_subclass_name_prefix =
 ij_java_subclass_name_suffix = Impl
 ij_java_switch_expressions_wrap = normal
