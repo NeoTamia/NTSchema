@@ -59,10 +59,13 @@ live in `specs/`.
     with no opt-in, `publish` fails with `Task 'publish' not found`.
   - Spotless, on Unix line endings, with the steps that are actually configured: Java gets
     `removeUnusedImports`, `forbidWildcardImports`, `cleanthat`, `formatAnnotations`,
-    `shortenFullyQualifiedTypes`, `tableTestFormatter` and the Eclipse formatter. `eclipse()` takes
-    the values of `.editorconfig` explicitly (160 columns for the code and the comments, 4-space
-    indent, 8-space continuation) and formats the Javadoc as well, the description of a tag staying
-    on the line of its tag; the plain block and line comments are left as written.
+    `shortenFullyQualifiedTypes`, `tableTestFormatter` and the Eclipse formatter. `eclipse()` reads
+    `config/eclipse-formatter.xml`, an Eclipse formatter profile that carries the values of
+    `.editorconfig` Eclipse does not read by itself (160 columns for the code and the comments,
+    4-space indent, 8-space continuation) and that formats the Javadoc as well, the description of a
+    tag staying on the line of its tag; the plain block and line comments are left as written. The
+    same profile imports in an Eclipse IDE, and the editor does not fight it: `.editorconfig` turns
+    its own Javadoc formatting off.
     `palantirJavaFormat` was dropped because its style is fixed at 120 columns and kept disagreeing
     with the editor. A wildcard import fails the check instead of being expanded:
     `expandWildcardImports()` resolves through a javaparser symbol solver that only sees the
@@ -106,7 +109,8 @@ Never apply the convention to an application or a standalone library: consumers 
      `eclipse()` for Java; `ktlint` for Kotlin and `*.gradle.kts`).
    - For Java, `eclipse()` is the formatter: run `./gradlew spotlessApply` and let it decide the
      layout (4-space indent, 8-space continuation, 160 columns, the Javadoc reflowed, the plain
-     comments untouched).
+     comments untouched). Its rules live in `config/eclipse-formatter.xml`; change the profile there,
+     not in the convention.
    - Never write a wildcard import: the check refuses it, and `.editorconfig` asks the editor for
      one import per type.
    - Always run `./gradlew spotlessApply` after any code modification.
