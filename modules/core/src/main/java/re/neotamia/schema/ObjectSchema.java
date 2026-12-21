@@ -239,7 +239,7 @@ public final class ObjectSchema implements Schema {
         public ObjectSchema build() {
             throwIfDeferred();
             if (!duplicates.isEmpty()) {
-                throw new InvalidSchemaException("properties", "`" + duplicates.get(0) + "` is declared twice");
+                throw new InvalidSchemaException("properties", "`" + duplicates.getFirst() + "` is declared twice");
             }
             if (!extraNames.isEmpty() && !(additional instanceof Additional.Closed)) {
                 throw new InvalidSchemaException("extraNames",

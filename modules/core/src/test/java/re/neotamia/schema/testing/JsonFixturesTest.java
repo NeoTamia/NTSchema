@@ -24,7 +24,7 @@ class JsonFixturesTest {
         assertInstanceOf(Integer.class, value.get("a"), "a whole number that fits an int");
         assertInstanceOf(Double.class, value.get("b"), "a decimal, like the reader of night-config");
         final List<?> list = assertInstanceOf(List.class, value.get("c"));
-        assertEquals(Boolean.TRUE, list.get(0));
+        assertEquals(Boolean.TRUE, list.getFirst());
         assertNull(list.get(1));
         assertInstanceOf(BigInteger.class, value.get("d"), "a whole number beyond 64 bits");
         assertEquals(List.of("a", "b", "c", "d"), new ArrayList<>(value.keySet()), "the iteration order of the file is preserved");

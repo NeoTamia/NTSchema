@@ -73,7 +73,7 @@ public final class Golden {
         final Path file = Path.of(DIRECTORY + resourceName);
         try {
             Files.createDirectories(file.getParent());
-            Files.writeString(file, actual, StandardCharsets.UTF_8);
+            Files.writeString(file, actual);
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot write the golden file \"" + file + "\".", e);
         }

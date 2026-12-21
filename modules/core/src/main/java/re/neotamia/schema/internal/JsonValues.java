@@ -209,8 +209,8 @@ public final class JsonValues {
             final Object[] pair = pending.pop();
             final Object first = pair[0];
             final Object second = pair[1];
-            if (first instanceof Number && second instanceof Number) {
-                if (!numbersEqual((Number) first, (Number) second)) return false;
+            if (first instanceof Number number && second instanceof Number number1) {
+                if (!numbersEqual(number, number1)) return false;
                 continue;
             }
             if (first instanceof Map<?, ?> firstMap && second instanceof Map<?, ?> secondMap) {

@@ -1,5 +1,7 @@
 package re.neotamia.schema;
 
+import java.io.Serial;
+
 /**
  * Thrown when a schema model is inconsistent, at the {@code build()} of a shape or of a document.
  *
@@ -10,7 +12,7 @@ package re.neotamia.schema;
  */
 public final class InvalidSchemaException extends IllegalArgumentException {
 
-    private static final long serialVersionUID = 1L;
+    @Serial private static final long serialVersionUID = 1L;
 
     /**
      * The location of the inconsistency in the model.

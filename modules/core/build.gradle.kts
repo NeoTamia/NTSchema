@@ -7,6 +7,7 @@ plugins {
     // (constitution I, FR-030), so it applies neither a Kotlin nor a Shadow convention.
     id("ntschema-java")
     id("ntschema-publish")
+    alias(libs.plugins.openRewrite)
 }
 
 // Uniform group of the plan: the convention derives `re.neotamia.schema.core` from the project path.
@@ -23,6 +24,10 @@ dependencies {
     testRuntimeOnly(libs.junitPlatformLauncher)
     testImplementation(libs.networkntJsonSchemaValidator)
     testImplementation(libs.jacksonDatabind)
+
+    // The recipes that modernise the sources; test only as well, they never reach the runtime
+    // classpath.
+    rewrite(libs.openRewriteMigrateJavaRecipe)
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -51,6 +56,25 @@ spotless {
     java {
         targetExclude()
     }
+}
+
+// The modernisation no formatter and no inspection can decide alone: `rewriteDryRun` writes what
+// `UpgradeToJava21` would rewrite — a cast replaced by a pattern variable, `get(0)` by `getFirst()`,
+// an `instanceof` chain by a `switch` — and `check` fails while that patch is not applied.
+// `rewriteRun` applies it, before `spotlessApply` for the layout. `CommonStaticAnalysis` stays out on
+// purpose: its `NeedBraces` puts a brace around every one-line `if` the formatter keeps on one line.
+rewrite {
+    activeRecipe("org.openrewrite.java.migrate.UpgradeToJava21")
+    failOnDryRunResults = true
+}
+
+tasks.named("check") {
+    dependsOn(tasks.named("rewriteDryRun"))
+}
+
+// The OpenRewrite task reads the project while it runs, which the configuration cache cannot replay.
+tasks.named("rewriteDryRun") {
+    notCompatibleWithConfigurationCache("The OpenRewrite plugin reads the project at execution time")
 }
 
 // The goldens are compared byte for byte; regenerating one with `-Dntschema.golden.update=true` must

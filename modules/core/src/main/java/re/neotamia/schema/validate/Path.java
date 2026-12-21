@@ -55,12 +55,10 @@ public final class Path {
     public static Path of(Object... segments) {
         Path path = ROOT;
         for (Object segment : segments) {
-            if (segment instanceof String name) {
-                path = path.key(name);
-            } else if (segment instanceof Integer index) {
-                path = path.index(index);
-            } else {
-                throw new IllegalArgumentException(
+            switch (segment) {
+                case String name -> path = path.key(name);
+                case Integer index -> path = path.index(index);
+                case null, default -> throw new IllegalArgumentException(
                         "A segment is a String (a key) or an Integer (an index), found " + (segment == null ? "null" : segment.getClass().getName()) + ".");
             }
         }

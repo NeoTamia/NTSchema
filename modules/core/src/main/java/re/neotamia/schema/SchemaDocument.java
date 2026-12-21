@@ -256,7 +256,7 @@ public record SchemaDocument(Schema root, SequencedMap<String, Schema> definitio
                 }
             }
             if (!duplicates.isEmpty()) {
-                throw new InvalidSchemaException("definitions." + duplicates.get(0), "this definition is declared twice");
+                throw new InvalidSchemaException("definitions." + duplicates.getFirst(), "this definition is declared twice");
             }
             refuseMissingReferences();
             refuseReferenceCycles();
