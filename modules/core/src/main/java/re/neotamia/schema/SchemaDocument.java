@@ -131,8 +131,8 @@ public record SchemaDocument(Schema root, SequencedMap<String, Schema> definitio
     @Override
     public boolean equals(Object other) {
         if (this == other) return true;
-        if (!(other instanceof SchemaDocument that)) return false;
-        return root.equals(that.root) && definitions.equals(that.definitions) && id.equals(that.id);
+        if (!(other instanceof SchemaDocument(Schema root1, SequencedMap<String, Schema> definitions1, Optional<String> id1))) return false;
+        return root.equals(root1) && definitions.equals(definitions1) && id.equals(id1);
     }
 
     @Override
