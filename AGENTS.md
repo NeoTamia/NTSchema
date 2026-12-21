@@ -114,6 +114,12 @@ Never apply the convention to an application or a standalone library: consumers 
    - Never write a wildcard import: the check refuses it, and `.editorconfig` asks the editor for
      one import per type.
    - Always run `./gradlew spotlessApply` after any code modification.
+   - `check` also runs `rewriteDryRun`, which fails while the `UpgradeToJava21` recipes have something
+     to rewrite (a `get(0)` that should be `getFirst()`, a cast that a pattern variable replaces, an
+     `instanceof` chain that a `switch` replaces). `./gradlew rewriteRun` applies them, then `spotlessApply`
+     restores the layout.
+   - A `pre-push` hook in `.githooks` runs `check`; it applies once `git config core.hooksPath
+     .githooks` is set, which is local configuration.
    - Use Unix (LF) line endings.
 2. **Language Best Practices**:
    - Java: `final` variables whenever possible, Javadoc on every public API.

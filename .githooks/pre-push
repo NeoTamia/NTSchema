@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+#
+# What a push must not carry: a tree the build would refuse.
+#
+# `check` is the whole gate — the format check of Spotless, the `UpgradeToJava21` recipes of
+# OpenRewrite and the tests — so this hook runs the same command as the build and a push cannot slip
+# past a red one.
+#
+# The hook lives in `.githooks` and is wired by `git config core.hooksPath .githooks`, which is local
+# configuration: a clone that does not set it keeps pushing without the check.
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+exec ./gradlew --quiet check
