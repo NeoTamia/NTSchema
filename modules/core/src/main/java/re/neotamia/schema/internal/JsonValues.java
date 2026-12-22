@@ -29,8 +29,7 @@ import java.util.Set;
  */
 public final class JsonValues {
 
-    private JsonValues() {
-    }
+    private JsonValues() {}
 
     /**
      * Tells whether a value belongs to the generic model, deeply.

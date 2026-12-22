@@ -22,8 +22,7 @@ import java.util.SequencedMap;
  */
 public final class SampleModels {
 
-    private SampleModels() {
-    }
+    private SampleModels() {}
 
     /**
      * The cases, by name, in the order the goldens are listed.

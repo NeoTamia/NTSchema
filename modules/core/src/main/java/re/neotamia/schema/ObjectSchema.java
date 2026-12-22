@@ -150,8 +150,7 @@ public final class ObjectSchema implements Schema {
         private Additional additional = new Additional.Closed();
         private final SequencedSet<String> extraNames = new LinkedHashSet<>();
 
-        Builder() {
-        }
+        Builder() {}
 
         /**
          * Declares a property.

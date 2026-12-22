@@ -161,8 +161,7 @@ public record SchemaDocument(Schema root, SequencedMap<String, Schema> definitio
         private final List<String> duplicates = new ArrayList<>();
         private String id;
 
-        private Builder() {
-        }
+        private Builder() {}
 
         /**
          * Sets the root shape.

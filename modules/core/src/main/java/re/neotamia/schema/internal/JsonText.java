@@ -21,8 +21,7 @@ public final class JsonText {
 
     private static final String INDENT = "  ";
 
-    private JsonText() {
-    }
+    private JsonText() {}
 
     /**
      * Writes a generic JSON tree as indented JSON text.

@@ -63,8 +63,7 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
     /**
      * Creates a builder without any value: the factories of {@link Schemas} are the entry point.
      */
-    SchemaBuilder() {
-    }
+    SchemaBuilder() {}
 
     /**
      * Sets the title of the shape.

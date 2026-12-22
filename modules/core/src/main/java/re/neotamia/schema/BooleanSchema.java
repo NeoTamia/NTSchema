@@ -58,8 +58,7 @@ public final class BooleanSchema implements Schema {
      */
     public static final class Builder extends SchemaBuilder<Builder, BooleanSchema> {
 
-        Builder() {
-        }
+        Builder() {}
 
         @Override
         public BooleanSchema build() {

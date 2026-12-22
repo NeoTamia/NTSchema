@@ -130,8 +130,7 @@ public final class NumberSchema implements Schema {
         private BigDecimal exclusiveMaximum;
         private BigDecimal multipleOf;
 
-        Builder() {
-        }
+        Builder() {}
 
         /**
          * Sets the inclusive lower bound.

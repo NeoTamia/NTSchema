@@ -117,8 +117,7 @@ public final class StringSchema implements Schema {
         private String pattern;
         private StringFormat format;
 
-        Builder() {
-        }
+        Builder() {}
 
         /**
          * Sets the minimum length of the text, in code points.

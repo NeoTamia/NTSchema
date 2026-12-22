@@ -35,8 +35,7 @@ public final class Patterns {
     private static final String NON_WORD_BOUNDARY = "(?:(?<=\\w)(?=\\w)|(?<!\\w)(?!\\w))";
     private static final String SYNTAX_CHARACTERS = "^$\\.*+?()[]{}|";
 
-    private Patterns() {
-    }
+    private Patterns() {}
 
     /**
      * Checks a pattern against the whitelist, translates it and compiles it.

@@ -22,6 +22,5 @@ public final class LocalPatterns {
      */
     public static final String LOCAL_TIME = "^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]{1,9})?)?$";
 
-    private LocalPatterns() {
-    }
+    private LocalPatterns() {}
 }

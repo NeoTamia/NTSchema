@@ -26,8 +26,7 @@ public final class Golden {
     private static final String PREFIX = "golden/";
     private static final String DIRECTORY = "src/test/resources/" + PREFIX;
 
-    private Golden() {
-    }
+    private Golden() {}
 
     /**
      * Compares {@code actual} with the reference file {@code golden/<resourceName>} of the test resources.

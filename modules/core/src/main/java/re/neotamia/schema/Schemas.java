@@ -19,8 +19,7 @@ import java.util.Objects;
  */
 public final class Schemas {
 
-    private Schemas() {
-    }
+    private Schemas() {}
 
     /**
      * Builds a nested shape and puts its location under the place it holds in the model.

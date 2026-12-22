@@ -81,8 +81,7 @@ public final class EnumSchema implements Schema {
 
         private final List<Object> values = new ArrayList<>();
 
-        Builder() {
-        }
+        Builder() {}
 
         Builder value(Object value) {
             values.add(value);

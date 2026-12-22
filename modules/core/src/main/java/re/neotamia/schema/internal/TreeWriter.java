@@ -39,8 +39,7 @@ public final class TreeWriter {
     private static final String DEFINITIONS = "definitions";
     private static final String REFERENCE_PREFIX = "#/definitions/";
 
-    private TreeWriter() {
-    }
+    private TreeWriter() {}
 
     /**
      * Writes a document as a generic tree.

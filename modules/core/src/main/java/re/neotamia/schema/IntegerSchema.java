@@ -128,8 +128,7 @@ public final class IntegerSchema implements Schema {
         private BigInteger exclusiveMaximum;
         private BigInteger multipleOf;
 
-        Builder() {
-        }
+        Builder() {}
 
         /**
          * Sets the inclusive lower bound.
