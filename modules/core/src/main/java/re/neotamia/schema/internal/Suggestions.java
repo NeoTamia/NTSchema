@@ -6,13 +6,12 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The closest known value of a name the author mistyped, for the messages of {@code unknown-key} and
- * {@code not-in-enum}.
+ * The closest known value of a name the author mistyped, for the messages of {@code unknown-key} and {@code not-in-enum}.
  *
- * <p>Not an API. The rule is the one of research.md R12: a value is suggested when its Levenshtein distance to
- * the given name is at most two, or when it is equal to it while ignoring the case; a value is never suggested
- * beyond that. A tie is settled by the order of the candidates, which is the order of the model, so that the
- * message is deterministic. The suggestion is only a text of the message, never a field of the contract.
+ * <p>
+ * Not an API. The rule is the one of research.md R12: a value is suggested when its Levenshtein distance to the given name is at most two, or when it is equal
+ * to it while ignoring the case; a value is never suggested beyond that. A tie is settled by the order of the candidates, which is the order of the model, so
+ * that the message is deterministic. The suggestion is only a text of the message, never a field of the contract.
  */
 public final class Suggestions {
 
@@ -45,9 +44,8 @@ public final class Suggestions {
     }
 
     /**
-     * The Levenshtein distance of two texts, computed row by row and bounded by {@link #MAX_DISTANCE}: beyond
-     * the bound the exact value does not matter, so the computation stops as soon as a row cannot come back
-     * under it.
+     * The Levenshtein distance of two texts, computed row by row and bounded by {@link #MAX_DISTANCE}: beyond the bound the exact value does not matter, so the
+     * computation stops as soon as a row cannot come back under it.
      */
     private static int distance(String left, String right) {
         final int leftLength = left.length();
@@ -60,8 +58,7 @@ public final class Suggestions {
             current[0] = row;
             int smallest = current[0];
             for (int column = 1; column <= rightLength; column++) {
-                final int substitution =
-                        previous[column - 1] + (left.charAt(row - 1) == right.charAt(column - 1) ? 0 : 1);
+                final int substitution = previous[column - 1] + (left.charAt(row - 1) == right.charAt(column - 1) ? 0 : 1);
                 current[column] = Math.min(substitution, Math.min(previous[column] + 1, current[column - 1] + 1));
                 smallest = Math.min(smallest, current[column]);
             }

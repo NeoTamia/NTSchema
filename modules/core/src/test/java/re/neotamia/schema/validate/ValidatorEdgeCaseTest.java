@@ -21,12 +21,12 @@ import re.neotamia.schema.SchemaDocument;
 import re.neotamia.schema.Schemas;
 
 /**
- * The edge cases of the validation: a cyclic value, a value nested over a hundred thousand levels, ten
- * thousand anomalies, a non-finite number, a {@code null} root and a validator shared by eight threads
- * (FR-020, FR-028; edge cases of the spec).
+ * The edge cases of the validation: a cyclic value, a value nested over a hundred thousand levels, ten thousand anomalies, a non-finite number, a {@code null}
+ * root and a validator shared by eight threads (FR-020, FR-028; edge cases of the spec).
  *
- * <p>Every test that could loop or overflow runs under {@link org.junit.jupiter.api.Assertions#assertTimeoutPreemptively}:
- * a failure is a failed test and not a hung build.
+ * <p>
+ * Every test that could loop or overflow runs under {@link org.junit.jupiter.api.Assertions#assertTimeoutPreemptively}: a failure is a failed test and not a
+ * hung build.
  */
 class ValidatorEdgeCaseTest {
 
@@ -34,17 +34,15 @@ class ValidatorEdgeCaseTest {
 
     @Test
     void reportsAListThatContainsItself() {
-        final SchemaDocument document = SchemaDocument.builder()
-                .define("Loop", Schemas.list(Schemas.ref("Loop")))
-                .root(Schemas.object().property("a", Schemas.ref("Loop")))
-                .build();
+        final SchemaDocument document = SchemaDocument.builder().define("Loop", Schemas.list(Schemas.ref("Loop")))
+                .root(Schemas.object().property("a", Schemas.ref("Loop"))).build();
         final List<Object> cyclic = new ArrayList<>();
         cyclic.add(cyclic);
 
         final ValidationReport report = assertTimeoutPreemptively(LIMIT, () -> validate(document, mapOf("a", cyclic)));
 
         assertEquals(1, report.anomalies().size());
-        final Anomaly anomaly = report.anomalies().get(0);
+        final Anomaly anomaly = report.anomalies().getFirst();
         assertEquals("$.a[0]", anomaly.path().toString(), "the occurrence that closes the cycle");
         assertEquals(Category.CYCLIC_VALUE, anomaly.category());
         assertEquals(Severity.ERROR, anomaly.severity());
@@ -54,35 +52,30 @@ class ValidatorEdgeCaseTest {
 
     @Test
     void reportsAnObjectThatContainsItself() {
-        final SchemaDocument document = SchemaDocument.builder()
-                .define("Loop", Schemas.map(Schemas.ref("Loop")))
-                .root(Schemas.object().property("a", Schemas.ref("Loop")))
-                .build();
+        final SchemaDocument document = SchemaDocument.builder().define("Loop", Schemas.map(Schemas.ref("Loop")))
+                .root(Schemas.object().property("a", Schemas.ref("Loop"))).build();
         final Map<String, Object> cyclic = new LinkedHashMap<>();
         cyclic.put("self", cyclic);
 
-        final ValidationReport report =
-                assertTimeoutPreemptively(LIMIT, () -> validate(Validator.of(document), mapOf("a", cyclic)));
+        final ValidationReport report = assertTimeoutPreemptively(LIMIT, () -> validate(Validator.of(document), mapOf("a", cyclic)));
 
         assertEquals(1, report.anomalies().size());
-        assertEquals("$.a.self", report.anomalies().get(0).path().toString());
-        assertEquals(Category.CYCLIC_VALUE, report.anomalies().get(0).category());
-        assertEquals("object (cycle to $.a)", report.anomalies().get(0).found());
+        assertEquals("$.a.self", report.anomalies().getFirst().path().toString());
+        assertEquals(Category.CYCLIC_VALUE, report.anomalies().getFirst().category());
+        assertEquals("object (cycle to $.a)", report.anomalies().getFirst().found());
     }
 
     @Test
     void reportsAnObjectDeclaredInTheModelThatContainsItself() {
-        final SchemaDocument document = SchemaDocument.builder()
-                .define("Loop", Schemas.object().property("self", Schemas.ref("Loop")))
-                .root(Schemas.ref("Loop"))
-                .build();
+        final SchemaDocument document = SchemaDocument.builder().define("Loop", Schemas.object().property("self", Schemas.ref("Loop")))
+                .root(Schemas.ref("Loop")).build();
         final Map<String, Object> cyclic = new LinkedHashMap<>();
         cyclic.put("self", cyclic);
 
         final ValidationReport report = assertTimeoutPreemptively(LIMIT, () -> validate(document, cyclic));
 
         assertEquals(1, report.anomalies().size());
-        final Anomaly anomaly = report.anomalies().get(0);
+        final Anomaly anomaly = report.anomalies().getFirst();
         assertEquals("$.self", anomaly.path().toString());
         assertEquals(Category.CYCLIC_VALUE, anomaly.category());
         assertEquals(Severity.ERROR, anomaly.severity());
@@ -92,17 +85,14 @@ class ValidatorEdgeCaseTest {
 
     @Test
     void reportsATupleThatContainsItself() {
-        final SchemaDocument document = SchemaDocument.builder()
-                .define("Loop", Schemas.tuple(Schemas.ref("Loop").build()))
-                .root(Schemas.ref("Loop"))
-                .build();
+        final SchemaDocument document = SchemaDocument.builder().define("Loop", Schemas.tuple(Schemas.ref("Loop").build())).root(Schemas.ref("Loop")).build();
         final List<Object> cyclic = new ArrayList<>();
         cyclic.add(cyclic);
 
         final ValidationReport report = assertTimeoutPreemptively(LIMIT, () -> validate(document, cyclic));
 
         assertEquals(1, report.anomalies().size());
-        final Anomaly anomaly = report.anomalies().get(0);
+        final Anomaly anomaly = report.anomalies().getFirst();
         assertEquals("$[0]", anomaly.path().toString(), "the item that closes the cycle");
         assertEquals(Category.CYCLIC_VALUE, anomaly.category());
         assertEquals("acyclic value", anomaly.expected());
@@ -111,10 +101,7 @@ class ValidatorEdgeCaseTest {
 
     @Test
     void validatesAValueNestedOverAHundredThousandLevels() {
-        final SchemaDocument lists = SchemaDocument.builder()
-                .define("Node", Schemas.list(Schemas.ref("Node")))
-                .root(Schemas.ref("Node"))
-                .build();
+        final SchemaDocument lists = SchemaDocument.builder().define("Node", Schemas.list(Schemas.ref("Node"))).root(Schemas.ref("Node")).build();
         Object data = "x";
         for (int level = 0; level < 100_000; level++) {
             final List<Object> wrapped = new ArrayList<>(1);
@@ -126,17 +113,12 @@ class ValidatorEdgeCaseTest {
         final ValidationReport report = assertTimeoutPreemptively(LIMIT, () -> validate(lists, nestedList));
 
         assertEquals(1, report.anomalies().size());
-        assertEquals(Category.WRONG_TYPE, report.anomalies().get(0).category());
-        assertEquals("list", report.anomalies().get(0).expected());
-        assertEquals(
-                100_000,
-                report.anomalies().get(0).path().segments().size(),
-                "one segment per level, no StackOverflowError");
+        assertEquals(Category.WRONG_TYPE, report.anomalies().getFirst().category());
+        assertEquals("list", report.anomalies().getFirst().expected());
+        assertEquals(100_000, report.anomalies().getFirst().path().segments().size(), "one segment per level, no StackOverflowError");
 
-        final SchemaDocument objects = SchemaDocument.builder()
-                .define("Node", Schemas.object().property("child", Schemas.ref("Node")))
-                .root(Schemas.ref("Node"))
-                .build();
+        final SchemaDocument objects = SchemaDocument.builder().define("Node", Schemas.object().property("child", Schemas.ref("Node")))
+                .root(Schemas.ref("Node")).build();
         Object nested = "x";
         for (int level = 0; level < 100_000; level++) {
             final Map<String, Object> wrapped = new LinkedHashMap<>();
@@ -148,32 +130,30 @@ class ValidatorEdgeCaseTest {
         final ValidationReport objectReport = assertTimeoutPreemptively(LIMIT, () -> validate(objects, nestedObject));
 
         assertEquals(1, objectReport.anomalies().size());
-        assertEquals(Category.WRONG_TYPE, objectReport.anomalies().get(0).category());
-        assertEquals(100_000, objectReport.anomalies().get(0).path().segments().size());
+        assertEquals(Category.WRONG_TYPE, objectReport.anomalies().getFirst().category());
+        assertEquals(100_000, objectReport.anomalies().getFirst().path().segments().size());
     }
 
     @Test
     void terminatesOnASetWhoseItemsContainThemselves() {
-        final SchemaDocument document =
-                SchemaDocument.of(Schemas.set(Schemas.any()).build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.set(Schemas.any()).build());
         final List<Object> selfContaining = new ArrayList<>();
         selfContaining.add(selfContaining);
         final List<Object> twice = new ArrayList<>();
         twice.add(selfContaining);
         twice.add(selfContaining);
 
-        final ValidationReport report = assertTimeoutPreemptively(
-                Duration.ofSeconds(5), () -> validate(document, twice), "the identity of the two items is enough");
+        final ValidationReport report = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(document, twice),
+                "the identity of the two items is enough");
 
         assertEquals(1, report.anomalies().size());
-        assertEquals(Path.of(1), report.anomalies().get(0).path());
-        assertEquals(Category.DUPLICATE, report.anomalies().get(0).category());
+        assertEquals(Path.of(1), report.anomalies().getFirst().path());
+        assertEquals(Category.DUPLICATE, report.anomalies().getFirst().category());
     }
 
     @Test
     void terminatesOnTwoDistinctSetsThatContainThemselves() {
-        final SchemaDocument document =
-                SchemaDocument.of(Schemas.set(Schemas.any()).build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.set(Schemas.any()).build());
         final List<Object> left = new ArrayList<>();
         left.add(left);
         final List<Object> right = new ArrayList<>();
@@ -182,20 +162,17 @@ class ValidatorEdgeCaseTest {
         pair.add(left);
         pair.add(right);
 
-        final ValidationReport report = assertTimeoutPreemptively(
-                Duration.ofSeconds(5),
-                () -> validate(document, pair),
+        final ValidationReport report = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(document, pair),
                 "two cyclic values of the same shape are equal, and the comparison terminates");
 
         assertEquals(1, report.anomalies().size());
-        assertEquals(Path.of(1), report.anomalies().get(0).path());
-        assertEquals(Category.DUPLICATE, report.anomalies().get(0).category());
+        assertEquals(Path.of(1), report.anomalies().getFirst().path());
+        assertEquals(Category.DUPLICATE, report.anomalies().getFirst().category());
     }
 
     @Test
     void terminatesOnACyclicObjectInASet() {
-        final SchemaDocument document =
-                SchemaDocument.of(Schemas.set(Schemas.any()).build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.set(Schemas.any()).build());
         final Map<String, Object> left = new LinkedHashMap<>();
         left.put("self", left);
         left.put("a", 1);
@@ -206,58 +183,46 @@ class ValidatorEdgeCaseTest {
         pair.add(left);
         pair.add(right);
 
-        final ValidationReport report =
-                assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(document, pair));
+        final ValidationReport report = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(document, pair));
 
         assertEquals(1, report.anomalies().size());
-        assertEquals(Path.of(1), report.anomalies().get(0).path());
-        assertEquals(Category.DUPLICATE, report.anomalies().get(0).category());
-        assertEquals("object (2 entries)", report.anomalies().get(0).found());
+        assertEquals(Path.of(1), report.anomalies().getFirst().path());
+        assertEquals(Category.DUPLICATE, report.anomalies().getFirst().category());
+        assertEquals("object (2 entries)", report.anomalies().getFirst().found());
     }
 
     @Test
     void rendersACyclicSetAsAList() {
-        final SchemaDocument document = SchemaDocument.builder()
-                .define("Loop", Schemas.set(Schemas.ref("Loop")))
-                .root(Schemas.object().property("a", Schemas.ref("Loop")))
-                .build();
+        final SchemaDocument document = SchemaDocument.builder().define("Loop", Schemas.set(Schemas.ref("Loop")))
+                .root(Schemas.object().property("a", Schemas.ref("Loop"))).build();
         final List<Object> cyclic = new ArrayList<>();
         cyclic.add(cyclic);
 
-        final ValidationReport report =
-                assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(document, mapOf("a", cyclic)));
+        final ValidationReport report = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(document, mapOf("a", cyclic)));
 
         assertEquals(1, report.anomalies().size());
-        assertEquals(Category.CYCLIC_VALUE, report.anomalies().get(0).category());
-        assertEquals("list (cycle to $.a)", report.anomalies().get(0).found());
+        assertEquals(Category.CYCLIC_VALUE, report.anomalies().getFirst().category());
+        assertEquals("list (cycle to $.a)", report.anomalies().getFirst().found());
     }
 
     @Test
     void appliesTheOptionsToACyclicValue() {
-        final SchemaDocument document = SchemaDocument.builder()
-                .define("Loop", Schemas.list(Schemas.ref("Loop")))
-                .root(Schemas.ref("Loop"))
-                .build();
+        final SchemaDocument document = SchemaDocument.builder().define("Loop", Schemas.list(Schemas.ref("Loop"))).root(Schemas.ref("Loop")).build();
         final List<Object> cyclic = new ArrayList<>();
         cyclic.add(cyclic);
-        final Validator tolerant = Validator.of(
-                document,
-                ValidationOptions.builder()
-                        .severity(Category.CYCLIC_VALUE, Severity.WARNING)
-                        .build());
+        final Validator tolerant = Validator.of(document, ValidationOptions.builder().severity(Category.CYCLIC_VALUE, Severity.WARNING).build());
 
         final ValidationReport report = tolerant.validate(cyclic);
 
         assertEquals(1, report.anomalies().size());
-        assertEquals(Category.CYCLIC_VALUE, report.anomalies().get(0).category());
-        assertEquals(Severity.WARNING, report.anomalies().get(0).severity());
+        assertEquals(Category.CYCLIC_VALUE, report.anomalies().getFirst().category());
+        assertEquals(Severity.WARNING, report.anomalies().getFirst().severity());
         assertTrue(report.isSuccess(), "a warning does not fail the report");
     }
 
     @Test
     void reportsTenThousandIndependentAnomalies() {
-        final SchemaDocument document =
-                SchemaDocument.of(Schemas.list(Schemas.integer()).build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.list(Schemas.integer()).build());
         final List<Object> data = new ArrayList<>(10_000);
         for (int index = 0; index < 10_000; index++) data.add("item " + index);
 
@@ -274,34 +239,26 @@ class ValidatorEdgeCaseTest {
         final SchemaDocument decimal = SchemaDocument.of(Schemas.number().build());
         final SchemaDocument integer = SchemaDocument.of(Schemas.integer().build());
 
-        final Anomaly notANumber = validate(decimal, Double.NaN).anomalies().get(0);
+        final Anomaly notANumber = validate(decimal, Double.NaN).anomalies().getFirst();
         assertEquals(Category.WRONG_TYPE, notANumber.category());
         assertEquals("NaN", notANumber.found());
         assertEquals("decimal", notANumber.expected());
 
-        assertEquals(
-                "Infinity",
-                validate(decimal, Double.POSITIVE_INFINITY).anomalies().get(0).found());
-        assertEquals(
-                "-Infinity",
-                validate(decimal, Float.NEGATIVE_INFINITY).anomalies().get(0).found());
-        assertEquals(
-                "NaN",
-                validate(integer, Double.NaN).anomalies().get(0).found(),
-                "an integer shape classifies it before any conversion");
+        assertEquals("Infinity", validate(decimal, Double.POSITIVE_INFINITY).anomalies().getFirst().found());
+        assertEquals("-Infinity", validate(decimal, Float.NEGATIVE_INFINITY).anomalies().getFirst().found());
+        assertEquals("NaN", validate(integer, Double.NaN).anomalies().getFirst().found(), "an integer shape classifies it before any conversion");
     }
 
     @Test
     void reportsAMissingValueAtTheRoot() {
-        final ValidationReport report =
-                validate(SchemaDocument.of(Schemas.integer().build()), null);
+        final ValidationReport report = validate(SchemaDocument.of(Schemas.integer().build()), null);
 
         assertEquals(1, report.anomalies().size());
-        assertEquals(Path.root(), report.anomalies().get(0).path());
-        assertEquals("$", report.anomalies().get(0).path().toString());
-        assertEquals(Category.MISSING_VALUE, report.anomalies().get(0).category());
-        assertEquals("integer", report.anomalies().get(0).expected());
-        assertEquals("null", report.anomalies().get(0).found());
+        assertEquals(Path.root(), report.anomalies().getFirst().path());
+        assertEquals("$", report.anomalies().getFirst().path().toString());
+        assertEquals(Category.MISSING_VALUE, report.anomalies().getFirst().category());
+        assertEquals("integer", report.anomalies().getFirst().expected());
+        assertEquals("null", report.anomalies().getFirst().found());
     }
 
     @Test
@@ -312,19 +269,10 @@ class ValidatorEdgeCaseTest {
     @Test
     void givesTheSameReportFromEightThreads() throws Exception {
         final SchemaDocument document = SchemaDocument.builder()
-                .define(
-                        "Server",
-                        Schemas.object()
-                                .property("host", Schemas.string().minLength(1))
-                                .property("port", Schemas.integer().range(1, 65535)))
-                .root(Schemas.object().property("servers", Schemas.list(Schemas.ref("Server"))))
-                .build();
-        final Map<String, Object> data = mapOf(
-                "servers",
-                List.of(
-                        mapOf("host", "", "port", 70000),
-                        mapOf("host", "b", "port", "abc"),
-                        mapOf("host", "c", "port", 25565.0)));
+                .define("Server", Schemas.object().property("host", Schemas.string().minLength(1)).property("port", Schemas.integer().range(1, 65535)))
+                .root(Schemas.object().property("servers", Schemas.list(Schemas.ref("Server")))).build();
+        final Map<String, Object> data = mapOf("servers",
+                List.of(mapOf("host", "", "port", 70000), mapOf("host", "b", "port", "abc"), mapOf("host", "c", "port", 25565.0)));
         final Validator validator = Validator.of(document);
         final String expected = validator.validate(data).format();
         final ExecutorService threads = Executors.newFixedThreadPool(8);

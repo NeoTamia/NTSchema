@@ -29,11 +29,11 @@ import re.neotamia.schema.validate.ValidationReport;
  * inconsistent model, and says where:
  *
  * <ol>
- *   <li>a reference to a definition that does not exist;
- *   <li>a cycle of references that crosses no container ({@code A = ref(B)} and {@code B = ref(A)}), which
- *       would make the validation loop without consuming any data;
- *   <li>a default value that does not conform to its shape, checked with the default severities: a warning is
- *       tolerated (a whole decimal given for an integer), an error is refused.
+ * <li>a reference to a definition that does not exist;
+ * <li>a cycle of references that crosses no container ({@code A = ref(B)} and {@code B = ref(A)}), which would make the validation loop without consuming any
+ * data;
+ * <li>a default value that does not conform to its shape, checked with the default severities: a warning is tolerated (a whole decimal given for an integer),
+ * an error is refused.
  * </ol>
  *
  * <p>
@@ -289,9 +289,8 @@ public final class SchemaDocument {
         }
 
         /**
-         * Rule 3 of data-model.md: each default value conforms to its shape. The check happens here, and not at
-         * the {@code build()} of the shape, because a shape may contain references that only resolve in the
-         * document.
+         * Rule 3 of data-model.md: each default value conforms to its shape. The check happens here, and not at the {@code build()} of the shape, because a
+         * shape may contain references that only resolve in the document.
          */
         private void checkDefaults(SchemaDocument document) {
             final List<SchemaLocation> withDefault = new ArrayList<>();
@@ -304,10 +303,9 @@ public final class SchemaDocument {
                 final Metadata metadata = location.schema().metadata();
                 final ValidationReport report = traversal.validate(location.schema(), metadata.defaultValue());
                 if (report.isSuccess()) continue;
-                final Anomaly anomaly = report.errors().get(0);
+                final Anomaly anomaly = report.errors().getFirst();
                 final String inside = anomaly.path().isRoot() ? "" : " at " + anomaly.path();
-                throw new InvalidSchemaException(
-                        location.path().isEmpty() ? "root" : location.path(),
+                throw new InvalidSchemaException(location.path().isEmpty() ? "root" : location.path(),
                         "the default value does not conform to its shape" + inside + ": " + anomaly.message());
             }
         }

@@ -8,11 +8,10 @@ import java.util.Objects;
 /**
  * The report of a validation: the anomalies found, in the traversal order of the value, and the verdict.
  *
- * <p>The report is a <strong>success</strong> if and only if it contains no {@link Severity#ERROR} anomaly
- * (FR-026): a report made only of warnings is a success. An integrator builds its own anomalies with
- * {@link Anomaly#builder(Path, Category)}, merges them into the report of the validator with {@link #merge}
- * and rebases them under a path with {@link #prefixed(Path)} (FR-027); {@link #format()} renders the whole
- * report, one line per anomaly.
+ * <p>
+ * The report is a <strong>success</strong> if and only if it contains no {@link Severity#ERROR} anomaly (FR-026): a report made only of warnings is a success.
+ * An integrator builds its own anomalies with {@link Anomaly#builder(Path, Category)}, merges them into the report of the validator with {@link #merge} and
+ * rebases them under a path with {@link #prefixed(Path)} (FR-027); {@link #format()} renders the whole report, one line per anomaly.
  */
 public final class ValidationReport {
 
@@ -36,8 +35,7 @@ public final class ValidationReport {
     /**
      * A report of the given anomalies, in the given order.
      *
-     * @param anomalies the anomalies, never {@code null} and without {@code null} element; the list is
-     *     copied
+     * @param anomalies the anomalies, never {@code null} and without {@code null} element; the list is copied
      * @return the report
      */
     public static ValidationReport of(List<Anomaly> anomalies) {
@@ -58,8 +56,7 @@ public final class ValidationReport {
         Objects.requireNonNull(reports, "The reports to merge must not be null.");
         final List<Anomaly> merged = new ArrayList<>();
         for (ValidationReport report : reports) {
-            merged.addAll(Objects.requireNonNull(report, "A report to merge must not be null.")
-                    .anomalies());
+            merged.addAll(Objects.requireNonNull(report, "A report to merge must not be null.").anomalies());
         }
         return merged.isEmpty() ? EMPTY : new ValidationReport(merged);
     }
@@ -146,22 +143,15 @@ public final class ValidationReport {
     }
 
     /**
-     * Renders the report as one line per anomaly, ended by a line break:
-     * {@code <SEVERITY> <path> [<code>] <message>}.
+     * Renders the report as one line per anomaly, ended by a line break: {@code <SEVERITY> <path> [<code>] <message>}.
      *
      * @return the text, empty for an empty report
      */
     public String format() {
         final StringBuilder out = new StringBuilder(anomalies.size() * 64);
         for (Anomaly anomaly : anomalies) {
-            out.append(anomaly.severity())
-                    .append(' ')
-                    .append(anomaly.path())
-                    .append(" [")
-                    .append(anomaly.category().code())
-                    .append("] ")
-                    .append(anomaly.message())
-                    .append('\n');
+            out.append(anomaly.severity()).append(' ').append(anomaly.path()).append(" [").append(anomaly.category().code()).append("] ")
+                    .append(anomaly.message()).append('\n');
         }
         return out.toString();
     }

@@ -9,17 +9,18 @@ import re.neotamia.schema.StringFormat;
 /**
  * The strict checks of the eight formats of the model.
  *
- * <p>Not an API. The six standard formats are the ones of JSON Schema and are checked by the grammars of
- * research.md R7: RFC 3339 full-date with the calendar check, RFC 3339 full-time with a mandatory offset and
- * the leap second at 23:59:60 UTC, RFC 3339 date-time, RFC 3986 absolute URI with a mandatory scheme, RFC 5321
- * mailbox and RFC 4122 UUID. The reference of the verdicts is the JSON-Schema-Test-Suite, copied into the test
- * resources: where it and this class would diverge, the suite decides.
+ * <p>
+ * Not an API. The six standard formats are the ones of JSON Schema and are checked by the grammars of research.md R7: RFC 3339 full-date with the calendar
+ * check, RFC 3339 full-time with a mandatory offset and the leap second at 23:59:60 UTC, RFC 3339 date-time, RFC 3986 absolute URI with a mandatory scheme, RFC
+ * 5321 mailbox and RFC 4122 UUID. The reference of the verdicts is the JSON-Schema-Test-Suite, copied into the test resources: where it and this class would
+ * diverge, the suite decides.
  *
- * <p>The two local formats have no RFC: {@link LocalPatterns} holds the pattern, which is also the one the
- * writer emits, so that an editor and this library agree. It is compiled through {@link Patterns}, which
- * translates the anchoring of {@code $} into a strict end of text: a trailing line break is refused.
+ * <p>
+ * The two local formats have no RFC: {@link LocalPatterns} holds the pattern, which is also the one the writer emits, so that an editor and this library agree.
+ * It is compiled through {@link Patterns}, which translates the anchoring of {@code $} into a strict end of text: a trailing line break is refused.
  *
- * <p>Every check is anchored, so a text with a trailing space or a trailing line break is refused.
+ * <p>
+ * Every check is anchored, so a text with a trailing space or a trailing line break is refused.
  */
 public final class Formats {
 
@@ -37,16 +38,10 @@ public final class Formats {
     private static final String LS32 = "(?:" + H16 + ":" + H16 + "|" + IPV4 + ")";
 
     /** IPv6address of RFC 3986, in its nine alternatives. */
-    private static final String IPV6 = "(?:"
-            + "(?:" + H16 + ":){6}" + LS32
-            + "|::(?:" + H16 + ":){5}" + LS32
-            + "|(?:" + H16 + ")?::(?:" + H16 + ":){4}" + LS32
-            + "|(?:(?:" + H16 + ":){0,1}" + H16 + ")?::(?:" + H16 + ":){3}" + LS32
-            + "|(?:(?:" + H16 + ":){0,2}" + H16 + ")?::(?:" + H16 + ":){2}" + LS32
-            + "|(?:(?:" + H16 + ":){0,3}" + H16 + ")?::" + H16 + ":" + LS32
-            + "|(?:(?:" + H16 + ":){0,4}" + H16 + ")?::" + LS32
-            + "|(?:(?:" + H16 + ":){0,5}" + H16 + ")?::" + H16
-            + "|(?:(?:" + H16 + ":){0,6}" + H16 + ")?::)";
+    private static final String IPV6 = "(?:" + "(?:" + H16 + ":){6}" + LS32 + "|::(?:" + H16 + ":){5}" + LS32 + "|(?:" + H16 + ")?::(?:" + H16 + ":){4}" + LS32
+            + "|(?:(?:" + H16 + ":){0,1}" + H16 + ")?::(?:" + H16 + ":){3}" + LS32 + "|(?:(?:" + H16 + ":){0,2}" + H16 + ")?::(?:" + H16 + ":){2}" + LS32
+            + "|(?:(?:" + H16 + ":){0,3}" + H16 + ")?::" + H16 + ":" + LS32 + "|(?:(?:" + H16 + ":){0,4}" + H16 + ")?::" + LS32 + "|(?:(?:" + H16 + ":){0,5}"
+            + H16 + ")?::" + H16 + "|(?:(?:" + H16 + ":){0,6}" + H16 + ")?::)";
 
     private static final String IPV_FUTURE = "v" + HEX + "+\\.[A-Za-z0-9\\-._~!$&'()*+,;=:]+";
     private static final String REG_NAME = "(?:" + UNRESERVED + "|" + PERCENT + "|" + SUB_DELIMITS + ")*";
@@ -70,28 +65,22 @@ public final class Formats {
 
     private static final Pattern DATE_PATTERN = Pattern.compile("^([0-9]{4})-([0-9]{2})-([0-9]{2})\\z");
 
-    private static final Pattern TIME_PATTERN =
-            Pattern.compile("^([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\\.[0-9]+)?(?:[Zz]|([+\\-])([0-9]{2}):([0-9]{2}))\\z");
+    private static final Pattern TIME_PATTERN = Pattern.compile("^([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\\.[0-9]+)?(?:[Zz]|([+\\-])([0-9]{2}):([0-9]{2}))\\z");
 
-    private static final Pattern DATE_TIME_PATTERN =
-            Pattern.compile("^([0-9]{4})-([0-9]{2})-([0-9]{2})[Tt]([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\\.[0-9]+)?"
-                    + "(?:[Zz]|([+\\-])([0-9]{2}):([0-9]{2}))\\z");
+    private static final Pattern DATE_TIME_PATTERN = Pattern
+            .compile("^([0-9]{4})-([0-9]{2})-([0-9]{2})[Tt]([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\\.[0-9]+)?" + "(?:[Zz]|([+\\-])([0-9]{2}):([0-9]{2}))\\z");
 
-    private static final Pattern URI_PATTERN = Pattern.compile("^" + SCHEME + ":(?://"
-            + AUTHORITY + PATH_ABEMPTY + "|" + PATH_ABSOLUTE + "|" + PATH_ROOTLESS + "|" + ")" + QUERY + FRAGMENT
-            + "\\z");
+    private static final Pattern URI_PATTERN = Pattern
+            .compile("^" + SCHEME + ":(?://" + AUTHORITY + PATH_ABEMPTY + "|" + PATH_ABSOLUTE + "|" + PATH_ROOTLESS + "|" + ")" + QUERY + FRAGMENT + "\\z");
 
-    private static final Pattern EMAIL_PATTERN = Pattern.compile(
-            "^(?:" + DOT_ATOM_TEXT + "|" + QUOTED_STRING + ")@(?:" + DOMAIN_NAME + "|" + ADDRESS_LITERAL + ")\\z");
+    private static final Pattern EMAIL_PATTERN = Pattern
+            .compile("^(?:" + DOT_ATOM_TEXT + "|" + QUOTED_STRING + ")@(?:" + DOMAIN_NAME + "|" + ADDRESS_LITERAL + ")\\z");
 
-    private static final Pattern UUID_PATTERN =
-            Pattern.compile("^" + HEX + "{8}-" + HEX + "{4}-" + HEX + "{4}-" + HEX + "{4}-" + HEX + "{12}\\z");
+    private static final Pattern UUID_PATTERN = Pattern.compile("^" + HEX + "{8}-" + HEX + "{4}-" + HEX + "{4}-" + HEX + "{4}-" + HEX + "{12}\\z");
 
-    private static final Pattern LOCAL_DATE_TIME_PATTERN =
-            Patterns.compile(LocalPatterns.LOCAL_DATE_TIME, "LocalPatterns.LOCAL_DATE_TIME");
+    private static final Pattern LOCAL_DATE_TIME_PATTERN = Patterns.compile(LocalPatterns.LOCAL_DATE_TIME, "LocalPatterns.LOCAL_DATE_TIME");
 
-    private static final Pattern LOCAL_TIME_PATTERN =
-            Patterns.compile(LocalPatterns.LOCAL_TIME, "LocalPatterns.LOCAL_TIME");
+    private static final Pattern LOCAL_TIME_PATTERN = Patterns.compile(LocalPatterns.LOCAL_TIME, "LocalPatterns.LOCAL_TIME");
 
     private static final int MINUTES_PER_DAY = 24 * 60;
     private static final int LEAP_SECOND_MINUTE = 23 * 60 + 59;
@@ -143,8 +132,7 @@ public final class Formats {
     }
 
     /**
-     * The readable expectation of a format, used as the {@code expected} of an {@code invalid-format}
-     * anomaly.
+     * The readable expectation of a format, used as the {@code expected} of an {@code invalid-format} anomaly.
      *
      * @param format the format, never {@code null}
      * @return the text, for example {@code date (RFC 3339 full-date)}
@@ -166,10 +154,7 @@ public final class Formats {
     private static boolean isDate(String text) {
         final Matcher matcher = DATE_PATTERN.matcher(text);
         if (!matcher.matches()) return false;
-        return isDayOfMonth(
-                Integer.parseInt(matcher.group(1)),
-                Integer.parseInt(matcher.group(2)),
-                Integer.parseInt(matcher.group(3)));
+        return isDayOfMonth(Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2)), Integer.parseInt(matcher.group(3)));
     }
 
     private static boolean isTime(String text) {
@@ -187,10 +172,7 @@ public final class Formats {
     private static boolean isDateTime(String text) {
         final Matcher matcher = DATE_TIME_PATTERN.matcher(text);
         if (!matcher.matches()) return false;
-        if (!isDayOfMonth(
-                Integer.parseInt(matcher.group(1)),
-                Integer.parseInt(matcher.group(2)),
-                Integer.parseInt(matcher.group(3)))) {
+        if (!isDayOfMonth(Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2)), Integer.parseInt(matcher.group(3)))) {
             return false;
         }
         final int hour = Integer.parseInt(matcher.group(4));
@@ -203,8 +185,8 @@ public final class Formats {
     }
 
     /**
-     * The offset of a match, in minutes and signed ({@code 0} for {@code Z}); {@code valid} is {@code false}
-     * when the hours or the minutes of the offset are outside their bounds.
+     * The offset of a match, in minutes and signed ({@code 0} for {@code Z}); {@code valid} is {@code false} when the hours or the minutes of the offset are
+     * outside their bounds.
      */
     private static Offset offsetOf(Matcher matcher, int signGroup, int hourGroup, int minuteGroup) {
         final String sign = matcher.group(signGroup);
@@ -241,5 +223,6 @@ public final class Formats {
      * @param valid {@code false} for an offset outside its bounds
      * @param minutes the signed offset in minutes
      */
-    private record Offset(boolean valid, int minutes) {}
+    private record Offset(boolean valid, int minutes) {
+    }
 }

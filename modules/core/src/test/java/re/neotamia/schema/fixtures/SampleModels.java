@@ -151,23 +151,20 @@ public final class SampleModels {
     }
 
     /**
-     * One property per {@link StringFormat}: the six standard formats, written as a {@code format}, and the two
-     * local ones, written as a {@code pattern} (research.md R7).
+     * One property per {@link StringFormat}: the six standard formats, written as a {@code format}, and the two local ones, written as a {@code pattern}
+     * (research.md R7).
      *
-     * <p>The case has no golden file: it serves the comparison of the verdicts with networknt (SC-002), where
-     * each format must give the same verdict on the written schema.
+     * <p>
+     * The case has no golden file: it serves the comparison of the verdicts with networknt (SC-002), where each format must give the same verdict on the
+     * written schema.
      *
      * @return the document
      */
     public static SchemaDocument formats() {
         return SchemaDocument.builder()
-                .root(Schemas.object()
-                        .property("date", Schemas.string().format(StringFormat.DATE))
-                        .property("time", Schemas.string().format(StringFormat.TIME))
-                        .property("date-time", Schemas.string().format(StringFormat.DATE_TIME))
-                        .property("uri", Schemas.string().format(StringFormat.URI))
-                        .property("email", Schemas.string().format(StringFormat.EMAIL))
-                        .property("uuid", Schemas.string().format(StringFormat.UUID))
+                .root(Schemas.object().property("date", Schemas.string().format(StringFormat.DATE)).property("time", Schemas.string().format(StringFormat.TIME))
+                        .property("date-time", Schemas.string().format(StringFormat.DATE_TIME)).property("uri", Schemas.string().format(StringFormat.URI))
+                        .property("email", Schemas.string().format(StringFormat.EMAIL)).property("uuid", Schemas.string().format(StringFormat.UUID))
                         .property("local-date-time", Schemas.string().format(StringFormat.LOCAL_DATE_TIME))
                         .property("local-time", Schemas.string().format(StringFormat.LOCAL_TIME)))
                 .build();

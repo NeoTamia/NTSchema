@@ -15,17 +15,14 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 /**
- * The anomaly: its fields, its defaults, the copies it returns, and the rendering of the found value
- * (report-format contract "Anomaly" and "Rendering of the found value"; data-model.md {@code Anomaly}).
+ * The anomaly: its fields, its defaults, the copies it returns, and the rendering of the found value (report-format contract "Anomaly" and "Rendering of the
+ * found value"; data-model.md {@code Anomaly}).
  */
 class AnomalyTest {
 
     @Test
     void carriesTheFieldsOfTheContract() {
-        final Anomaly anomaly = Anomaly.builder(
-                        Path.root().key("servers").index(2).key("port"), Category.WRONG_TYPE)
-                .expected("integer")
-                .found("\"abc\"")
+        final Anomaly anomaly = Anomaly.builder(Path.root().key("servers").index(2).key("port"), Category.WRONG_TYPE).expected("integer").found("\"abc\"")
                 .build();
 
         assertEquals(Path.of("servers", 2, "port"), anomaly.path());
@@ -39,14 +36,8 @@ class AnomalyTest {
 
     @Test
     void takesTheSeverityOfTheCategoryUnlessItIsGiven() {
-        final Anomaly warning = Anomaly.builder(Path.of("port"), Category.DECIMAL_FOR_INTEGER)
-                .expected("integer")
-                .foundValue(25565.0)
-                .build();
-        final Anomaly forced = Anomaly.builder(Path.of("port"), Category.DECIMAL_FOR_INTEGER)
-                .severity(Severity.ERROR)
-                .foundValue(25565.0)
-                .build();
+        final Anomaly warning = Anomaly.builder(Path.of("port"), Category.DECIMAL_FOR_INTEGER).expected("integer").foundValue(25565.0).build();
+        final Anomaly forced = Anomaly.builder(Path.of("port"), Category.DECIMAL_FOR_INTEGER).severity(Severity.ERROR).foundValue(25565.0).build();
 
         assertEquals(Severity.WARNING, warning.severity(), "the severity of the category");
         assertEquals(Severity.ERROR, forced.severity(), "the severity of the builder wins");
@@ -54,11 +45,8 @@ class AnomalyTest {
 
     @Test
     void acceptsAnEmptyExpectedAndAGivenMessage() {
-        final Anomaly anomaly = Anomaly.builder(Path.root(), Category.of("test:custom", Severity.WARNING))
-                .expected("")
-                .found("\"x\"")
-                .message("A check of the integrator.")
-                .build();
+        final Anomaly anomaly = Anomaly.builder(Path.root(), Category.of("test:custom", Severity.WARNING)).expected("").found("\"x\"")
+                .message("A check of the integrator.").build();
 
         assertEquals("", anomaly.expected());
         assertEquals("A check of the integrator.", anomaly.message());
@@ -68,31 +56,19 @@ class AnomalyTest {
     void refusesAReportWithoutPathOrMessage() {
         assertThrows(NullPointerException.class, () -> Anomaly.builder(null, Category.WRONG_TYPE));
         assertThrows(NullPointerException.class, () -> Anomaly.builder(Path.root(), null));
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> Anomaly.builder(Path.root(), Category.WRONG_TYPE)
-                        .found("\"\"")
-                        .message("")
-                        .build(),
+        assertThrows(IllegalArgumentException.class, () -> Anomaly.builder(Path.root(), Category.WRONG_TYPE).found("\"\"").message("").build(),
                 "an empty message");
     }
 
     @Test
     void refusesAnAnomalyWithoutAFoundValue() {
-        assertThrows(
-                IllegalStateException.class,
-                () -> Anomaly.builder(Path.root(), Category.WRONG_TYPE)
-                        .expected("integer")
-                        .build(),
+        assertThrows(IllegalStateException.class, () -> Anomaly.builder(Path.root(), Category.WRONG_TYPE).expected("integer").build(),
                 "the found value is mandatory in the report format");
     }
 
     @Test
     void returnsACopyOfItself() {
-        final Anomaly anomaly = Anomaly.builder(Path.of("a"), Category.WRONG_TYPE)
-                .expected("integer")
-                .foundValue("abc")
-                .build();
+        final Anomaly anomaly = Anomaly.builder(Path.of("a"), Category.WRONG_TYPE).expected("integer").foundValue("abc").build();
 
         final Anomaly downgraded = anomaly.withSeverity(Severity.WARNING);
         assertEquals(Severity.WARNING, downgraded.severity());
@@ -148,9 +124,7 @@ class AnomalyTest {
         assertEquals("3", Anomaly.render(3));
         assertEquals("4", Anomaly.render(4L));
         assertEquals("9223372036854775808", Anomaly.render(new BigInteger("9223372036854775808")));
-        assertEquals(
-                "<java.util.concurrent.atomic.AtomicInteger>",
-                Anomaly.render(new AtomicInteger(1)),
+        assertEquals("<java.util.concurrent.atomic.AtomicInteger>", Anomaly.render(new AtomicInteger(1)),
                 "a Number the model does not hold is rendered as its class");
     }
 
@@ -169,20 +143,13 @@ class AnomalyTest {
 
         assertEquals("\"" + sixtyFour + "\"", Anomaly.render(sixtyFour), "sixty-four code points are not truncated");
         assertEquals("\"" + sixtyFour + "…\"", Anomaly.render(sixtyFour + "y"));
-        assertEquals(
-                "\"" + "😀".repeat(64) + "…\"",
-                Anomaly.render("😀".repeat(65)),
-                "the truncation counts code points, not UTF-16 units");
-        assertEquals(
-                "\"" + "😀".repeat(64) + "\"",
-                Anomaly.render("😀".repeat(64)),
-                "sixty-four supplementary characters are not truncated");
+        assertEquals("\"" + "😀".repeat(64) + "…\"", Anomaly.render("😀".repeat(65)), "the truncation counts code points, not UTF-16 units");
+        assertEquals("\"" + "😀".repeat(64) + "\"", Anomaly.render("😀".repeat(64)), "sixty-four supplementary characters are not truncated");
     }
 
     @Test
     void rendersTheFoundValueOfAValue() {
-        final Anomaly anomaly =
-                Anomaly.builder(Path.root(), Category.WRONG_TYPE).foundValue(12).build();
+        final Anomaly anomaly = Anomaly.builder(Path.root(), Category.WRONG_TYPE).foundValue(12).build();
 
         assertEquals("12", anomaly.found());
         assertEquals(Anomaly.render(12), anomaly.found());

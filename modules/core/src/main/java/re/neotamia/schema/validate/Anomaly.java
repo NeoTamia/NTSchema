@@ -10,10 +10,10 @@ import re.neotamia.schema.internal.JsonText;
 /**
  * One anomaly of a validation: where, what, how serious, what was expected and what was found.
  *
- * <p>An anomaly is immutable. {@link #withSeverity(Severity)} and {@link #prefixed(Path)} return a copy,
- * which is what an integrator needs to adjust the report of the validator without touching the model. The
- * fields are the ones of the report-format contract: the text of {@link #message()} is <em>not</em>
- * contractual, only the category, the path, {@link #expected()} and {@link #found()} are.
+ * <p>
+ * An anomaly is immutable. {@link #withSeverity(Severity)} and {@link #prefixed(Path)} return a copy, which is what an integrator needs to adjust the report of
+ * the validator without touching the model. The fields are the ones of the report-format contract: the text of {@link #message()} is <em>not</em> contractual,
+ * only the category, the path, {@link #expected()} and {@link #found()} are.
  */
 public final class Anomaly {
 
@@ -46,8 +46,7 @@ public final class Anomaly {
      * @return a new builder
      */
     public static Builder builder(Path path, Category category) {
-        return new Builder(
-                Objects.requireNonNull(path, "The path of an anomaly must not be null."),
+        return new Builder(Objects.requireNonNull(path, "The path of an anomaly must not be null."),
                 Objects.requireNonNull(category, "The category of an anomaly must not be null."));
     }
 
@@ -70,8 +69,7 @@ public final class Anomaly {
     }
 
     /**
-     * How serious the anomaly is: the severity of the category, unless the options or the builder replaced
-     * it.
+     * How serious the anomaly is: the severity of the category, unless the options or the builder replaced it.
      *
      * @return the severity
      */
@@ -91,8 +89,7 @@ public final class Anomaly {
     /**
      * What was found, rendered as the report-format contract states it.
      *
-     * @return the rendering of the found value, for example {@code "abc"}, {@code 25565.0} or
-     *     {@code object (2 entries)}
+     * @return the rendering of the found value, for example {@code "abc"}, {@code 25565.0} or {@code object (2 entries)}
      */
     public String found() {
         return found;
@@ -114,13 +111,7 @@ public final class Anomaly {
      * @return the copy
      */
     public Anomaly withSeverity(Severity severity) {
-        return new Anomaly(
-                path,
-                category,
-                Objects.requireNonNull(severity, "The severity of an anomaly must not be null."),
-                expected,
-                found,
-                message);
+        return new Anomaly(path, category, Objects.requireNonNull(severity, "The severity of an anomaly must not be null."), expected, found, message);
     }
 
     /**
@@ -130,23 +121,16 @@ public final class Anomaly {
      * @return the copy
      */
     public Anomaly prefixed(Path base) {
-        return new Anomaly(
-                Objects.requireNonNull(base, "The base path must not be null.").resolve(path),
-                category,
-                severity,
-                expected,
-                found,
-                message);
+        return new Anomaly(Objects.requireNonNull(base, "The base path must not be null.").resolve(path), category, severity, expected, found, message);
     }
 
     /**
-     * Renders a value as the report-format contract states it, without ever throwing: a value outside the
-     * generic model is rendered by the name of its class, and a {@code NaN} or an infinity is rendered as such
-     * instead of being converted to a {@code BigDecimal}.
+     * Renders a value as the report-format contract states it, without ever throwing: a value outside the generic model is rendered by the name of its class,
+     * and a {@code NaN} or an infinity is rendered as such instead of being converted to a {@code BigDecimal}.
      *
      * @param value the found value, {@code null} included
-     * @return the rendering, for example {@code null}, {@code "abc"}, {@code 1.0E+20},
-     *     {@code object (2 entries)}, {@code list (3 items)} or {@code <java.time.LocalDate>}
+     * @return the rendering, for example {@code null}, {@code "abc"}, {@code 1.0E+20}, {@code object (2 entries)}, {@code list (3 items)} or
+     *         {@code <java.time.LocalDate>}
      */
     public static String render(Object value) {
         if (value == null) return "null";
@@ -174,11 +158,7 @@ public final class Anomaly {
     }
 
     private static String renderNumber(Number value) {
-        if (value instanceof Byte
-                || value instanceof Short
-                || value instanceof Integer
-                || value instanceof Long
-                || value instanceof BigInteger) {
+        if (value instanceof Byte || value instanceof Short || value instanceof Integer || value instanceof Long || value instanceof BigInteger) {
             return value.toString();
         }
         return "<" + value.getClass().getName() + ">";
@@ -269,8 +249,7 @@ public final class Anomaly {
         }
 
         /**
-         * Sets the message of the anomaly. The line breaks are replaced by a space, since a line of
-         * {@code format()} holds on one line.
+         * Sets the message of the anomaly. The line breaks are replaced by a space, since a line of {@code format()} holds on one line.
          *
          * @param message the sentence, never {@code null} nor empty; generated when it is not given
          * @return this builder
@@ -285,8 +264,8 @@ public final class Anomaly {
          *
          * @return the anomaly
          * @throws IllegalArgumentException if the message is empty
-         * @throws IllegalStateException if neither {@link #found(String)} nor {@link #foundValue(Object)} was
-         *     called: the found value is mandatory in the report format
+         * @throws IllegalStateException if neither {@link #found(String)} nor {@link #foundValue(Object)} was called: the found value is mandatory in the
+         *             report format
          */
         public Anomaly build() {
             Objects.requireNonNull(severity, "The severity of an anomaly must not be null.");

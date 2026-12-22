@@ -7,20 +7,20 @@ import re.neotamia.schema.internal.Traversal;
 /**
  * The validation of a generic value against a schema model, and the report of what does not conform.
  *
- * <p>A validator is prepared once from a document and its options, then reused as often as needed, including
- * from several threads: the model is immutable and the traversal keeps its state on its own stack.
+ * <p>
+ * A validator is prepared once from a document and its options, then reused as often as needed, including from several threads: the model is immutable and the
+ * traversal keeps its state on its own stack.
  *
- * <p>{@link #validate(Object)} <strong>never</strong> throws because of the value it is given: a wrong type, a
- * {@code NaN}, a value outside the generic model, a cyclic container and a value nested over a hundred
- * thousand levels all produce a {@link ValidationReport}. The only programming errors it refuses are a
- * {@code null} document and a {@code null} option. The report follows the contract of
- * {@code specs/001-schema-model-validation/contracts/report-format.md}: its order is the depth-first order of
- * the data, an absent key is never an anomaly, and a value carries at most one of {@code missing-value} and
+ * <p>
+ * {@link #validate(Object)} <strong>never</strong> throws because of the value it is given: a wrong type, a {@code NaN}, a value outside the generic model, a
+ * cyclic container and a value nested over a hundred thousand levels all produce a {@link ValidationReport}. The only programming errors it refuses are a
+ * {@code null} document and a {@code null} option. The report follows the contract of {@code specs/001-schema-model-validation/contracts/report-format.md}: its
+ * order is the depth-first order of the data, an absent key is never an anomaly, and a value carries at most one of {@code missing-value} and
  * {@code wrong-type}.
  *
- * <p>A key of the validated {@code Map} that is not a {@code String} is reported as {@code wrong-type} at the
- * path of the dictionary or of the object that holds it, because a path segment is a key or an index and has no
- * form for a non-text key.
+ * <p>
+ * A key of the validated {@code Map} that is not a {@code String} is reported as {@code wrong-type} at the path of the dictionary or of the object that holds
+ * it, because a path segment is a key or an index and has no form for a non-text key.
  */
 public final class Validator {
 

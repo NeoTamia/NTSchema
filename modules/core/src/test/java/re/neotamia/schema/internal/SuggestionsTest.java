@@ -8,11 +8,12 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
- * The suggestions of the messages: the closest known value, so that an unknown key or a value outside an
- * enumeration names the one the author probably meant (research.md R12).
+ * The suggestions of the messages: the closest known value, so that an unknown key or a value outside an enumeration names the one the author probably meant
+ * (research.md R12).
  *
- * <p>The rule is the one of R12: a distance of at most two, or an equality ignoring the case; a tie is settled
- * by the order of the candidates, so that the suggestion is deterministic.
+ * <p>
+ * The rule is the one of R12: a distance of at most two, or an equality ignoring the case; a tie is settled by the order of the candidates, so that the
+ * suggestion is deterministic.
  */
 class SuggestionsTest {
 

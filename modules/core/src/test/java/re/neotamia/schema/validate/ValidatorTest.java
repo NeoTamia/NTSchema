@@ -22,20 +22,19 @@ import re.neotamia.schema.Schemas;
 import re.neotamia.schema.StringFormat;
 
 /**
- * The validator against the scalar shapes and the objects: one assertion per row of the acceptance scenarios of
- * US2, on the path, the category, the severity, the expected and the found value (FR-020 to FR-029).
+ * The validator against the scalar shapes and the objects: one assertion per row of the acceptance scenarios of US2, on the path, the category, the severity,
+ * the expected and the found value (FR-020 to FR-029).
  *
- * <p>The message is only checked by substring, and only when it carries a suggestion: the report-format
- * contract states that the text of a message is not contractual.
+ * <p>
+ * The message is only checked by substring, and only when it carries a suggestion: the report-format contract states that the text of a message is not
+ * contractual.
  */
 class ValidatorTest {
 
     @Test
     void acceptsAConformingValue() {
-        final SchemaDocument document = SchemaDocument.of(Schemas.object()
-                .property("host", Schemas.string().minLength(1))
-                .property("port", Schemas.integer().range(1, 65535))
-                .build());
+        final SchemaDocument document = SchemaDocument
+                .of(Schemas.object().property("host", Schemas.string().minLength(1)).property("port", Schemas.integer().range(1, 65535)).build());
         final Map<String, Object> data = mapOf("host", "localhost", "port", 25565);
 
         final ValidationReport report = validate(document, data);
@@ -46,13 +45,12 @@ class ValidatorTest {
 
     @Test
     void reportsAValueOutsideTheEnumerationWithASuggestion() {
-        final SchemaDocument document =
-                SchemaDocument.of(Schemas.enumOf("easy", "normal", "hard").build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.enumOf("easy", "normal", "hard").build());
 
         final ValidationReport report = validate(document, "Hard");
 
         assertEquals(1, report.anomalies().size());
-        final Anomaly anomaly = report.anomalies().get(0);
+        final Anomaly anomaly = report.anomalies().getFirst();
         assertEquals(Path.root(), anomaly.path());
         assertEquals(Category.NOT_IN_ENUM, anomaly.category());
         assertEquals(Severity.ERROR, anomaly.severity());
@@ -64,54 +62,45 @@ class ValidatorTest {
 
     @Test
     void comparesTheEnumerationWithJsonEquality() {
-        final SchemaDocument document =
-                SchemaDocument.of(Schemas.enumOf(1, "two").build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.enumOf(1, "two").build());
 
         assertTrue(validate(document, 1.0).isSuccess(), "1.0 is the integer 1");
         assertTrue(validate(document, new BigDecimal("1.00")).isSuccess());
         assertTrue(validate(document, 1).isSuccess());
         assertFalse(validate(document, 2).isSuccess());
-        assertEquals(
-                Category.NOT_IN_ENUM, validate(document, 2).anomalies().get(0).category());
+        assertEquals(Category.NOT_IN_ENUM, validate(document, 2).anomalies().getFirst().category());
     }
 
     @Test
     void reportsAValueOutsideTheModelInAnEnumerationAsAWrongType() {
-        final SchemaDocument document =
-                SchemaDocument.of(Schemas.enumOf("easy", "normal", "hard").build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.enumOf("easy", "normal", "hard").build());
 
-        final Anomaly notANumber = validate(document, Double.NaN).anomalies().get(0);
+        final Anomaly notANumber = validate(document, Double.NaN).anomalies().getFirst();
         assertEquals(Category.WRONG_TYPE, notANumber.category(), "NaN is outside the generic model");
         assertEquals(Path.root(), notANumber.path());
         assertEquals(Severity.ERROR, notANumber.severity());
         assertEquals("one of: \"easy\", \"normal\", \"hard\"", notANumber.expected());
         assertEquals("NaN", notANumber.found());
 
-        final Anomaly infinity =
-                validate(document, Double.POSITIVE_INFINITY).anomalies().get(0);
+        final Anomaly infinity = validate(document, Double.POSITIVE_INFINITY).anomalies().getFirst();
         assertEquals(Category.WRONG_TYPE, infinity.category());
         assertEquals("Infinity", infinity.found());
 
-        final Anomaly date =
-                validate(document, LocalDate.of(2026, 1, 1)).anomalies().get(0);
+        final Anomaly date = validate(document, LocalDate.of(2026, 1, 1)).anomalies().getFirst();
         assertEquals(Category.WRONG_TYPE, date.category());
         assertEquals("<java.time.LocalDate>", date.found());
 
-        assertEquals(
-                Category.NOT_IN_ENUM,
-                validate(document, "Hard").anomalies().get(0).category(),
-                "a text of the model stays a not-in-enum");
+        assertEquals(Category.NOT_IN_ENUM, validate(document, "Hard").anomalies().getFirst().category(), "a text of the model stays a not-in-enum");
     }
 
     @Test
     void reportsAnInvalidStandardFormat() {
-        final SchemaDocument document =
-                SchemaDocument.of(Schemas.string().format(StringFormat.DATE).build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.string().format(StringFormat.DATE).build());
 
         final ValidationReport report = validate(document, "2026-13-01");
 
         assertEquals(1, report.anomalies().size());
-        final Anomaly anomaly = report.anomalies().get(0);
+        final Anomaly anomaly = report.anomalies().getFirst();
         assertEquals(Category.INVALID_FORMAT, anomaly.category());
         assertEquals(Path.root(), anomaly.path());
         assertTrue(anomaly.expected().contains("date"), anomaly.expected());
@@ -120,24 +109,20 @@ class ValidatorTest {
 
     @Test
     void reportsAnInvalidLocalFormat() {
-        final SchemaDocument document = SchemaDocument.of(
-                Schemas.string().format(StringFormat.LOCAL_TIME).build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.string().format(StringFormat.LOCAL_TIME).build());
 
-        assertEquals(
-                Category.INVALID_FORMAT,
-                validate(document, "24:00").anomalies().get(0).category());
+        assertEquals(Category.INVALID_FORMAT, validate(document, "24:00").anomalies().getFirst().category());
         assertTrue(validate(document, "10:00").isSuccess());
     }
 
     @Test
     void warnsOnADecimalWithAZeroFractionalPartForAnInteger() {
-        final SchemaDocument document =
-                SchemaDocument.of(Schemas.integer().range(1, 65535).build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.integer().range(1, 65535).build());
 
         final ValidationReport report = validate(document, 25565.0);
 
         assertEquals(1, report.anomalies().size());
-        final Anomaly anomaly = report.anomalies().get(0);
+        final Anomaly anomaly = report.anomalies().getFirst();
         assertEquals(Category.DECIMAL_FOR_INTEGER, anomaly.category());
         assertEquals(Severity.WARNING, anomaly.severity());
         assertEquals(Path.root(), anomaly.path());
@@ -148,8 +133,7 @@ class ValidatorTest {
 
     @Test
     void warnsThenChecksTheOtherConstraintsOfAWholeDecimal() {
-        final SchemaDocument document =
-                SchemaDocument.of(Schemas.integer().range(1, 100).build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.integer().range(1, 100).build());
 
         final ValidationReport report = validate(document, 25565.0);
 
@@ -161,36 +145,31 @@ class ValidatorTest {
 
     @Test
     void refusesADecimalWithANonZeroFractionalPartForAnInteger() {
-        final SchemaDocument document =
-                SchemaDocument.of(Schemas.integer().range(1, 65535).build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.integer().range(1, 65535).build());
 
         final ValidationReport report = validate(document, 25565.5);
 
         assertEquals(List.of("$ wrong-type"), positions(report), "one anomaly and no cascade");
-        assertEquals("integer", report.anomalies().get(0).expected());
-        assertEquals("25565.5", report.anomalies().get(0).found());
+        assertEquals("integer", report.anomalies().getFirst().expected());
+        assertEquals("25565.5", report.anomalies().getFirst().found());
     }
 
     @Test
     void rendersAKeyWithADotOrABracketUnambiguously() {
-        final SchemaDocument document = SchemaDocument.of(Schemas.object()
-                .property("a.b", Schemas.object().property("port", Schemas.integer()))
-                .build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.object().property("a.b", Schemas.object().property("port", Schemas.integer())).build());
 
         final ValidationReport report = validate(document, mapOf("a.b", mapOf("port", "abc")));
 
         assertEquals(1, report.anomalies().size());
-        assertEquals("$['a.b'].port", report.anomalies().get(0).path().toString());
-        assertEquals("$['a.b']['port']", report.anomalies().get(0).path().toNormalizedPath());
-        assertEquals("integer", report.anomalies().get(0).expected());
-        assertEquals("\"abc\"", report.anomalies().get(0).found());
+        assertEquals("$['a.b'].port", report.anomalies().getFirst().path().toString());
+        assertEquals("$['a.b']['port']", report.anomalies().getFirst().path().toNormalizedPath());
+        assertEquals("integer", report.anomalies().getFirst().expected());
+        assertEquals("\"abc\"", report.anomalies().getFirst().found());
     }
 
     @Test
     void saysNothingOfAnAbsentProperty() {
-        final SchemaDocument document = SchemaDocument.of(Schemas.object()
-                .property("port", Schemas.integer().nullable(false))
-                .build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.object().property("port", Schemas.integer().nullable(false)).build());
 
         final ValidationReport report = validate(document, mapOf());
 
@@ -200,13 +179,12 @@ class ValidatorTest {
 
     @Test
     void reportsAValuePresentAndNullForAShapeThatDoesNotAcceptIt() {
-        final SchemaDocument document = SchemaDocument.of(
-                Schemas.object().property("port", Schemas.integer()).build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.object().property("port", Schemas.integer()).build());
 
         final ValidationReport report = validate(document, mapOf("port", null));
 
         assertEquals(1, report.anomalies().size());
-        final Anomaly anomaly = report.anomalies().get(0);
+        final Anomaly anomaly = report.anomalies().getFirst();
         assertEquals(Path.of("port"), anomaly.path());
         assertEquals(Category.MISSING_VALUE, anomaly.category());
         assertEquals(Severity.ERROR, anomaly.severity());
@@ -216,41 +194,30 @@ class ValidatorTest {
 
     @Test
     void acceptsNullOnANullableShape() {
-        final SchemaDocument document = SchemaDocument.of(Schemas.object()
-                .property("port", Schemas.integer().nullable(true))
-                .build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.object().property("port", Schemas.integer().nullable(true)).build());
 
         assertTrue(validate(document, mapOf("port", null)).isSuccess());
     }
 
     @Test
     void stopsAtTheFirstAnomalyOfAValue() {
-        final SchemaDocument withBounds = SchemaDocument.of(
-                Schemas.string().minLength(5).maxLength(10).pattern("^[a-z]+$").build());
+        final SchemaDocument withBounds = SchemaDocument.of(Schemas.string().minLength(5).maxLength(10).pattern("^[a-z]+$").build());
 
         assertEquals(List.of("$ wrong-type"), positions(validate(withBounds, 12)), "no cascade after wrong-type");
-        assertEquals(
-                List.of("$ missing-value"),
-                positions(
-                        validate(SchemaDocument.of(Schemas.string().minLength(5).build()), null)),
+        assertEquals(List.of("$ missing-value"), positions(validate(SchemaDocument.of(Schemas.string().minLength(5).build()), null)),
                 "no cascade after missing-value");
-        assertEquals(
-                List.of("$ pattern-mismatch", "$ invalid-length"),
-                positions(validate(withBounds, "AB")),
+        assertEquals(List.of("$ pattern-mismatch", "$ invalid-length"), positions(validate(withBounds, "AB")),
                 "the constraints follow the order of the contract");
     }
 
     @Test
     void reportsAnUnknownKeyWithASuggestion() {
-        final SchemaDocument document = SchemaDocument.of(Schemas.object()
-                .property("host", Schemas.string())
-                .property("port", Schemas.integer())
-                .build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.object().property("host", Schemas.string()).property("port", Schemas.integer()).build());
 
         final ValidationReport report = validate(document, mapOf("prot", "localhost"));
 
         assertEquals(1, report.anomalies().size());
-        final Anomaly anomaly = report.anomalies().get(0);
+        final Anomaly anomaly = report.anomalies().getFirst();
         assertEquals(Path.of("prot"), anomaly.path(), "the path of the unknown key itself");
         assertEquals(Category.UNKNOWN_KEY, anomaly.category());
         assertEquals(Severity.ERROR, anomaly.severity());
@@ -261,17 +228,13 @@ class ValidatorTest {
 
     @Test
     void acceptsADeclaredExtraName() {
-        final SchemaDocument document = SchemaDocument.of(Schemas.object()
-                .property("servers", Schemas.any())
-                .allowExtra("$schema")
-                .build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.object().property("servers", Schemas.any()).allowExtra("$schema").build());
 
-        assertTrue(validate(document, mapOf("$schema", "./schema.json", "servers", List.of()))
-                .isSuccess());
+        assertTrue(validate(document, mapOf("$schema", "./schema.json", "servers", List.of())).isSuccess());
 
         final ValidationReport report = validate(document, mapOf("$id", "x"));
         assertEquals(1, report.anomalies().size(), "the other keys stay unknown");
-        final Anomaly anomaly = report.anomalies().get(0);
+        final Anomaly anomaly = report.anomalies().getFirst();
         assertEquals(Path.of("$id"), anomaly.path());
         assertEquals(Category.UNKNOWN_KEY, anomaly.category());
         assertEquals(Severity.ERROR, anomaly.severity());
@@ -286,7 +249,7 @@ class ValidatorTest {
         final ValidationReport report = validate(document, mapOf("a", 1));
 
         assertEquals(1, report.anomalies().size());
-        final Anomaly anomaly = report.anomalies().get(0);
+        final Anomaly anomaly = report.anomalies().getFirst();
         assertEquals(Category.UNKNOWN_KEY, anomaly.category());
         assertEquals(Path.of("a"), anomaly.path());
         assertEquals("no key", anomaly.expected(), "a closed object that declares nothing admits no key");
@@ -295,38 +258,28 @@ class ValidatorTest {
 
     @Test
     void acceptsAnythingInAnOpenObject() {
-        final SchemaDocument document = SchemaDocument.of(
-                Schemas.object().property("host", Schemas.string()).open().build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.object().property("host", Schemas.string()).open().build());
 
         assertTrue(validate(document, mapOf("host", "localhost", "whatever", 1)).isSuccess());
-        assertEquals(
-                Category.WRONG_TYPE,
-                validate(document, mapOf("host", 1)).anomalies().get(0).category(),
-                "a declared key is still checked");
+        assertEquals(Category.WRONG_TYPE, validate(document, mapOf("host", 1)).anomalies().getFirst().category(), "a declared key is still checked");
     }
 
     @Test
     void checksTheAdditionalPropertiesOfATypedObject() {
-        final SchemaDocument document = SchemaDocument.of(Schemas.object()
-                .property("host", Schemas.string())
-                .additional(Schemas.integer().build())
-                .build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.object().property("host", Schemas.string()).additional(Schemas.integer().build()).build());
 
         final ValidationReport report = validate(document, mapOf("host", "localhost", "extra", "abc"));
 
         assertEquals(1, report.anomalies().size());
-        assertEquals(Path.of("extra"), report.anomalies().get(0).path());
-        assertEquals(Category.WRONG_TYPE, report.anomalies().get(0).category());
-        assertEquals("integer", report.anomalies().get(0).expected());
+        assertEquals(Path.of("extra"), report.anomalies().getFirst().path());
+        assertEquals(Category.WRONG_TYPE, report.anomalies().getFirst().category());
+        assertEquals("integer", report.anomalies().getFirst().expected());
         assertTrue(validate(document, mapOf("host", "localhost", "extra", 1)).isSuccess());
     }
 
     @Test
     void mixesTheUnknownKeysAndTheChildrenInTheOrderOfTheData() {
-        final SchemaDocument document = SchemaDocument.of(Schemas.object()
-                .property("a", Schemas.integer())
-                .property("b", Schemas.integer())
-                .build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.object().property("a", Schemas.integer()).property("b", Schemas.integer()).build());
         final Map<String, Object> data = new LinkedHashMap<>();
         data.put("a", "abc");
         data.put("unknown1", 1);
@@ -335,179 +288,119 @@ class ValidatorTest {
 
         final ValidationReport report = validate(document, data);
 
-        assertEquals(
-                List.of(
-                        "$.a wrong-type",
-                        "$.unknown1 unknown-key",
-                        "$.b decimal-for-integer",
-                        "$.unknown2 unknown-key"),
-                positions(report),
+        assertEquals(List.of("$.a wrong-type", "$.unknown1 unknown-key", "$.b decimal-for-integer", "$.unknown2 unknown-key"), positions(report),
                 "one depth-first order, following the data (gap E7)");
     }
 
     @Test
     void countsTheLengthInCodePoints() {
-        final SchemaDocument document =
-                SchemaDocument.of(Schemas.string().minLength(2).build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.string().minLength(2).build());
 
         final ValidationReport report = validate(document, "😀");
 
         assertEquals(1, report.anomalies().size());
-        assertEquals(Category.INVALID_LENGTH, report.anomalies().get(0).category());
-        assertEquals("length >= 2", report.anomalies().get(0).expected());
-        assertEquals("\"😀\"", report.anomalies().get(0).found());
+        assertEquals(Category.INVALID_LENGTH, report.anomalies().getFirst().category());
+        assertEquals("length >= 2", report.anomalies().getFirst().expected());
+        assertEquals("\"😀\"", report.anomalies().getFirst().found());
     }
 
     @Test
     void refusesATextLongerThanItsMaximum() {
-        final SchemaDocument document =
-                SchemaDocument.of(Schemas.string().maxLength(3).build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.string().maxLength(3).build());
 
         assertTrue(validate(document, "abc").isSuccess(), "three code points are within the maximum");
 
         final ValidationReport report = validate(document, "abcd");
 
         assertEquals(1, report.anomalies().size());
-        assertEquals(Category.INVALID_LENGTH, report.anomalies().get(0).category());
-        assertEquals(Severity.ERROR, report.anomalies().get(0).severity());
-        assertEquals("length <= 3", report.anomalies().get(0).expected());
-        assertEquals("\"abcd\"", report.anomalies().get(0).found());
+        assertEquals(Category.INVALID_LENGTH, report.anomalies().getFirst().category());
+        assertEquals(Severity.ERROR, report.anomalies().getFirst().severity());
+        assertEquals("length <= 3", report.anomalies().getFirst().expected());
+        assertEquals("\"abcd\"", report.anomalies().getFirst().found());
         assertFalse(report.isSuccess());
     }
 
     @Test
     void searchesThePatternWithoutAnchoring() {
-        assertTrue(validate(SchemaDocument.of(Schemas.string().pattern("[a-z]+").build()), "123abc")
-                .isSuccess());
-        assertEquals(
-                Category.PATTERN_MISMATCH,
-                validate(SchemaDocument.of(Schemas.string().pattern("^[a-z]+$").build()), "Abc")
-                        .anomalies()
-                        .get(0)
-                        .category());
-        assertEquals(
-                Category.PATTERN_MISMATCH,
-                validate(SchemaDocument.of(Schemas.string().pattern("^abc$").build()), "abc\n")
-                        .anomalies()
-                        .get(0)
-                        .category(),
+        assertTrue(validate(SchemaDocument.of(Schemas.string().pattern("[a-z]+").build()), "123abc").isSuccess());
+        assertEquals(Category.PATTERN_MISMATCH,
+                validate(SchemaDocument.of(Schemas.string().pattern("^[a-z]+$").build()), "Abc").anomalies().getFirst().category());
+        assertEquals(Category.PATTERN_MISMATCH,
+                validate(SchemaDocument.of(Schemas.string().pattern("^abc$").build()), "abc\n").anomalies().getFirst().category(),
                 "the strict end of ECMA-262 refuses a trailing line break");
-        assertEquals(
-                "match for ^[a-z]+$",
-                validate(SchemaDocument.of(Schemas.string().pattern("^[a-z]+$").build()), "Abc")
-                        .anomalies()
-                        .get(0)
-                        .expected());
+        assertEquals("match for ^[a-z]+$", validate(SchemaDocument.of(Schemas.string().pattern("^[a-z]+$").build()), "Abc").anomalies().getFirst().expected());
     }
 
     @Test
     void checksAMultipleOfExactly() {
-        final SchemaDocument document =
-                SchemaDocument.of(Schemas.number().multipleOf(0.1).build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.number().multipleOf(0.1).build());
 
         assertTrue(validate(document, 0.3).isSuccess(), "0.3 is a multiple of 0.1");
         assertTrue(validate(document, new BigDecimal("0.3")).isSuccess());
-        assertTrue(
-                validate(
-                                SchemaDocument.of(Schemas.number()
-                                        .multipleOf(new BigDecimal("0.1"))
-                                        .build()),
-                                0.3)
-                        .isSuccess(),
+        assertTrue(validate(SchemaDocument.of(Schemas.number().multipleOf(new BigDecimal("0.1")).build()), 0.3).isSuccess(),
                 "the multiple is exact whatever the type of the bound");
-        assertEquals(
-                Category.NOT_MULTIPLE_OF,
-                validate(document, 0.35).anomalies().get(0).category());
-        assertEquals(
-                "multiple of 0.1", validate(document, 0.35).anomalies().get(0).expected());
+        assertEquals(Category.NOT_MULTIPLE_OF, validate(document, 0.35).anomalies().getFirst().category());
+        assertEquals("multiple of 0.1", validate(document, 0.35).anomalies().getFirst().expected());
     }
 
     @Test
     void acceptsZeroAsAMultipleOfEveryShape() {
-        final SchemaDocument document =
-                SchemaDocument.of(Schemas.integer().multipleOf(5).build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.integer().multipleOf(5).build());
 
         assertTrue(validate(document, 0).isSuccess(), "zero is a multiple of every non-zero number");
         assertTrue(validate(document, new BigDecimal("0.00")).isSuccess());
-        assertEquals(
-                Category.NOT_MULTIPLE_OF,
-                validate(document, 1).anomalies().get(0).category(),
-                "the other values are still checked");
+        assertEquals(Category.NOT_MULTIPLE_OF, validate(document, 1).anomalies().getFirst().category(), "the other values are still checked");
     }
 
     @Test
     void decidesAMultipleWithoutExpandingTheExponent() {
         final BigDecimal huge = new BigDecimal("1E+100000000");
         final BigDecimal tiny = new BigDecimal("1E-100000000");
-        final SchemaDocument unit =
-                SchemaDocument.of(Schemas.number().multipleOf(1).build());
-        final SchemaDocument three =
-                SchemaDocument.of(Schemas.number().multipleOf(3).build());
+        final SchemaDocument unit = SchemaDocument.of(Schemas.number().multipleOf(1).build());
+        final SchemaDocument three = SchemaDocument.of(Schemas.number().multipleOf(3).build());
 
-        assertTrue(
-                assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(unit, huge))
-                        .isSuccess(),
-                "1E+100000000 is a multiple of 1");
-        assertEquals(
-                Category.NOT_MULTIPLE_OF,
-                assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(three, huge))
-                        .anomalies()
-                        .get(0)
-                        .category(),
+        assertTrue(assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(unit, huge)).isSuccess(), "1E+100000000 is a multiple of 1");
+        assertEquals(Category.NOT_MULTIPLE_OF, assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(three, huge)).anomalies().getFirst().category(),
                 "10 is 1 modulo 3, so 1E+100000000 is not a multiple of 3");
-        assertEquals(
-                Category.NOT_MULTIPLE_OF,
-                assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(three, tiny))
-                        .anomalies()
-                        .get(0)
-                        .category(),
+        assertEquals(Category.NOT_MULTIPLE_OF, assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(three, tiny)).anomalies().getFirst().category(),
                 "1E-100000000 is not a multiple of 3");
-        assertEquals(
-                "1E+100000000",
-                assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(three, huge))
-                        .anomalies()
-                        .get(0)
-                        .found(),
+        assertEquals("1E+100000000", assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(three, huge)).anomalies().getFirst().found(),
                 "the found value is rendered without expanding it");
-        assertTrue(validate(SchemaDocument.of(Schemas.number().multipleOf(0.1).build()), new BigDecimal("0.3"))
-                .isSuccess());
+        assertTrue(validate(SchemaDocument.of(Schemas.number().multipleOf(0.1).build()), new BigDecimal("0.3")).isSuccess());
     }
 
     @Test
     void checksBoundsBeyondSixtyFourBits() {
         final BigInteger bound = new BigInteger("9223372036854775808");
-        final SchemaDocument document =
-                SchemaDocument.of(Schemas.integer().minimum(bound).build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.integer().minimum(bound).build());
 
         final ValidationReport report = validate(document, Long.MAX_VALUE);
 
         assertEquals(1, report.anomalies().size());
-        assertEquals(Category.OUT_OF_RANGE, report.anomalies().get(0).category());
-        assertEquals(">= 9223372036854775808", report.anomalies().get(0).expected());
-        assertEquals("9223372036854775807", report.anomalies().get(0).found());
+        assertEquals(Category.OUT_OF_RANGE, report.anomalies().getFirst().category());
+        assertEquals(">= 9223372036854775808", report.anomalies().getFirst().expected());
+        assertEquals("9223372036854775807", report.anomalies().getFirst().found());
         assertTrue(validate(document, bound).isSuccess());
     }
 
     @Test
     void checksAnExclusiveBound() {
-        final SchemaDocument exclusiveMinimum =
-                SchemaDocument.of(Schemas.integer().exclusiveMinimum(5).build());
+        final SchemaDocument exclusiveMinimum = SchemaDocument.of(Schemas.integer().exclusiveMinimum(5).build());
 
         final ValidationReport tooLow = validate(exclusiveMinimum, 5);
         assertEquals(1, tooLow.anomalies().size());
-        assertEquals(Category.OUT_OF_RANGE, tooLow.anomalies().get(0).category());
-        assertEquals("> 5", tooLow.anomalies().get(0).expected(), "the clause of the exclusive bound alone");
-        assertEquals("5", tooLow.anomalies().get(0).found());
+        assertEquals(Category.OUT_OF_RANGE, tooLow.anomalies().getFirst().category());
+        assertEquals("> 5", tooLow.anomalies().getFirst().expected(), "the clause of the exclusive bound alone");
+        assertEquals("5", tooLow.anomalies().getFirst().found());
         assertTrue(validate(exclusiveMinimum, 6).isSuccess());
 
-        final SchemaDocument exclusiveMaximum =
-                SchemaDocument.of(Schemas.integer().exclusiveMaximum(5).build());
+        final SchemaDocument exclusiveMaximum = SchemaDocument.of(Schemas.integer().exclusiveMaximum(5).build());
 
         final ValidationReport tooHigh = validate(exclusiveMaximum, 5);
         assertEquals(1, tooHigh.anomalies().size());
-        assertEquals(Category.OUT_OF_RANGE, tooHigh.anomalies().get(0).category());
-        assertEquals("< 5", tooHigh.anomalies().get(0).expected());
-        assertEquals("5", tooHigh.anomalies().get(0).found());
+        assertEquals(Category.OUT_OF_RANGE, tooHigh.anomalies().getFirst().category());
+        assertEquals("< 5", tooHigh.anomalies().getFirst().expected());
+        assertEquals("5", tooHigh.anomalies().getFirst().found());
         assertTrue(validate(exclusiveMaximum, 4).isSuccess());
     }
 
@@ -517,28 +410,14 @@ class ValidatorTest {
 
         final ValidationReport report = validate(primitive, LocalDate.of(2026, 1, 1));
         assertEquals(1, report.anomalies().size());
-        assertEquals(Category.WRONG_TYPE, report.anomalies().get(0).category());
-        assertEquals("<java.time.LocalDate>", report.anomalies().get(0).found());
+        assertEquals(Category.WRONG_TYPE, report.anomalies().getFirst().category());
+        assertEquals("<java.time.LocalDate>", report.anomalies().getFirst().found());
 
-        assertEquals(
-                "<java.util.concurrent.atomic.AtomicInteger>",
-                validate(SchemaDocument.of(Schemas.integer().build()), new AtomicInteger(1))
-                        .anomalies()
-                        .get(0)
-                        .found());
-        assertEquals(
-                "NaN",
-                validate(SchemaDocument.of(Schemas.number().build()), Double.NaN)
-                        .anomalies()
-                        .get(0)
-                        .found(),
+        assertEquals("<java.util.concurrent.atomic.AtomicInteger>",
+                validate(SchemaDocument.of(Schemas.integer().build()), new AtomicInteger(1)).anomalies().getFirst().found());
+        assertEquals("NaN", validate(SchemaDocument.of(Schemas.number().build()), Double.NaN).anomalies().getFirst().found(),
                 "a NaN is classified before any conversion");
-        assertEquals(
-                Category.WRONG_TYPE,
-                validate(SchemaDocument.of(Schemas.number().build()), Double.POSITIVE_INFINITY)
-                        .anomalies()
-                        .get(0)
-                        .category());
+        assertEquals(Category.WRONG_TYPE, validate(SchemaDocument.of(Schemas.number().build()), Double.POSITIVE_INFINITY).anomalies().getFirst().category());
     }
 
     @Test
@@ -552,8 +431,8 @@ class ValidatorTest {
         assertTrue(validate(nul, null).isSuccess());
         final ValidationReport report = validate(nul, 1);
         assertEquals(1, report.anomalies().size());
-        assertEquals(Category.WRONG_TYPE, report.anomalies().get(0).category());
-        assertEquals("null", report.anomalies().get(0).expected());
+        assertEquals(Category.WRONG_TYPE, report.anomalies().getFirst().category());
+        assertEquals("null", report.anomalies().getFirst().expected());
     }
 
     @Test
@@ -565,9 +444,9 @@ class ValidatorTest {
         final ValidationReport report = validate(document, "true");
 
         assertEquals(1, report.anomalies().size());
-        assertEquals(Category.WRONG_TYPE, report.anomalies().get(0).category());
-        assertEquals("boolean", report.anomalies().get(0).expected());
-        assertEquals("\"true\"", report.anomalies().get(0).found());
+        assertEquals(Category.WRONG_TYPE, report.anomalies().getFirst().category());
+        assertEquals("boolean", report.anomalies().getFirst().expected());
+        assertEquals("\"true\"", report.anomalies().getFirst().found());
     }
 
     @Test
@@ -580,9 +459,9 @@ class ValidatorTest {
         final ValidationReport report = validate(document, "1.5");
 
         assertEquals(1, report.anomalies().size());
-        assertEquals(Category.WRONG_TYPE, report.anomalies().get(0).category());
-        assertEquals("decimal", report.anomalies().get(0).expected());
-        assertEquals("\"1.5\"", report.anomalies().get(0).found());
+        assertEquals(Category.WRONG_TYPE, report.anomalies().getFirst().category());
+        assertEquals("decimal", report.anomalies().getFirst().expected());
+        assertEquals("\"1.5\"", report.anomalies().getFirst().found());
     }
 
     @Test
@@ -591,74 +470,44 @@ class ValidatorTest {
         assertEquals("integer", expectationOfAMissingValue(Schemas.integer().build()));
         assertEquals("decimal", expectationOfAMissingValue(Schemas.number().build()));
         assertEquals("boolean", expectationOfAMissingValue(Schemas.bool().build()));
-        assertEquals(
-                "null",
-                expectationOfAMissingValue(SchemaDocument.builder()
-                        .define("Nothing", Schemas.nul().build())
-                        .root(Schemas.ref("Nothing"))
-                        .build()),
+        assertEquals("null", expectationOfAMissingValue(SchemaDocument.builder().define("Nothing", Schemas.nul().build()).root(Schemas.ref("Nothing")).build()),
                 "a null shape always accepts null: only a reference to one can find it missing");
         assertEquals("object", expectationOfAMissingValue(Schemas.object().build()));
-        assertEquals(
-                "object", expectationOfAMissingValue(Schemas.map(Schemas.any()).build()));
-        assertEquals(
-                "list", expectationOfAMissingValue(Schemas.list(Schemas.any()).build()));
-        assertEquals(
-                "set", expectationOfAMissingValue(Schemas.set(Schemas.any()).build()));
-        assertEquals(
-                "list of 2 items",
-                expectationOfAMissingValue(
-                        Schemas.tuple(Schemas.any().build(), Schemas.any().build())
-                                .build()));
-        assertEquals(
-                "one of: \"easy\", \"hard\"",
-                expectationOfAMissingValue(Schemas.enumOf("easy", "hard").build()));
+        assertEquals("object", expectationOfAMissingValue(Schemas.map(Schemas.any()).build()));
+        assertEquals("list", expectationOfAMissingValue(Schemas.list(Schemas.any()).build()));
+        assertEquals("set", expectationOfAMissingValue(Schemas.set(Schemas.any()).build()));
+        assertEquals("list of 2 items", expectationOfAMissingValue(Schemas.tuple(Schemas.any().build(), Schemas.any().build()).build()));
+        assertEquals("one of: \"easy\", \"hard\"", expectationOfAMissingValue(Schemas.enumOf("easy", "hard").build()));
     }
 
     @Test
     void followsTheSeverityReplacedByTheOptions() {
-        final SchemaDocument document = SchemaDocument.of(
-                Schemas.object().property("host", Schemas.string()).build());
+        final SchemaDocument document = SchemaDocument.of(Schemas.object().property("host", Schemas.string()).build());
 
-        final ValidationReport tolerant = Validator.of(
-                        document,
-                        ValidationOptions.builder()
-                                .severity(Category.UNKNOWN_KEY, Severity.WARNING)
-                                .build())
+        final ValidationReport tolerant = Validator.of(document, ValidationOptions.builder().severity(Category.UNKNOWN_KEY, Severity.WARNING).build())
                 .validate(mapOf("prot", "localhost"));
-        assertEquals(Severity.WARNING, tolerant.anomalies().get(0).severity());
+        assertEquals(Severity.WARNING, tolerant.anomalies().getFirst().severity());
         assertTrue(tolerant.isSuccess(), "an unknown key as a warning is a success");
 
-        final ValidationReport strict = Validator.of(
-                        SchemaDocument.of(Schemas.integer().range(1, 65535).build()),
-                        ValidationOptions.builder()
-                                .severity(Category.DECIMAL_FOR_INTEGER, Severity.ERROR)
-                                .build())
-                .validate(25565.0);
-        assertEquals(Severity.ERROR, strict.anomalies().get(0).severity());
+        final ValidationReport strict = Validator.of(SchemaDocument.of(Schemas.integer().range(1, 65535).build()),
+                ValidationOptions.builder().severity(Category.DECIMAL_FOR_INTEGER, Severity.ERROR).build()).validate(25565.0);
+        assertEquals(Severity.ERROR, strict.anomalies().getFirst().severity());
         assertFalse(strict.isSuccess());
     }
 
     @Test
     void refusesNullOptions() {
-        assertThrows(
-                NullPointerException.class,
-                () -> Validator.of(SchemaDocument.of(Schemas.any().build()), null));
+        assertThrows(NullPointerException.class, () -> Validator.of(SchemaDocument.of(Schemas.any().build()), null));
     }
 
     @Test
     void validatesTheSameDocumentTwiceWithoutKeepingState() {
-        final Validator validator =
-                Validator.of(SchemaDocument.of(Schemas.integer().build()));
+        final Validator validator = Validator.of(SchemaDocument.of(Schemas.integer().build()));
 
         assertFalse(validator.validate("abc").isSuccess());
         assertTrue(validator.validate(1).isSuccess());
-        assertEquals(
-                Category.WRONG_TYPE,
-                validator.validate("abc").anomalies().get(0).category());
-        assertEquals(
-                Category.MISSING_VALUE,
-                validator.validate(null).anomalies().get(0).category());
+        assertEquals(Category.WRONG_TYPE, validator.validate("abc").anomalies().getFirst().category());
+        assertEquals(Category.MISSING_VALUE, validator.validate(null).anomalies().getFirst().category());
     }
 
     /** The expectation a {@code null} value reports for one shape, which is the name of that shape. */
@@ -670,11 +519,11 @@ class ValidatorTest {
         final ValidationReport report = validate(document, null);
 
         assertEquals(1, report.anomalies().size());
-        assertEquals(Category.MISSING_VALUE, report.anomalies().get(0).category());
-        assertEquals("null", report.anomalies().get(0).found());
+        assertEquals(Category.MISSING_VALUE, report.anomalies().getFirst().category());
+        assertEquals("null", report.anomalies().getFirst().found());
         assertFalse(report.isSuccess());
 
-        return report.anomalies().get(0).expected();
+        return report.anomalies().getFirst().expected();
     }
 
     private static ValidationReport validate(SchemaDocument document, Object data) {

@@ -8,13 +8,13 @@ import java.util.Objects;
 /**
  * The options of a validation: the severity of each category, defaulted or replaced.
  *
- * <p>By default no category is replaced, which is the basis of the comparison of the verdicts with a
- * third-party validator (SC-002): every anomaly keeps the severity of its category. Replacing the severity
- * of a category — core or integrator — is the whole of the strict mode of an integrator (FR-029), for
- * example {@code unknown-key} as a {@link Severity#WARNING} or {@code decimal-for-integer} as a
- * {@link Severity#ERROR}.
+ * <p>
+ * By default no category is replaced, which is the basis of the comparison of the verdicts with a third-party validator (SC-002): every anomaly keeps the
+ * severity of its category. Replacing the severity of a category — core or integrator — is the whole of the strict mode of an integrator (FR-029), for example
+ * {@code unknown-key} as a {@link Severity#WARNING} or {@code decimal-for-integer} as a {@link Severity#ERROR}.
  *
- * <p>Immutable and thread-safe; the builder copies its entries when it builds.
+ * <p>
+ * Immutable and thread-safe; the builder copies its entries when it builds.
  */
 public final class ValidationOptions {
 
@@ -73,8 +73,7 @@ public final class ValidationOptions {
          * @return this builder
          */
         public Builder severity(Category category, Severity severity) {
-            severityOverrides.put(
-                    Objects.requireNonNull(category, "The category must not be null."),
+            severityOverrides.put(Objects.requireNonNull(category, "The category must not be null."),
                     Objects.requireNonNull(severity, "The severity must not be null."));
             return this;
         }

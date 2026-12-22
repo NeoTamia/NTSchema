@@ -7,8 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import org.junit.jupiter.api.Test;
 
 /**
- * The categories of the report: the thirteen core constants with their code and their default severity,
- * and the integrator categories (report-format contract "Categories"; data-model.md {@code Category}).
+ * The categories of the report: the thirteen core constants with their code and their default severity, and the integrator categories (report-format contract
+ * "Categories"; data-model.md {@code Category}).
  */
 class CategoryTest {
 
@@ -40,18 +40,11 @@ class CategoryTest {
 
     @Test
     void refusesACodeOutsideTheSyntax() {
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> Category.of("precision-loss", Severity.WARNING),
-                "an integrator code without its namespace");
-        assertThrows(
-                IllegalArgumentException.class, () -> Category.of("NT:x", Severity.ERROR), "an uppercase namespace");
+        assertThrows(IllegalArgumentException.class, () -> Category.of("precision-loss", Severity.WARNING), "an integrator code without its namespace");
+        assertThrows(IllegalArgumentException.class, () -> Category.of("NT:x", Severity.ERROR), "an uppercase namespace");
         assertThrows(IllegalArgumentException.class, () -> Category.of("a:b:c", Severity.ERROR), "two colons");
         assertThrows(IllegalArgumentException.class, () -> Category.of("", Severity.ERROR), "an empty code");
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> Category.of("ntconfig:", Severity.ERROR),
-                "an empty code after the namespace");
+        assertThrows(IllegalArgumentException.class, () -> Category.of("ntconfig:", Severity.ERROR), "an empty code after the namespace");
         assertThrows(IllegalArgumentException.class, () -> Category.of(":x", Severity.ERROR), "an empty namespace");
         assertThrows(IllegalArgumentException.class, () -> Category.of("Upper", Severity.ERROR), "an uppercase code");
         assertThrows(IllegalArgumentException.class, () -> Category.of("a b", Severity.ERROR), "a space in the code");
@@ -61,16 +54,9 @@ class CategoryTest {
     void comparesByCode() {
         final Category declared = Category.of("ntconfig:precision-loss", Severity.ERROR);
 
-        assertEquals(
-                Category.of("ntconfig:precision-loss", Severity.WARNING),
-                declared,
-                "the same code, whatever the declared severity");
-        assertEquals(
-                declared.hashCode(),
-                Category.of("ntconfig:precision-loss", Severity.WARNING).hashCode());
-        assertNotEquals(
-                Category.of("ntconfig:precision-loss", Severity.ERROR),
-                Category.of("ntconfig:precision-loss-2", Severity.ERROR));
+        assertEquals(Category.of("ntconfig:precision-loss", Severity.WARNING), declared, "the same code, whatever the declared severity");
+        assertEquals(declared.hashCode(), Category.of("ntconfig:precision-loss", Severity.WARNING).hashCode());
+        assertNotEquals(Category.of("ntconfig:precision-loss", Severity.ERROR), Category.of("ntconfig:precision-loss-2", Severity.ERROR));
         assertNotEquals(Category.UNKNOWN_KEY, Category.MISSING_VALUE);
         assertNotEquals(declared, Category.UNKNOWN_KEY);
         assertNotEquals(Category.WRONG_TYPE, "wrong-type", "a category is never a text");
@@ -80,9 +66,7 @@ class CategoryTest {
     @Test
     void rendersItsCode() {
         assertEquals("wrong-type", Category.WRONG_TYPE.toString());
-        assertEquals(
-                "ntconfig:precision-loss",
-                Category.of("ntconfig:precision-loss", Severity.ERROR).toString());
+        assertEquals("ntconfig:precision-loss", Category.of("ntconfig:precision-loss", Severity.ERROR).toString());
     }
 
     private static void assertCore(Category category, String code, Severity severity) {

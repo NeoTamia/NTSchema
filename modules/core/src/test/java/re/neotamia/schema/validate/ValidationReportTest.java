@@ -11,8 +11,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * The report: the success rule, the operations an integrator needs, and the form of a line of
- * {@code format()} (FR-022, FR-026, FR-027; report-format contract "Line of format()").
+ * The report: the success rule, the operations an integrator needs, and the form of a line of {@code format()} (FR-022, FR-026, FR-027; report-format contract
+ * "Line of format()").
  */
 class ValidationReportTest {
 
@@ -58,9 +58,7 @@ class ValidationReportTest {
         anomalies.clear();
 
         assertEquals(1, report.anomalies().size(), "the report holds its own copy");
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> report.anomalies().add(anomaly(Path.root(), Category.WRONG_TYPE)));
+        assertThrows(UnsupportedOperationException.class, () -> report.anomalies().add(anomaly(Path.root(), Category.WRONG_TYPE)));
     }
 
     @Test
@@ -69,9 +67,7 @@ class ValidationReportTest {
         final Anomaly second = anomaly(Path.of("b"), Category.MISSING_VALUE);
         final Anomaly third = anomaly(Path.of("c"), Category.UNKNOWN_KEY);
 
-        final ValidationReport merged = ValidationReport.merge(
-                ValidationReport.empty(),
-                ValidationReport.of(List.of(first)),
+        final ValidationReport merged = ValidationReport.merge(ValidationReport.empty(), ValidationReport.of(List.of(first)),
                 ValidationReport.of(List.of(second, third)));
 
         assertEquals(List.of(first, second, third), merged.anomalies());
@@ -80,16 +76,15 @@ class ValidationReportTest {
 
     @Test
     void rebasesEveryAnomalyUnderAPath() {
-        final ValidationReport report = ValidationReport.of(
-                List.of(anomaly(Path.root(), Category.WRONG_TYPE), anomaly(Path.of("port"), Category.MISSING_VALUE)));
+        final ValidationReport report = ValidationReport
+                .of(List.of(anomaly(Path.root(), Category.WRONG_TYPE), anomaly(Path.of("port"), Category.MISSING_VALUE)));
 
         final ValidationReport moved = report.prefixed(Path.of("servers", 2));
 
-        assertEquals(Path.of("servers", 2), moved.anomalies().get(0).path());
+        assertEquals(Path.of("servers", 2), moved.anomalies().getFirst().path());
         assertEquals(Path.of("servers", 2, "port"), moved.anomalies().get(1).path());
-        assertEquals(Path.root(), report.anomalies().get(0).path(), "the original report is not modified");
-        assertEquals(
-                report.anomalies().get(0).category(), moved.anomalies().get(0).category());
+        assertEquals(Path.root(), report.anomalies().getFirst().path(), "the original report is not modified");
+        assertEquals(report.anomalies().getFirst().category(), moved.anomalies().getFirst().category());
     }
 
     @Test
@@ -100,47 +95,35 @@ class ValidationReportTest {
         final ValidationReport onlyUnknownKey = ValidationReport.of(List.of(unknownKey));
         final ValidationReport tolerant = onlyUnknownKey.withSeverity(Category.UNKNOWN_KEY, Severity.WARNING);
         assertFalse(onlyUnknownKey.isSuccess());
-        assertEquals(Severity.WARNING, tolerant.anomalies().get(0).severity());
+        assertEquals(Severity.WARNING, tolerant.anomalies().getFirst().severity());
         assertTrue(tolerant.isSuccess(), "the only error became a warning");
         assertFalse(onlyUnknownKey.isSuccess(), "the original report is not modified");
 
-        final ValidationReport partially = ValidationReport.of(List.of(unknownKey, wrongType))
-                .withSeverity(Category.UNKNOWN_KEY, Severity.WARNING);
-        assertEquals(Severity.WARNING, partially.anomalies().get(0).severity());
+        final ValidationReport partially = ValidationReport.of(List.of(unknownKey, wrongType)).withSeverity(Category.UNKNOWN_KEY, Severity.WARNING);
+        assertEquals(Severity.WARNING, partially.anomalies().getFirst().severity());
         assertEquals(Severity.ERROR, partially.anomalies().get(1).severity(), "the other categories are untouched");
         assertFalse(partially.isSuccess(), "one error is left");
-        assertFalse(ValidationReport.of(List.of(unknownKey))
-                .withSeverity(Category.UNKNOWN_KEY, Severity.ERROR)
-                .isSuccess());
+        assertFalse(ValidationReport.of(List.of(unknownKey)).withSeverity(Category.UNKNOWN_KEY, Severity.ERROR).isSuccess());
     }
 
     @Test
     void formatsOneLinePerAnomaly() {
         final ValidationReport report = ValidationReport.of(List.of(
-                Anomaly.builder(Path.of("servers", 2, "port"), Category.WRONG_TYPE)
-                        .expected("integer")
-                        .foundValue("abc")
-                        .message("Expected integer, found \"abc\".")
-                        .build(),
-                Anomaly.builder(Path.of("port"), Category.DECIMAL_FOR_INTEGER)
-                        .expected("integer")
-                        .foundValue(25565.0)
-                        .message("Expected integer, found 25565.0 (accepted as 25565).")
-                        .build()));
+                Anomaly.builder(Path.of("servers", 2, "port"), Category.WRONG_TYPE).expected("integer").foundValue("abc")
+                        .message("Expected integer, found \"abc\".").build(),
+                Anomaly.builder(Path.of("port"), Category.DECIMAL_FOR_INTEGER).expected("integer").foundValue(25565.0)
+                        .message("Expected integer, found 25565.0 (accepted as 25565).").build()));
 
-        assertEquals(
-                "ERROR $.servers[2].port [wrong-type] Expected integer, found \"abc\".\n"
-                        + "WARNING $.port [decimal-for-integer] Expected integer, found 25565.0 (accepted as 25565).\n",
-                report.format());
+        assertEquals("""
+                ERROR $.servers[2].port [wrong-type] Expected integer, found "abc".
+                WARNING $.port [decimal-for-integer] Expected integer, found 25565.0 (accepted as 25565).
+                """, report.format());
     }
 
     @Test
     void keepsOneLinePerAnomalyWhenAMessageCarriesALineBreak() {
-        final Anomaly anomaly = Anomaly.builder(Path.root(), Category.of("test:custom", Severity.ERROR))
-                .expected("nothing")
-                .found("\"x\"")
-                .message("first line\nsecond line\r\nthird line")
-                .build();
+        final Anomaly anomaly = Anomaly.builder(Path.root(), Category.of("test:custom", Severity.ERROR)).expected("nothing").found("\"x\"")
+                .message("first line\nsecond line\r\nthird line").build();
 
         final String formatted = ValidationReport.of(List.of(anomaly)).format();
 
@@ -150,12 +133,8 @@ class ValidationReportTest {
 
     @Test
     void formatsThePrefixOfAnIntegratorCategory() {
-        final ValidationReport report = ValidationReport.of(
-                List.of(Anomaly.builder(Path.of("a.b"), Category.of("ntconfig:precision-loss", Severity.WARNING))
-                        .expected("exact value")
-                        .foundValue(1.5)
-                        .message("The value loses precision.")
-                        .build()));
+        final ValidationReport report = ValidationReport.of(List.of(Anomaly.builder(Path.of("a.b"), Category.of("ntconfig:precision-loss", Severity.WARNING))
+                .expected("exact value").foundValue(1.5).message("The value loses precision.").build()));
 
         assertEquals("WARNING $['a.b'] [ntconfig:precision-loss] The value loses precision.\n", report.format());
     }
@@ -167,9 +146,7 @@ class ValidationReportTest {
         assertSame(empty, empty.prefixed(Path.of("a")), "there is no anomaly to move");
         assertSame(empty, empty.withSeverity(Category.UNKNOWN_KEY, Severity.WARNING));
         assertTrue(empty.prefixed(Path.of("a")).anomalies().isEmpty());
-        assertTrue(empty.withSeverity(Category.UNKNOWN_KEY, Severity.WARNING)
-                .anomalies()
-                .isEmpty());
+        assertTrue(empty.withSeverity(Category.UNKNOWN_KEY, Severity.WARNING).anomalies().isEmpty());
     }
 
     @Test
@@ -184,22 +161,14 @@ class ValidationReportTest {
     void rendersItselfAsItsLinesOrAsASuccess() {
         assertEquals("ValidationReport{success}", ValidationReport.empty().toString());
 
-        final Anomaly anomaly = Anomaly.builder(Path.of("port"), Category.DECIMAL_FOR_INTEGER)
-                .expected("integer")
-                .foundValue(25565.0)
-                .message("Expected integer, found 25565.0 (accepted as 25565).")
-                .build();
+        final Anomaly anomaly = Anomaly.builder(Path.of("port"), Category.DECIMAL_FOR_INTEGER).expected("integer").foundValue(25565.0)
+                .message("Expected integer, found 25565.0 (accepted as 25565).").build();
 
-        assertEquals(
-                "ValidationReport{WARNING $.port [decimal-for-integer] "
-                        + "Expected integer, found 25565.0 (accepted as 25565).}",
+        assertEquals("ValidationReport{WARNING $.port [decimal-for-integer] " + "Expected integer, found 25565.0 (accepted as 25565).}",
                 ValidationReport.of(List.of(anomaly)).toString());
     }
 
     private static Anomaly anomaly(Path path, Category category) {
-        return Anomaly.builder(path, category)
-                .expected("expected")
-                .found("\"found\"")
-                .build();
+        return Anomaly.builder(path, category).expected("expected").found("\"found\"").build();
     }
 }

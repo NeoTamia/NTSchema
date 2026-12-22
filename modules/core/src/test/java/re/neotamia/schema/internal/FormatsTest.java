@@ -16,20 +16,21 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import re.neotamia.schema.StringFormat;
 import re.neotamia.schema.testing.JsonFixtures;
+import java.net.URISyntaxException;
+import java.net.URL;
 
 /**
  * The strict checks of the six standard formats, and the two local ones (FR-004, FR-009; research.md R7).
  *
- * <p>The reference is the JSON-Schema-Test-Suite, copied into the test resources: for each case whose data is
- * a text, the verdict of {@link Formats} must be the one of the suite. The cases whose data is not a text are
- * ignored, a format applying only to texts. When the suite and this library diverge, the suite decides (R7)
- * and the divergence is excluded here, with its reason; the table is empty today.
+ * <p>
+ * The reference is the JSON-Schema-Test-Suite, copied into the test resources: for each case whose data is a text, the verdict of {@link Formats} must be the
+ * one of the suite. The cases whose data is not a text are ignored, a format applying only to texts. When the suite and this library diverge, the suite decides
+ * (R7) and the divergence is excluded here, with its reason; the table is empty today.
  */
 class FormatsTest {
 
     /**
-     * The cases the suite decides differently, keyed by {@code <dialect>/<format>:<data>}, with the reason of
-     * the exclusion.
+     * The cases the suite decides differently, keyed by {@code <dialect>/<format>:<data>}, with the reason of the exclusion.
      */
     private static final Map<String, String> EXCLUSIONS = Map.of();
 
@@ -52,8 +53,8 @@ class FormatsTest {
                         final boolean expected = (Boolean) test.get("valid");
                         final boolean actual = Formats.matches(jsonFormat(format), text);
                         if (actual != expected) {
-                            failures.add(dialect + " " + format + " " + readable(text) + ": expected " + expected
-                                    + ", got " + actual + " (" + test.get("description") + ")");
+                            failures.add(dialect + " " + format + " " + readable(text) + ": expected " + expected + ", got " + actual + " ("
+                                    + test.get("description") + ")");
                         }
                     }
                 }
@@ -93,9 +94,7 @@ class FormatsTest {
 
         assertTrue(Formats.matches(StringFormat.DATE_TIME, "2026-01-01T10:00:00Z"));
         assertTrue(Formats.matches(StringFormat.DATE_TIME, "2026-01-01t10:00:00.123z"), "T and Z are insensitive");
-        assertFalse(
-                Formats.matches(StringFormat.DATE_TIME, "2026-01-01T10:00:00"),
-                "a standard date-time without offset is an invalid format");
+        assertFalse(Formats.matches(StringFormat.DATE_TIME, "2026-01-01T10:00:00"), "a standard date-time without offset is an invalid format");
 
         assertTrue(Formats.matches(StringFormat.URI, "https://example.com/a?b=c#d"));
         assertFalse(Formats.matches(StringFormat.URI, "/relative"), "a scheme is mandatory");
@@ -112,12 +111,8 @@ class FormatsTest {
         assertTrue(Formats.matches(StringFormat.LOCAL_DATE_TIME, "2026-02-31T10:00:00"), "the day is not checked");
         assertFalse(Formats.matches(StringFormat.LOCAL_DATE_TIME, "2026-13-01T10:00:00"), "no month 13");
         assertFalse(Formats.matches(StringFormat.LOCAL_DATE_TIME, "2026-01-01T24:00:00"), "no hour 24");
-        assertFalse(
-                Formats.matches(StringFormat.LOCAL_DATE_TIME, "2026-01-01T10:00:00Z"),
-                "a local date-time carries no offset");
-        assertFalse(
-                Formats.matches(StringFormat.LOCAL_DATE_TIME, "2026-01-01T10:00\n"),
-                "a trailing line break is refused");
+        assertFalse(Formats.matches(StringFormat.LOCAL_DATE_TIME, "2026-01-01T10:00:00Z"), "a local date-time carries no offset");
+        assertFalse(Formats.matches(StringFormat.LOCAL_DATE_TIME, "2026-01-01T10:00\n"), "a trailing line break is refused");
         assertTrue(Formats.matches(StringFormat.LOCAL_DATE_TIME, "2026-01-01T10:00:00.123456789"));
 
         assertTrue(Formats.matches(StringFormat.LOCAL_TIME, "10:00"));
@@ -128,22 +123,20 @@ class FormatsTest {
     }
 
     private static StringFormat jsonFormat(String name) {
-        return Formats.byJsonName(name)
-                .orElseThrow(() -> new IllegalStateException("Unknown format \"" + name + "\"."));
+        return Formats.byJsonName(name).orElseThrow(() -> new IllegalStateException("Unknown format \"" + name + "\"."));
     }
 
     private static List<String> formatNames(String dialect) {
-        final java.net.URL directory = FormatsTest.class.getResource("/test-suite/" + dialect + "/optional/format");
+        final URL directory = FormatsTest.class.getResource("/test-suite/" + dialect + "/optional/format");
         if (directory == null) throw new IllegalStateException("Missing the test-suite folder of " + dialect + ".");
         try (Stream<Path> files = Files.list(Path.of(directory.toURI()))) {
             final List<String> names = new ArrayList<>();
-            files.filter(file -> file.getFileName().toString().endsWith(".json"))
-                    .sorted()
+            files.filter(file -> file.getFileName().toString().endsWith(".json")).sorted()
                     .forEach(file -> names.add(file.getFileName().toString().replace(".json", "")));
             return names;
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot list the format files of " + dialect + ".", e);
-        } catch (java.net.URISyntaxException e) {
+        } catch (URISyntaxException e) {
             throw new IllegalStateException("Cannot read the format files of " + dialect + ".", e);
         }
     }
