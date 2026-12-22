@@ -22,6 +22,9 @@ dependencies {
     implementation(libs.shadowGradlePlugin)
     implementation(libs.spotlessGradlePlugin)
     implementation(libs.versionCheckerGradlePlugin)
+    // `<prefix>-java` applies it for every module, so the modernisation gate is the convention's
+    // business and no module script names the plugin.
+    implementation(libs.openRewriteGradlePlugin)
 
     // The leak detection of `<prefix>-kotlin-provided` is plain Kotlin, so it is unit tested here
     // instead of being proven by hand on every build.
