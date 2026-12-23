@@ -267,7 +267,9 @@ Context of the [plan](plan.md).
   data**, as the [report-format contract](contracts/report-format.md#order-and-no-cascade) states it. After
   `wrong-type` or `missing-value`, the constraints of that value are skipped (no cascade). Cyclic data: an identity set of the containers present
   on the current path; a container met again gives a `cyclic-value` anomaly (error) and is not traversed.
-  JSON equality (enumerations, duplicates) is iterative too. The validated model is prepared once
+  JSON equality (enumerations, duplicates) is iterative too. The duplicates of a set are only looked for
+  among the previous items of the same hash, a hash consistent with the JSON equality and bounded in
+  depth and in size, so a set of n distinct items costs about n comparisons instead of n². The validated model is prepared once
   (`Validator.of`) and reusable across threads.
 - **Rationale**: FR-020/FR-028 (never an exception, including `StackOverflowError` on very deep data);
   stable report order (FR-021).

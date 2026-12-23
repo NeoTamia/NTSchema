@@ -2,8 +2,12 @@ package re.neotamia.schema.validate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -11,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import re.neotamia.schema.SchemaDocument;
 import re.neotamia.schema.Schemas;
@@ -202,6 +207,59 @@ class ValidatorContainersTest {
 
         assertEquals(List.of("$[0] wrong-type", "$[1] wrong-type"), positions(validate(document, List.of(integerKey, new HashMap<>(integerKey)))),
                 "two maps outside the model are never duplicates");
+    }
+
+    @Test
+    @Tag("performance")
+    void findsTheDuplicatesOfTwoHundredThousandItemsWithoutComparingEveryPair() {
+        final SchemaDocument document = SchemaDocument.of(Schemas.set(Schemas.any()).build());
+        final List<Object> data = new ArrayList<>(200_004);
+        for (int index = 0; index < 50_000; index++) {
+            data.add(index);
+            data.add("item " + index);
+            data.add(mapOf("id", index));
+            data.add(List.of(index));
+        }
+
+        assertTrue(assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(document, data)).isSuccess(),
+                "200,000 distinct items, far below the time of a comparison of every pair");
+
+        data.add(7L);
+        data.add("item 7");
+        data.add(mapOf("id", 7.0));
+        data.add(List.of(new BigDecimal("7.00")));
+        final ValidationReport report = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(document, data));
+
+        assertEquals(List.of("$[200000] duplicate", "$[200001] duplicate", "$[200002] duplicate", "$[200003] duplicate"), positions(report));
+    }
+
+    @Test
+    void findsTheDuplicatesOfTheValuesThatShareAHash() {
+        final SchemaDocument document = SchemaDocument.of(Schemas.set(Schemas.any()).build());
+        final List<Object> wide = new ArrayList<>();
+        final List<Object> other = new ArrayList<>();
+        for (int index = 0; index < 300; index++) {
+            wide.add(index);
+            other.add(index == 299 ? 300 : index);
+        }
+        final List<Object> data = new ArrayList<>();
+        data.add(new BigDecimal("10E+2147483648"));
+        data.add(new BigDecimal("1E+2147483648"));
+        data.add(new BigDecimal("100E+2147483647"));
+        data.add(new BigInteger("1234567890123456789012345"));
+        data.add(new BigInteger("1234567890123456789012346"));
+        data.add(new BigDecimal("1234567890123456789012345.0"));
+        data.add(List.of(List.of(List.of(List.of(1)))));
+        data.add(List.of(List.of(List.of(List.of(2)))));
+        data.add(List.of(List.of(List.of(List.of(1.0)))));
+        data.add(wide);
+        data.add(other);
+        data.add(new ArrayList<>(wide));
+
+        final ValidationReport report = validate(document, data);
+
+        assertEquals(List.of("$[2] duplicate", "$[5] duplicate", "$[8] duplicate", "$[11] duplicate"), positions(report),
+                "a hash shared by different values only leads to a comparison");
     }
 
     @Test

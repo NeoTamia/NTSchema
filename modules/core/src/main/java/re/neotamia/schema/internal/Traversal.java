@@ -6,6 +6,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -453,18 +454,31 @@ public final class Traversal {
         }
     }
 
+    /**
+     * The items of a set equal to a previous one, each reported on itself. The items are bucketed by {@link JsonValues#hashJson(Object)}, consistent with the
+     * JSON equality, so an item is only compared with the previous items of its bucket. An item equal to a previous one stays out of the bucket: the equality
+     * is transitive, so the first one is enough to find the next duplicates.
+     */
     private void checkDuplicates(List<?> list, Path path, List<Anomaly> anomalies) {
-        for (int second = 0; second < list.size(); second++) {
-            if (!isComparable(list.get(second))) continue;
-            for (int previous = 0; previous < second; previous++) {
-                if (!isComparable(list.get(previous))) continue;
-                if (JsonValues.equalsJson(list.get(previous), list.get(second))) {
-                    anomalies.add(Anomaly.builder(path.index(second), Category.DUPLICATE).severity(options.severityOf(Category.DUPLICATE))
-                            .expected("unique items").foundValue(list.get(second)).build());
-                    break;
-                }
+        final Map<Integer, List<Object>> buckets = new HashMap<>();
+        for (int index = 0; index < list.size(); index++) {
+            final Object item = list.get(index);
+            if (!isComparable(item)) continue;
+            final List<Object> bucket = buckets.computeIfAbsent(JsonValues.hashJson(item), hash -> new ArrayList<>(1));
+            if (containsJson(bucket, item)) {
+                anomalies.add(Anomaly.builder(path.index(index), Category.DUPLICATE).severity(options.severityOf(Category.DUPLICATE)).expected("unique items")
+                        .foundValue(item).build());
+            } else {
+                bucket.add(item);
             }
         }
+    }
+
+    private static boolean containsJson(List<Object> bucket, Object item) {
+        for (Object previous : bucket) {
+            if (JsonValues.equalsJson(previous, item)) return true;
+        }
+        return false;
     }
 
     private Anomaly sized(Path path, String expected, String found) {

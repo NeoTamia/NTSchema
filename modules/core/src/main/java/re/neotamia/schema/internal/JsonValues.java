@@ -4,6 +4,8 @@ import re.neotamia.schema.InvalidSchemaException;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.math.MathContext;
+import java.math.RoundingMode;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -44,6 +46,21 @@ public final class JsonValues {
      * Beyond this many bits, an integer has more than {@link #MAX_WRITTEN_DIGITS} digits: each bit gives at least {@code log10(2) > 0.3} of a digit.
      */
     private static final long MAX_WRITTEN_BITS = 4L * MAX_WRITTEN_DIGITS;
+
+    /** The number of levels of a container {@link #hashJson(Object)} hashes. */
+    private static final int HASH_DEPTH = 3;
+
+    /** The number of values {@link #hashJson(Object)} hashes over its levels before it falls back on the first one. */
+    private static final int HASH_BUDGET = 256;
+
+    private static final int MAP_HASH = 0x6d61_7000;
+    private static final int LIST_HASH = 0x6c69_7300;
+
+    /** The hash of every value outside the model: its own {@code hashCode} may be costly, or recurse on a collection that contains itself. */
+    private static final int OUTSIDE_HASH = 0x6f75_7400;
+
+    /** The significant digits a number hashes by: enough to tell the values apart, few enough to never expand a huge number. */
+    private static final MathContext HASH_DIGITS = new MathContext(18, RoundingMode.DOWN);
 
     private JsonValues() {}
 
@@ -262,6 +279,8 @@ public final class JsonValues {
      * @return {@code true} if the two values are equal in the sense of JSON
      */
     public static boolean equalsJson(Object left, Object right) {
+        if (left == right) return true;
+        if (!isContainer(left) || !isContainer(right)) return scalarsEqual(left, right);
         final Deque<Object[]> pending = new ArrayDeque<>();
         final Map<Object, Set<Object>> compared = new IdentityHashMap<>();
         pending.push(new Object[]{left, right});
@@ -270,10 +289,6 @@ public final class JsonValues {
             final Object first = frame[0];
             final Object second = frame[1];
             if (first == second) continue;
-            if (first instanceof Number number && second instanceof Number number1) {
-                if (!numbersEqual(number, number1)) return false;
-                continue;
-            }
             if (first instanceof Map<?, ?> firstMap && second instanceof Map<?, ?> secondMap) {
                 if (firstMap.size() != secondMap.size() || !hasTextKeys(firstMap) || !hasTextKeys(secondMap)) return false;
                 if (!isFirstComparison(compared, first, second)) continue;
@@ -291,7 +306,7 @@ public final class JsonValues {
                 }
                 continue;
             }
-            if (!Objects.equals(first, second)) return false;
+            if (!scalarsEqual(first, second)) return false;
         }
         return true;
     }
@@ -384,6 +399,72 @@ public final class JsonValues {
         for (int index = items.size() - 1; index >= 0; index--) {
             pending.push(items.get(index));
         }
+    }
+
+    /**
+     * A hash of a generic value consistent with {@link #equalsJson(Object, Object)}: two values it finds equal have the same hash, so that the duplicates of a
+     * set are only looked for among the items of the same hash.
+     *
+     * <p>
+     * A number hashes by its mathematical value: its first eighteen significant digits, truncated, without the trailing zeros, and the scale of that
+     * truncation; a scale beyond the range of an {@code int} gives the sign alone. A text and a boolean hash as themselves, and every value outside the model
+     * shares one hash. An object sums the hashes of its entries, whatever their order, and a list combines the hashes of its items in their order. The
+     * containers are hashed down to {@value #HASH_DEPTH} levels and over {@value #HASH_BUDGET} values at most, so a cyclic or a huge value costs a bounded
+     * amount; past that budget only the first level counts. Two equal values have the same number of values over those levels, so both stay within the budget
+     * or both exceed it.
+     *
+     * @param value a value, {@code null} included
+     * @return the hash
+     */
+    public static int hashJson(Object value) {
+        final int[] budget = {HASH_BUDGET};
+        final int deep = hash(value, HASH_DEPTH, budget);
+        return budget[0] >= 0 ? deep : hash(value, 1, new int[]{Integer.MAX_VALUE});
+    }
+
+    private static int hash(Object value, int depth, int[] budget) {
+        if (--budget[0] < 0) return 0;
+        if (value instanceof Number number) return numberHash(number);
+        if (value instanceof Map<?, ?> map) {
+            int hash = MAP_HASH + map.size();
+            if (depth == 0) return hash;
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                final int key = entry.getKey() instanceof String name ? name.hashCode() : 0;
+                hash += key ^ hash(entry.getValue(), depth - 1, budget);
+            }
+            return hash;
+        }
+        if (value instanceof List<?> list) {
+            int hash = LIST_HASH + list.size();
+            if (depth == 0) return hash;
+            for (Object element : list) {
+                hash = 31 * hash + hash(element, depth - 1, budget);
+            }
+            return hash;
+        }
+        if (value == null) return 0;
+        return value instanceof String || value instanceof Boolean ? value.hashCode() : OUTSIDE_HASH;
+    }
+
+    private static int numberHash(Number number) {
+        if (!isIntegerNumber(number) && !isDecimalNumber(number)) return OUTSIDE_HASH;
+        final BigDecimal decimal = toBigDecimal(number);
+        try {
+            final BigDecimal normal = decimal.round(HASH_DIGITS).stripTrailingZeros();
+            return 31 * normal.unscaledValue().hashCode() + normal.scale();
+        } catch (ArithmeticException e) {
+            return decimal.signum();
+        }
+    }
+
+    private static boolean isContainer(Object value) {
+        return value instanceof Map<?, ?> || value instanceof List<?>;
+    }
+
+    /** Two values of which one at least is not a container: numbers by mathematical value, anything else by {@code equals}. */
+    private static boolean scalarsEqual(Object first, Object second) {
+        if (first instanceof Number number && second instanceof Number other) return numbersEqual(number, other);
+        return Objects.equals(first, second);
     }
 
     /**
