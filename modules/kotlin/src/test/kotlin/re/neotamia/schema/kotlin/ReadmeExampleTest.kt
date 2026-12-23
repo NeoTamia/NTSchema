@@ -5,6 +5,7 @@ import re.neotamia.schema.write.Dialect
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.PrintStream
+import java.lang.reflect.Modifier
 import java.math.BigDecimal
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -17,10 +18,11 @@ import kotlin.test.assertTrue
  * Each snippet sits in this file between a `// README <name>: begin` and a `// README <name>: end` comment.
  * The build passes the path of the README and of this source file as the `ntschema.readme` and
  * `ntschema.readmeTest` system properties (both inputs of the test task), and [theReadmeShowsTheCodeThisTestRuns]
- * compares each snippet with its fenced block of the README, whitespace aside. The other test runs them: the
- * DSL example writes, in both dialects, the `readme-example` golden files of the core, which pin the output of
- * the Java example of the README, read from the folder the build script passes as the `goldenFolder` system
- * property, and prints the report the README shows; the dialect snippet writes both dialects.
+ * compares each snippet with its fenced block of the README, whitespace outside the literals aside, and the
+ * imports of the example with the ones its code needs. The other test runs them: the DSL example writes, in
+ * both dialects, the `readme-example` golden files of the core, which pin the output of the Java example of
+ * the README, read from the folder the build script passes as the `goldenFolder` system property, and prints
+ * the report the README shows; the dialect snippet writes both dialects.
  */
 class ReadmeExampleTest {
     internal companion object {
@@ -29,6 +31,8 @@ class ReadmeExampleTest {
          * cases, since this class compares the DSL with them.
          */
         const val GOLDEN_CASE: String = "readme-example"
+
+        private val IMPORT = Regex("import ([\\w.]+)")
     }
 
     @Test
@@ -122,11 +126,9 @@ class ReadmeExampleTest {
     fun theReadmeShowsTheCodeThisTestRuns() {
         val readme = readme()
         val source = File(property("ntschema.readmeTest")).readText()
-        assertEquals(
-            normalised(mainBody(fencedBlock(readme, "## Example", "kotlin"))),
-            normalised(snippet(source, "example")),
-            "the example"
-        )
+        val example = fencedBlock(readme, "## Example", "kotlin")
+        assertEquals(normalised(mainBody(example)), normalised(snippet(source, "example")), "the example")
+        assertEquals(importsNeededBy(snippet(source, "example"), source), importsOf(example), "the imports of the example")
         assertEquals(
             normalised(fencedBlock(readme, "## Choose the dialect", "kotlin")),
             normalised(snippet(source, "dialect")),
@@ -165,6 +167,7 @@ class ReadmeExampleTest {
         val start = text.indexOf(fence)
         assertTrue(start >= 0, "the section $heading has a $language block")
         val end = text.indexOf("\n```", start + fence.length - 1)
+        assertTrue(end >= 0, "the $language block of the section $heading has a closing fence")
         return text.substring(start + fence.length, end + 1)
     }
 
@@ -186,18 +189,122 @@ class ReadmeExampleTest {
         return lines.subList(begin + 1, end).joinToString("\n")
     }
 
+    /** The imports of a README block, sorted: the qualified names its `import` lines name. */
+    private fun importsOf(block: String): List<String> =
+        block
+            .lines()
+            .map(String::trim)
+            .mapNotNull { IMPORT.matchEntire(it)?.groupValues?.get(1) }
+            .sorted()
+
     /**
-     * The code without its layout: a run of whitespace between two identifier characters becomes one space, any
-     * other run disappears, and a trailing comma is dropped, so that ktlint and the hand layout of the README
-     * compare equal while a changed token does not.
+     * The imports a snippet of this file needs, sorted: each name of its code, outside the literals, that this
+     * file imports, or that names a top-level function of this package (the DSL entry point and the extensions,
+     * which this file reaches without an import). The README must import exactly these: a missing one would
+     * not compile, and an extra one, or one of the wrong package, would lie.
+     */
+    private fun importsNeededBy(snippet: String, source: String): List<String> {
+        val imported = source
+            .lines()
+            .mapNotNull { IMPORT.matchEntire(it)?.groupValues?.get(1) }
+            .associateBy { it.substringAfterLast('.') }
+        val topLevel = topLevelFunctions()
+        return Regex("\\b\\w+")
+            .findAll(withoutLiterals(snippet))
+            .map { it.value }
+            .mapNotNull { name -> imported[name] ?: if (name in topLevel) "${javaClass.packageName}.$name" else null }
+            .toSortedSet()
+            .toList()
+    }
+
+    /**
+     * The names of the public top-level functions of this package: the static methods of its file facades
+     * (`<File>Kt` classes), read from the folder of the compiled main classes.
+     */
+    private fun topLevelFunctions(): Set<String> {
+        val location = File(
+            DocumentScope::class.java.protectionDomain.codeSource.location
+                .toURI()
+        )
+        val folder = File(location, javaClass.packageName.replace('.', '/'))
+        assertTrue(folder.isDirectory, "the main classes of the DSL are a folder: $folder")
+        return folder
+            .listFiles()
+            .orEmpty()
+            .filter { it.name.endsWith("Kt.class") }
+            .map { Class.forName("${javaClass.packageName}.${it.name.removeSuffix(".class")}", false, javaClass.classLoader) }
+            .flatMap { facade -> facade.declaredMethods.filter { Modifier.isPublic(it.modifiers) && Modifier.isStatic(it.modifiers) } }
+            .map { it.name }
+            .filterNot { '$' in it }
+            .toSet()
+    }
+
+    /** The code with the content of each string and character literal removed, so that a word inside one is not read as a name. */
+    private fun withoutLiterals(code: String): String {
+        val out = StringBuilder()
+        var index = 0
+        while (index < code.length) {
+            val character = code[index]
+            out.append(character)
+            if (character == '"' || character == '\'') {
+                index = literalEnd(code, index)
+                out.append(character)
+            }
+            index++
+        }
+        return out.toString()
+    }
+
+    /** The index of the quote that closes the literal opened at [start], a backslash escaping the character after it. */
+    private fun literalEnd(code: String, start: Int): Int {
+        val quote = code[start]
+        var index = start + 1
+        while (code[index] != quote) {
+            index += if (code[index] == '\\') 2 else 1
+        }
+        return index
+    }
+
+    /**
+     * The code without its layout: outside the string and character literals, a run of whitespace between two
+     * identifier characters becomes one space, any other run disappears, and a trailing comma is dropped, so
+     * that ktlint and the hand layout of the README compare equal while a changed token, or a changed space
+     * inside a literal, does not.
      */
     private fun normalised(code: String): String {
         val text = code.trim()
-        return Regex("\\s+")
-            .replace(text) { match ->
-                if (isIdentifierPart(text[match.range.first - 1]) && isIdentifierPart(text[match.range.last + 1])) " " else ""
-            }.replace(",)", ")")
+        val out = StringBuilder()
+        var index = 0
+        while (index < text.length) {
+            val character = text[index]
+            when {
+                character == '"' || character == '\'' -> {
+                    val end = literalEnd(text, index)
+                    out.append(text, index, end + 1)
+                    index = end + 1
+                }
+
+                character.isWhitespace() -> {
+                    var end = index
+                    while (text[end].isWhitespace()) end++
+                    if (isIdentifierPart(text[index - 1]) && isIdentifierPart(text[end])) out.append(' ')
+                    index = end
+                }
+
+                character == ',' && nextNonBlank(text, index + 1) == ')' -> {
+                    index++
+                }
+
+                else -> {
+                    out.append(character)
+                    index++
+                }
+            }
+        }
+        return out.toString()
     }
+
+    private fun nextNonBlank(text: String, from: Int): Char? = text.substring(from).firstOrNull { !it.isWhitespace() }
 
     private fun isIdentifierPart(character: Char): Boolean = character.isLetterOrDigit() || character == '_' || character == '$'
 }

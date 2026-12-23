@@ -16,6 +16,10 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.MatchResult;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import re.neotamia.schema.testing.Golden;
@@ -36,10 +40,10 @@ import re.neotamia.schema.write.SchemaWriter;
  * <p>
  * Each snippet sits in this file between a {@code // README <name>: begin} and a {@code // README <name>: end} comment. The build passes the path of the README
  * and of this source file as the {@code ntschema.readme} and {@code ntschema.readmeTest} system properties (both inputs of the test task), and
- * {@link #theReadmeShowsTheCodeThisTestRuns()} compares each snippet with its fenced block of the README, whitespace aside. The other test runs the snippets:
- * the example writes a valid draft-07 schema (SC-001), pinned to the {@code readme-example} golden files that the Kotlin DSL example is compared with too, and
- * prints the report the README shows; the dialect snippet writes the same draft-07 text and a valid 2020-12 schema, and the strictness snippet turns the
- * {@code decimal-for-integer} warning into an error.
+ * {@link #theReadmeShowsTheCodeThisTestRuns()} compares each snippet with its fenced block of the README, whitespace outside the literals aside, and the
+ * imports of the example with the ones its code needs. The other test runs the snippets: the example writes a valid draft-07 schema (SC-001), pinned to the
+ * {@code readme-example} golden files that the Kotlin DSL example is compared with too, and prints the report the README shows; the dialect snippet writes the
+ * same draft-07 text and a valid 2020-12 schema, and the strictness snippet turns the {@code decimal-for-integer} warning into an error.
  */
 public class ReadmeExampleTest {
 
@@ -49,7 +53,8 @@ public class ReadmeExampleTest {
      */
     public static final String GOLDEN_CASE = "readme-example";
 
-    private static final Pattern WHITESPACE = Pattern.compile("\\s+");
+    private static final Pattern IMPORT = Pattern.compile("import ([\\w.]+);");
+    private static final Pattern TYPE_NAME = Pattern.compile("\\b[A-Z]\\w*");
 
     @Test
     void theExampleOfTheReadmeDescribesWritesAndValidates() {
@@ -114,7 +119,9 @@ public class ReadmeExampleTest {
     void theReadmeShowsTheCodeThisTestRuns() {
         final String readme = readme();
         final String source = readText(property("ntschema.readmeTest"));
-        assertEquals(normalised(mainBody(fencedBlock(readme, "## Example", "java"))), normalised(snippet(source, "example")), "the example");
+        final String example = fencedBlock(readme, "## Example", "java");
+        assertEquals(normalised(mainBody(example)), normalised(snippet(source, "example")), "the example");
+        assertEquals(importsNeededBy(snippet(source, "example"), source), importsOf(example), "the imports of the example");
         assertEquals(normalised(fencedBlock(readme, "## Choose the dialect", "java")), normalised(snippet(source, "dialect")), "the dialect");
         assertEquals(normalised(fencedBlock(readme, "## Strictness", "java")), normalised(snippet(source, "strictness")), "the strictness");
     }
@@ -186,6 +193,7 @@ public class ReadmeExampleTest {
         final int start = text.indexOf(fence);
         assertTrue(start >= 0, "the section " + heading + " has a " + language + " block");
         final int end = text.indexOf("\n```", start + fence.length() - 1);
+        assertTrue(end >= 0, "the " + language + " block of the section " + heading + " has a closing fence");
         return text.substring(start + fence.length(), end + 1);
     }
 
@@ -218,13 +226,98 @@ public class ReadmeExampleTest {
     }
 
     /**
-     * The code without its layout: a run of whitespace between two identifier characters becomes one space, any other run disappears, so that the formatter of
-     * the test sources and the hand layout of the README compare equal while a changed token does not.
+     * The imports of a README block, sorted: the qualified names its {@code import} lines name.
+     */
+    private static List<String> importsOf(String block) {
+        return block.lines().map(String::strip).map(IMPORT::matcher).filter(Matcher::matches).map(matcher -> matcher.group(1)).sorted().toList();
+    }
+
+    /**
+     * The imports a snippet of this file needs, sorted: each type name of its code, outside the literals, that this file imports or that its package holds. The
+     * README must import exactly these: a missing one would not compile, and an extra one, or one of the wrong package, would lie.
+     */
+    private static List<String> importsNeededBy(String snippet, String source) {
+        final Map<String, String> imported = new LinkedHashMap<>();
+        source.lines().map(IMPORT::matcher).filter(Matcher::matches)
+                .forEach(matcher -> imported.put(matcher.group(1).substring(matcher.group(1).lastIndexOf('.') + 1), matcher.group(1)));
+        final Set<String> needed = new TreeSet<>();
+        TYPE_NAME.matcher(withoutLiterals(snippet)).results().map(MatchResult::group).forEach(name -> {
+            if (imported.containsKey(name)) {
+                needed.add(imported.get(name));
+            } else if (isClass(ReadmeExampleTest.class.getPackageName() + "." + name)) {
+                needed.add(ReadmeExampleTest.class.getPackageName() + "." + name);
+            }
+        });
+        return List.copyOf(needed);
+    }
+
+    private static boolean isClass(String name) {
+        try {
+            Class.forName(name, false, ReadmeExampleTest.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+
+    /**
+     * The code with the content of each text and character literal removed, so that a word inside a literal is not read as a name.
+     */
+    private static String withoutLiterals(String code) {
+        final StringBuilder out = new StringBuilder();
+        for (int index = 0; index < code.length(); index++) {
+            final char character = code.charAt(index);
+            out.append(character);
+            if (character == '"' || character == '\'') {
+                index = literalEnd(code, index);
+                out.append(character);
+            }
+        }
+        return out.toString();
+    }
+
+    /**
+     * The index of the quote that closes the literal opened at {@code start}, a backslash escaping the character after it.
+     */
+    private static int literalEnd(String code, int start) {
+        final char quote = code.charAt(start);
+        int index = start + 1;
+        while (code.charAt(index) != quote) {
+            index += code.charAt(index) == '\\' ? 2 : 1;
+        }
+        return index;
+    }
+
+    /**
+     * The code without its layout: outside the text and character literals, a run of whitespace between two identifier characters becomes one space and any
+     * other run disappears, so that the formatter of the test sources and the hand layout of the README compare equal while a changed token, or a changed space
+     * inside a literal, does not.
      */
     private static String normalised(String code) {
         final String text = code.strip();
-        return WHITESPACE.matcher(text)
-                .replaceAll(match -> isIdentifierPart(text.charAt(match.start() - 1)) && isIdentifierPart(text.charAt(match.end())) ? " " : "");
+        final StringBuilder out = new StringBuilder();
+        int index = 0;
+        while (index < text.length()) {
+            final char character = text.charAt(index);
+            if (character == '"' || character == '\'') {
+                final int end = literalEnd(text, index);
+                out.append(text, index, end + 1);
+                index = end + 1;
+            } else if (Character.isWhitespace(character)) {
+                int end = index;
+                while (Character.isWhitespace(text.charAt(end))) {
+                    end++;
+                }
+                if (isIdentifierPart(text.charAt(index - 1)) && isIdentifierPart(text.charAt(end))) {
+                    out.append(' ');
+                }
+                index = end;
+            } else {
+                out.append(character);
+                index++;
+            }
+        }
+        return out.toString();
     }
 
     private static boolean isIdentifierPart(char character) {
