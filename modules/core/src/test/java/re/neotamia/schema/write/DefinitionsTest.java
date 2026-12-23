@@ -191,6 +191,21 @@ class DefinitionsTest {
     }
 
     @Test
+    void namesAChildThroughTheInlineContainersUnderItsExtractedParent() {
+        final Schema inner = Schemas.string().minLength(1).build();
+        final Schema outer = Schemas.object().property("mid", Schemas.list(Schemas.tuple(Schemas.bool().build(), inner))).build();
+        final SchemaDocument document = SchemaDocument.builder().define("a", Schemas.integer())
+                .root(Schemas.object().property("a", outer).property("b", outer).property("z", inner)).build();
+
+        final Map<String, Object> tree = SchemaWriter.draft07().toTree(document);
+
+        assertEquals(List.of("a", "a-2", "a-2.mid.items.items.1"), List.copyOf(definitions(tree).keySet()),
+                "the list and the tuple between `a-2` and the shared child stay inline: the name of the child extends "
+                        + "the written path of each of them, which starts from the final name `a-2`");
+        assertEquals(Map.of("$ref", "#/definitions/a-2.mid.items.items.1"), assertInstanceOf(Map.class, tree.get("properties")).get("z"));
+    }
+
+    @Test
     void namesAChildOfAnExtractedRootAfterTheRoot() {
         final Schema inner = Schemas.string().build();
         final Schema shared = Schemas.object().property("p", inner).build();
