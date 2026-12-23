@@ -227,8 +227,10 @@ public final class SchemaDocument {
          * Sets the identifier of the schema, written as {@code $id}.
          *
          * <p>
-         * The identifier must be a URI reference: an absolute one or a relative one, as the meta-schema of both dialects requires. {@link #build()} refuses
-         * anything a {@link URI} cannot parse.
+         * The identifier must be a URI reference, absolute or relative, as the meta-schema of both dialects requires, and it may not carry a non-empty
+         * fragment: the 2020-12 meta-schema refuses one ({@code ^[^#]*#?$}, an anchor is not an identifier there), and the model is the same for both dialects,
+         * so {@code https://example.com/a.json#} passes and {@code https://example.com/a.json#anchor} does not. {@link #build()} refuses anything else, at the
+         * location {@code $id}.
          *
          * @param id the identifier, never {@code null}
          * @return this builder
@@ -251,10 +253,17 @@ public final class SchemaDocument {
             if (id != null) {
                 // The meta-schema of both dialects declares `$id` as a URI reference: relative or absolute
                 // is fine, anything a URI cannot parse is not.
+                final URI uri;
                 try {
-                    new URI(id);
+                    uri = new URI(id);
                 } catch (URISyntaxException e) {
                     throw new InvalidSchemaException("$id", "the identifier is not a URI reference: " + e.getReason());
+                }
+                // 2020-12 only allows an empty fragment (`^[^#]*#?$`); the model writes both dialects, so
+                // it refuses for both what one of them would refuse.
+                if (uri.getRawFragment() != null && !uri.getRawFragment().isEmpty()) {
+                    throw new InvalidSchemaException("$id", "the identifier carries the fragment `#" + uri.getRawFragment()
+                            + "`: only an empty fragment is allowed, a non-empty one is an anchor and not an identifier");
                 }
             }
             for (String name : definitionNames) {

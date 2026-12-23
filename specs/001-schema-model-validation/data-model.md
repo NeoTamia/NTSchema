@@ -35,7 +35,7 @@ extensions), the written tree and the validated data.
 |---|---|---|
 | `root` | `Schema` | mandatory |
 | `definitions` | `SequencedMap<String, Schema>` | declaration order; names `[A-Za-z0-9._-]+`, unique |
-| `id` | `Optional<String>` | written as `$id` if present |
+| `id` | `Optional<String>` | written as `$id` if present; a URI reference (absolute or relative) without a non-empty fragment: `x.json` and `x.json#` pass, `x.json#a` is refused at `$id` (the 2020-12 meta-schema requires `^[^#]*#?$`, and the model is the same for both dialects) |
 
 Rules checked by `SchemaDocument.Builder.build()` (`InvalidSchemaException`, with the location in the
 model): the location is the path of the faulty shape in the model, prefixed `definitions.<name>.` under a

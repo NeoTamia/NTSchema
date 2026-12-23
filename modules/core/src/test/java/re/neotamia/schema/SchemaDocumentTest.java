@@ -127,8 +127,19 @@ class SchemaDocumentTest {
 
         assertEquals(Optional.of("schemas/a.json"), SchemaDocument.builder().id("schemas/a.json").root(Schemas.any()).build().id(),
                 "a relative reference is a URI reference too");
-        assertEquals(Optional.of("https://example.com/a.json#anchor"),
-                SchemaDocument.builder().id("https://example.com/a.json#anchor").root(Schemas.any()).build().id(), "and so is an absolute one with a fragment");
+        assertEquals(Optional.of("https://example.com/a.json#"), SchemaDocument.builder().id("https://example.com/a.json#").root(Schemas.any()).build().id(),
+                "and so is an absolute one with an empty fragment");
+    }
+
+    @Test
+    void refusesAnIdentifierWithANonEmptyFragment() {
+        final InvalidSchemaException failure = assertThrows(InvalidSchemaException.class,
+                () -> SchemaDocument.builder().id("https://example.com/a.json#anchor").root(Schemas.any()).build(),
+                "the 2020-12 meta-schema allows an empty fragment only (`^[^#]*#?$`)");
+
+        assertEquals("$id", failure.location());
+        assertTrue(failure.getMessage().contains("#anchor"), "the message names the fragment: " + failure.getMessage());
+        assertThrows(InvalidSchemaException.class, () -> SchemaDocument.builder().id("#anchor").root(Schemas.any()).build(), "a bare fragment too");
     }
 
     @Test

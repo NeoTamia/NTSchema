@@ -16,6 +16,12 @@ meta-schema of its dialect (SC-001), and the same input MUST produce the same te
 
 The dialect never changes the constraints expressed (FR-011).
 
+`$id` is the identifier of the document as given, written in both dialects. The model refuses at build
+(location `$id`) an identifier that is not a URI reference, and one with a non-empty fragment: the 2020-12
+meta-schema only allows an empty one (`^[^#]*#?$`), and a model must write a valid document in either
+dialect, so `https://example.com/a.json#` is written and `https://example.com/a.json#anchor` is refused for
+draft-07 too.
+
 At the root, `$schema` and `definitions` are neighbors like the others, and draft-07 ignores every sibling of
 a `$ref`: a draft-07 document whose root is a reference is therefore written `allOf: [{"$ref": …}]`, with
 `$schema`, `$id` and `definitions` beside `allOf`. 2020-12 keeps the root `$ref` direct.

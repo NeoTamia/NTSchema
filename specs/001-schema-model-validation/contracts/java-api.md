@@ -174,7 +174,7 @@ public final class SchemaDocument {
         public Builder root(Schema root);  public Builder root(SchemaBuilder<?, ?> root);
         public Builder define(String name, Schema schema);
         public Builder define(String name, SchemaBuilder<?, ?> schema);
-        public Builder id(String id);
+        public Builder id(String id);                                 // URI reference, no non-empty fragment
         public SchemaDocument build();                                // InvalidSchemaException
     }
 }
