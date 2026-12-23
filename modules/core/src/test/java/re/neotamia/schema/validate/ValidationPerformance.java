@@ -1,7 +1,5 @@
 package re.neotamia.schema.validate;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -9,14 +7,14 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
+import java.util.function.Consumer;
 import re.neotamia.schema.SchemaDocument;
 import re.neotamia.schema.Schemas;
 import re.neotamia.schema.StringFormat;
 
 /**
- * SC-006: the validation of data holding 10,000 values terminates in less than 100 ms.
+ * SC-006: the validation of data holding 10,000 values terminates in less than 100 ms. The measurement shared by {@link ConformingDataPerformanceTest} and
+ * {@link AnomalousDataPerformanceTest}, one class per data set.
  *
  * <p>
  * The data is 1,000 objects of 10 properties of varied shapes (text with a length, a bounded integer, a decimal that is a multiple of a fraction, a boolean, an
@@ -26,22 +24,26 @@ import re.neotamia.schema.StringFormat;
  * decide it.
  *
  * <p>
- * The first validation of each data set is timed and printed too, but not asserted: it runs paths the JIT has not compiled yet, and the first one of the JVM
- * also pays the loading of the classes of the validator, so its time measures the state of the JVM and the speed of the machine more than the library, and a
- * bound on it would fail on a slow CI runner without saying anything about the code. The printed line lets a reader check it on a development machine.
+ * The first validation of each data set is timed and printed too, but not asserted. The {@code performanceTest} task forks a JVM per test class, so that call
+ * is the first validation of its JVM: it pays the loading of the classes of the validator and runs paths the JIT has not compiled yet, so its time measures the
+ * state of the JVM and the speed of the machine more than the library, and a bound on it would fail on a slow CI runner without saying anything about the code.
+ * The task shows the standard output of the tests, so the printed line reaches the console and lets a reader check it on a development machine.
  *
  * <p>
- * Tagged {@code performance}, so {@code ./gradlew :modules:core:test} skips it: the JaCoCo agent of the test task skews the timings. It runs in
- * {@code ./gradlew :modules:core:performanceTest} instead.
+ * Both classes are tagged {@code performance}, so {@code ./gradlew :modules:core:test} skips them: the JaCoCo agent of the test task skews the timings. They
+ * run in {@code ./gradlew :modules:core:performanceTest} instead.
  */
-@Tag("performance")
-class ValidationPerformanceTest {
+final class ValidationPerformance {
+
+    /** The objects of each data set. */
+    static final int ENTRIES = 1_000;
+
+    /** The properties each object of the data set full of anomalies breaks. */
+    static final int BROKEN_PROPERTIES = 9;
 
     private static final int WARM_UP = 20;
     private static final int MEASUREMENTS = 5;
     private static final long LIMIT_NANOS = 100_000_000L;
-    private static final int ENTRIES = 1_000;
-    private static final int BROKEN_PROPERTIES = 9;
 
     private static final SchemaDocument DOCUMENT = SchemaDocument.of(Schemas.object()
             .property("entries", Schemas.list(Schemas.object().property("name", Schemas.string().minLength(1).maxLength(64))
@@ -51,56 +53,50 @@ class ValidationPerformanceTest {
                     .property("tags", Schemas.list(Schemas.string())).property("limits", Schemas.map(Schemas.integer())).property("extra", Schemas.any())))
             .build());
 
-    @Test
-    void validatesTenThousandConformingValuesInLessThanOneHundredMilliseconds() {
-        // 1,000 objects of 10 properties: 10,000 values, whatever the depth of the containers.
-        final Map<String, Object> data = conformingData();
+    private ValidationPerformance() {}
+
+    /**
+     * Times the first validation of {@code data}, hands its report to {@code checkFirst}, then asserts that the median of the warm validations stays under 100
+     * ms, and prints both times.
+     *
+     * @param label the data set, for the printed line and the failure message
+     * @param data the 10,000 values to validate
+     * @param checkFirst the assertions on the report of the first validation, which prove the data set is the one described
+     */
+    static void assertUnderLimit(String label, Map<String, Object> data, Consumer<ValidationReport> checkFirst) {
         final Validator validator = Validator.of(DOCUMENT);
 
         final long start = System.nanoTime();
         final ValidationReport first = validator.validate(data);
         final long firstCall = System.nanoTime() - start;
-        assertTrue(first.isSuccess(), "the measured data conforms to the model");
+        checkFirst.accept(first);
 
-        assertWarmMedianUnderLimit("conforming data", validator, data, firstCall);
-    }
-
-    @Test
-    void validatesTenThousandValuesFullOfAnomaliesInLessThanOneHundredMilliseconds() {
-        // The same 10,000 values, nine of the ten properties of every object wrong.
-        final Map<String, Object> data = brokenData();
-        final Validator validator = Validator.of(DOCUMENT);
-
-        final long start = System.nanoTime();
-        final ValidationReport first = validator.validate(data);
-        final long firstCall = System.nanoTime() - start;
-        assertFalse(first.isSuccess(), "the measured data breaks the model");
-        assertEquals(ENTRIES * BROKEN_PROPERTIES, first.anomalies().size(), "one anomaly per broken property");
-
-        assertWarmMedianUnderLimit("data full of anomalies", validator, data, firstCall);
-    }
-
-    private static void assertWarmMedianUnderLimit(String label, Validator validator, Map<String, Object> data, long firstCall) {
         for (int round = 0; round < WARM_UP; round++) {
             validator.validate(data);
         }
 
         final long[] timings = new long[MEASUREMENTS];
         for (int round = 0; round < MEASUREMENTS; round++) {
-            final long start = System.nanoTime();
+            final long begin = System.nanoTime();
             validator.validate(data);
-            timings[round] = System.nanoTime() - start;
+            timings[round] = System.nanoTime() - begin;
         }
         Arrays.sort(timings);
         final long median = timings[MEASUREMENTS / 2];
-        System.out.printf("SC-006 (%s): first call %d µs (reported only), median %d µs over %d measurements (warm-up %d), slowest %d µs, limit %d µs%n", label,
-                firstCall / 1_000, median / 1_000, MEASUREMENTS, WARM_UP, timings[MEASUREMENTS - 1] / 1_000, LIMIT_NANOS / 1_000);
+        System.out.printf(
+                "SC-006 (%s): cold first call of the JVM %d µs (reported only), median %d µs over %d measurements (warm-up %d), slowest %d µs, limit %d µs%n",
+                label, firstCall / 1_000, median / 1_000, MEASUREMENTS, WARM_UP, timings[MEASUREMENTS - 1] / 1_000, LIMIT_NANOS / 1_000);
 
         assertTrue(median < LIMIT_NANOS,
                 () -> "SC-006 (" + label + "): the validation of 10,000 values must stay under 100 ms, median was " + median / 1_000 + " µs");
     }
 
-    private static Map<String, Object> conformingData() {
+    /**
+     * The conforming data set.
+     *
+     * @return 1,000 objects that each match the model
+     */
+    static Map<String, Object> conformingData() {
         final List<Object> entries = new ArrayList<>(ENTRIES);
         for (int index = 0; index < ENTRIES; index++) {
             entries.add(mapOf("name", "entry-" + index, "port", 1024 + index % 60000, "ratio", 0.25, "enabled", index % 2 == 0, "difficulty", "normal", "since",
@@ -112,8 +108,10 @@ class ValidationPerformanceTest {
     /**
      * Every property but {@code extra} breaks its shape, each with one anomaly of a different category: too short, out of range, not a multiple, wrong type,
      * not in the enumeration, invalid format, pattern mismatch, and a wrong item type in the list and in the dictionary.
+     *
+     * @return 1,000 objects that each break nine properties of the model
      */
-    private static Map<String, Object> brokenData() {
+    static Map<String, Object> brokenData() {
         final List<Object> entries = new ArrayList<>(ENTRIES);
         for (int index = 0; index < ENTRIES; index++) {
             entries.add(mapOf("name", "", "port", 70_000 + index, "ratio", 0.3, "enabled", "yes", "difficulty", "insane", "since", "2026-13-" + index, "code",

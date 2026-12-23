@@ -94,6 +94,13 @@ val performanceTest = tasks.register<Test>("performanceTest") {
     useJUnitPlatform {
         includeTags("performance")
     }
+    // One JVM per test class: each data set of SC-006 has its own class, so the first call it times and
+    // prints is the first validation of a fresh JVM, whichever class runs first.
+    forkEvery = 1
+    // The timings are printed by the tests: the console shows them, not only the XML report.
+    testLogging {
+        showStandardStreams = true
+    }
     extensions.configure<JacocoTaskExtension> {
         isEnabled = false
     }

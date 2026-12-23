@@ -981,19 +981,22 @@ commands of T063.
 ## Phase 8: Polish & Cross-Cutting Concerns
 
 - [X] T064 Measure the validation (SC-006), without the JaCoCo agent, which skews the timings:
-  - `modules/core/src/test/java/re/neotamia/schema/validate/ValidationPerformanceTest.java`, annotated
-    `@Tag("performance")`: a data structure of 10,000 values (1,000 objects of 10 properties of varied
-    shapes), 20 warm-up validations, then median of 5 measurements `System.nanoTime()` < 100 ms, on a
-    conforming data set and on one where nine properties of every object are wrong; the first call of
-    each data set is printed, not asserted;
+  - `modules/core/src/test/java/re/neotamia/schema/validate/ValidationPerformance.java`: a data structure of
+    10,000 values (1,000 objects of 10 properties of varied shapes), 20 warm-up validations, then median of
+    5 measurements `System.nanoTime()` < 100 ms; `ConformingDataPerformanceTest` runs it on a conforming
+    data set and `AnomalousDataPerformanceTest` on one where nine properties of every object are wrong, both
+    annotated `@Tag("performance")`; the first call of each data set is printed, not asserted;
   - `modules/core/build.gradle.kts`: `tasks.test { useJUnitPlatform { excludeTags("performance") } }`, and a
     `performanceTest` task (type `Test`, same `testClassesDirs` and `classpath` as `test`,
     `useJUnitPlatform { includeTags("performance") }`, JaCoCo disabled by
-    `extensions.configure<JacocoTaskExtension> { isEnabled = false }`), wired to `check`.
+    `extensions.configure<JacocoTaskExtension> { isEnabled = false }`), wired to `check`. It forks a JVM
+    per test class (`forkEvery = 1`), so the first call of each data set is the first validation of its
+    JVM, shows the standard output of the tests on the console, and keeps no state
+    (`doNotTrackState`), so neither an up-to-date check nor the build cache replays a timing.
 
   If the test fails, profile `Traversal` before touching the threshold. **Done when**:
   `./gradlew :modules:core:performanceTest` exits with code 0, and
-  `./gradlew :modules:core:test --tests '*ValidationPerformanceTest*'` does not run it (Gradle then fails with
+  `./gradlew :modules:core:test --tests '*PerformanceTest*'` does not run it (Gradle then fails with
   "No tests found for given includes": that is the expected result). Depends on T059 (queue of the core).
   **Commit**: `test(core): measure validation time on 10 000 values`.
 - [X] T065 [P] Rewrite `README.md` (file excluded from the synchronization; today the text of the template) for
