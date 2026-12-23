@@ -36,7 +36,9 @@ spotless {
     }
 
     kotlinGradle {
-        target("src/**/*.gradle.kts")
+        // `src/**` holds the conventions; `*.gradle.kts` is this build's own two scripts, which Gradle
+        // assembles without formatting them.
+        target("src/**/*.gradle.kts", "*.gradle.kts")
         ktlint()
     }
 }
