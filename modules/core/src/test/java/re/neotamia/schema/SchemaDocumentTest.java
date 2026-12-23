@@ -2,7 +2,9 @@ package re.neotamia.schema;
 
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Modifier;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -208,5 +210,25 @@ class SchemaDocumentTest {
 
         assertEquals(document, document.toBuilder().build());
         assertEquals(document.hashCode(), document.toBuilder().build().hashCode());
+    }
+
+    @Test
+    void isReachedThroughItsBuilderOnly() {
+        assertFalse(SchemaDocument.class.isRecord(), "a record would publish a canonical constructor that skips the checks of build()");
+        assertTrue(Modifier.isFinal(SchemaDocument.class.getModifiers()), "and no subclass can add one");
+        assertTrue(Arrays.stream(SchemaDocument.class.getDeclaredConstructors()).noneMatch(constructor -> Modifier.isPublic(constructor.getModifiers())),
+                "no public constructor: " + Arrays.toString(SchemaDocument.class.getConstructors()));
+    }
+
+    @Test
+    void exposesUnmodifiableDefinitions() {
+        final SchemaDocument.Builder builder = SchemaDocument.builder().define("Server", Schemas.string()).root(Schemas.ref("Server"));
+        final SchemaDocument document = builder.build();
+        builder.define("Later", Schemas.integer());
+
+        assertEquals(List.of("Server"), List.copyOf(document.definitions().keySet()), "the builder used afterwards does not reach the document");
+        assertThrows(UnsupportedOperationException.class, () -> document.definitions().put("Other", Schemas.any().build()), "no definition is added");
+        assertThrows(UnsupportedOperationException.class, () -> document.definitions().remove("Server"), "nor removed");
+        assertThrows(UnsupportedOperationException.class, () -> document.definitions().pollFirstEntry(), "nor taken from an end");
     }
 }

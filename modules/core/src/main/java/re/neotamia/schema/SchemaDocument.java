@@ -34,16 +34,22 @@ import java.util.regex.Pattern;
  * The location of the inconsistency is the path of the shape in the model, for example {@code definitions.Server.properties.port} or
  * {@code properties.servers.items}.
  *
- * @param root the root shape, never {@code null}
- * @param definitions the named definitions, kept in their declaration order
- * @param id the identifier of the document, if any
+ * <p>
+ * A class and not a record: the only way to a document is {@link #builder()}, whose {@code build()} checks the model, and a public canonical constructor would
+ * let a document skip every one of those checks (research.md R4, "No {@code record} in the public API").
  */
-public record SchemaDocument(Schema root, SequencedMap<String, Schema> definitions, Optional<String> id) {
+public final class SchemaDocument {
 
     private static final Pattern DEFINITION_NAME = Pattern.compile("[A-Za-z0-9._-]+");
 
+    private final Schema root;
+    private final SequencedMap<String, Schema> definitions;
+    private final Optional<String> id;
+
     private SchemaDocument(Schema root, SequencedMap<String, Schema> definitions, String id) {
-        this(root, Collections.unmodifiableSequencedMap(new LinkedHashMap<>(definitions)), Optional.ofNullable(id));
+        this.root = root;
+        this.definitions = Collections.unmodifiableSequencedMap(new LinkedHashMap<>(definitions));
+        this.id = Optional.ofNullable(id);
     }
 
     /**
@@ -70,7 +76,6 @@ public record SchemaDocument(Schema root, SequencedMap<String, Schema> definitio
      *
      * @return the root, never {@code null}
      */
-    @Override
     public Schema root() {
         return root;
     }
@@ -80,7 +85,6 @@ public record SchemaDocument(Schema root, SequencedMap<String, Schema> definitio
      *
      * @return an unmodifiable map
      */
-    @Override
     public SequencedMap<String, Schema> definitions() {
         return definitions;
     }
@@ -90,7 +94,6 @@ public record SchemaDocument(Schema root, SequencedMap<String, Schema> definitio
      *
      * @return the identifier, or an empty {@link Optional}
      */
-    @Override
     public Optional<String> id() {
         return id;
     }
@@ -131,8 +134,13 @@ public record SchemaDocument(Schema root, SequencedMap<String, Schema> definitio
     @Override
     public boolean equals(Object other) {
         if (this == other) return true;
-        if (!(other instanceof SchemaDocument(Schema root1, SequencedMap<String, Schema> definitions1, Optional<String> id1))) return false;
-        return root.equals(root1) && definitions.equals(definitions1) && id.equals(id1);
+        if (!(other instanceof SchemaDocument that)) return false;
+        return root.equals(that.root) && definitions.equals(that.definitions) && id.equals(that.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(root, definitions, id);
     }
 
     @Override
