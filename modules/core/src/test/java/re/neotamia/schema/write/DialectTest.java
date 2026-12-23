@@ -18,6 +18,7 @@ import re.neotamia.schema.SchemaDocument;
 import re.neotamia.schema.Schemas;
 import re.neotamia.schema.fixtures.SampleModels;
 import re.neotamia.schema.testing.Golden;
+import re.neotamia.schema.testing.NetworkntReferenceValidator;
 
 /**
  * User Story 3: the same model written in 2020-12, where only the dialect keywords change (FR-010, FR-011).
@@ -112,6 +113,27 @@ class DialectTest {
 
         assertEquals(List.of("$schema", "$id", "title", "allOf", "definitions"), new ArrayList<>(SchemaWriter.draft07().toTree(document).keySet()),
                 "draft-07 keeps the metadata before the `allOf` that holds the reference");
+    }
+
+    /**
+     * SC-001 for the one identifier form the model admits with a {@code #}: the 2020-12 meta-schema allows an empty fragment ({@code ^[^#]*#?$}) and refuses a
+     * non-empty one, which the model refuses at {@code build()}.
+     */
+    @Test
+    void writesAnIdentifierWithAnEmptyFragmentThatTheMetaSchemaOfEachDialectAccepts() {
+        final NetworkntReferenceValidator validator = new NetworkntReferenceValidator();
+        final SchemaDocument document = SchemaDocument.builder().id("https://example.com/a.json#")
+                .define("Node", Schemas.object().property("name", Schemas.string())).root(Schemas.ref("Node").title("A node")).build();
+
+        for (Dialect dialect : Dialect.values()) {
+            final String text = SchemaWriter.of(dialect).toJson(document);
+
+            assertTrue(text.contains("\"$id\": \"https://example.com/a.json#\""), dialect + ": the identifier is written as given");
+            assertEquals(List.of(), validator.validateSchema(text), dialect + ": accepted by the meta-schema of its dialect");
+        }
+
+        final String anchored = SchemaWriter.of(Dialect.DRAFT_2020_12).toJson(document).replace("a.json#\"", "a.json#anchor\"");
+        assertNotEquals(List.of(), validator.validateSchema(anchored), "the meta-schema of 2020-12 does check the fragment of `$id`");
     }
 
     /**
