@@ -213,6 +213,13 @@ public interface ShapeFactory {
     /**
      * A decimal shape.
      *
+     * A bound is any [Number] the core keeps exactly: a [BigDecimal] as it is, a [BigInteger], a [Long], an
+     * [Int], a [Short] or a [Byte] as its exact decimal, so `number(min = 0, max = BigDecimal("1.5"))` mixes
+     * them. A [Double] or a [Float] goes to the `double` setter of the core, which refuses `NaN` and the
+     * infinities at `build()` and writes a finite one as its shortest decimal, `0.5` for `0.5`; a [Float] is
+     * widened to its `double` value first, so `0.3f` becomes `0.30000001192092896`. Any other [Number] is
+     * refused with an [IllegalArgumentException].
+     *
      * @param min the smallest accepted value, inclusive
      * @param max the greatest accepted value, inclusive
      * @param exclusiveMin the smallest accepted value, excluded
@@ -222,19 +229,19 @@ public interface ShapeFactory {
      * @return the shape
      */
     public fun number(
-        min: BigDecimal? = null,
-        max: BigDecimal? = null,
-        exclusiveMin: BigDecimal? = null,
-        exclusiveMax: BigDecimal? = null,
-        multipleOf: BigDecimal? = null,
+        min: Number? = null,
+        max: Number? = null,
+        exclusiveMin: Number? = null,
+        exclusiveMax: Number? = null,
+        multipleOf: Number? = null,
         meta: MetaScope.() -> Unit = {}
     ): NumberSchema {
         val builder = Schemas.number()
-        min?.let { builder.minimum(it) }
-        max?.let { builder.maximum(it) }
-        exclusiveMin?.let { builder.exclusiveMinimum(it) }
-        exclusiveMax?.let { builder.exclusiveMaximum(it) }
-        multipleOf?.let { builder.multipleOf(it) }
+        min?.let { bound("min", it, builder::minimum, builder::minimum) }
+        max?.let { bound("max", it, builder::maximum, builder::maximum) }
+        exclusiveMin?.let { bound("exclusiveMin", it, builder::exclusiveMinimum, builder::exclusiveMinimum) }
+        exclusiveMax?.let { bound("exclusiveMax", it, builder::exclusiveMaximum, builder::exclusiveMaximum) }
+        multipleOf?.let { bound("multipleOf", it, builder::multipleOf, builder::multipleOf) }
         return built(builder, meta)
     }
 
@@ -442,6 +449,27 @@ public class ObjectScope internal constructor() :
             return builder.build()
         }
     }
+
+/**
+ * Hands a bound of a decimal shape to the setter of the core that keeps it as given.
+ *
+ * @param parameter the name of the parameter of [ShapeFactory.number], for the message of a refused type
+ * @param value the bound
+ * @param exact the setter taking an exact decimal
+ * @param binary the setter taking a `double`, which refuses `NaN` and the infinities
+ */
+internal fun bound(parameter: String, value: Number, exact: (BigDecimal) -> Unit, binary: (Double) -> Unit) {
+    when (value) {
+        is BigDecimal -> exact(value)
+        is BigInteger -> exact(BigDecimal(value))
+        is Long, is Int, is Short, is Byte -> exact(BigDecimal.valueOf(value.toLong()))
+        is Double, is Float -> binary(value.toDouble())
+        else -> throw IllegalArgumentException(
+            "$parameter: a ${value.javaClass.name} is not a supported number; " +
+                "pass a BigDecimal, a BigInteger, a Long, an Int, a Short, a Byte, a Double or a Float"
+        )
+    }
+}
 
 /**
  * Builds a shape of the core, then applies the metadata block and the accepted null value to it.

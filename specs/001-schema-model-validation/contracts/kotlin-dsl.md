@@ -33,7 +33,9 @@ public interface ShapeFactory {
     /** Bounds beyond 64 bits (distinct name: two overloads with defaults would be ambiguous). */
     public fun bigInteger(min: BigInteger? = null, max: BigInteger? = null, /* … */
                           meta: MetaScope.() -> Unit = {}): IntegerSchema
-    public fun number(min: BigDecimal? = null, max: BigDecimal? = null, /* … */
+    /** Bounds: BigDecimal as is; BigInteger, Long, Int, Short, Byte exactly; Double, Float through the
+     *  double setter of the core (NaN and infinities refused there); any other Number refused. */
+    public fun number(min: Number? = null, max: Number? = null, /* … */
                       meta: MetaScope.() -> Unit = {}): NumberSchema
     public fun bool(meta: MetaScope.() -> Unit = {}): BooleanSchema
     public fun nul(meta: MetaScope.() -> Unit = {}): NullSchema

@@ -1,6 +1,8 @@
 package re.neotamia.schema.kotlin
 
 import re.neotamia.schema.EnumSchema
+import re.neotamia.schema.InvalidSchemaException
+import re.neotamia.schema.NumberSchema
 import re.neotamia.schema.ObjectSchema
 import re.neotamia.schema.SchemaDocument
 import re.neotamia.schema.Schemas
@@ -15,8 +17,10 @@ import java.io.DataInputStream
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.util.Optional
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -524,6 +528,67 @@ class DslMetadataTest {
         assertEquals(
             Schemas.`object`().property("a", Schemas.string()).build(),
             schema { obj { property("a", string()) } }
+        )
+    }
+
+    /**
+     * A bound of `number` is any exact number: the integral types are handed to the core as their exact
+     * decimal, a `Double` or a `Float` to the `double` setter of the core, the `Float` widened first.
+     */
+    @Test
+    fun buildsADecimalShapeFromAnyNumber() {
+        assertEquals(
+            Schemas
+                .number()
+                .minimum(0.5)
+                .maximum(1.5)
+                .exclusiveMinimum(0.25)
+                .exclusiveMaximum(1.75)
+                .multipleOf(0.5)
+                .build(),
+            schema { number(min = 0.5, max = 1.5, exclusiveMin = 0.25, exclusiveMax = 1.75, multipleOf = 0.5) }
+        )
+        assertEquals(
+            Schemas
+                .number()
+                .minimum(BigDecimal.ONE)
+                .maximum(BigDecimal.valueOf(9))
+                .exclusiveMinimum(BigDecimal.ZERO)
+                .exclusiveMaximum(BigDecimal("1180591620717411303424"))
+                .multipleOf(BigDecimal.ONE)
+                .build(),
+            schema {
+                number(
+                    min = 1,
+                    max = 9L,
+                    exclusiveMin = 0.toShort(),
+                    exclusiveMax = BigInteger("1180591620717411303424"),
+                    multipleOf = 1.toByte()
+                )
+            }
+        )
+        assertEquals(Schemas.number().maximum(0.3f.toDouble()).build(), schema { number(max = 0.3f) })
+        assertEquals(
+            BigDecimal("0.30000001192092896"),
+            assertIs<NumberSchema>(schema { number(max = 0.3f) }).maximum().orElseThrow(),
+            "a Float is widened to its double value"
+        )
+    }
+
+    /** A `Double` that is not finite is refused by the core itself, with its message; another type by the DSL. */
+    @Test
+    fun refusesANumberTheCoreCannotKeep() {
+        for (value in listOf(Double.NaN, Double.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) {
+            val java = assertFailsWith<InvalidSchemaException> { Schemas.number().minimum(value.toDouble()).build() }
+            val dsl = assertFailsWith<InvalidSchemaException> { schema { number(min = value) } }
+            assertEquals(java.message, dsl.message, "$value is refused like the Java API refuses it")
+        }
+
+        val unsupported = assertFailsWith<IllegalArgumentException> { schema { number(multipleOf = AtomicInteger(2)) } }
+        assertEquals(
+            "multipleOf: a java.util.concurrent.atomic.AtomicInteger is not a supported number; " +
+                "pass a BigDecimal, a BigInteger, a Long, an Int, a Short, a Byte, a Double or a Float",
+            unsupported.message
         )
     }
 
