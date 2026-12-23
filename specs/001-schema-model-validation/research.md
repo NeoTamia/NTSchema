@@ -283,8 +283,9 @@ Context of the [plan](plan.md).
   mandatorily prefixed by a namespace `xxx:` (`ntconfig:precision-loss`), which avoids any collision with a
   future core category. `Severity` = enumeration `ERROR`, `WARNING`. `ValidationOptions` replaces the
   severity per category (Q1). Messages in English; for `unknown-key` and `not-in-enum`, the message suggests
-  the closest known value (Levenshtein distance ≤ 2, or equality ignoring case); it is a text, not a field
-  of the contract.
+  the closest known value (Levenshtein distance ≤ 2 and smaller than the length of the longer of the two
+  names, so that `ab` is never suggested for `x`, or equality ignoring case); it is a text, not a field of
+  the contract.
 - **Rationale**: clarifications Q1 and Q2; NTConfig needs the suggestion (spec 002 FR-043) and it also
   serves third parties.
 - **Alternatives**: Java enumeration (discarded by Q2); suggestions left to integrators (each one would

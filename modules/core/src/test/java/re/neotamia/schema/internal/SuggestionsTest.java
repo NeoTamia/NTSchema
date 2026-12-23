@@ -40,6 +40,14 @@ class SuggestionsTest {
     }
 
     @Test
+    void suggestsNothingThatWouldReplaceTheWholeName() {
+        assertEquals(Optional.empty(), Suggestions.closest("x", List.of("ab")), "two edits are the whole of \"ab\"");
+        assertEquals(Optional.empty(), Suggestions.closest("a", List.of("b")), "one edit is the whole of \"b\"");
+        assertEquals(Optional.of("ab"), Suggestions.closest("a", List.of("ab")), "one edit of two characters");
+        assertEquals(Optional.of("xyz"), Suggestions.closest("x", List.of("xyz")), "two edits of three characters");
+    }
+
+    @Test
     void settlesATieByTheOrderOfTheCandidates() {
         assertEquals(Optional.of("abc"), Suggestions.closest("ab", List.of("abc", "abx")));
         assertEquals(Optional.of("abx"), Suggestions.closest("ab", List.of("abx", "abc")));

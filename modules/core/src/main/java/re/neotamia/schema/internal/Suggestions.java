@@ -9,9 +9,11 @@ import java.util.Optional;
  * The closest known value of a name the author mistyped, for the messages of {@code unknown-key} and {@code not-in-enum}.
  *
  * <p>
- * Not an API. The rule is the one of research.md R12: a value is suggested when its Levenshtein distance to the given name is at most two, or when it is equal
- * to it while ignoring the case; a value is never suggested beyond that. A tie is settled by the order of the candidates, which is the order of the model, so
- * that the message is deterministic. The suggestion is only a text of the message, never a field of the contract.
+ * Not an API. The rule is the one of research.md R12: a value is suggested when its Levenshtein distance to the given name is at most two and smaller than the
+ * length of the longer of the two, or when it is equal to it while ignoring the case; a value is never suggested beyond that. The relative bound keeps a short
+ * name from suggesting a value it shares nothing with: {@code "ab"} for {@code "x"} is two edits, all of {@code "ab"}. A tie is settled by the order of the
+ * candidates, which is the order of the model, so that the message is deterministic. The suggestion is only a text of the message, never a field of the
+ * contract.
  */
 public final class Suggestions {
 
@@ -34,8 +36,9 @@ public final class Suggestions {
         String closest = null;
         int closestDistance = Integer.MAX_VALUE;
         for (String candidate : candidates) {
-            final int distance = distance(folded, candidate.toLowerCase(Locale.ROOT));
-            if (distance <= MAX_DISTANCE && distance < closestDistance) {
+            final String foldedCandidate = candidate.toLowerCase(Locale.ROOT);
+            final int distance = distance(folded, foldedCandidate);
+            if (distance <= MAX_DISTANCE && distance < Math.max(folded.length(), foldedCandidate.length()) && distance < closestDistance) {
                 closest = candidate;
                 closestDistance = distance;
             }
