@@ -59,6 +59,7 @@ public final class Traversal {
     private final SchemaDocument document;
     private final ValidationOptions options;
     private final Map<StringSchema, Pattern> patterns;
+    private final JsonHash hash;
 
     /**
      * A traversal of a document with its options.
@@ -67,9 +68,21 @@ public final class Traversal {
      * @param options the options, never {@code null}
      */
     public Traversal(SchemaDocument document, ValidationOptions options) {
+        this(document, options, new JsonHash());
+    }
+
+    /**
+     * A traversal of a document with its options and the hash of the duplicates of its sets.
+     *
+     * @param document the document, never {@code null}
+     * @param options the options, never {@code null}
+     * @param hash the hash of the items of a set, keyed by its own secret
+     */
+    Traversal(SchemaDocument document, ValidationOptions options, JsonHash hash) {
         this.document = document;
         this.options = options;
         this.patterns = compilePatterns(document);
+        this.hash = hash;
     }
 
     /**
@@ -455,17 +468,19 @@ public final class Traversal {
     }
 
     /**
-     * The items of a set equal to a previous one, each reported on itself. The items are bucketed by {@link JsonValues#hashJson(Object)}, consistent with the
-     * JSON equality, so an item is only compared with the previous items of its bucket. An item equal to a previous one stays out of the bucket: the equality
-     * is transitive, so the first one is enough to find the next duplicates.
+     * The items of a set equal to a previous one, each reported on itself. The items are bucketed by their whole {@link JsonHash}, consistent with the JSON
+     * equality and keyed by the secret of this traversal, so an item is only compared with the previous items of its bucket, which hold the items equal to it
+     * and the rare ones whose hash it shares by chance. An item equal to a previous one stays out of the bucket: the equality is transitive, so the first one
+     * is enough to find the next duplicates. A cyclic item is a duplicate only of itself.
      */
     private void checkDuplicates(List<?> list, Path path, List<Anomaly> anomalies) {
-        final Map<Integer, List<Object>> buckets = new HashMap<>();
+        final JsonHash.Items hashes = hash.items();
+        final Map<Long, List<Object>> buckets = new HashMap<>();
         for (int index = 0; index < list.size(); index++) {
             final Object item = list.get(index);
             if (!isComparable(item)) continue;
-            final List<Object> bucket = buckets.computeIfAbsent(JsonValues.hashJson(item), hash -> new ArrayList<>(1));
-            if (containsJson(bucket, item)) {
+            final List<Object> bucket = buckets.computeIfAbsent(hashes.hash(item), code -> new ArrayList<>(1));
+            if (containsJson(bucket, item, hashes)) {
                 anomalies.add(Anomaly.builder(path.index(index), Category.DUPLICATE).severity(options.severityOf(Category.DUPLICATE)).expected("unique items")
                         .foundValue(item).build());
             } else {
@@ -474,9 +489,10 @@ public final class Traversal {
         }
     }
 
-    private static boolean containsJson(List<Object> bucket, Object item) {
+    private static boolean containsJson(List<Object> bucket, Object item, JsonHash.Items hashes) {
         for (Object previous : bucket) {
-            if (JsonValues.equalsJson(previous, item)) return true;
+            if (previous == item) return true;
+            if (!hashes.isCyclic(previous) && !hashes.isCyclic(item) && JsonValues.equalsJson(previous, item)) return true;
         }
         return false;
     }

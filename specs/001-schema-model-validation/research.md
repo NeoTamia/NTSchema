@@ -268,8 +268,12 @@ Context of the [plan](plan.md).
   `wrong-type` or `missing-value`, the constraints of that value are skipped (no cascade). Cyclic data: an identity set of the containers present
   on the current path; a container met again gives a `cyclic-value` anomaly (error) and is not traversed.
   JSON equality (enumerations, duplicates) is iterative too. The duplicates of a set are only looked for
-  among the previous items of the same hash, a hash consistent with the JSON equality and bounded in
-  depth and in size, so a set of n distinct items costs about n comparisons instead of n². The validated model is prepared once
+  among the previous items of the same hash: a hash of the whole item, iterative, consistent with the
+  JSON equality (a number by its value modulo a random prime, whatever its type and its scale; an object
+  whatever the order of its keys; a list in order) and keyed by a secret drawn per validator (SipHash-2-4),
+  so that no data can be crafted to make its items collide. A set of n distinct items therefore costs
+  about n comparisons instead of n², whatever their depth, their size or their texts. A container shared
+  by several items is hashed once; a cyclic item is not a JSON value, and is a duplicate only of itself. The validated model is prepared once
   (`Validator.of`) and reusable across threads.
 - **Rationale**: FR-020/FR-028 (never an exception, including `StackOverflowError` on very deep data);
   stable report order (FR-021).

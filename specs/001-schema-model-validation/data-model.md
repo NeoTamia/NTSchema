@@ -31,7 +31,9 @@ extensions), the written tree and the validated data.
   and values, lists by order and values. A map with a non-text key is outside the model and equal to no
   other map: it is reported `wrong-type` on its own, never as a duplicate. Any other value outside the
   model, nested in a container, is equal only to itself (the same instance): its own `equals` belongs to
-  the data and is never called, since it could throw or overflow the stack.
+  the data and is never called, since it could throw or overflow the stack. A cyclic value is not a JSON
+  value: in a set, it is a duplicate only of itself (the same instance), never of another cycle of the
+  same shape.
 - **Written equality** (`equals`/`hashCode` of the model): the same, except that objects compare their
   entries in iteration order, since the writer keeps it; see [java-api.md](contracts/java-api.md#shapes).
 

@@ -177,11 +177,11 @@ class ValidatorEdgeCaseTest {
         pair.add(right);
 
         final ValidationReport report = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(document, pair),
-                "two cyclic values of the same shape are equal, and the comparison terminates");
+                "a cyclic value is not a JSON value: it is a duplicate only of itself");
 
-        assertEquals(List.of("$[1] duplicate", "$[0][0] cyclic-value", "$[1][0] cyclic-value"), positions(report));
-        assertEquals("list (cycle to $[0])", report.anomalies().get(1).found());
-        assertEquals("list (cycle to $[1])", report.anomalies().get(2).found());
+        assertEquals(List.of("$[0][0] cyclic-value", "$[1][0] cyclic-value"), positions(report));
+        assertEquals("list (cycle to $[0])", report.anomalies().get(0).found());
+        assertEquals("list (cycle to $[1])", report.anomalies().get(1).found());
     }
 
     @Test
@@ -197,9 +197,12 @@ class ValidatorEdgeCaseTest {
         pair.add(left);
         pair.add(right);
 
+        pair.add(left);
+
         final ValidationReport report = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(document, pair));
 
-        assertEquals(List.of("$[1] duplicate", "$[0].self cyclic-value", "$[1].self cyclic-value"), positions(report));
+        assertEquals(List.of("$[2] duplicate", "$[0].self cyclic-value", "$[1].self cyclic-value", "$[2].self cyclic-value"), positions(report),
+                "the same cyclic object again is a duplicate, an equal one is not");
         assertEquals("object (2 entries)", report.anomalies().getFirst().found());
         assertEquals("object (cycle to $[0])", report.anomalies().get(1).found());
     }

@@ -5,7 +5,6 @@ import re.neotamia.schema.InvalidSchemaException;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -186,57 +185,6 @@ class JsonValuesTest {
         assertFalse(JsonValues.equalsJson(Map.of("a", 1), sortedIntegers), "a sorted map of integers refuses a text");
         assertFalse(JsonValues.equalsJson(integerKey, new HashMap<>(integerKey)), "a map outside the model is equal to no other map");
         assertTrue(JsonValues.equalsJson(sorted, Map.of("a", 1)), "a sorted map of texts is an object like the others");
-    }
-
-    @Test
-    void hashesEqualValuesAlike() {
-        final List<Object> ones = List.of(1, 1L, (byte) 1, (short) 1, BigInteger.ONE, 1.0, 1.0f, new BigDecimal("1.00"), new BigDecimal("0.1E+1"));
-        for (Object one : ones) {
-            assertEquals(JsonValues.hashJson(1), JsonValues.hashJson(one), one + " is 1");
-        }
-        assertEquals(JsonValues.hashJson(0), JsonValues.hashJson(new BigDecimal("0E+5")), "every zero");
-        assertEquals(JsonValues.hashJson(new BigDecimal("10E+2147483648")), JsonValues.hashJson(new BigDecimal("100E+2147483647")),
-                "a value whose normal scale is beyond an int");
-        assertEquals(JsonValues.hashJson(new BigInteger("123456789012345678901234567890")),
-                JsonValues.hashJson(new BigDecimal("123456789012345678901234567890.000")), "a value of more than eighteen digits");
-
-        final Map<String, Object> first = new LinkedHashMap<>();
-        first.put("a", 1);
-        first.put("b", List.of("x", true));
-        final Map<String, Object> second = new LinkedHashMap<>();
-        second.put("b", List.of("x", true));
-        second.put("a", 1.0);
-        assertEquals(JsonValues.hashJson(first), JsonValues.hashJson(second), "the order of an object does not count");
-
-        final List<Object> left = new ArrayList<>();
-        left.add(left);
-        final List<Object> right = new ArrayList<>();
-        right.add(right);
-        assertEquals(JsonValues.hashJson(left), JsonValues.hashJson(right), "two cycles of the same shape, hashed over a bounded depth");
-
-        final List<Object> wide = new ArrayList<>();
-        final List<Object> wideCopy = new ArrayList<>();
-        for (int index = 0; index < 300; index++) {
-            wide.add(List.of(index));
-            wideCopy.add(List.of(BigDecimal.valueOf(index)));
-        }
-        assertEquals(JsonValues.hashJson(wide), JsonValues.hashJson(wideCopy), "past the budget, both fall back on the first level");
-
-        final Map<Object, Object> integerKey = new HashMap<>();
-        integerKey.put(1, null);
-        assertEquals(JsonValues.hashJson(integerKey), JsonValues.hashJson(integerKey), "a map outside the model hashes without failing");
-        assertEquals(JsonValues.hashJson(Double.NaN), JsonValues.hashJson(LocalDate.of(2026, 1, 1)), "every value outside the model shares one hash");
-        assertEquals(JsonValues.hashJson(Double.NaN), JsonValues.hashJson(new AtomicLong(1)));
-        assertEquals(0, JsonValues.hashJson(null));
-    }
-
-    @Test
-    void hashesDistinctValuesApart() {
-        assertFalse(JsonValues.hashJson(1) == JsonValues.hashJson(2));
-        assertFalse(JsonValues.hashJson("a") == JsonValues.hashJson("b"));
-        assertFalse(JsonValues.hashJson(Map.of("id", 1)) == JsonValues.hashJson(Map.of("id", 2)), "an object hashes by its values");
-        assertFalse(JsonValues.hashJson(List.of(1, 2)) == JsonValues.hashJson(List.of(2, 1)), "a list hashes by the order of its items");
-        assertFalse(JsonValues.hashJson(List.of(List.of(1))) == JsonValues.hashJson(List.of(List.of(2))), "down to the depth of the hash");
     }
 
     @Test

@@ -33,7 +33,7 @@ Core categories. The Java constants carry the name given in `Category`.
 | `pattern-mismatch` | `PATTERN_MISMATCH` | ERROR | pattern not respected, or not decidable: a text too long for the regular expression engine (its stack overflows) is reported here, with a message that says so | `match for ^[a-z]+$` | `"Abc"` |
 | `invalid-length` | `INVALID_LENGTH` | ERROR | text length (in code points) outside the limits | `length >= 1` | `""` |
 | `invalid-size` | `INVALID_SIZE` | ERROR | size of a list, a dictionary or a tuple outside the limits | `size <= 5` | `list (6 items)` |
-| `duplicate` | `DUPLICATE` | ERROR | item equal to a previous item in a set (reported on the second one) | `unique items` | `"a"` |
+| `duplicate` | `DUPLICATE` | ERROR | item equal to a previous item in a set (reported on the second one); a cyclic item is a duplicate only of the same instance | `unique items` | `"a"` |
 | `not-in-enum` | `NOT_IN_ENUM` | ERROR | value outside the enumeration | `one of: "easy", "normal", "hard"` | `"Hard"` |
 | `decimal-for-integer` | `DECIMAL_FOR_INTEGER` | WARNING | decimal with a zero fractional part for an integer | `integer` | `25565.0` |
 | `cyclic-value` | `CYCLIC_VALUE` | ERROR | container that contains itself (not traversed a second time) | `acyclic value` | `list (cycle to $.a)` |

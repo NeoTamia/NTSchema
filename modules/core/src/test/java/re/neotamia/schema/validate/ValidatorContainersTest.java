@@ -234,6 +234,54 @@ class ValidatorContainersTest {
     }
 
     @Test
+    @Tag("performance")
+    void hashesTheWholeOfEachItemOfASet() {
+        final SchemaDocument document = SchemaDocument.of(Schemas.set(Schemas.any()).build());
+        final List<Object> prefix = new ArrayList<>();
+        for (int index = 0; index < 299; index++) {
+            prefix.add(List.of(index));
+        }
+        final List<Object> wide = new ArrayList<>();
+        final List<Object> deep = new ArrayList<>();
+        final List<Object> longs = new ArrayList<>();
+        for (int index = 0; index < 8_000; index++) {
+            final List<Object> item = new ArrayList<>(prefix);
+            item.add(List.of(index));
+            wide.add(item);
+            deep.add(mapOf("a", mapOf("a", mapOf("a", mapOf("a", index)))));
+            longs.add(BigInteger.TEN.pow(30).add(BigInteger.valueOf(index)));
+        }
+        wide.add(new ArrayList<>((List<?>) wide.get(7)));
+        deep.add(mapOf("a", mapOf("a", mapOf("a", mapOf("a", 7.0)))));
+        longs.add(new BigDecimal(BigInteger.TEN.pow(30).add(BigInteger.valueOf(7))).setScale(2));
+
+        assertEquals(List.of("$[8000] duplicate"), positions(assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(document, wide))),
+                "300 lists of one item, which differ in the last one");
+        assertEquals(List.of("$[8000] duplicate"), positions(assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(document, deep))),
+                "objects nested over four levels, which differ in the leaf");
+        assertEquals(List.of("$[8000] duplicate"), positions(assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(document, longs))),
+                "numbers of thirty-one digits, which differ in the last ones");
+    }
+
+    @Test
+    @Tag("performance")
+    void hashesTheTextsOfASetWithASecretKey() {
+        final SchemaDocument document = SchemaDocument.of(Schemas.set(Schemas.string()).build());
+        final List<Object> texts = new ArrayList<>(1 << 17);
+        for (int bits = 0; bits < 1 << 17; bits++) {
+            final StringBuilder text = new StringBuilder();
+            for (int block = 0; block < 17; block++) {
+                text.append((bits >> block & 1) == 0 ? "Aa" : "BB");
+            }
+            texts.add(text.toString());
+        }
+        assertEquals(1, texts.stream().map(Object::hashCode).distinct().count(), "131,072 texts of one String.hashCode");
+        texts.add(texts.get(7));
+
+        assertEquals(List.of("$[131072] duplicate"), positions(assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(document, texts))));
+    }
+
+    @Test
     void findsTheDuplicatesOfTheValuesThatShareAHash() {
         final SchemaDocument document = SchemaDocument.of(Schemas.set(Schemas.any()).build());
         final List<Object> wide = new ArrayList<>();
