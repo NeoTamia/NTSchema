@@ -46,6 +46,7 @@ public final class SampleModels {
         cases.put("definitions-named", definitionsNamed());
         cases.put("definitions-extracted", definitionsExtracted());
         cases.put("extraction-scope", extractionScope());
+        cases.put("extraction-segments", extractionSegments());
         cases.put("recursive", recursive());
         return cases;
     }
@@ -242,6 +243,21 @@ public final class SampleModels {
                 .builder().define("Server", Schemas.object().property("host", Schemas.string())).root(Schemas.object().property("first", text)
                         .property("second", text).property("level-a", level).property("level-b", level).property("one", reference).property("two", reference))
                 .build();
+    }
+
+    /**
+     * The segments of a generated name below the containers other than a property or a list: one instance first met as the second item of a tuple, one as the
+     * values of a dictionary and one as the typed keys of an object, each used again in a second tuple, so that they are extracted as {@code t.items.1},
+     * {@code m.values} and {@code o.additionalProperties} (R9).
+     *
+     * @return the document
+     */
+    public static SchemaDocument extractionSegments() {
+        final Schema count = Schemas.integer().minimum(0).build();
+        final Schema label = Schemas.string().minLength(1).build();
+        final Schema flag = Schemas.bool().build();
+        return SchemaDocument.builder().root(Schemas.object().property("t", Schemas.tuple(Schemas.string().build(), count)).property("m", Schemas.map(label))
+                .property("o", Schemas.object().additional(flag)).property("again", Schemas.tuple(count, label, flag))).build();
     }
 
     /**

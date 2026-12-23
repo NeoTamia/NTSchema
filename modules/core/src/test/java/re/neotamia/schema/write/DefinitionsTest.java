@@ -22,14 +22,14 @@ import re.neotamia.schema.testing.Golden;
  * distinct but equal instances stay inline (FR-015; json-schema-output contract "Definitions"; research.md R9).
  *
  * <p>
- * The four cases of {@code SampleModels} are compared with their golden in both dialects. The rest of the class pins the rules the golden files only show: the
+ * The five cases of {@code SampleModels} are compared with their golden in both dialects. The rest of the class pins the rules the golden files only show: the
  * count of the definitions and of the references, the names the extraction generates, the determinism of those names, and the cycle of references that no
  * container interrupts, which stays refused at the {@code build()} of the document.
  */
 class DefinitionsTest {
 
     /** The cases of {@code SampleModels} that describe the definitions and the recursion. */
-    static final List<String> CASES = List.of("definitions-named", "definitions-extracted", "extraction-scope", "recursive");
+    static final List<String> CASES = List.of("definitions-named", "definitions-extracted", "extraction-scope", "extraction-segments", "recursive");
 
     @Test
     void writesEachCaseAsItsGoldenInBothDialects() {
@@ -103,6 +103,18 @@ class DefinitionsTest {
                 "the `RefSchema` used twice is not extracted, the string and the enumeration are");
         assertEquals(List.of("#/definitions/first", "#/definitions/first", "#/definitions/level-a", "#/definitions/level-a", "#/definitions/Server",
                 "#/definitions/Server"), references(tree), "each use of the reference stays a reference to its definition");
+    }
+
+    @Test
+    void namesTheSegmentsOfATupleADictionaryAndTheTypedKeys() {
+        final Map<String, Object> tree = SchemaWriter.draft07().toTree(SampleModels.all().get("extraction-segments"));
+
+        assertEquals(List.of("t.items.1", "m.values", "o.additionalProperties"), List.copyOf(definitions(tree).keySet()),
+                "`items.N` for the N-th item of a tuple, `values` for a dictionary, `additionalProperties` for " + "the typed keys of an object");
+        assertEquals(
+                List.of("#/definitions/t.items.1", "#/definitions/m.values", "#/definitions/o.additionalProperties", "#/definitions/t.items.1",
+                        "#/definitions/m.values", "#/definitions/o.additionalProperties"),
+                references(tree), "the first occurrences and the second tuple reference the extracted definitions");
     }
 
     @Test
