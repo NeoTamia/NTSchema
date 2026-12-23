@@ -483,30 +483,31 @@ public final class Traversal {
      * The items of a set equal to a previous one, each reported on itself. The items are bucketed by their whole {@link JsonHash}, consistent with the JSON
      * equality and keyed by the secret of this traversal, so an item is only compared with the previous items of its bucket, which hold the items equal to it
      * and the rare ones whose hash it shares by chance. An item equal to a previous one stays out of the bucket: the equality is transitive, so the first one
-     * is enough to find the next duplicates. A cyclic item is a duplicate only of itself.
+     * is enough to find the next duplicates. A cyclic item is a duplicate only of itself: it is looked for among the previous cyclic items by its identity, and
+     * never compared with an acyclic one, which it never equals.
      */
     private void checkDuplicates(List<?> list, Path path, List<Anomaly> anomalies) {
         final JsonHash.Items hashes = hash.items();
         final Map<Long, List<Object>> buckets = new HashMap<>();
+        final Set<Object> cyclic = Collections.newSetFromMap(new IdentityHashMap<>());
         for (int index = 0; index < list.size(); index++) {
             final Object item = list.get(index);
             if (!isComparable(item)) continue;
-            final List<Object> bucket = buckets.computeIfAbsent(hashes.hash(item), code -> new ArrayList<>(1));
-            if (containsJson(bucket, item, hashes)) {
+            final long code = hashes.hash(item);
+            final boolean duplicate = hashes.isCyclic(item) ? !cyclic.add(item) : !addDistinct(buckets.computeIfAbsent(code, key -> new ArrayList<>(1)), item);
+            if (duplicate) {
                 anomalies.add(Anomaly.builder(path.index(index), Category.DUPLICATE).severity(options.severityOf(Category.DUPLICATE)).expected("unique items")
                         .foundValue(item).build());
-            } else {
-                bucket.add(item);
             }
         }
     }
 
-    private static boolean containsJson(List<Object> bucket, Object item, JsonHash.Items hashes) {
+    /** Adds an acyclic item to its bucket, unless the bucket holds an item equal to it. */
+    private static boolean addDistinct(List<Object> bucket, Object item) {
         for (Object previous : bucket) {
-            if (previous == item) return true;
-            if (!hashes.isCyclic(previous) && !hashes.isCyclic(item) && JsonValues.equalsJson(previous, item)) return true;
+            if (JsonValues.equalsJson(previous, item)) return false;
         }
-        return false;
+        return bucket.add(item);
     }
 
     private Anomaly sized(Path path, String expected, String found) {
