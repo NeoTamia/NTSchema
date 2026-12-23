@@ -1,5 +1,6 @@
 package re.neotamia.schema.kotlin
 
+import re.neotamia.schema.EnumSchema
 import re.neotamia.schema.ObjectSchema
 import re.neotamia.schema.SchemaDocument
 import re.neotamia.schema.Schemas
@@ -384,6 +385,22 @@ class DslMetadataTest {
             Schemas.`object`().property("a", Schemas.string()).build(),
             schema { obj { property("a", string()) } }
         )
+    }
+
+    /**
+     * A collection is the list of the values, like for `Schemas.enumOf(Collection)`, and not one value: the
+     * overload taking it is picked over the `vararg` one, which would refuse the list as a non-scalar.
+     */
+    @Test
+    fun buildsAnEnumerationFromACollection() {
+        val values = listOf("easy", "hard")
+
+        assertEquals(Schemas.enumOf(values).build(), schema { enumOf(values) })
+        assertEquals(Schemas.enumOf("easy", "hard").build(), schema { enumOf(setOf("easy", "hard")) })
+
+        val titled = assertIs<EnumSchema>(schema { enumOf(values) { title = "Difficulty" } })
+        assertEquals(listOf("easy", "hard"), titled.values().toList())
+        assertEquals(Optional.of("Difficulty"), titled.metadata().title())
     }
 
     @Test

@@ -250,6 +250,18 @@ public interface ShapeFactory {
     public fun enumOf(vararg values: Any?, meta: MetaScope.() -> Unit = {}): EnumSchema = built(Schemas.enumOf(*values), meta)
 
     /**
+     * An enumeration of scalar values, given as a collection.
+     *
+     * The collection is the list of the values, not one value: Kotlin picks this overload over the `vararg`
+     * one, so `enumOf(listOf("easy", "hard"))` declares two values.
+     *
+     * @param values the accepted values, in iteration order, at least one, no duplicate, no `null`
+     * @param meta the metadata of the shape
+     * @return the shape
+     */
+    public fun enumOf(values: Collection<*>, meta: MetaScope.() -> Unit = {}): EnumSchema = built(Schemas.enumOf(values), meta)
+
+    /**
      * An object shape, closed by default: an undeclared key is refused.
      *
      * @param block the properties, the additional properties and the metadata of the shape

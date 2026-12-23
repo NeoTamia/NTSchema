@@ -37,6 +37,8 @@ public interface ShapeFactory {
     public fun bool(meta: MetaScope.() -> Unit = {}): BooleanSchema
     public fun nul(meta: MetaScope.() -> Unit = {}): NullSchema
     public fun enumOf(vararg values: Any?, meta: MetaScope.() -> Unit = {}): EnumSchema
+    /** The collection is the list of the values; Kotlin picks it over the vararg overload. */
+    public fun enumOf(values: Collection<*>, meta: MetaScope.() -> Unit = {}): EnumSchema
     public fun obj(block: ObjectScope.() -> Unit): ObjectSchema
     public fun list(items: Schema, minItems: Int? = null, maxItems: Int? = null,
                     meta: MetaScope.() -> Unit = {}): ArraySchema
