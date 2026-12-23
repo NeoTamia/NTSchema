@@ -166,6 +166,17 @@ class ValidatorEdgeCaseTest {
     }
 
     @Test
+    void reportsTheSameContainerTwiceInASet() {
+        final SchemaDocument document = SchemaDocument.of(Schemas.set(Schemas.any()).build());
+        final List<Object> shared = List.of(1);
+        final Map<String, Object> object = mapOf("a", shared);
+
+        final ValidationReport report = validate(document, List.of(shared, object, shared, object));
+
+        assertEquals(List.of("$[2] duplicate", "$[3] duplicate"), positions(report), "a container met again, as an item or inside one, is hashed once");
+    }
+
+    @Test
     void terminatesOnTwoDistinctSetsThatContainThemselves() {
         final SchemaDocument document = SchemaDocument.of(Schemas.set(Schemas.any()).build());
         final List<Object> left = new ArrayList<>();
@@ -400,19 +411,33 @@ class ValidatorEdgeCaseTest {
         final SchemaDocument free = SchemaDocument.of(Schemas.any().build());
         final SchemaDocument trees = SchemaDocument.builder().define("Tree", Schemas.map(Schemas.ref("Tree"))).root(Schemas.ref("Tree")).build();
         final SchemaDocument pairs = SchemaDocument.builder().define("Pair", Schemas.list(Schemas.ref("Pair"))).root(Schemas.ref("Pair")).build();
+        final SchemaDocument nodes = SchemaDocument.builder()
+                .define("Node", Schemas.object().property("left", Schemas.ref("Node").nullable(true)).property("right", Schemas.ref("Node").nullable(true)))
+                .root(Schemas.ref("Node")).build();
+        final SchemaDocument couples = SchemaDocument.builder()
+                .define("Couple", Schemas.tuple(Schemas.ref("Couple").nullable(true).build(), Schemas.ref("Couple").nullable(true).build()))
+                .root(Schemas.ref("Couple")).build();
         Object list = List.of();
         Object map = Map.of();
+        Object node = mapOf("left", null, "right", null);
+        Object couple = Arrays.asList(null, null);
         for (int level = 0; level < 40; level++) {
             list = List.of(list, list);
             map = mapOf("left", map, "right", map);
+            node = mapOf("left", node, "right", node);
+            couple = List.of(couple, couple);
         }
         final Object lists = list;
         final Object maps = map;
+        final Object tree = node;
+        final Object tuples = couple;
 
         assertTrue(assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(free, List.of(lists, maps))).isSuccess(),
                 "2^40 paths through 80 containers, each validated once");
         assertTrue(assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(trees, maps)).isSuccess(), "through a reference too");
         assertTrue(assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(pairs, lists)).isSuccess());
+        assertTrue(assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(nodes, tree)).isSuccess(), "an object of declared properties");
+        assertTrue(assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(couples, tuples)).isSuccess(), "a tuple");
     }
 
     @Test

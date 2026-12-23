@@ -5,6 +5,7 @@ import re.neotamia.schema.InvalidSchemaException;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -18,6 +19,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -194,6 +196,28 @@ class JsonValuesTest {
 
         assertTrue(JsonValues.equalsJson(first, second), "100,000 levels of lists compare iteratively");
         assertFalse(JsonValues.equalsJson(first, nestedList(99_999)), "a different depth is a difference");
+    }
+
+    @Test
+    void comparesTheContainersSharedByTwoValuesOncePerPair() {
+        Object list = List.of(1);
+        Object listCopy = List.of(1.0);
+        Object map = Map.of("a", 1);
+        Object mapCopy = Map.of("a", 1L);
+        for (int level = 0; level < 64; level++) {
+            list = List.of(list, list);
+            listCopy = List.of(listCopy, listCopy);
+            map = Map.of("left", map, "right", map);
+            mapCopy = Map.of("left", mapCopy, "right", mapCopy);
+        }
+        final Object lists = list;
+        final Object listCopies = listCopy;
+        final Object maps = map;
+        final Object mapCopies = mapCopy;
+
+        assertTrue(assertTimeoutPreemptively(Duration.ofSeconds(5), () -> JsonValues.equalsJson(lists, listCopies)),
+                "2^64 paths, one comparison of each pair of lists");
+        assertTrue(assertTimeoutPreemptively(Duration.ofSeconds(5), () -> JsonValues.equalsJson(maps, mapCopies)), "and of each pair of objects");
     }
 
     @Test
