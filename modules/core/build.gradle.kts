@@ -82,6 +82,10 @@ val performanceTest = tasks.register<Test>("performanceTest") {
     extensions.configure<JacocoTaskExtension> {
         isEnabled = false
     }
+    // The convention finalizes every `Test` task with `jacocoTestReport`, which depends on `test`:
+    // without this, the measurement would run the whole suite under JaCoCo as well. The convention is
+    // synchronized from the template, so the finalizer is cleared here, for this task only.
+    setFinalizedBy(emptyList<Any>())
 }
 
 tasks.named("check") {
