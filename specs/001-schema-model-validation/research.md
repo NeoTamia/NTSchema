@@ -227,7 +227,10 @@ Context of the [plan](plan.md).
     named definition `a`, a shape shared by the properties `a` and `b` is `a-2`, and a shared child of it is
     `a-2.c`, never `a.c`; the children of an extracted root start from `root`. The generated definitions are
     written after the named definitions, in order of first encounter. Two distinct but equal instances stay
-    written inline.
+    written inline. `toBuilder()` keeps the child instances of a container instead of copying them, so two
+    distinct objects derived from one base (`base.toBuilder().property("port", …)` and
+    `base.toBuilder().description(…)`) share the shape of each property of the base: a shared one is
+    extracted (`a.host`, referenced by both `a` and `b`), which is valid output.
   - An instance that is the shape of several named definitions is written under the first of them, and each
     other name is a reference to it. An anonymous occurrence of a named definition is a reference too, so the
     traversal does not descend into it: the path under it is not a path of the written document, and the
