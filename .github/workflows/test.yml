@@ -6,23 +6,43 @@ on:
       - main
       - dev
     paths:
+      # Everything the build reads: sources, build logic, the Spotless and editor configuration, the
+      # resources the tests compare against, and this workflow.
       - '**.java'
       - '**.kt'
-      - '.github/workflows/test.yml'
-      - 'gradle/**'
-      - '**.gradle'
       - '**.kts'
+      - '**.gradle'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - 'gradle.properties'
+      - 'config/**'
+      - '.editorconfig'
+      - '.githooks/**'
+      - '**/src/main/resources/**'
+      - '**/src/test/resources/**'
+      - '.github/workflows/test.yml'
   pull_request:
     branches:
       - main
       - dev
     paths:
+      # Everything the build reads: sources, build logic, the Spotless and editor configuration, the
+      # resources the tests compare against, and this workflow.
       - '**.java'
       - '**.kt'
-      - '.github/workflows/test.yml'
-      - 'gradle/**'
-      - '**.gradle'
       - '**.kts'
+      - '**.gradle'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - 'gradle.properties'
+      - 'config/**'
+      - '.editorconfig'
+      - '.githooks/**'
+      - '**/src/main/resources/**'
+      - '**/src/test/resources/**'
+      - '.github/workflows/test.yml'
   workflow_dispatch: {}
 
 concurrency:
