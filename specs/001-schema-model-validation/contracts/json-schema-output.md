@@ -175,6 +175,19 @@ Same structure as the text: unmodifiable `Map<String, Object>` (order above), `L
 whole numbers as `Long` (or `BigInteger` beyond 64 bits), non-whole numbers as `BigDecimal`. Writing this
 tree with the text writer gives back exactly `toJson`.
 
+## Depth of the model
+
+The validation is iterative and terminates whatever the depth of the model or of the data (FR-028), but the
+writer is not: building the tree (`toTree`) and freezing it recurse once per level of nesting of the model,
+and the text writer of `toJson`, which writes that same tree, recurses too. A model nested deeply enough
+therefore ends the write with a `StackOverflowError` instead of a document. With the default thread stack of
+a 64-bit JDK 21 (1 MiB), a rough measurement gives the first overflow between about 600 and 1,300 levels of
+objects nested through one property each, and around 1,300 levels of lists or dictionaries, the exact figure
+depending on the JIT state and on the stack the caller already uses. A model of a few hundred levels is
+written; a deeper one needs a larger stack (`-Xss`, or a `Thread` created with a larger stack size) until the
+writer becomes iterative. A recursive model is not deep in this sense: its recursion goes through a
+reference, written once as a definition.
+
 ## Example (draft-07)
 
 Model of the example of [java-api.md](java-api.md#usage-example-non-normative):
