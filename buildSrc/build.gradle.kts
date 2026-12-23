@@ -34,6 +34,11 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    // `PrePushHookTest` runs the hook of the project in scratch repositories: it is an input, so a
+    // change of the hook runs the test again.
+    val prePushHook = layout.projectDirectory.file("../.githooks/pre-push")
+    inputs.file(prePushHook).withPathSensitivity(PathSensitivity.NONE)
+    systemProperty("ntschema.prePushHook", prePushHook.asFile.absolutePath)
 }
 
 spotless {

@@ -39,14 +39,18 @@ object ScratchGit {
         val output: String
     )
 
-    /** Runs [command] in [dir], with [input] on its standard input, and returns its exit code and output. */
-    fun run(dir: File, vararg command: String, input: String = ""): Result {
+    /**
+     * Runs [command] in [dir], with the variables of [extra] on top of [environment] and nothing on its
+     * standard input, and returns its exit code and output.
+     */
+    fun run(dir: File, vararg command: String, extra: Map<String, String> = emptyMap()): Result {
         val builder = ProcessBuilder(*command).directory(dir).redirectErrorStream(true)
         val environment = environment(builder.environment())
+        environment.putAll(extra)
         builder.environment().clear()
         builder.environment().putAll(environment)
         val process = builder.start()
-        process.outputStream.use { it.write(input.toByteArray()) }
+        process.outputStream.close()
         val output = process.inputStream.readAllBytes().decodeToString()
         check(process.waitFor(120, TimeUnit.SECONDS)) { "`${command.joinToString(" ")}` did not finish" }
         return Result(process.exitValue(), output)
