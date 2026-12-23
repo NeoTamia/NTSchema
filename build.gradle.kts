@@ -18,18 +18,30 @@ tasks.register("checkNoKotlinRuntime") {
 }
 
 // 2. Gradle only *assembles* `buildSrc`, it never checks it, so the tests of the build logic ran
-//    nowhere: `./gradlew build` was green with a broken reader. `check` now runs them in a nested
-//    build, which is the only way to reach another build from a build script.
+//    nowhere: `./gradlew build` was green with a broken reader. `check` now runs the `check` of
+//    `buildSrc` in a nested build, which is the only way to reach another build from a build script:
+//    its tests, and its `spotlessCheck`, so misformatted build logic fails the build like a module.
 val buildSrcTest = tasks.register<GradleBuild>("buildSrcTest") {
     dir = file("buildSrc")
     buildName = "buildSrc-test"
-    tasks = listOf("test")
+    tasks = listOf("check")
     group = "verification"
-    description = "Runs the tests of the build logic in buildSrc."
+    description = "Runs the checks of the build logic in buildSrc: its tests and its Spotless check."
 }
 
 tasks.named("check") {
     dependsOn(buildSrcTest)
+}
+
+// The same nested build fixes what that check refuses: `./gradlew spotlessApply` runs the task of that
+// name in every project, and this one is the root project's, so one command formats the build logic
+// along with the modules.
+tasks.register<GradleBuild>("spotlessApply") {
+    dir = file("buildSrc")
+    buildName = "buildSrc-format"
+    tasks = listOf("spotlessApply")
+    group = "verification"
+    description = "Formats the build logic in buildSrc with its Spotless rules."
 }
 
 // 3. The `pre-push` hook of `.githooks` runs `check`, but `core.hooksPath` is a setting of the clone,

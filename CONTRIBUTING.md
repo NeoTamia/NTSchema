@@ -552,6 +552,9 @@ You can run it with:
 ./gradlew spotlessApply # To run the linter and fix the errors
 ```
 
+`spotlessApply` formats the build logic of `buildSrc` too, and `check` runs the `check` of `buildSrc`
+(its tests and its Spotless check), so misformatted build logic fails the build like a module does.
+
 You can also skip the enforce check of spotless (not recommended) with:
 ```bash
 ./gradlew build -Pspotless.enforceCheck=false
