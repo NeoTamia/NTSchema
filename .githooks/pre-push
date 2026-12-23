@@ -42,7 +42,9 @@ run_check() {
     cleanup
     scratch=$(mktemp -d "${TMPDIR:-/tmp}/pre-push.XXXXXX")
     git worktree add --detach --quiet "$scratch/tree" "$sha" </dev/null
-    (cd "$scratch/tree" && ./gradlew --quiet check </dev/null)
+    # Pushed from a linked worktree, git may hand the hook GIT_DIR, GIT_INDEX_FILE or GIT_WORK_TREE:
+    # they name the worktree of the push, and the build of the temporary one must not see them.
+    (cd "$scratch/tree" && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE ./gradlew --quiet check </dev/null)
     cleanup
     scratch=""
 }
