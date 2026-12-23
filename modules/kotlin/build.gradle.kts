@@ -51,10 +51,39 @@ class GoldenFolder(
     override fun asArguments(): Iterable<String> = listOf("-DgoldenFolder=${folder.asFile.absolutePath}")
 }
 
+/**
+ * Hands `ReadmeExampleTest` the README and its own source, as the `ntschema.readme` and `ntschema.readmeTest`
+ * system properties: like the golden folder, both are inputs by their relative path and their content, never
+ * by their absolute path.
+ */
+class ReadmeFiles(
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    val readme: RegularFile,
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    val readmeTest: RegularFile
+) : CommandLineArgumentProvider {
+    override fun asArguments(): Iterable<String> =
+        listOf(
+            "-Dntschema.readme=${readme.asFile.absolutePath}",
+            "-Dntschema.readmeTest=${readmeTest.asFile.absolutePath}"
+        )
+}
+
 tasks.test {
     // The tests read the golden files of the core: a modified golden reruns them even though the build cache
     // is enabled.
     jvmArgumentProviders.add(GoldenFolder(layout.projectDirectory.dir("../core/src/test/resources/golden")))
+
+    // `ReadmeExampleTest` compares the Kotlin snippets of the README with the code it runs, by the same
+    // means: both files are inputs.
+    jvmArgumentProviders.add(
+        ReadmeFiles(
+            layout.projectDirectory.file("../../README.md"),
+            layout.projectDirectory.file("src/test/kotlin/re/neotamia/schema/kotlin/ReadmeExampleTest.kt")
+        )
+    )
 }
 
 // Gap E2: `targetExclude(...)` replaces the value of the convention (Spotless 8.x), so the tests come
