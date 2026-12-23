@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -305,7 +306,8 @@ class SchemaWriterTest {
 
     @Test
     void hasACaseForEveryGoldenFile() {
-        final List<String> expected = GOLDEN_CASES.stream().map(name -> name + ".draft-07.json").sorted().toList();
+        final List<String> expected = Stream.concat(GOLDEN_CASES.stream(), DefinitionsTest.CASES.stream())
+                .flatMap(name -> Stream.of(name + ".draft-07.json", name + ".2020-12.json")).sorted().toList();
 
         assertEquals(expected, MetaSchemaConformanceTest.goldenFileNames(), "a golden file without a case would never be compared");
     }
