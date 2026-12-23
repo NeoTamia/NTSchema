@@ -27,7 +27,7 @@ import re.neotamia.schema.write.Dialect;
 import re.neotamia.schema.write.SchemaWriter;
 
 /**
- * SC-002: the verdict of the validator with the default severities is the one of networknt on the same model written in draft-07 (research.md R2).
+ * SC-002: the verdict of the validator with the default severities is the one of networknt on the same model written in either dialect (research.md R2).
  *
  * <p>
  * Each file of {@code datasets/<case>/{valid,invalid}/} is validated three times: by this library, on the model, and by networknt on the text of
@@ -64,7 +64,7 @@ import re.neotamia.schema.write.SchemaWriter;
 class ReferenceVerdictTest {
 
     /**
-     * The datasets excluded from the draft-07 comparison, by {@code <case>/<folder>/<file>}, with the reason.
+     * The datasets excluded from the comparison with networknt in both dialects, by {@code <case>/<folder>/<file>}, with the reason.
      *
      * <p>
      * Empty: no datum diverges. The table exists so that a divergence met later — by a change of the datasets or of networknt — is documented here with its
