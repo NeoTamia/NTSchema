@@ -389,14 +389,14 @@ public final class JsonValues {
     }
 
     /**
-     * Two values of which one at least is not a container: texts and booleans by {@code equals}, numbers of the model by mathematical value, anything else by
-     * identity. A value outside the model belongs to the data, so its own {@code equals} is never called: it could throw, or recurse deep enough to overflow
-     * the stack, and the validation never throws (FR-020).
+     * Two distinct instances of which one at least is not a container: texts and booleans by {@code equals}, numbers of the model by mathematical value, and
+     * anything else is equal only to itself, so never here: the caller has already found the two instances distinct. A value outside the model belongs to the
+     * data, so its own {@code equals} is never called: it could throw, or recurse deep enough to overflow the stack, and the validation never throws (FR-020).
      */
     private static boolean scalarsEqual(Object first, Object second) {
         if (first instanceof String || first instanceof Boolean) return first.equals(second);
         if (isModelNumber(first) && isModelNumber(second)) return numbersEqual((Number) first, (Number) second);
-        return first == second;
+        return false;
     }
 
     private static boolean isModelNumber(Object value) {
