@@ -187,7 +187,7 @@ fun main() {
 }
 ```
 
-The two documents are the same: `doc.toJson()` of the DSL and `SchemaWriter.draft07().toJson(doc)` of the
+The two documents write the same schema: `doc.toJson()` of the DSL and `SchemaWriter.draft07().toJson(doc)` of the
 Java API produce the same text. Each function of the DSL calls exactly one builder of the core, so nothing
 exists in Kotlin that the Java API cannot do.
 
