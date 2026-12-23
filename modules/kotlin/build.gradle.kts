@@ -37,15 +37,24 @@ tasks.jar {
     }
 }
 
+/**
+ * Hands the tests the folder of the golden files of the core, as the `goldenFolder` system property.
+ *
+ * The folder is an input of the test task by its relative path and its content, never by its absolute path: a
+ * `systemProperty(...)` would make that path an `@Input`, and a checkout elsewhere would miss the build cache.
+ */
+class GoldenFolder(
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    val folder: Directory
+) : CommandLineArgumentProvider {
+    override fun asArguments(): Iterable<String> = listOf("-DgoldenFolder=${folder.asFile.absolutePath}")
+}
+
 tasks.test {
-    // The tests read the golden files of the core, by the path this script hands them: declared as an input,
-    // a modified golden reruns them even though the build cache is enabled.
-    val coreGolden = layout.projectDirectory.dir("../core/src/test/resources/golden")
-    inputs
-        .dir(coreGolden)
-        .withPathSensitivity(PathSensitivity.RELATIVE)
-        .withPropertyName("coreGolden")
-    systemProperty("goldenFolder", coreGolden.asFile.absolutePath)
+    // The tests read the golden files of the core: a modified golden reruns them even though the build cache
+    // is enabled.
+    jvmArgumentProviders.add(GoldenFolder(layout.projectDirectory.dir("../core/src/test/resources/golden")))
 }
 
 // Gap E2: `targetExclude(...)` replaces the value of the convention (Spotless 8.x), so the tests come
