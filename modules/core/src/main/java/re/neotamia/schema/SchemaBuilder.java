@@ -58,7 +58,7 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
     private String deprecationMessage;
     private final SequencedMap<String, Object> extensions = new LinkedHashMap<>();
     private boolean nullable;
-    private final SequencedMap<String, InvalidSchemaException> deferred = new LinkedHashMap<>();
+    private final SequencedMap<String, Inconsistency> deferred = new LinkedHashMap<>();
 
     /**
      * Creates a builder without any value: the factories of {@link Schemas} are the entry point.
@@ -202,14 +202,15 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
      * <p>
      * It is how a setter keeps the error at the construction of the shape even when it detects the problem itself, for example {@code minimum(Double.NaN)}. The
      * error is recorded under the key of what set it, so that a later valid call of the same setter withdraws it with {@link #clearDeferred(String)}: the last
-     * call of a setter wins, as it does for a valid value. A second error under the same key replaces the first one and keeps its place.
+     * call of a setter wins, as it does for a valid value. A second error under the same key replaces the first one and keeps its place. Only the location and
+     * the reason are kept: each {@code build()} throws an exception of its own, whose stack trace points at that {@code build()}, not at the setter.
      *
      * @param key what recorded the error, for example {@code minimum}
      * @param location the location of the inconsistency
      * @param reason why the model is inconsistent
      */
     final void defer(String key, String location, String reason) {
-        deferred.put(key, new InvalidSchemaException(location, reason));
+        deferred.put(key, new Inconsistency(location, reason));
     }
 
     /**
@@ -227,7 +228,19 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
      * @throws InvalidSchemaException if a setter recorded an inconsistency
      */
     final void throwIfDeferred() {
-        if (!deferred.isEmpty()) throw deferred.firstEntry().getValue();
+        if (!deferred.isEmpty()) {
+            final Inconsistency first = deferred.firstEntry().getValue();
+            throw new InvalidSchemaException(first.location(), first.reason());
+        }
+    }
+
+    /**
+     * An inconsistency a setter recorded, thrown as a fresh {@link InvalidSchemaException} by each {@code build()}.
+     *
+     * @param location the location of the inconsistency
+     * @param reason why the model is inconsistent
+     */
+    private record Inconsistency(String location, String reason) {
     }
 
     /**

@@ -20,6 +20,7 @@ import java.util.TreeSet;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -146,6 +147,20 @@ class SchemaConstructionRulesTest {
         final InvalidSchemaException last = assertThrows(InvalidSchemaException.class, () -> Schemas.number().minimum(1.0).minimum(Double.NaN).build(),
                 "a NaN after a valid value is the last call");
         assertEquals("minimum", last.location());
+    }
+
+    @Test
+    void throwsAFreshExceptionOnEachBuildOfARecordedError() {
+        final NumberSchema.Builder builder = Schemas.number().minimum(Double.NaN);
+
+        final InvalidSchemaException first = assertThrows(InvalidSchemaException.class, builder::build);
+        final InvalidSchemaException second = assertThrows(InvalidSchemaException.class, builder::build);
+
+        assertNotSame(first, second, "each build() throws its own exception, whose stack trace points at it");
+        assertEquals(first.getMessage(), second.getMessage());
+        assertEquals(first.location(), second.location());
+        assertTrue(Stream.of(second.getStackTrace()).anyMatch(frame -> "build".equals(frame.getMethodName())), "the stack trace goes through build()");
+        assertTrue(Stream.of(second.getStackTrace()).noneMatch(frame -> "minimum".equals(frame.getMethodName())), "not through the setter");
     }
 
     @Test
