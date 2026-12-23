@@ -101,6 +101,10 @@ val performanceTest = tasks.register<Test>("performanceTest") {
     // without this, the measurement would run the whole suite under JaCoCo as well. The convention is
     // synchronized from the template, so the finalizer is cleared here, for this task only.
     setFinalizedBy(emptyList<Any>())
+    // A timing is only worth the run that measured it: with the build cache enabled, an up-to-date or
+    // cached result would report SC-006 green without timing anything. The task keeps no state, so every
+    // invocation runs the tests again.
+    doNotTrackState("SC-006 measures a time: every run must time the validation again")
 }
 
 tasks.named("check") {
