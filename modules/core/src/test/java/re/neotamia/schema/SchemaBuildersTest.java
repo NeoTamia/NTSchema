@@ -435,6 +435,7 @@ class SchemaBuildersTest {
         assertThrows(NullPointerException.class, () -> Schemas.object().property("a", (Schema) null));
         assertThrows(NullPointerException.class, () -> Schemas.list((Schema) null));
         assertThrows(NullPointerException.class, () -> Schemas.map((Schema) null));
+        assertThrows(NullPointerException.class, () -> Schemas.tuple().item(null));
         assertThrows(NullPointerException.class, () -> Schemas.ref(null));
         assertThrows(NullPointerException.class, () -> Schemas.integer().minimum((BigInteger) null));
         assertThrows(NullPointerException.class, () -> Schemas.number().minimum((BigDecimal) null));

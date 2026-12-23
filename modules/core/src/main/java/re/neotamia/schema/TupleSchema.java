@@ -1,7 +1,6 @@
 package re.neotamia.schema;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
@@ -17,7 +16,9 @@ public final class TupleSchema implements Schema {
     private TupleSchema(Builder builder) {
         this.metadata = builder.buildMetadata();
         this.nullable = builder.isNullable();
-        this.items = Collections.unmodifiableList(new ArrayList<>(builder.items));
+        // `item` refuses `null`, which is what makes the strict copy of `List.copyOf` the right one
+        // here: the collection guarded, then the copy.
+        this.items = List.copyOf(builder.items);
     }
 
     @Override
@@ -78,6 +79,7 @@ public final class TupleSchema implements Schema {
         Builder() {}
 
         Builder item(Schema schema) {
+            Objects.requireNonNull(schema, "The shape of an item must not be null.");
             items.add(schema);
             return this;
         }
