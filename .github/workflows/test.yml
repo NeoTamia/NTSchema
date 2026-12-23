@@ -7,7 +7,7 @@ on:
       - dev
     paths:
       # Everything the build reads: sources, build logic, the Spotless and editor configuration, the
-      # resources the tests compare against, and this workflow.
+      # resources the tests compare against, the README whose snippets they check, and this workflow.
       - '**.java'
       - '**.kt'
       - '**.kts'
@@ -20,6 +20,7 @@ on:
       - '.editorconfig'
       - '**/src/main/resources/**'
       - '**/src/test/resources/**'
+      - 'README.md'
       - '.github/workflows/test.yml'
   pull_request:
     branches:
@@ -27,7 +28,7 @@ on:
       - dev
     paths:
       # Everything the build reads: sources, build logic, the Spotless and editor configuration, the
-      # resources the tests compare against, and this workflow.
+      # resources the tests compare against, the README whose snippets they check, and this workflow.
       - '**.java'
       - '**.kt'
       - '**.kts'
@@ -40,6 +41,7 @@ on:
       - '.editorconfig'
       - '**/src/main/resources/**'
       - '**/src/test/resources/**'
+      - 'README.md'
       - '.github/workflows/test.yml'
   workflow_dispatch: {}
 
