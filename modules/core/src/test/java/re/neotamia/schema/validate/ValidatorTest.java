@@ -445,7 +445,10 @@ class ValidatorTest {
         final SchemaDocument any = SchemaDocument.of(Schemas.any().build());
         assertTrue(validate(any, null).isSuccess());
         assertTrue(validate(any, mapOf("a", List.of(1, "b"))).isSuccess());
-        assertTrue(validate(any, LocalDate.of(2026, 1, 1)).isSuccess(), "a free shape checks nothing");
+        final ValidationReport outside = validate(any, LocalDate.of(2026, 1, 1));
+        assertEquals(List.of("$ wrong-type"), positions(outside), "a free shape accepts any generic value, and only those");
+        assertEquals("generic value", outside.anomalies().getFirst().expected());
+        assertEquals("<java.time.LocalDate>", outside.anomalies().getFirst().found());
 
         final SchemaDocument nul = SchemaDocument.of(Schemas.nul().build());
         assertTrue(validate(nul, null).isSuccess());

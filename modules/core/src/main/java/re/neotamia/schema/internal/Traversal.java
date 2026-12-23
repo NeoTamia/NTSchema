@@ -25,6 +25,7 @@ import re.neotamia.schema.ObjectSchema;
 import re.neotamia.schema.RefSchema;
 import re.neotamia.schema.Schema;
 import re.neotamia.schema.SchemaDocument;
+import re.neotamia.schema.Schemas;
 import re.neotamia.schema.StringFormat;
 import re.neotamia.schema.StringSchema;
 import re.neotamia.schema.TupleSchema;
@@ -50,6 +51,9 @@ import re.neotamia.schema.validate.ValidationReport;
  * {@code cyclic-value} anomaly and is not traversed.
  */
 public final class Traversal {
+
+    /** The free shape the undeclared keys of an open object, the extra names of a closed one and the content of a free shape are checked against. */
+    private static final AnySchema ANY = Schemas.any().build();
 
     private final SchemaDocument document;
     private final ValidationOptions options;
@@ -104,7 +108,10 @@ public final class Traversal {
         final Schema schema = check.schema();
         final Object value = check.value();
         final Path path = check.path();
-        if (schema instanceof AnySchema) return;
+        if (schema instanceof AnySchema) {
+            if (value != null) checkGeneric(value, path, tasks, containers, anomalies);
+            return;
+        }
         if (value == null) {
             if (schema.nullable()) return;
             anomalies.add(anomaly(path, Category.MISSING_VALUE, typeName(schema), null));
@@ -152,6 +159,44 @@ public final class Traversal {
         }
         // A reference is the last shape of the sealed hierarchy: every other one has returned above.
         tasks.push(new Check(document.resolve((RefSchema) schema), value, path));
+    }
+
+    /**
+     * A value of a free shape, of an undeclared key of an open object or of an extra name: any generic value (data-model.md), so a scalar passes, a container
+     * is traversed like the others, with the same set of the containers of the path, and anything else is {@code wrong-type}.
+     */
+    private void checkGeneric(Object value, Path path, Deque<Task> tasks, Map<Object, Path> containers, List<Anomaly> anomalies) {
+        if (JsonValues.isScalar(value)) return;
+        final List<Task> children = new ArrayList<>();
+        if (value instanceof Map<?, ?> map) {
+            final Path first = containers.get(value);
+            if (first != null) {
+                anomalies.add(cyclic(path, "object", first));
+                return;
+            }
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                if (entry.getKey() instanceof String name) {
+                    children.add(new Check(ANY, entry.getValue(), path.key(name)));
+                } else {
+                    children.add(new Emit(textKey(path, entry.getKey())));
+                }
+            }
+        } else if (value instanceof List<?> list) {
+            final Path first = containers.get(value);
+            if (first != null) {
+                anomalies.add(cyclic(path, "list", first));
+                return;
+            }
+            for (int index = 0; index < list.size(); index++) {
+                children.add(new Check(ANY, list.get(index), path.index(index)));
+            }
+        } else {
+            anomalies.add(anomaly(path, Category.WRONG_TYPE, "generic value", value));
+            return;
+        }
+        tasks.push(new Exit(value));
+        pushReverse(tasks, children);
+        containers.put(value, path);
     }
 
     private void checkText(StringSchema schema, Object value, Path path, List<Anomaly> anomalies) {
@@ -315,10 +360,10 @@ public final class Traversal {
             }
             if (schema.additional() instanceof ObjectSchema.Additional.Typed typed) {
                 children.add(new Check(typed.schema(), entry.getValue(), path.key(name)));
-            } else if (schema.additional() instanceof ObjectSchema.Additional.Closed) {
-                if (!schema.extraNames().contains(name)) {
-                    children.add(new Emit(unknownKey(path.key(name), name, declared)));
-                }
+            } else if (schema.additional() instanceof ObjectSchema.Additional.Closed && !schema.extraNames().contains(name)) {
+                children.add(new Emit(unknownKey(path.key(name), name, declared)));
+            } else {
+                children.add(new Check(ANY, entry.getValue(), path.key(name)));
             }
         }
         tasks.push(new Exit(value));

@@ -76,13 +76,15 @@ Shapes (`final` classes) and their own fields:
 | `ArraySchema` | `items` (`Schema`), `unique` (`boolean`; true = set), `minItems`, `maxItems` (`OptionalInt`) | min ≤ max |
 | `TupleSchema` | `items` (`List<Schema>`, ≥ 1) | exact size = number of shapes |
 | `MapSchema` | `values` (`Schema`), `minEntries`, `maxEntries` (`OptionalInt`) | min ≤ max |
-| `AnySchema` | — | any generic value, `null` included |
+| `AnySchema` | — | any generic value, `null` included; the validator traverses it like a declared container, so a value outside the model or a non-text key inside it is `wrong-type` (expected `generic value`) and a container met again on its path is `cyclic-value` |
 | `RefSchema` | `name` (`String`) | syntactically valid name; existence checked by the document |
 
 Remarks:
 
 - Object **closed** by default: it is the common case of NTConfig (FR-003 of the NTConfig spec 001); `open()`
   and `additional(Schema)` are explicit.
+- The undeclared keys of an `open()` object, and the extra names of a closed one, take any generic value:
+  their values are checked as an `AnySchema`.
 - An object never has a mandatory property (FR-025).
 - `TupleSchema` requires exactly as many items as shapes (`wrong size` otherwise).
 

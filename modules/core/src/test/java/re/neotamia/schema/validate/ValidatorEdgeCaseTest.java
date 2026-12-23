@@ -7,7 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,8 +24,8 @@ import re.neotamia.schema.Schemas;
 import re.neotamia.schema.StringFormat;
 
 /**
- * The edge cases of the validation: a cyclic value, a value nested over a hundred thousand levels, ten thousand anomalies, a non-finite number, a {@code null}
- * root and a validator shared by eight threads (FR-020, FR-028; edge cases of the spec).
+ * The edge cases of the validation: a cyclic value, the content of a free shape, a value nested over a hundred thousand levels, ten thousand anomalies, a
+ * non-finite number, a {@code null} root and a validator shared by eight threads (FR-020, FR-028; edge cases of the spec).
  *
  * <p>
  * Every test that could loop or overflow runs under {@link org.junit.jupiter.api.Assertions#assertTimeoutPreemptively}: a failure is a failed test and not a
@@ -149,9 +151,10 @@ class ValidatorEdgeCaseTest {
         final ValidationReport report = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(document, twice),
                 "the identity of the two items is enough");
 
-        assertEquals(1, report.anomalies().size());
-        assertEquals(Path.of(1), report.anomalies().getFirst().path());
-        assertEquals(Category.DUPLICATE, report.anomalies().getFirst().category());
+        assertEquals(List.of("$[1] duplicate", "$[0][0] cyclic-value", "$[1][0] cyclic-value"), positions(report),
+                "the duplicate first, then each item traversed as a generic value, which closes its cycle");
+        assertEquals("list (cycle to $[0])", report.anomalies().get(1).found());
+        assertEquals("list (cycle to $[1])", report.anomalies().get(2).found(), "the container left the path after its first occurrence");
     }
 
     @Test
@@ -168,9 +171,9 @@ class ValidatorEdgeCaseTest {
         final ValidationReport report = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(document, pair),
                 "two cyclic values of the same shape are equal, and the comparison terminates");
 
-        assertEquals(1, report.anomalies().size());
-        assertEquals(Path.of(1), report.anomalies().getFirst().path());
-        assertEquals(Category.DUPLICATE, report.anomalies().getFirst().category());
+        assertEquals(List.of("$[1] duplicate", "$[0][0] cyclic-value", "$[1][0] cyclic-value"), positions(report));
+        assertEquals("list (cycle to $[0])", report.anomalies().get(1).found());
+        assertEquals("list (cycle to $[1])", report.anomalies().get(2).found());
     }
 
     @Test
@@ -188,10 +191,47 @@ class ValidatorEdgeCaseTest {
 
         final ValidationReport report = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(document, pair));
 
-        assertEquals(1, report.anomalies().size());
-        assertEquals(Path.of(1), report.anomalies().getFirst().path());
-        assertEquals(Category.DUPLICATE, report.anomalies().getFirst().category());
+        assertEquals(List.of("$[1] duplicate", "$[0].self cyclic-value", "$[1].self cyclic-value"), positions(report));
         assertEquals("object (2 entries)", report.anomalies().getFirst().found());
+        assertEquals("object (cycle to $[0])", report.anomalies().get(1).found());
+    }
+
+    @Test
+    void reportsTheCyclesAndTheValuesOutsideTheModelOfAFreeShape() {
+        final Validator validator = Validator.of(SchemaDocument.of(Schemas.object().property("free", Schemas.any()).open().build()));
+        final List<Object> cyclic = new ArrayList<>();
+        cyclic.add(1);
+        cyclic.add(cyclic);
+        final Map<Object, Object> keyed = new LinkedHashMap<>();
+        keyed.put("a", LocalDate.of(2026, 1, 1));
+        keyed.put(2, "b");
+        keyed.put("c", Double.NaN);
+        final Map<String, Object> data = mapOf("free", cyclic, "other", keyed, "fine", mapOf("a", Arrays.asList(1, "b", true, null)));
+
+        final ValidationReport report = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(validator, data));
+
+        assertEquals(List.of("$.free[1] cyclic-value", "$.other.a wrong-type", "$.other wrong-type", "$.other.c wrong-type"), positions(report),
+                "a free shape and an undeclared key of an open object are traversed in the order of the data");
+        assertEquals("list (cycle to $.free)", report.anomalies().getFirst().found());
+        assertEquals("generic value", report.anomalies().get(1).expected());
+        assertEquals("<java.time.LocalDate>", report.anomalies().get(1).found());
+        assertEquals("text key", report.anomalies().get(2).expected());
+        assertEquals("2", report.anomalies().get(2).found());
+        assertEquals("NaN", report.anomalies().get(3).found());
+
+        final Map<String, Object> self = new LinkedHashMap<>();
+        self.put("self", self);
+        assertEquals(List.of("$.free.self cyclic-value"), positions(validate(validator, mapOf("free", self))));
+    }
+
+    @Test
+    void checksTheValueOfAnExtraNameAsAGenericValue() {
+        final Validator validator = Validator.of(SchemaDocument.of(Schemas.object().allowExtra("$schema").build()));
+
+        final ValidationReport report = validate(validator, mapOf("$schema", LocalDate.of(2026, 1, 1)));
+
+        assertEquals(List.of("$['$schema'] wrong-type"), positions(report));
+        assertTrue(validate(validator, mapOf("$schema", "./schema.json")).isSuccess());
     }
 
     @Test
@@ -342,6 +382,14 @@ class ValidatorEdgeCaseTest {
 
     private static ValidationReport validate(Validator validator, Object data) {
         return validator.validate(data);
+    }
+
+    private static List<String> positions(ValidationReport report) {
+        final List<String> positions = new ArrayList<>();
+        for (Anomaly anomaly : report.anomalies()) {
+            positions.add(anomaly.path() + " " + anomaly.category().code());
+        }
+        return positions;
     }
 
     private static Map<String, Object> mapOf(Object... entries) {
