@@ -47,7 +47,7 @@ tasks.register<GradleBuild>("spotlessApply") {
 // 3. The `pre-push` hook of `.githooks` runs `check`, but `core.hooksPath` is a setting of the clone,
 //    and writing it is the contributor's call: `./gradlew installGitHooks` does it once, explicitly,
 //    and nothing else ever does. The task refuses a work tree whose root is not this build (a vendored
-//    copy, an `includeBuild`) and keeps another hooks path unless `-Pforce` is given.
+//    copy, an `includeBuild`) and fails, keeping another hooks path, unless `-Pforce` is given.
 tasks.register<InstallGitHooksTask>("installGitHooks") {
     projectDirectory = layout.projectDirectory
     force = providers.gradleProperty("force").map { it != "false" }.orElse(false)

@@ -19,7 +19,7 @@ sealed interface GitHooksDecision {
     /** `core.hooksPath` already points at the hooks of the project: nothing to write. */
     data object AlreadyInstalled : GitHooksDecision
 
-    /** Another `core.hooksPath` is set, local or global: it is left alone without `-Pforce`. */
+    /** Another `core.hooksPath` is set, local or global: it is left alone without `-Pforce`, and the task fails. */
     data class KeepOther(
         val current: String
     ) : GitHooksDecision
@@ -44,6 +44,9 @@ object GitHooks {
     /**
      * Decides what to do with the clone.
      *
+     * The hooks are already installed when `core.hooksPath` names the `.githooks` of this project, written
+     * relative (resolved against the root of the work tree, as git does) or absolute.
+     *
      * @param projectDir the root directory of this Gradle build
      * @param topLevel what `git rev-parse --show-toplevel` answered, `null` outside a work tree
      * @param currentHooksPath the effective `core.hooksPath` (any scope), `null` when unset
@@ -62,11 +65,23 @@ object GitHooks {
         val current = currentHooksPath?.trim().orEmpty()
         return when {
             current.isEmpty() -> GitHooksDecision.Install(replaced = null)
-            File(current).normalize().path == DIRECTORY -> GitHooksDecision.AlreadyInstalled
+            namesTheHooksOf(projectDir, current) -> GitHooksDecision.AlreadyInstalled
             force -> GitHooksDecision.Install(replaced = current)
             else -> GitHooksDecision.KeepOther(current)
         }
     }
+
+    /**
+     * The reason the task fails when it keeps another `core.hooksPath`.
+     *
+     * @param current the `core.hooksPath` that is kept
+     */
+    fun keepOtherReason(current: String): String =
+        "core.hooksPath is already set to '$current' (see `git config --show-origin core.hooksPath`): it is left alone. " +
+            "Run `./gradlew installGitHooks -Pforce` to point this clone at $DIRECTORY instead."
+
+    private fun namesTheHooksOf(projectDir: File, hooksPath: String): Boolean =
+        projectDir.resolve(hooksPath).canonicalFile == projectDir.resolve(DIRECTORY).canonicalFile
 }
 
 /**
@@ -74,7 +89,7 @@ object GitHooks {
  *
  * Never wired to another task: writing the configuration of a clone is the contributor's decision,
  * taken once with `./gradlew installGitHooks`. The task refuses a clone whose root is not the root of
- * this build, and keeps a different `core.hooksPath` unless `-Pforce` is given.
+ * this build, and fails rather than replace a different `core.hooksPath` unless `-Pforce` is given.
  *
  * Everything it reads comes from its properties and git, so it stays configuration-cache compatible.
  */
@@ -112,10 +127,7 @@ abstract class InstallGitHooksTask : DefaultTask() {
             }
 
             is GitHooksDecision.KeepOther -> {
-                logger.warn(
-                    "core.hooksPath is already set to '${decision.current}' (see `git config --show-origin core.hooksPath`): " +
-                        "it is left alone. Run `./gradlew installGitHooks -Pforce` to point this clone at ${GitHooks.DIRECTORY} instead."
-                )
+                throw GradleException(GitHooks.keepOtherReason(decision.current))
             }
 
             is GitHooksDecision.Install -> {
