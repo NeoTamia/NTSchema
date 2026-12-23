@@ -202,7 +202,7 @@ public final class Traversal {
             anomalies.add(anomaly(path, Category.WRONG_TYPE, "integer", value));
             return;
         }
-        if (JsonValues.toBigDecimal((Number) value).stripTrailingZeros().scale() > 0) {
+        if (!isWhole(JsonValues.toBigDecimal((Number) value))) {
             anomalies.add(anomaly(path, Category.WRONG_TYPE, "integer", value));
             return;
         }
@@ -233,25 +233,34 @@ public final class Traversal {
     }
 
     /**
+     * Tells whether a decimal has no fractional part. A scale of zero or below always gives a whole number, and is never stripped: stripping the trailing zeros
+     * of {@code 10E+2147483648}, whose scale is {@link Integer#MIN_VALUE}, would overflow the scale and throw {@link ArithmeticException}. A positive scale can
+     * only decrease when stripped, so it cannot overflow.
+     */
+    private static boolean isWhole(BigDecimal value) {
+        return value.scale() <= 0 || value.stripTrailingZeros().scale() <= 0;
+    }
+
+    /**
      * Tells whether a value is an integral multiple of another without ever expanding them: a huge exponent makes {@link BigDecimal#remainder(BigDecimal)}
-     * allocate a number of the size of the exponent.
+     * allocate a number of the size of the exponent. Nothing is stripped either, since stripping a scale of {@link Integer#MIN_VALUE} overflows.
      *
      * <p>
-     * With {@code v = a·10^-s} and {@code m = b·10^-t} (unscaled values and scales, trailing zeros stripped), {@code v/m = (a/b)·10^(t-s)}. When {@code s > t}
-     * the divisor carries a power of ten that a stripped {@code a} never has, so the value is not a multiple; otherwise {@code b} must divide
-     * {@code a·10^(t-s)}, which {@code modPow} decides in a logarithmic number of steps, whatever the exponent.
+     * With {@code v = a·10^-s} and {@code m = b·10^-t} (unscaled values and scales), {@code v/m = (a/b)·10^(t-s)}. When {@code t >= s}, {@code b} must divide
+     * {@code a·10^(t-s)}, which {@code modPow} decides in a logarithmic number of steps, whatever the exponent. Otherwise {@code b·10^(s-t)} must divide
+     * {@code a}: when {@code 10^(s-t)} has more digits than {@code a} it cannot, and when it has fewer it is no larger than {@code a}, so the divisor is built
+     * without expanding anything.
      */
     private static boolean isMultiple(BigDecimal value, BigDecimal multiple) {
-        final BigDecimal stripped = value.stripTrailingZeros();
-        final BigInteger unscaled = stripped.unscaledValue();
+        final BigInteger unscaled = value.unscaledValue();
         if (unscaled.signum() == 0) return true;
-        final BigDecimal divisor = multiple.stripTrailingZeros();
-        final BigInteger factor = divisor.unscaledValue();
-        final long shift = (long) stripped.scale() - divisor.scale();
-        if (shift > 0) return false;
-        final BigInteger remainder = unscaled.mod(factor);
-        if (shift == 0) return remainder.signum() == 0;
-        return remainder.multiply(BigInteger.TEN.modPow(BigInteger.valueOf(-shift), factor)).mod(factor).signum() == 0;
+        final BigInteger factor = multiple.unscaledValue();
+        final long shift = (long) multiple.scale() - value.scale();
+        if (shift >= 0) {
+            return unscaled.mod(factor).multiply(BigInteger.TEN.modPow(BigInteger.valueOf(shift), factor)).mod(factor).signum() == 0;
+        }
+        if (-shift >= value.precision()) return false;
+        return unscaled.mod(factor.multiply(BigInteger.TEN.pow((int) -shift))).signum() == 0;
     }
 
     private void checkEnumeration(EnumSchema schema, Object value, Path path, List<Anomaly> anomalies) {

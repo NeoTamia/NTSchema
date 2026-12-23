@@ -370,6 +370,26 @@ class ValidatorTest {
     }
 
     @Test
+    void decidesTheExtremeScalesOfADecimalWithoutOverflowing() {
+        final BigDecimal huge = new BigDecimal("10E+2147483648");
+        final BigDecimal tiny = new BigDecimal("1E-2147483647");
+        final SchemaDocument integer = SchemaDocument.of(Schemas.integer().build());
+        final SchemaDocument half = SchemaDocument.of(Schemas.number().multipleOf(new BigDecimal("0.5")).build());
+
+        assertEquals(Integer.MIN_VALUE, huge.scale(), "the scale that stripping the trailing zeros would overflow");
+        assertEquals(List.of("$ decimal-for-integer"), positions(validate(integer, huge)), "a whole decimal");
+        assertEquals(List.of("$ decimal-for-integer", "$ out-of-range", "$ not-multiple-of"),
+                positions(validate(SchemaDocument.of(Schemas.integer().range(1, 10).multipleOf(3).build()), huge)));
+        assertTrue(validate(half, huge).isSuccess(), "a multiple of 0.5");
+        assertEquals(List.of("$ wrong-type"), positions(validate(integer, tiny)), "a decimal with a fractional part");
+        assertEquals(List.of("$ not-multiple-of"), positions(validate(half, tiny)));
+        assertEquals(List.of("$ not-multiple-of"), positions(validate(half, new BigDecimal("0.25"))), "a scale greater than the one of the multiple");
+        assertTrue(validate(half, new BigDecimal("0.50")).isSuccess(), "the same scale, with a trailing zero");
+        assertTrue(validate(SchemaDocument.of(Schemas.number().multipleOf(new BigDecimal("5E+1")).build()), new BigDecimal("50")).isSuccess(),
+                "a multiple of a negative scale");
+    }
+
+    @Test
     void checksBoundsBeyondSixtyFourBits() {
         final BigInteger bound = new BigInteger("9223372036854775808");
         final SchemaDocument document = SchemaDocument.of(Schemas.integer().minimum(bound).build());
