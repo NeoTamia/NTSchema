@@ -61,6 +61,7 @@ public open class MetaScope {
     public var description: String?
     public var markdownDescription: String?
     public var default: Any?            // assigning it (even to null) marks the presence of a default
+    public fun noDefault()              // withdraws a default assigned before; `default = null` declares one
     public var examples: List<Any?>
     public var deprecated: String?      // message; "" = default message
     public var nullable: Boolean

@@ -22,8 +22,8 @@ import java.math.BigInteger
 /**
  * The metadata and the accepted null value of a shape, written in the trailing block of every factory.
  *
- * Assigning [default] — `null` included — declares a default value; leaving the properties untouched
- * declares nothing. The scope only records what the block wrote: it applies it to the builder of the core
+ * Assigning [default] — `null` included — declares a default value, and [noDefault] withdraws it; leaving the
+ * properties untouched declares nothing. The scope only records what the block wrote: it applies it to the builder of the core
  * afterwards, so the DSL never adds a rule of its own (constitution II).
  */
 @SchemaDsl
@@ -40,13 +40,14 @@ public open class MetaScope internal constructor() {
     /**
      * The `default` value of the shape.
      *
-     * Assigning it, `null` included, marks the presence of a default. A `null` default is only accepted by a
-     * shape that accepts `null`: the document refuses any other one, because a default must conform to its
-     * shape (data-model.md, rule 3 of `SchemaDocument`).
+     * Assigning it, `null` included, marks the presence of a default; [noDefault] withdraws it, since `null`
+     * cannot. A `null` default is only accepted by a shape that accepts `null`: the document refuses any other
+     * one, because a default must conform to its shape (data-model.md, rule 3 of `SchemaDocument`).
      */
-    public var default: Any? = null
+    public var default: Any?
+        get() = defaultValue
         set(value) {
-            field = value
+            defaultValue = value
             hasDefault = true
         }
 
@@ -59,7 +60,20 @@ public open class MetaScope internal constructor() {
     /** Whether the shape accepts `null`. */
     public var nullable: Boolean = false
 
+    private var defaultValue: Any? = null
+
     private var hasDefault: Boolean = false
+
+    /**
+     * Withdraws the default declared by an earlier assignment of [default], so the shape declares none.
+     *
+     * Assigning `null` declares a `null` default, it does not withdraw one; after this call [default] reads
+     * `null` again and the shape has no default, as if [default] had never been assigned.
+     */
+    public fun noDefault() {
+        defaultValue = null
+        hasDefault = false
+    }
 
     private val extensions: MutableMap<String, Any?> = LinkedHashMap()
 

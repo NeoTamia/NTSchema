@@ -38,6 +38,44 @@ class DslMetadataTest {
         assertFalse(absent.metadata().hasDefault(), "without an assignment there is no default")
     }
 
+    /**
+     * `default = null` declares a `null` default, so `noDefault()` is the way to withdraw one; a later
+     * assignment declares a default again.
+     */
+    @Test
+    fun withdrawsADefaultWithNoDefault() {
+        var cleared: Any? = "not read"
+        val withdrawn = schema {
+            string {
+                default = "a"
+                noDefault()
+                cleared = default
+            }
+        }
+        assertFalse(withdrawn.metadata().hasDefault(), "`noDefault()` withdraws the default")
+        assertEquals(null, cleared, "the scope reads no default once it is withdrawn")
+        assertEquals(Schemas.string().build(), withdrawn)
+
+        val nullWithdrawn = schema {
+            string {
+                nullable = true
+                default = null
+                noDefault()
+            }
+        }
+        assertFalse(nullWithdrawn.metadata().hasDefault(), "a `null` default is withdrawn too")
+
+        val declaredAgain = schema {
+            string {
+                default = "a"
+                noDefault()
+                default = "b"
+            }
+        }
+        assertTrue(declaredAgain.metadata().hasDefault(), "a later assignment declares a default again")
+        assertEquals("b", declaredAgain.metadata().defaultValue())
+    }
+
     @Test
     fun readsTheDeprecationMessage() {
         val message = schema { string { deprecated = "Use x." } }
