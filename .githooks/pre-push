@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 #
-# What a push must not carry: a commit the build would refuse.
+# What a push must not carry: a tip the build would refuse.
 #
 # `check` is the whole gate — the format check of Spotless, the `UpgradeToJava21` recipes of
-# OpenRewrite and the tests — so this hook runs the same command as the build on every commit the
-# push sends, and a push cannot slip past a red one.
+# OpenRewrite and the tests — so this hook runs the same command as the build on the tip commit of
+# each pushed branch (and tag), and a push cannot leave a red tip on the remote. The commits under a
+# tip are not checked one by one.
 #
 # The commit is checked, not the working tree: git gives the pushed refs on stdin, and for each
-# distinct commit the hook runs `./gradlew --quiet check` in place when that commit is HEAD and the
+# distinct tip the hook runs `./gradlew --quiet check` in place when that commit is HEAD and the
 # working tree has no change (tracked or untracked, ignored files aside), and otherwise in a temporary
 # detached `git worktree` of the commit, removed when the hook exits. A deleted ref has nothing to
 # check. A tag is checked through the commit it names, because the build publishes on `v*` tags: a
