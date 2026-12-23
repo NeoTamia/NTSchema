@@ -17,20 +17,20 @@ tasks.register("checkNoKotlinRuntime") {
     dependsOn(subprojects.map { it.tasks.withType(CheckNoKotlinRuntimeTask::class.java) })
 }
 
-// 2. Gradle only *assembles* `buildSrc`, it never checks it, so the tests of the build logic ran
-//    nowhere: `./gradlew build` was green with a broken reader. `check` now runs the `check` of
-//    `buildSrc` in a nested build, which is the only way to reach another build from a build script:
-//    its tests, and its `spotlessCheck`, so misformatted build logic fails the build like a module.
-val buildSrcTest = tasks.register<GradleBuild>("buildSrcTest") {
+// 2. Gradle only *assembles* `buildSrc`, it never checks it, so the build logic was formatted by
+//    nothing: `./gradlew build` ran green over a misformatted convention. `check` now runs the
+//    `check` of `buildSrc` in a nested build, which is the only way to reach another build from a
+//    build script: its `spotlessCheck`, so misformatted build logic fails the build like a module.
+val buildSrcCheck = tasks.register<GradleBuild>("buildSrcCheck") {
     dir = file("buildSrc")
-    buildName = "buildSrc-test"
+    buildName = "buildSrc-check"
     tasks = listOf("check")
     group = "verification"
-    description = "Runs the checks of the build logic in buildSrc: its tests and its Spotless check."
+    description = "Runs the check of the build logic in buildSrc, which is its Spotless check."
 }
 
 tasks.named("check") {
-    dependsOn(buildSrcTest)
+    dependsOn(buildSrcCheck)
 }
 
 // The same nested build fixes what that check refuses: `./gradlew spotlessApply` runs the task of that

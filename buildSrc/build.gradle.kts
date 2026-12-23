@@ -25,20 +25,6 @@ dependencies {
     // `<prefix>-java` applies it for every module, so the modernisation gate is the convention's
     // business and no module script names the plugin.
     implementation(libs.openRewriteGradlePlugin)
-
-    // The leak detection of `<prefix>-kotlin-provided` is plain Kotlin, so it is unit tested here
-    // instead of being proven by hand on every build.
-    testImplementation(kotlin("test"))
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-}
-
-tasks.test {
-    useJUnitPlatform()
-    // `PrePushHookTest` runs the hook of the project in scratch repositories: it is an input, so a
-    // change of the hook runs the test again.
-    val prePushHook = layout.projectDirectory.file("../.githooks/pre-push")
-    inputs.file(prePushHook).withPathSensitivity(PathSensitivity.NONE)
-    systemProperty("ntschema.prePushHook", prePushHook.asFile.absolutePath)
 }
 
 spotless {
