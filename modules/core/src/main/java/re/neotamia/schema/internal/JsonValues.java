@@ -461,10 +461,19 @@ public final class JsonValues {
         return value instanceof Map<?, ?> || value instanceof List<?>;
     }
 
-    /** Two values of which one at least is not a container: numbers by mathematical value, anything else by {@code equals}. */
+    /**
+     * Two values of which one at least is not a container: texts and booleans by {@code equals}, numbers of the model by mathematical value, anything else by
+     * identity. A value outside the model belongs to the data, so its own {@code equals} is never called: it could throw, or recurse deep enough to overflow
+     * the stack, and the validation never throws (FR-020).
+     */
     private static boolean scalarsEqual(Object first, Object second) {
-        if (first instanceof Number number && second instanceof Number other) return numbersEqual(number, other);
-        return Objects.equals(first, second);
+        if (first instanceof String || first instanceof Boolean) return first.equals(second);
+        if (isModelNumber(first) && isModelNumber(second)) return numbersEqual((Number) first, (Number) second);
+        return first == second;
+    }
+
+    private static boolean isModelNumber(Object value) {
+        return isIntegerNumber(value) || isDecimalNumber(value);
     }
 
     /**
@@ -486,12 +495,9 @@ public final class JsonValues {
         return compared.computeIfAbsent(left, key -> Collections.newSetFromMap(new IdentityHashMap<>())).add(right);
     }
 
+    /** Two numbers of the model, by mathematical value. */
     private static boolean numbersEqual(Number first, Number second) {
-        try {
-            return toBigDecimal(first).compareTo(toBigDecimal(second)) == 0;
-        } catch (IllegalArgumentException e) {
-            return Objects.equals(first, second);
-        }
+        return toBigDecimal(first).compareTo(toBigDecimal(second)) == 0;
     }
 
     /**

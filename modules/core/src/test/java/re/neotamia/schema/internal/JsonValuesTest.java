@@ -11,6 +11,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -253,6 +254,49 @@ class JsonValuesTest {
 
         assertTrue(JsonValues.equalsJson(shared, shared), "a Number the model refuses falls back on identity");
         assertFalse(JsonValues.equalsJson(new AtomicLong(1), new AtomicLong(1)), "two equal values of another Number subclass are distinct objects");
+    }
+
+    @Test
+    void neverCallsTheEqualsOfAValueOutsideTheModel() {
+        final Object first = new ThrowingEquals();
+        final Object second = new ThrowingEquals();
+
+        assertFalse(JsonValues.equalsJson(List.of(first), List.of(second)), "two distinct objects, without their equals");
+        assertFalse(JsonValues.equalsJson(Map.of("a", first), Map.of("a", second)), "inside an object too");
+        assertTrue(JsonValues.equalsJson(List.of(first), List.of(first)), "the same object is equal to itself");
+        assertFalse(JsonValues.equalsJson(List.of(1), List.of(first)), "a number is not an object outside the model");
+        assertFalse(JsonValues.equalsJson(List.of("a"), List.of(first)), "nor is a text");
+        assertFalse(JsonValues.equalsJson(List.of(Double.NaN), List.of(Double.NaN)), "two NaN boxes are two values outside the model");
+    }
+
+    @Test
+    void comparesDeepOptionalChainsWithoutStackOverflow() {
+        final Object first = optionalChain(200_000);
+        final Object second = optionalChain(200_000);
+
+        assertFalse(JsonValues.equalsJson(List.of(first), List.of(second)), "Optional.equals would recurse 200,000 times");
+    }
+
+    private static Object optionalChain(int depth) {
+        Object value = "leaf";
+        for (int level = 0; level < depth; level++) {
+            value = Optional.of(value);
+        }
+        return value;
+    }
+
+    /** A value outside the model whose {@code equals} throws. */
+    private static final class ThrowingEquals {
+
+        @Override
+        public boolean equals(Object other) {
+            throw new IllegalStateException("equals must not be called");
+        }
+
+        @Override
+        public int hashCode() {
+            throw new IllegalStateException("hashCode must not be called");
+        }
     }
 
     @Test

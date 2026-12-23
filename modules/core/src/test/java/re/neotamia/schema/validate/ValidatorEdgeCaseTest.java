@@ -14,6 +14,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
@@ -389,6 +390,44 @@ class ValidatorEdgeCaseTest {
             threads.awaitTermination(10, TimeUnit.SECONDS);
         }
         assertFalse(expected.isEmpty(), "the data carries anomalies");
+    }
+
+    @Test
+    void neverCallsTheEqualsOfAValueOutsideTheModelInASet() {
+        final SchemaDocument document = SchemaDocument.of(Schemas.set(Schemas.any()).build());
+        final Object thrower = new ThrowingEquals();
+        final Object first = optionalChain(200_000);
+        final Object second = optionalChain(200_000);
+
+        final ValidationReport throwing = assertTimeoutPreemptively(LIMIT,
+                () -> validate(document, List.of(List.of(thrower), List.of(new ThrowingEquals()), List.of(thrower))));
+        final ValidationReport deep = assertTimeoutPreemptively(LIMIT, () -> validate(document, List.of(List.of(first), List.of(second))));
+
+        assertEquals(List.of("$[2] duplicate", "$[0][0] wrong-type", "$[1][0] wrong-type", "$[2][0] wrong-type"), positions(throwing),
+                "an equals that throws is never called, and the same object is still a duplicate of itself");
+        assertEquals(List.of("$[0][0] wrong-type", "$[1][0] wrong-type"), positions(deep), "Optional.equals would recurse 200,000 times");
+    }
+
+    private static Object optionalChain(int depth) {
+        Object value = "leaf";
+        for (int level = 0; level < depth; level++) {
+            value = Optional.of(value);
+        }
+        return value;
+    }
+
+    /** A value outside the model whose {@code equals} and {@code hashCode} throw. */
+    private static final class ThrowingEquals {
+
+        @Override
+        public boolean equals(Object other) {
+            throw new IllegalStateException("equals must not be called");
+        }
+
+        @Override
+        public int hashCode() {
+            throw new IllegalStateException("hashCode must not be called");
+        }
     }
 
     private static ValidationReport validate(SchemaDocument document, Object data) {
