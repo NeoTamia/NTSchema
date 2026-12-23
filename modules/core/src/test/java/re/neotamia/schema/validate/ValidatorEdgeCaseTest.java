@@ -10,10 +10,12 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -36,6 +38,11 @@ class ValidatorEdgeCaseTest {
     private static final Duration LIMIT = Duration.ofSeconds(30);
 
     private static final int HUNDRED_THOUSAND = 100_000;
+
+    private static final int THREADS = 8;
+
+    /** The validations of each thread, all started at once, so that they overlap. */
+    private static final int ITERATIONS = 200;
 
     @Test
     void reportsAListThatContainsItself() {
@@ -359,15 +366,23 @@ class ValidatorEdgeCaseTest {
                 List.of(mapOf("host", "", "port", 70000), mapOf("host", "b", "port", "abc"), mapOf("host", "c", "port", 25565.0)));
         final Validator validator = Validator.of(document);
         final String expected = validator.validate(data).format();
-        final ExecutorService threads = Executors.newFixedThreadPool(8);
+        final ExecutorService threads = Executors.newFixedThreadPool(THREADS);
+        final CyclicBarrier start = new CyclicBarrier(THREADS);
         try {
-            final List<Callable<String>> tasks = new ArrayList<>();
-            for (int index = 0; index < 8; index++) {
-                tasks.add(() -> validator.validate(data).format());
+            final List<Callable<List<String>>> tasks = new ArrayList<>();
+            for (int index = 0; index < THREADS; index++) {
+                tasks.add(() -> {
+                    start.await(10, TimeUnit.SECONDS);
+                    final List<String> reports = new ArrayList<>(ITERATIONS);
+                    for (int iteration = 0; iteration < ITERATIONS; iteration++) {
+                        reports.add(validator.validate(data).format());
+                    }
+                    return reports;
+                });
             }
-            final List<Future<String>> futures = threads.invokeAll(tasks);
-            for (Future<String> future : futures) {
-                assertEquals(expected, future.get(), "every thread gets the same report");
+            final List<Future<List<String>>> futures = threads.invokeAll(tasks);
+            for (Future<List<String>> future : futures) {
+                assertEquals(Collections.nCopies(ITERATIONS, expected), future.get(), "every thread gets the same report at every iteration");
             }
         } finally {
             threads.shutdown();
