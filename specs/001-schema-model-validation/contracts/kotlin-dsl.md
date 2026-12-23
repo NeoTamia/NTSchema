@@ -23,6 +23,7 @@ public class DocumentScope : ShapeFactory {
 }
 
 /** Shape factories, available in every block. Named parameters = constraints; block = metadata. */
+@SchemaDsl
 public interface ShapeFactory {
     public fun string(minLength: Int? = null, maxLength: Int? = null, pattern: String? = null,
                       format: StringFormat? = null, meta: MetaScope.() -> Unit = {}): StringSchema
