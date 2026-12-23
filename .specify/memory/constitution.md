@@ -53,8 +53,14 @@ The schema model and the format of the validation report are the contract consum
   `ntschema-publish`. The settings specific to NTSchema go into the module scripts, not into the
   synchronized conventions.
 - Spotless is mandatory, with the steps configured by `ntschema-java`: for Java `removeUnusedImports`,
-  `cleanthat`, `formatAnnotations` and `palantirJavaFormat`; `ktlint` for Kotlin and the `*.gradle.kts`
-  scripts; LF line endings.
+  `forbidWildcardImports`, `cleanthat`, `formatAnnotations`, `shortenFullyQualifiedTypes`,
+  `tableTestFormatter` and the Eclipse formatter (`eclipse()`), driven by the profile
+  `config/eclipse-formatter.xml` (160 columns, 4-space indent, 8-space continuation, Javadoc formatted);
+  `ktlint` for Kotlin and the `*.gradle.kts` scripts; LF line endings. A wildcard import fails the check.
+  The build logic of `buildSrc` is formatted with the same rules, and `check` checks it too.
+- `check` MUST also fail while the OpenRewrite recipes `UpgradeToJava21`, applied by `ntschema-java`, have
+  something to rewrite (`rewriteDryRun`); `rewriteRun` applies them, then `spotlessApply` restores the
+  layout.
 - `final` variables wherever possible; Javadoc (KDoc for the Kotlin module) on every public API.
 - Any dependency MUST be declared in `gradle/libs.versions.toml`.
 - The library modules MUST NOT publish a fat JAR.
@@ -79,4 +85,4 @@ Amendment: modification of this file through a dedicated PR, with an update of t
 SemVer (MAJOR: principle removed or redefined in an incompatible way; MINOR: principle or section added, or
 rule notably extended; PATCH: clarification). `AGENTS.md` MUST stay consistent with this constitution.
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-14
+**Version**: 1.2.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-23

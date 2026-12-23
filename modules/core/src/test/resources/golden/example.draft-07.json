@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "servers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Server"
+      }
+    },
+    "$schema": true
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "Server": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "description": "Host name",
+          "type": "string",
+          "minLength": 1
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "default": 25565
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

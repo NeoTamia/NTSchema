@@ -1,5 +1,7 @@
 plugins {
     `kotlin-dsl`
+    // The build logic formats itself with the same rules it gives the modules.
+    alias(libs.plugins.spotless)
 }
 
 repositories {
@@ -20,13 +22,23 @@ dependencies {
     implementation(libs.shadowGradlePlugin)
     implementation(libs.spotlessGradlePlugin)
     implementation(libs.versionCheckerGradlePlugin)
-
-    // The leak detection of `<prefix>-kotlin-provided` is plain Kotlin, so it is unit tested here
-    // instead of being proven by hand on every build.
-    testImplementation(kotlin("test"))
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    // `<prefix>-java` applies it for every module, so the modernisation gate is the convention's
+    // business and no module script names the plugin.
+    implementation(libs.openRewriteGradlePlugin)
 }
 
-tasks.test {
-    useJUnitPlatform()
+spotless {
+    kotlin {
+        // `build/generated-sources` holds the classes `kotlin-dsl` generates from the precompiled
+        // scripts: formatting them would be lost on the next build.
+        target("src/**/*.kt")
+        ktlint()
+    }
+
+    kotlinGradle {
+        // `src/**` holds the conventions; `*.gradle.kts` is this build's own two scripts, which Gradle
+        // assembles without formatting them.
+        target("src/**/*.gradle.kts", "*.gradle.kts")
+        ktlint()
+    }
 }

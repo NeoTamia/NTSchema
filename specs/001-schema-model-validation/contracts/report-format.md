@@ -26,7 +26,7 @@ Core categories. The Java constants carry the name given in `Category`.
 |---|---|---|---|---|---|
 | `missing-value` | `MISSING_VALUE` | ERROR | `null` value present for a non-`nullable` shape | `integer` | `null` |
 | `unknown-key` | `UNKNOWN_KEY` | ERROR | key not declared in a closed object | `one of: host, port` | `"prot"` |
-| `wrong-type` | `WRONG_TYPE` | ERROR | wrong JSON type, Java type outside the generic model, `NaN` or infinity, non-whole decimal for an integer, non-text key of a `Map` | `integer` | `"abc"`, `<java.time.LocalDate>`, `NaN` |
+| `wrong-type` | `WRONG_TYPE` | ERROR | wrong JSON type, Java type outside the generic model, `NaN` or infinity, non-whole decimal for an integer, non-text key of a `Map` (reported at the path of the dictionary: a non-text key has no `PathSegment`) | `integer` | `"abc"`, `<java.time.LocalDate>`, `NaN` |
 | `out-of-range` | `OUT_OF_RANGE` | ERROR | numeric bound not respected | `>= 1 and <= 65535` | `70000` |
 | `not-multiple-of` | `NOT_MULTIPLE_OF` | ERROR | `multipleOf` not respected | `multiple of 5` | `12` |
 | `invalid-format` | `INVALID_FORMAT` | ERROR | text format not respected (standard and local formats) | `date (RFC 3339 full-date)` | `"2026-13-01"` |
@@ -68,6 +68,9 @@ Default rendering (`Path.toString()`): RFC 9535 JSONPath expression that designa
   ≥ U+0080 outside surrogates; following characters: the same or `0-9`), otherwise `['name']`;
 - escaping inside `'…'`: `\'`, `\\`, `\b`, `\f`, `\n`, `\r`, `\t`, other characters U+0000-U+001F as
   `\u00xx` (lowercase hexadecimal); the rest as is.
+- a key holding an **isolated surrogate** (a `\uD800`-`\uDFFF` code unit without its pair) is shown with that
+  escape, `$['\ud800x']`: RFC 9535 has no valid selector for such a key, so this is a diagnostic form, but a
+  lone surrogate is never written raw. A surrogate pair is one character and stays as it is.
 
 Normalized form (`Path.toNormalizedPath()`): each key as `['…']`, each index as `[n]`.
 
@@ -82,6 +85,8 @@ Normalized form (`Path.toNormalizedPath()`): each key as `['…']`, each index a
 | `it's` | `$['it\'s']` | `$['it\'s']` |
 | `_x1` → `é` | `$._x1.é` | `$['_x1']['é']` |
 | `1st` | `$['1st']` | `$['1st']` |
+| `\ud800x` (an isolated surrogate) | `$['\ud800x']` | `$['\ud800x']` |
+| `😀` (a surrogate pair) | `$.😀` | `$['😀']` |
 
 ## Rendering of the found value (`found`)
 

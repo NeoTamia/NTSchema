@@ -121,6 +121,20 @@ You will need to [fork] the main repository to work on your changes.
 Navigate to our GitHub page and click the "[Fork][fork]" button at the top.
 Once you've forked the repository, you can clone your new repository and start making edits.
 
+Once cloned, install the git hooks of the project, once per clone:
+
+```bash
+./gradlew installGitHooks
+```
+
+It sets `core.hooksPath=.githooks`, whose `pre-push` hook runs `./gradlew check` on the tip commit of
+each pushed branch (and tag), so a push the CI would refuse is refused locally first (`git push --no-verify`
+skips it). Nothing else
+writes the git configuration: the task refuses to run when the root of the git work tree is not the
+root of this project (a vendored copy, an `includeBuild`), and fails, leaving another `core.hooksPath`,
+local or global, alone, unless you pass `-Pforce`. The path is relative, so each linked worktree (`git worktree`)
+runs the hooks of its own checkout, and one install covers all of them.
+
 In git, it is best to isolate each topic or feature into a "topic branch".
 While individual commits allow you to control over how small individual changes are made to the code, branches are a great way to group a set of commits all related to one feature together, or to isolate different efforts when you might be working on multiple topics at the same time.
 
@@ -531,13 +545,21 @@ If your pull request reduces our test coverage because it lacks tests then it wi
 
 Please follow the **Kotlin Official Convention** for Kotlin and the **Java Best Practices** for
 Java, and **Spotless**, which runs **ktlint** on Kotlin and the Gradle scripts, and
-`removeUnusedImports`, `cleanthat`, `formatAnnotations` and **Palantir Java Format** on Java. </br>
+`removeUnusedImports`, `forbidWildcardImports`, `cleanthat`, `formatAnnotations`,
+`shortenFullyQualifiedTypes`, `tableTestFormatter` and the **Eclipse formatter** on Java, driven by
+the profile `config/eclipse-formatter.xml` (it imports in an Eclipse IDE too). `check` also fails while
+the OpenRewrite `UpgradeToJava21` recipes have something to rewrite: `./gradlew rewriteRun` applies
+them, then `./gradlew spotlessApply` restores the layout. </br>
 You can run it with: 
 
 ```bash
 ./gradlew spotlessCheck # To run the linter
 ./gradlew spotlessApply # To run the linter and fix the errors
 ```
+
+`spotlessApply` formats the build logic of `buildSrc` too, and `check` runs the `check` of `buildSrc`
+(its Spotless check and its `validatePlugins`), so misformatted build logic or a badly declared
+convention fails the build like a module does.
 
 You can also skip the enforce check of spotless (not recommended) with:
 ```bash

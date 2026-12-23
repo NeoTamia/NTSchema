@@ -12,6 +12,11 @@ General conventions:
 - The built objects are immutable and thread-safe; the builders are not.
 - A model inconsistency throws `InvalidSchemaException` (at the `build()` of a shape or of the document). A
   non-conforming value **never** throws an exception.
+- A setter called twice keeps its last value, and that holds for an invalid value too: an error a setter
+  finds itself (`number().minimum(Double.NaN)`) is reported at `build()`, and a later valid call of the same
+  setter withdraws it (`minimum(Double.NaN).minimum(1.0)` builds). A name is different: declaring a property
+  or a definition again is the duplicate the model refuses, never a correction, even when the first
+  declaration was itself refused.
 
 ## Package `re.neotamia.schema`: model
 
@@ -55,7 +60,7 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
     public final B deprecated();                                      // default message
     public final B deprecated(String message);
     public final B nullable(boolean nullable);
-    public final B extension(String keyword, @Nullable Object value);
+    public final B extension(String keyword, @Nullable Object value); // not a standard keyword of either dialect
     public abstract S build();                                        // InvalidSchemaException
 }
 
@@ -75,7 +80,28 @@ public final class Metadata {
 ### Shapes
 
 Each shape exposes its fields (see [data-model.md](../data-model.md)), `toBuilder()`, `equals`, `hashCode`
-(structural equality) and `toString()`. Builders (methods in addition to `SchemaBuilder`):
+(structural equality) and `toString()`.
+
+The structural equality of the shapes, of `Metadata` and of `SchemaDocument` follows the written JSON: two
+models built from the same fields are `equals`, with the same `hashCode`, exactly when the writer gives them
+the same text.
+
+- Numbers compare by value, whatever their Java type or scale: `number().minimum(1.0)` equals
+  `minimum(BigDecimal.ONE)` (`BigDecimal.equals` would compare the scale), `defaultValue(1)` equals
+  `defaultValue(1L)`, `enumOf(1)` equals `enumOf(1L)`; all of them are written `1`. The hash code hashes the
+  value without trailing zeros, so it agrees.
+- Every ordered collection compares in its order, because the writer keeps it: the properties and the extra
+  names of an object, the definitions of a document, the extensions, the examples, the values of an
+  enumeration, and the objects inside a default, an example or an extension. The same properties declared in
+  another order are another model. The JSON equality of [data-model.md](../data-model.md) (enumeration
+  duplicates, check of the defaults) still ignores the order of the keys of an object.
+- The accessors keep what was given: `defaultValue()` of `defaultValue(1)` stays an `Integer`. Two equal
+  models may therefore hand back values of another Java type or scale.
+- The equality compares the fields of the model, not the text alone: a `description` equal to the
+  `markdownDescription` that would fill it writes the same `description` keyword as no `description`, and
+  the two models stay different.
+
+Builders (methods in addition to `SchemaBuilder`):
 
 ```java
 public final class StringSchema implements Schema {
@@ -174,12 +200,14 @@ public final class SchemaDocument {
         public Builder root(Schema root);  public Builder root(SchemaBuilder<?, ?> root);
         public Builder define(String name, Schema schema);
         public Builder define(String name, SchemaBuilder<?, ?> schema);
-        public Builder id(String id);
+        public Builder id(String id);                                 // URI reference, no non-empty fragment
         public SchemaDocument build();                                // InvalidSchemaException
     }
 }
 
 public final class InvalidSchemaException extends IllegalArgumentException {
+    /** The message is "<location>: <reason>". Public: internal.Patterns builds it from the internal package. */
+    public InvalidSchemaException(String location, String reason);
     /** Location in the model, e.g. "definitions.Server.properties.port". */
     public String location();
 }

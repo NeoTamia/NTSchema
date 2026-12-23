@@ -62,9 +62,9 @@ exact bounds beyond 64 bits (`BigDecimal`).
 | IV. Conforming and deterministic output | Every test output validated against the official meta-schema of its dialect (SC-001). Fixed keyword order, model order preserved, normalized numbers, fixed escaping, `\n` everywhere. Validation without exception, complete report. No annotation or class reading. | ✅ |
 | V. Tests first | Every behavior starts with a red test; verdicts compared to networknt on all data sets (SC-002); regression per bug. | ✅ |
 | Java 21 toolchain, multi-module, conventions in `buildSrc` | Two conventions in `buildSrc`, toolchain 21. | ✅ |
-| Spotless (Cleanthat + Java formatting, ktlint, LF) | `ntschema-java`: `removeUnusedImports`, `cleanthat`, `palantirJavaFormat`, `formatAnnotations`, LF. `ntschema-kotlin` adds ktlint. Tests included in the formatting. | ✅ |
+| Spotless (Eclipse + Cleanthat + ktlint, LF) | `ntschema-java`: `removeUnusedImports`, `cleanthat`, `formatAnnotations`, `shortenFullyQualifiedTypes`, `tableTestFormatter`, then `eclipse()` configured with the values of `.editorconfig` (160 columns, 4-space indent, 8-space continuation, comments left as written), LF. `palantirJavaFormat` was refused (fixed 120 columns, structural line breaks, disagreeing with the editor). `ntschema-kotlin` adds ktlint, which does read `.editorconfig`. The convention excludes the tests, but `modules/core` clears that exclusion: the core tests are formatted too. | ✅ |
 | `final` everywhere, Javadoc/KDoc on every public API | `-Xdoclint:all` on `javadoc`; mandatory KDoc through `explicitApi()` + review. | ✅ |
-| Dependencies in `gradle/libs.versions.toml` | JUnit BOM, networknt, Jackson (if used directly), Palantir through Spotless: all in the catalog. Shadow stays in the catalog (`ntschema-application` convention). | ✅ |
+| Dependencies in `gradle/libs.versions.toml` | JUnit BOM, networknt, Jackson (if used directly): all in the catalog. Shadow stays in the catalog (`ntschema-application` convention). | ✅ |
 | No fat JAR for libraries | Shadow stays in `buildSrc`, applied by `ntschema-application` only: no library applies it; `copyJars` copies the standard `jar`. | ✅ |
 | `AGENTS.md` consistent with the constitution | Rewritten (Java stack + Kotlin layer, modules, conventions, tests). | ✅ (to do during implementation) |
 
@@ -110,7 +110,7 @@ modules/
 │   ├── build.gradle.kts             # id("ntschema-java") + verifyNoRuntimeDependencies
 │   └── src/
 │       ├── main/java/re/neotamia/schema/
-│       │   ├── Schema.java, Schemas.java, SchemaDocument.java, Metadata.java,
+│       │   ├── Schema.java, SchemaBuilder.java, Schemas.java, SchemaDocument.java, Metadata.java,
 │       │   ├── StringSchema.java, IntegerSchema.java, NumberSchema.java, BooleanSchema.java,
 │       │   ├── NullSchema.java, EnumSchema.java, ObjectSchema.java, ArraySchema.java,
 │       │   ├── TupleSchema.java, MapSchema.java, AnySchema.java, RefSchema.java,
@@ -137,7 +137,7 @@ modules/
         └── test/kotlin/re/neotamia/schema/kotlin/   # DSL ↔ Java equivalence
 
 AGENTS.md                            # rewritten
-gradle/libs.versions.toml            # + junit-bom, networknt, (jackson), palantir; shadow kept
+gradle/libs.versions.toml            # + junit-bom, networknt, (jackson); shadow kept
 ```
 
 **Structure Decision**: two library modules under `modules/` (already included automatically by
@@ -149,8 +149,7 @@ documented as such in its `package-info` and excluded from the published Javadoc
 
 1. **Catalog**: add `junit = 6.x` (BOM `org.junit:junit-bom`), `junit-jupiter`, `junit-platform-launcher`,
    `networknt-json-schema-validator = 3.x` (latest stable verified at the time of implementation, pinned),
-   `palantir-java-format` (if Spotless requires it in the catalog); keep `shadow` (only
-   `ntschema-application` applies it, no library).
+   keep `shadow` (only `ntschema-application` applies it, no library).
 2. **`ntschema-java`**: takes from `ntschema-build` the repositories, the group, the version, the archive
    name, jacoco, Spotless and the publication. Adds `java-library`, `toolchain 21`, `options.release = 21`,
    `-Xlint:all -Werror` for `compileJava`, `-Xdoclint:all` for `javadoc`, `withSourcesJar/withJavadocJar`,
@@ -196,6 +195,14 @@ documented as such in its `package-info` and excluded from the published Javadoc
   latest stable and the Java 21 compatibility).
 - **Published KDoc**: the Javadoc JAR of the Kotlin module will be empty without Dokka; add Dokka later if
   the publication requires it (build dependency only).
+- **Host JSON libraries** (Spring, Ktor, Minecraft integrations): the application usually already carries
+  Jackson 2 (`com.fasterxml.jackson`, Spring Boot 3), Jackson 3 (`tools.jackson`) or kotlinx.serialization
+  (Ktor), and `core` can borrow none of them without imposing a version — the two Jackson lines do not even
+  share a namespace. The integration point stays `toTree()`: the host serialises the tree with its own
+  mapper, which is why FR-012 exists. If a first-class bridge is wanted later, it belongs in a separate
+  optional module (`ntschema-jackson`, or a serialiser SPI injected into `SchemaWriter`), the dependency
+  living there and not in `core`, and the contract having to restate what byte-for-byte determinism
+  (FR-014) means on that path. Nothing to decide for 001: `toJson` remains the canonical output.
 
 ## Complexity Tracking
 

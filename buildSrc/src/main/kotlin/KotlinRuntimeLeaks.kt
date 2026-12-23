@@ -28,8 +28,7 @@ object KotlinRuntimeLeaks {
             category == ENFORCED_PLATFORM_CATEGORY
 
     /** `true` when the coordinate belongs to the Kotlin group and is not a version-only BOM. */
-    fun isRuntimeArtifact(group: String?, name: String?, category: String?): Boolean =
-        group == KOTLIN_GROUP && name != null && !isBom(name, category)
+    fun isRuntimeArtifact(group: String?, name: String?, category: String?): Boolean = group == KOTLIN_GROUP && name != null && !isBom(name, category)
 
     /**
      * Reads `/project/dependencies/dependency` only. `<dependencyManagement>`, where a

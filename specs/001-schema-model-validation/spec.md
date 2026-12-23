@@ -97,9 +97,9 @@ A developer reuses one same shape in several places and describes recursive shap
 **Acceptance Scenarios**:
 
 1. **Given** a shape used in three places, **When** the model is written, **Then** it appears once as a definition and three times as a reference.
-3. **Given** a named definition used only once, **When** the model is written, **Then** it appears as a definition and is referenced.
-4. **Given** two distinct but identical anonymous shapes, **When** the model is written, **Then** each one is written inline.
-2. **Given** a recursive shape, **When** the model is written and then used to validate nested data, **Then** the writing and the validation terminate and the anomalies carry their full path.
+2. **Given** a named definition used only once, **When** the model is written, **Then** it appears as a definition and is referenced.
+3. **Given** two distinct but identical anonymous shapes, **When** the model is written, **Then** each one is written inline.
+4. **Given** a recursive shape, **When** the model is written and then used to validate nested data, **Then** the writing and the validation terminate and the anomalies carry their full path.
 
 ---
 

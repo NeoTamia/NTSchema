@@ -16,6 +16,16 @@ meta-schema of its dialect (SC-001), and the same input MUST produce the same te
 
 The dialect never changes the constraints expressed (FR-011).
 
+`$id` is the identifier of the document as given, written in both dialects. The model refuses at build
+(location `$id`) an identifier that is not a URI reference, and one with a non-empty fragment: the 2020-12
+meta-schema only allows an empty one (`^[^#]*#?$`), and a model must write a valid document in either
+dialect, so `https://example.com/a.json#` is written and `https://example.com/a.json#anchor` is refused for
+draft-07 too.
+
+At the root, `$schema` and `definitions` are neighbors like the others, and draft-07 ignores every sibling of
+a `$ref`: a draft-07 document whose root is a reference is therefore written `allOf: [{"$ref": …}]`, with
+`$schema`, `$id` and `definitions` beside `allOf`. 2020-12 keeps the root `$ref` direct.
+
 ## Shape mapping
 
 | Shape | Keywords written |
@@ -113,7 +123,15 @@ order they had at the construction of the model.
 
 ### Reserved keywords
 
-An extension name cannot be a keyword of the list above, nor start with `$`.
+An extension name cannot start with `$`, and it cannot be a keyword of **either** dialect: every name of the
+`properties` of the two official meta-schemas is reserved, even the ones this version writes nothing of
+(`required`, `const`, `if`/`then`/`else`, `oneOf`, `patternProperties`, `propertyNames`, `dependencies`,
+`dependentRequired`/`dependentSchemas`, `contains`, `minContains`/`maxContains`, `prefixItems`,
+`unevaluatedItems`/`unevaluatedProperties`, `contentEncoding`/`contentMediaType`/`contentSchema`,
+`$anchor`/`$dynamicRef`/`$dynamicAnchor`/`$vocabulary`/`$recursiveRef`/`$recursiveAnchor`, `$comment`,
+`readOnly`/`writeOnly`, `deprecated`…). An extension that took such a name would make the written schema say
+something else than the model. `markdownDescription` and `deprecationMessage`, written by NTSchema itself, are
+reserved too; any other vendor name (`x-…`) passes through untouched.
 
 ## JSON text
 
@@ -122,8 +140,17 @@ An extension name cannot be a keyword of the list above, nor start with `$`.
 - Text escaping: `\"`, `\\`, `\b`, `\f`, `\n`, `\r`, `\t`, other U+0000-U+001F and isolated surrogates as
   `\u00xx` / `\uxxxx` (lowercase hexadecimal); everything else as is (UTF-8 expected when writing the file).
 - Numbers, according to the value: a whole value is written in digits, without exponent nor `.0`
-  (`9223372036854775807`, `25565`). A non-whole value is written without trailing zeros, in decimal
-  notation if its decimal exponent is in [-6, 21], otherwise in scientific notation (`1.5E+300`).
+  (`9223372036854775807`, `25565`), whatever its exponent: a whole value of 301 digits stays written in
+  301 digits, never in an exponent form. A non-whole value is written without trailing zeros, in decimal
+  notation if its decimal exponent is in [-6, 21], otherwise in scientific notation (`1.5E-7`).
+- Bound: a number is written with at most **10 000 digits**, counted on the value without materialising it:
+  a whole value counts its digits, trailing zeros included (`1E+9999` has 10 000 and passes, `1E+10000`
+  has 10 001), any other value counts its significant digits (`1E-1000000000` has one). The model refuses a
+  longer number at `build()` with an `InvalidSchemaException` at its location (`minimum`, `multipleOf`,
+  `values`, `defaultValue.limits[]`, `extension.x-max`…), in every place a number reaches the output: the
+  bounds of an integer or a decimal shape, the values of an enumeration, the default, the examples and the
+  extensions. Without it, `number().maximum(new BigDecimal("1E+1000000000"))` would ask the writer for a
+  billion digits.
 
 ## Generic tree (`toTree`)
 

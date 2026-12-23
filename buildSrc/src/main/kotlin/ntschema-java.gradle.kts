@@ -73,10 +73,12 @@ spotless {
         targetExclude("**/src/test/**")
 
         removeUnusedImports()
-        // Cleanthat will refactor your code, but it may break your style: apply it before your formatter
+        forbidWildcardImports()
         cleanthat()
         formatAnnotations()
-        palantirJavaFormat()
+        shortenFullyQualifiedTypes()
+        eclipse().configFile(rootProject.file("config/eclipse-formatter.xml"))
+        tableTestFormatter()
     }
 
     kotlin {
@@ -91,6 +93,39 @@ spotless {
         target("*.gradle.kts")
         ktlint()
     }
+}
+
+// The modernisation no formatter and no inspection can decide alone: `rewriteDryRun` writes what
+// `UpgradeToJava21` would rewrite — a cast replaced by a pattern variable, `get(0)` by `getFirst()`,
+// an `instanceof` chain by a `switch` — and `check` fails while that patch is not applied.
+// `rewriteRun` applies it, before `spotlessApply` for the layout. `CommonStaticAnalysis` stays out on
+// purpose: its `NeedBraces` puts a brace around every one-line `if` the formatter keeps on one line.
+//
+// Applied here rather than named by each module: the gate belongs to every module, not to the one
+// that remembered to ask. `apply` and not the `plugins` block, because a precompiled script resolves
+// that block by plugin id, and the OpenRewrite id is not on the catalog the accessors are built from.
+apply(plugin = "org.openrewrite.rewrite")
+
+dependencies {
+    // Test only: the recipes never reach the runtime classpath. The coordinate is written here, like
+    // the JUnit one above, because a precompiled script has neither a `libs` accessor nor a version
+    // catalog to read. The version is the newest that resolves: the plugin 7.40 and later pin a
+    // `rewrite-bom:8.91.0` that Maven Central never received.
+    add("rewrite", "org.openrewrite.recipe:rewrite-migrate-java:3.42.1")
+}
+
+extensions.configure<org.openrewrite.gradle.RewriteExtension> {
+    activeRecipe("org.openrewrite.java.migrate.UpgradeToJava21")
+    failOnDryRunResults = true
+}
+
+tasks.named("check") {
+    dependsOn(tasks.named("rewriteDryRun"))
+}
+
+// The OpenRewrite task reads the project while it runs, which the configuration cache cannot replay.
+tasks.named("rewriteDryRun") {
+    notCompatibleWithConfigurationCache("The OpenRewrite plugin reads the project at execution time")
 }
 
 val copyJars = tasks.register<Copy>("copyJars") {

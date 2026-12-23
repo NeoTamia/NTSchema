@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+#
+# What a push must not carry: a tip the build would refuse.
+#
+# `check` is the whole gate — the format check of Spotless, the `UpgradeToJava21` recipes of
+# OpenRewrite and the tests — so this hook runs the same command as the build on the tip commit of
+# each pushed branch (and tag), and a push cannot leave a red tip on the remote. The commits under a
+# tip are not checked one by one.
+#
+# The commit is checked, not the working tree: git gives the pushed refs on stdin, and for each
+# distinct tip the hook runs `./gradlew --quiet check` in place when that commit is HEAD and the
+# working tree has no change (tracked or untracked, ignored files aside), and otherwise in a temporary
+# detached `git worktree` of the commit, removed when the hook exits. A deleted ref has nothing to
+# check. A tag is checked through the commit it names, because the build publishes on `v*` tags: a
+# tag of a commit that a remote-tracking branch already contains is skipped, the push of that branch
+# checked it, and a tag of a tree or a blob has no commit to check.
+#
+# `git push --no-verify` skips this hook. `./gradlew installGitHooks`, run once per clone, points git
+# at this directory.
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+
+checked=" "
+scratch=""
+
+cleanup() {
+    if [ -n "$scratch" ]; then
+        git worktree remove --force "$scratch/tree" >/dev/null 2>&1 || true
+        rm -rf "$scratch"
+        git worktree prune >/dev/null 2>&1 || true
+    fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
+
+run_check() {
+    local sha=$1
+    if [ "$sha" = "$(git rev-parse HEAD)" ] && [ -z "$(git status --porcelain)" ]; then
+        # stdin carries the refs still to read: Gradle must not swallow them.
+        ./gradlew --quiet check </dev/null
+        return
+    fi
+    echo "pre-push: checking ${sha} in a temporary worktree" >&2
+    cleanup
+    scratch=$(mktemp -d "${TMPDIR:-/tmp}/pre-push.XXXXXX")
+    # Pushed from a linked worktree, git may hand the hook GIT_DIR, GIT_INDEX_FILE or GIT_WORK_TREE:
+    # they name the worktree of the push. `git worktree add` would fill that index with the files of
+    # the commit, and the build of the temporary worktree must not see any of them.
+    env -u GIT_INDEX_FILE git worktree add --detach --quiet "$scratch/tree" "$sha" </dev/null
+    (cd "$scratch/tree" && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE ./gradlew --quiet check </dev/null)
+    cleanup
+    scratch=""
+}
+
+while read -r _ local_sha remote_ref _; do
+    # A deletion pushes the zero id: nothing reaches the remote, nothing to check.
+    case "$local_sha" in
+        *[!0]*) ;;
+        *) continue ;;
+    esac
+    case "$remote_ref" in
+        refs/tags/*)
+            local_sha=$(git rev-parse --verify --quiet "${local_sha}^{commit}") || continue
+            if [ -n "$(git branch -r --contains "$local_sha")" ]; then
+                continue
+            fi
+            ;;
+    esac
+    case "$checked" in
+        *" $local_sha "*) continue ;;
+    esac
+    run_check "$local_sha"
+    checked="$checked$local_sha "
+done

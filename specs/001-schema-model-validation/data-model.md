@@ -20,7 +20,8 @@ extensions), the written tree and the validated data.
 | null | `null` |
 
 - **In the model** (default, examples, enumeration, extensions): any other value, a `NaN`/infinity, a
-  non-text key or a cyclic structure makes the construction fail. The value is copied deeply into
+  number written with more than 10 000 digits ([json-schema-output.md](contracts/json-schema-output.md#json-text)),
+  a non-text key or a cyclic structure makes the construction fail. The value is copied deeply into
   unmodifiable `Map` (original iteration order preserved) and `List`.
 - **In the validated data**: any other value gives a `wrong-type` anomaly (found: name of the class), never
   an exception. A `NaN` or an infinity (`Float`, `Double`) is classified `wrong-type` before any conversion
@@ -28,6 +29,8 @@ extensions), the written tree and the validated data.
 - **JSON equality** (enumeration, duplicates, check of the defaults): numbers equal by mathematical value
   (`1` == `1.0` == `BigDecimal("1.00")`), texts by exact equality (case included), objects by set of keys
   and values, lists by order and values.
+- **Written equality** (`equals`/`hashCode` of the model): the same, except that objects compare their
+  entries in iteration order, since the writer keeps it; see [java-api.md](contracts/java-api.md#shapes).
 
 ## SchemaDocument
 
@@ -35,10 +38,12 @@ extensions), the written tree and the validated data.
 |---|---|---|
 | `root` | `Schema` | mandatory |
 | `definitions` | `SequencedMap<String, Schema>` | declaration order; names `[A-Za-z0-9._-]+`, unique |
-| `id` | `Optional<String>` | written as `$id` if present |
+| `id` | `Optional<String>` | written as `$id` if present; a URI reference (absolute or relative) without a non-empty fragment: `x.json` and `x.json#` pass, `x.json#a` is refused at `$id` (the 2020-12 meta-schema requires `^[^#]*#?$`, and the model is the same for both dialects) |
 
 Rules checked by `SchemaDocument.Builder.build()` (`InvalidSchemaException`, with the location in the
-model, e.g. `definitions.Server.properties.port`):
+model): the location is the path of the faulty shape in the model, prefixed `definitions.<name>.` under a
+definition and without prefix at the root, for example `definitions.Server.properties.port` or
+`properties.servers.items`.
 
 1. Each `RefSchema` targets an existing definition.
 2. No cycle of references without an intermediate container (`A → ref B → ref A`).
@@ -90,7 +95,8 @@ Remarks:
 | `markdownDescription` | `Optional<String>` | `markdownDescription` (and `description` if the latter is absent) |
 | `defaultValue` | `hasDefault()` + `defaultValue()` (may be `null`) | `default` |
 | `examples` | `List<Object>` | `examples` |
-| `deprecation` | `Optional<String>` (message; present = deprecated) | draft-07: `deprecationMessage`; 2020-12: `deprecated: true` + `deprecationMessage` |
+| `deprecated` | `boolean` | draft-07: `deprecationMessage`; 2020-12: `deprecated: true` + `deprecationMessage` |
+| `deprecationMessage` | `Optional<String>` (`Deprecated.` when `deprecated()` is set without a message) | `deprecationMessage` |
 | `extensions` | `SequencedMap<String, Object>` | copied as is, after the standard keywords |
 
 Rules: an extension name does not start with `$` and is not a keyword NTSchema writes (list in
