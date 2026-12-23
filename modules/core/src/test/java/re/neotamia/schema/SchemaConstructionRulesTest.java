@@ -1,14 +1,23 @@
 package re.neotamia.schema;
 
 import org.junit.jupiter.api.Test;
+import re.neotamia.schema.testing.JsonFixtures;
 
+import java.io.File;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.SortedSet;
+import java.util.TreeSet;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -22,15 +31,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SchemaConstructionRulesTest {
 
     /**
-     * The keywords of both dialects: every name of the {@code properties} of the bundled meta-schemas, which are the documents a validator of either dialect
-     * reads.
+     * Where the bundled meta-schemas live, the documents a validator of either dialect reads: {@code draft-07/schema.json} and every file of {@code 2020-12/}.
      */
-    private static final List<String> STANDARD_KEYWORDS = List.of("additionalItems", "additionalProperties", "allOf", "anyOf", "const", "contains",
-            "contentEncoding", "contentMediaType", "contentSchema", "default", "definitions", "dependencies", "dependentRequired", "dependentSchemas",
-            "deprecated", "description", "else", "enum", "examples", "exclusiveMaximum", "exclusiveMinimum", "format", "if", "items", "maxContains", "maxItems",
-            "maxLength", "maxProperties", "maximum", "minContains", "minItems", "minLength", "minProperties", "minimum", "multipleOf", "not", "oneOf",
-            "pattern", "patternProperties", "prefixItems", "properties", "propertyNames", "readOnly", "required", "then", "title", "type", "unevaluatedItems",
-            "unevaluatedProperties", "uniqueItems", "writeOnly");
+    private static final String META_SCHEMAS = "metaschemas";
 
     @Test
     void refusesAnInconsistentTextShape() {
@@ -225,9 +228,13 @@ class SchemaConstructionRulesTest {
     }
 
     @Test
-    void refusesEveryStandardKeywordOfBothDialectsAsAnExtension() {
+    void refusesEveryStandardKeywordOfBothDialectsAsAnExtension() throws IOException, URISyntaxException {
+        final List<String> standardKeywords = standardKeywords();
+        assertTrue(standardKeywords.containsAll(List.of("required", "const", "prefixItems", "$dynamicRef", "dependencies", "markdownDescription")),
+                "the meta-schemas of both dialects were read: " + standardKeywords);
+
         final List<String> accepted = new ArrayList<>();
-        for (String keyword : STANDARD_KEYWORDS) {
+        for (String keyword : standardKeywords) {
             try {
                 Schemas.string().extension(keyword, 1).build();
                 accepted.add(keyword);
@@ -281,6 +288,29 @@ class SchemaConstructionRulesTest {
                 .build();
 
         assertTrue(document.definitions().containsKey("Server"));
+    }
+
+    /**
+     * The keywords of both dialects, read from the bundled meta-schemas so that a refreshed meta-schema with a new keyword turns this test red until the model
+     * reserves it: the names of the {@code properties} of every file, the {@code $} keywords the files use themselves ({@code $vocabulary},
+     * {@code $dynamicAnchor}…), and the two keywords NTSchema writes itself.
+     */
+    private static List<String> standardKeywords() throws IOException, URISyntaxException {
+        final Path root = Path.of(SchemaConstructionRulesTest.class.getClassLoader().getResource(META_SCHEMAS).toURI());
+        final SortedSet<String> keywords = new TreeSet<>(List.of("markdownDescription", "deprecationMessage"));
+        final List<Path> files;
+        try (Stream<Path> walk = Files.walk(root)) {
+            files = walk.filter(file -> file.toString().endsWith(".json")).sorted().toList();
+        }
+        assertTrue(files.size() >= 2, "both dialects are bundled: " + files);
+        for (Path file : files) {
+            final Map<String, Object> metaSchema = JsonFixtures.read(META_SCHEMAS + "/" + root.relativize(file).toString().replace(File.separatorChar, '/'));
+            metaSchema.keySet().stream().filter(keyword -> keyword.startsWith("$")).forEach(keywords::add);
+            if (metaSchema.get("properties") instanceof Map<?, ?> properties) {
+                properties.keySet().forEach(keyword -> keywords.add((String) keyword));
+            }
+        }
+        return List.copyOf(keywords);
     }
 
     private static void assertLocated(String location, Runnable build) {
