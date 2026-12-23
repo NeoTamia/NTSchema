@@ -107,7 +107,9 @@ Normalized form (`Path.toNormalizedPath()`): each key as `['…']`, each index a
 
 ## Line of `format()`
 
-One line per anomaly, ended by `\n`, in the order of the report:
+One line per anomaly, ended by `\n`, in the order of the report. A line break of the message, given by
+an integrator or generated from `expected` and `found` (a `pattern` that contains one, for example), is
+replaced by a space; the `expected` and `found` fields keep their text as is.
 
 ```text
 <SEVERITY> <path> [<code>] <message>

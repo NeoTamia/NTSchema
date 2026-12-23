@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
+import re.neotamia.schema.SchemaDocument;
+import re.neotamia.schema.Schemas;
 
 /**
  * The anomaly: its fields, its defaults, the copies it returns, and the rendering of the found value (report-format contract "Anomaly" and "Rendering of the
@@ -50,6 +52,19 @@ class AnomalyTest {
 
         assertEquals("", anomaly.expected());
         assertEquals("A check of the integrator.", anomaly.message());
+    }
+
+    @Test
+    void generatesAMessageOnOneLine() {
+        final Anomaly anomaly = Anomaly.builder(Path.root(), Category.WRONG_TYPE).expected("a\nb").found("c\r\nd").build();
+
+        assertEquals("Expected a b, found c d.", anomaly.message(), "the line breaks of expected and found become spaces");
+        assertEquals("a\nb", anomaly.expected(), "the fields keep their text");
+        assertEquals("c\r\nd", anomaly.found());
+        assertEquals("Found c d.", Anomaly.builder(Path.root(), Category.WRONG_TYPE).found("c\nd").build().message());
+        assertEquals("Unknown key c d.", Anomaly.builder(Path.root(), Category.UNKNOWN_KEY).found("c\nd").build().message());
+        assertEquals("ERROR $ [pattern-mismatch] Expected match for a b, found \"x\".\n",
+                Validator.of(SchemaDocument.of(Schemas.string().pattern("a\nb").build())).validate("x").format(), "one line per anomaly");
     }
 
     @Test

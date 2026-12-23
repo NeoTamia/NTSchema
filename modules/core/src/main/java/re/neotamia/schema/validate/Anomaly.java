@@ -249,7 +249,8 @@ public final class Anomaly {
         }
 
         /**
-         * Sets the message of the anomaly. The line breaks are replaced by a space, since a line of {@code format()} holds on one line.
+         * Sets the message of the anomaly. The line breaks of the message, given here or generated from {@code expected} and {@code found}, are replaced by a
+         * space, since a line of {@code format()} holds on one line.
          *
          * @param message the sentence, never {@code null} nor empty; generated when it is not given
          * @return this builder
@@ -275,7 +276,7 @@ public final class Anomaly {
             if (message != null && message.isEmpty()) {
                 throw new IllegalArgumentException("The message of an anomaly must not be empty.");
             }
-            final String text = message == null ? generateMessage(category, expected, found) : oneLine(message);
+            final String text = oneLine(message == null ? generateMessage(category, expected, found) : message);
             return new Anomaly(path, category, severity, expected, found, text);
         }
     }
