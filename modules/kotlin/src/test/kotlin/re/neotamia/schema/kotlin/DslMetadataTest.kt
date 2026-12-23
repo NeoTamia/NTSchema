@@ -71,6 +71,18 @@ class DslMetadataTest {
         assertTrue(assertIs<StringSchema>(outer.properties()["a"]).nullable(), "the property accepts null")
     }
 
+    /**
+     * The guard of the scoping the test above cannot assert: the compiler only hides the members of an outer
+     * scope from a receiver whose class carries the marker, so each scope of the contract must carry it.
+     * The `@DslMarker` on [SchemaDsl] itself has a binary retention, so reflection cannot read it.
+     */
+    @Test
+    fun marksEveryScopeOfTheDsl() {
+        for (scope in listOf(ShapeFactory::class, MetaScope::class, ObjectScope::class, DocumentScope::class)) {
+            assertTrue(scope.java.isAnnotationPresent(SchemaDsl::class.java), "${scope.simpleName} carries @SchemaDsl")
+        }
+    }
+
     @Test
     fun copiesTheExtensionsInAdditionOrder() {
         val extensions = schema {
