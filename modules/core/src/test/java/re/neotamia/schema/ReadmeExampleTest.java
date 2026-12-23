@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import re.neotamia.schema.testing.Golden;
 import re.neotamia.schema.testing.NetworkntReferenceValidator;
 import re.neotamia.schema.validate.Anomaly;
 import re.neotamia.schema.validate.Category;
@@ -36,10 +37,17 @@ import re.neotamia.schema.write.SchemaWriter;
  * Each snippet sits in this file between a {@code // README <name>: begin} and a {@code // README <name>: end} comment. The build passes the path of the README
  * and of this source file as the {@code ntschema.readme} and {@code ntschema.readmeTest} system properties (both inputs of the test task), and
  * {@link #theReadmeShowsTheCodeThisTestRuns()} compares each snippet with its fenced block of the README, whitespace aside. The other test runs the snippets:
- * the example writes a valid draft-07 schema (SC-001) and prints the report the README shows, the dialect snippet writes the same draft-07 text and a valid
- * 2020-12 schema, and the strictness snippet turns the {@code decimal-for-integer} warning into an error.
+ * the example writes a valid draft-07 schema (SC-001), pinned to the {@code readme-example} golden files that the Kotlin DSL example is compared with too, and
+ * prints the report the README shows; the dialect snippet writes the same draft-07 text and a valid 2020-12 schema, and the strictness snippet turns the
+ * {@code decimal-for-integer} warning into an error.
  */
-class ReadmeExampleTest {
+public class ReadmeExampleTest {
+
+    /**
+     * The name of the golden files of the README example, {@code readme-example.draft-07.json} and {@code readme-example.2020-12.json}: they have no case in
+     * {@code SampleModels}, so the tests that pair every golden file with its case count this one apart.
+     */
+    public static final String GOLDEN_CASE = "readme-example";
 
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
@@ -84,6 +92,7 @@ class ReadmeExampleTest {
             // README example: end
 
             assertEquals(List.of(), new NetworkntReferenceValidator().validateSchema(json), "a valid draft-07 schema");
+            Golden.assertMatches(json, GOLDEN_CASE + ".draft-07.json");
             assertFalse(report.isSuccess());
             assertEquals(List.of("$.logLevel not-in-enum ERROR one of: \"OFF\", \"SEVERE\", \"WARNING\", \"INFO\", \"FINE\"" + " \"LOUD\"",
                     "$.autosaveMinutes not-multiple-of ERROR multiple of 0.5 7.3",
@@ -118,6 +127,7 @@ class ReadmeExampleTest {
 
         assertEquals(json, draft07, "draft-07 is the default dialect");
         assertEquals(List.of(), new NetworkntReferenceValidator().validateSchema(draft2020), "a valid 2020-12 schema");
+        Golden.assertMatches(draft2020, GOLDEN_CASE + ".2020-12.json");
         assertTrue(draft2020.contains("\"$defs\""), "the definitions under $defs");
     }
 

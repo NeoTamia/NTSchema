@@ -108,7 +108,12 @@ class DslEquivalenceTest {
             .sorted()
 
         assertTrue(goldens.isNotEmpty(), "the golden folder lists the cases")
-        assertEquals(goldens, cases().map { it.name }.sorted(), "a DSL case for each golden file of the core")
+        // The golden of the README example is compared by ReadmeExampleTest, with the DSL example of the README.
+        assertEquals(
+            goldens,
+            (cases().map { it.name } + ReadmeExampleTest.GOLDEN_CASE).sorted(),
+            "a DSL case for each golden file of the core"
+        )
     }
 
     private companion object {

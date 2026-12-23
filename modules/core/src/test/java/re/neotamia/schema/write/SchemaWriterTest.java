@@ -3,6 +3,7 @@ package re.neotamia.schema.write;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.FieldSource;
+import re.neotamia.schema.ReadmeExampleTest;
 import re.neotamia.schema.RefSchema;
 import re.neotamia.schema.Schema;
 import re.neotamia.schema.SchemaDocument;
@@ -333,8 +334,9 @@ class SchemaWriterTest {
 
     @Test
     void hasACaseForEveryGoldenFile() {
-        final List<String> expected = Stream.concat(GOLDEN_CASES.stream(), DefinitionsTest.CASES.stream())
-                .flatMap(name -> Stream.of(name + ".draft-07.json", name + ".2020-12.json")).sorted().toList();
+        // The golden of the README example is compared by ReadmeExampleTest, from the code of the README.
+        final List<String> expected = Stream.of(GOLDEN_CASES.stream(), DefinitionsTest.CASES.stream(), Stream.of(ReadmeExampleTest.GOLDEN_CASE))
+                .flatMap(cases -> cases).flatMap(name -> Stream.of(name + ".draft-07.json", name + ".2020-12.json")).sorted().toList();
 
         assertEquals(expected, MetaSchemaConformanceTest.goldenFileNames(), "a golden file without a case would never be compared");
     }

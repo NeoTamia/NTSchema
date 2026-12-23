@@ -1011,7 +1011,9 @@ commands of T063.
   input of the test task) and compares its example, dialect and strictness blocks with the code it runs,
   whitespace aside, and the printed report with the block the README shows;
   `modules/kotlin/src/test/kotlin/re/neotamia/schema/kotlin/ReadmeExampleTest.kt` does the same for the
-  Kotlin example and dialect blocks, and checks that the DSL example writes the text of the Java one.
+  Kotlin example and dialect blocks. The output of the Java example is pinned, in both dialects, to
+  `golden/readme-example.draft-07.json` and `golden/readme-example.2020-12.json`, and the DSL example must
+  write those same files.
   **Done when**: `./gradlew :modules:core:test --tests '*ReadmeExampleTest*'` and
   `./gradlew :modules:kotlin:test --tests '*ReadmeExampleTest*'`. Depends on T065.
   **Commit (T065, T066)**: `docs(readme): describe NTSchema with a runnable example`.

@@ -1,9 +1,7 @@
 package re.neotamia.schema.kotlin
 
 import re.neotamia.schema.SchemaDocument
-import re.neotamia.schema.Schemas
 import re.neotamia.schema.write.Dialect
-import re.neotamia.schema.write.SchemaWriter
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.PrintStream
@@ -20,10 +18,19 @@ import kotlin.test.assertTrue
  * The build passes the path of the README and of this source file as the `ntschema.readme` and
  * `ntschema.readmeTest` system properties (both inputs of the test task), and [theReadmeShowsTheCodeThisTestRuns]
  * compares each snippet with its fenced block of the README, whitespace aside. The other test runs them: the
- * DSL example writes the text of the Java example of the README in both dialects and prints the report the
- * README shows, and the dialect snippet writes both dialects.
+ * DSL example writes, in both dialects, the `readme-example` golden files of the core, which pin the output of
+ * the Java example of the README, read from the folder the build script passes as the `goldenFolder` system
+ * property, and prints the report the README shows; the dialect snippet writes both dialects.
  */
 class ReadmeExampleTest {
+    internal companion object {
+        /**
+         * The name of the golden files of the README example: `DslEquivalenceTest` counts it apart from its
+         * cases, since this class compares the DSL with them.
+         */
+        const val GOLDEN_CASE: String = "readme-example"
+    }
+
     @Test
     fun theKotlinExampleOfTheReadmeWritesTheJavaDocument() {
         val standardOutput = System.out
@@ -99,9 +106,8 @@ class ReadmeExampleTest {
             print(report.format())
             // README example: end
 
-            val java = javaDocument()
-            assertEquals(SchemaWriter.draft07().toJson(java), json, "draft-07")
-            assertEquals(SchemaWriter.of(Dialect.DRAFT_2020_12).toJson(java), doc.toJson(Dialect.DRAFT_2020_12), "2020-12")
+            assertEquals(golden("draft-07"), json, "the draft-07 text of the Java example")
+            assertEquals(golden("2020-12"), doc.toJson(Dialect.DRAFT_2020_12), "the 2020-12 text of the Java example")
             val shown = fencedBlock(readme(), "## Example", "text")
             assertEquals(shown, report.format(), "the report of the README")
             assertEquals(shown, printed.toString(Charsets.UTF_8), "what the example prints")
@@ -138,49 +144,12 @@ class ReadmeExampleTest {
         assertTrue(draft2020.contains("\"\$defs\""), "the definitions under \$defs")
     }
 
-    /** The Java example of the README, built with the builders of the core called from Kotlin. */
-    private fun javaDocument(): SchemaDocument =
-        SchemaDocument
-            .builder()
-            .define(
-                "Server",
-                Schemas
-                    .`object`()
-                    .property("host", Schemas.string().minLength(1).description("Host name"))
-                    .property("port", Schemas.integer().range(1, 65535).defaultValue(25565))
-                    .property("tls", Schemas.bool().defaultValue(true))
-                    .property("maxPlayers", Schemas.integer().range(1, 1000).defaultValue(100))
-                    .property("compression", Schemas.integer().range(0, 9).defaultValue(2))
-            ).define(
-                "World",
-                Schemas
-                    .`object`()
-                    .property("name", Schemas.string().minLength(1))
-                    .property("seed", Schemas.integer().nullable(true))
-                    .property("difficulty", Schemas.enumOf("easy", "normal", "hard"))
-                    .property("viewDistance", Schemas.integer().range(2, 32).defaultValue(10))
-                    .property("keepInventory", Schemas.bool().defaultValue(false))
-            ).root(
-                Schemas
-                    .`object`()
-                    .property("server", Schemas.ref("Server"))
-                    .property("worlds", Schemas.list(Schemas.ref("World")))
-                    .property("plugins", Schemas.list(Schemas.string()))
-                    .property("permissions", Schemas.map(Schemas.bool()))
-                    .property("motd", Schemas.string().maxLength(64).markdownDescription("**Message** shown in the server list"))
-                    .property("logLevel", Schemas.enumOf("OFF", "SEVERE", "WARNING", "INFO", "FINE"))
-                    .property(
-                        "autosaveMinutes",
-                        Schemas
-                            .number()
-                            .range(0.5, 60.0)
-                            .multipleOf(0.5)
-                            .defaultValue(5.0)
-                    ).property("whitelist", Schemas.set(Schemas.string()))
-                    .property("spawnProtection", Schemas.integer().range(0, 64).deprecated("Use the world settings."))
-                    .property("enableQuery", Schemas.bool().defaultValue(false))
-                    .allowExtra("\$schema")
-            ).build()
+    /** The golden file of the README example of the core in [dialect]. */
+    private fun golden(dialect: String): String {
+        val file = File(property("goldenFolder"), "$GOLDEN_CASE.$dialect.json")
+        assertTrue(file.isFile, "the golden file $file exists")
+        return file.readText()
+    }
 
     private fun readme(): String = File(property("ntschema.readme")).readText()
 
