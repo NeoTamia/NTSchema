@@ -113,9 +113,9 @@ definition → `missing-value`, and the writer excludes `null` the same way, thr
   instances stay inline.
 - The name of an extracted definition is the path of its first written occurrence, its segments joined by
   `.` — a property name, `items`, `items.N`, `values`, `additionalProperties`, prefixed by the name of the
-  definition the path starts in — with the other characters replaced by `_`, an empty segment written `_`, an
-  extracted root named `root`, and the suffix `-2`, `-3`… when the name is already taken (rules and naming:
-  [research.md](../research.md) R9).
+  definition the path is written in, the final name of an extracted one included — with the other characters
+  replaced by `_`, an empty segment written `_`, an extracted root named `root`, and the suffix `-2`, `-3`…
+  when the name is already taken (rules and naming: [research.md](../research.md) R9).
 
 ## Keyword order (determinism)
 

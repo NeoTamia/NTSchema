@@ -222,8 +222,12 @@ Context of the [plan](plan.md).
     dictionary, `additionalProperties` for the typed keys of an object, and the name of the definition the
     path starts in, as a prefix. A segment keeps the characters of `[A-Za-z0-9._-]` and turns the others into
     `_`; an empty segment is `_`, and the empty path — an extracted root — is `root`. Suffix `-2`, `-3`… in
-    case of collision with an existing name. The generated definitions are written after the named
-    definitions, in order of first encounter. Two distinct but equal instances stay written inline.
+    case of collision with an existing name. A path that crosses an extracted shape is written inside its
+    definition, so the names below it start from the final name of that definition, suffix included: with a
+    named definition `a`, a shape shared by the properties `a` and `b` is `a-2`, and a shared child of it is
+    `a-2.c`, never `a.c`; the children of an extracted root start from `root`. The generated definitions are
+    written after the named definitions, in order of first encounter. Two distinct but equal instances stay
+    written inline.
   - An instance that is the shape of several named definitions is written under the first of them, and each
     other name is a reference to it. An anonymous occurrence of a named definition is a reference too, so the
     traversal does not descend into it: the path under it is not a path of the written document, and the

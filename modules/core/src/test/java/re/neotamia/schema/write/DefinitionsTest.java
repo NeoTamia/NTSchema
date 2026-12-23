@@ -173,6 +173,36 @@ class DefinitionsTest {
     }
 
     @Test
+    void namesAChildAfterTheFinalNameOfItsExtractedParent() {
+        final Schema inner = Schemas.string().minLength(1).build();
+        final Schema outer = Schemas.object().property("c", inner).build();
+        final SchemaDocument document = SchemaDocument.builder().define("a", Schemas.integer())
+                .root(Schemas.object().property("a", outer).property("b", outer).property("z", inner)).build();
+
+        final Map<String, Object> tree = SchemaWriter.draft07().toTree(document);
+
+        assertEquals(List.of("a", "a-2", "a-2.c"), List.copyOf(definitions(tree).keySet()),
+                "`a` is taken, so the parent is `a-2`, and its child is written inside `a-2`: the name of the "
+                        + "child follows the written place, not the path `a.c` of the model");
+        final Map<?, ?> parent = assertInstanceOf(Map.class, definitions(tree).get("a-2"));
+        final Map<?, ?> properties = assertInstanceOf(Map.class, parent.get("properties"));
+        assertEquals(Map.of("$ref", "#/definitions/a-2.c"), properties.get("c"));
+        assertEquals(Map.of("$ref", "#/definitions/a-2.c"), assertInstanceOf(Map.class, tree.get("properties")).get("z"));
+    }
+
+    @Test
+    void namesAChildOfAnExtractedRootAfterTheRoot() {
+        final Schema inner = Schemas.string().build();
+        final Schema shared = Schemas.object().property("p", inner).build();
+        final SchemaDocument document = SchemaDocument.builder().root(shared).define("X", Schemas.object().property("a", shared).property("b", inner)).build();
+
+        final Map<String, Object> tree = SchemaWriter.draft07().toTree(document);
+
+        assertEquals(List.of("X", "root", "root.p"), List.copyOf(definitions(tree).keySet()),
+                "the root is written in the definition `root`, so is the first occurrence of its child");
+    }
+
+    @Test
     void namesAnInstanceUnderAnEmptyPropertyNameWithAnUnderscore() {
         final Schema shared = Schemas.string().build();
         final SchemaDocument document = SchemaDocument.of(Schemas.object().property("", shared).property("other", shared).build());

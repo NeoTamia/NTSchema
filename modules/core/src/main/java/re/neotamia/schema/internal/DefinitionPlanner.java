@@ -36,7 +36,8 @@ import re.neotamia.schema.TupleSchema;
  * it. An anonymous occurrence of it does not descend either — the path under it is not written — so its children are named through the definition;
  * <li>the name of an extracted definition is the path of its first written occurrence, its segments joined by {@code .}, and the vocabulary of a segment is:
  * the name of a property, {@code items} for the items of a list, {@code items.N} for the N-th item of a tuple, {@code values} for the values of a dictionary,
- * {@code additionalProperties} for the typed keys of an object, and the name of the definition the path starts in, as a prefix;
+ * {@code additionalProperties} for the typed keys of an object, and the name of the definition the path starts in, as a prefix. A path that crosses an
+ * extracted shape is written inside its definition, so it starts again from the final name of that definition, suffix included;
  * <li>a segment keeps the characters of {@code [A-Za-z0-9._-]} and turns the others into {@code _}; an empty segment is {@code _}, and the empty path — an
  * extracted root — is {@code root};
  * <li>a name already taken — by a named definition or by an earlier extraction — takes the suffix {@code -2}, {@code -3}…;
@@ -68,17 +69,23 @@ final class DefinitionPlanner {
 
         final List<Schema> order = new ArrayList<>();
         final Map<Schema, Integer> counts = new IdentityHashMap<>();
-        final Map<Schema, List<String>> firstPaths = new IdentityHashMap<>();
+        final Map<Schema, Step> firstSteps = new IdentityHashMap<>();
         final Set<Schema> visited = Collections.newSetFromMap(new IdentityHashMap<>());
-        walk(document, named, order, counts, firstPaths, visited);
+        walk(document, named, order, counts, firstSteps, visited);
 
         final SequencedMap<String, Schema> definitions = new LinkedHashMap<>(document.definitions());
         final Set<String> taken = new LinkedHashSet<>(definitions.keySet());
         final Map<Schema, String> names = new IdentityHashMap<>(named);
+        // The written path of each shape, in order of first encounter: a parent is met before its children, so
+        // its own path, or the final name of its definition, is known when a child extends it.
+        final Map<Schema, List<String>> paths = new IdentityHashMap<>();
+        named.forEach((schema, name) -> paths.put(schema, List.of(name)));
         for (Schema schema : order) {
+            final List<String> path = writtenPath(firstSteps.get(schema), names, paths);
+            paths.put(schema, path);
             if (schema instanceof RefSchema) continue;
             if (counts.getOrDefault(schema, 0) < 2) continue;
-            final String name = unique(nameOf(firstPaths.get(schema)), taken);
+            final String name = unique(nameOf(path), taken);
             taken.add(name);
             definitions.put(name, schema);
             names.put(schema, name);
@@ -86,15 +93,29 @@ final class DefinitionPlanner {
         return new Plan(definitions, names);
     }
 
-    private static void walk(SchemaDocument document, Map<Schema, String> named, List<Schema> order, Map<Schema, Integer> counts,
-            Map<Schema, List<String>> firstPaths, Set<Schema> visited) {
+    /**
+     * The path a shape is written at: the segments of its step, after the final name of its parent when the parent is a definition — named or extracted — and
+     * after the written path of the parent otherwise.
+     */
+    private static List<String> writtenPath(Step step, Map<Schema, String> names, Map<Schema, List<String>> paths) {
+        if (step.parent() == null) return step.segments();
+        final String parentName = names.get(step.parent());
+        final List<String> prefix = parentName != null ? List.of(parentName) : paths.get(step.parent());
+        final List<String> path = new ArrayList<>(prefix.size() + step.segments().size());
+        path.addAll(prefix);
+        path.addAll(step.segments());
+        return List.copyOf(path);
+    }
+
+    private static void walk(SchemaDocument document, Map<Schema, String> named, List<Schema> order, Map<Schema, Integer> counts, Map<Schema, Step> firstSteps,
+            Set<Schema> visited) {
         final Deque<Step> pending = new ArrayDeque<>();
         final List<Map.Entry<String, Schema>> definitions = List.copyOf(document.definitions().entrySet());
         for (int index = definitions.size() - 1; index >= 0; index--) {
             final Map.Entry<String, Schema> definition = definitions.get(index);
-            pending.push(new Step(definition.getValue(), List.of(definition.getKey()), false));
+            pending.push(new Step(definition.getValue(), null, List.of(definition.getKey()), false));
         }
-        pending.push(new Step(document.root(), List.of(), true));
+        pending.push(new Step(document.root(), null, List.of(), true));
         while (!pending.isEmpty()) {
             final Step step = pending.pop();
             final Schema schema = step.schema();
@@ -111,41 +132,34 @@ final class DefinitionPlanner {
             }
             if (step.anonymous()) {
                 order.add(schema);
-                firstPaths.put(schema, step.segments());
+                firstSteps.put(schema, step);
                 counts.put(schema, 1);
             }
-            final List<Step> children = children(schema, step.segments());
+            final List<Step> children = children(schema);
             for (int index = children.size() - 1; index >= 0; index--) {
                 pending.push(children.get(index));
             }
         }
     }
 
-    /** The shapes a shape holds, in the order of the model, each with the path of its occurrence. */
-    private static List<Step> children(Schema schema, List<String> segments) {
+    /** The shapes a shape holds, in the order of the model, each with the segments that lead to it. */
+    private static List<Step> children(Schema schema) {
         final List<Step> children = new ArrayList<>();
         if (schema instanceof ObjectSchema object) {
-            object.properties().forEach((name, property) -> children.add(new Step(property, append(segments, name), true)));
+            object.properties().forEach((name, property) -> children.add(new Step(property, schema, List.of(name), true)));
             if (object.additional() instanceof ObjectSchema.Additional.Typed typed) {
-                children.add(new Step(typed.schema(), append(segments, "additionalProperties"), true));
+                children.add(new Step(typed.schema(), schema, List.of("additionalProperties"), true));
             }
         } else if (schema instanceof ArraySchema array) {
-            children.add(new Step(array.items(), append(segments, "items"), true));
+            children.add(new Step(array.items(), schema, List.of("items"), true));
         } else if (schema instanceof TupleSchema tuple) {
             for (int index = 0; index < tuple.items().size(); index++) {
-                children.add(new Step(tuple.items().get(index), append(append(segments, "items"), Integer.toString(index)), true));
+                children.add(new Step(tuple.items().get(index), schema, List.of("items", Integer.toString(index)), true));
             }
         } else if (schema instanceof MapSchema dictionary) {
-            children.add(new Step(dictionary.values(), append(segments, "values"), true));
+            children.add(new Step(dictionary.values(), schema, List.of("values"), true));
         }
         return children;
-    }
-
-    private static List<String> append(List<String> segments, String segment) {
-        final List<String> extended = new ArrayList<>(segments.size() + 1);
-        extended.addAll(segments);
-        extended.add(segment);
-        return List.copyOf(extended);
     }
 
     /**
@@ -204,12 +218,14 @@ final class DefinitionPlanner {
     }
 
     /**
-     * A shape to visit, with the path of the occurrence and whether it starts a subtree the writer writes anonymously.
+     * A shape to visit, with the shape that holds it, the segments that lead from that one to it, and whether it starts a subtree the writer writes
+     * anonymously.
      *
      * @param schema the shape
-     * @param segments the path of the occurrence in the model
+     * @param parent the shape that holds it, {@code null} for the root and for the shape of a named definition
+     * @param segments the segments from the parent to the shape, or the whole path when there is no parent: empty for the root, the name for a named definition
      * @param anonymous {@code false} for the shape of a named definition, which is never extracted
      */
-    private record Step(Schema schema, List<String> segments, boolean anonymous) {
+    private record Step(Schema schema, Schema parent, List<String> segments, boolean anonymous) {
     }
 }
