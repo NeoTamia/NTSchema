@@ -64,6 +64,30 @@
             }
           ],
           "x-order": 1
+        },
+        "anything": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Anything"
+            },
+            {
+              "not": {
+                "type": "null"
+              }
+            }
+          ]
+        },
+        "nothing": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Nothing"
+            },
+            {
+              "not": {
+                "type": "null"
+              }
+            }
+          ]
         }
       },
       "additionalProperties": false
@@ -88,6 +112,10 @@
         }
       },
       "additionalProperties": false
+    },
+    "Anything": {},
+    "Nothing": {
+      "type": "null"
     }
   }
 }

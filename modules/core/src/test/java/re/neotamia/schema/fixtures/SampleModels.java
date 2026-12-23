@@ -179,7 +179,8 @@ public final class SampleModels {
     /**
      * The neighbours of a reference: a description, an accepted {@code null}, the exclusion of {@code null} for a non-{@code nullable} reference to a
      * definition that accepts it, with and without a description, a {@code nullable} reference that carries metadata, a reference followed by a default,
-     * examples and an extension, and a root that is a reference (research.md R9; json-schema-output contract).
+     * examples and an extension, a non-{@code nullable} reference to an {@code AnySchema} and to a {@code NullSchema} definition, which accept {@code null}
+     * without being {@code nullable}, and a root that is a reference (research.md R9; json-schema-output contract).
      *
      * @return the document
      */
@@ -187,10 +188,13 @@ public final class SampleModels {
         return SchemaDocument.builder().define("Root",
                 Schemas.object().property("described", Schemas.ref("Server").description("A server")).property("nullable", Schemas.ref("Server").nullable(true))
                         .property("exclusive", Schemas.ref("Tolerant")).property("described-exclusive", Schemas.ref("Tolerant").description("Not null"))
-                        .property("described-nullable", Schemas.ref("Server").nullable(true).description("A nullable server")).property("defaulted",
-                                Schemas.ref("Server").defaultValue(new LinkedHashMap<>()).examples(Map.of("host", "example")).extension("x-order", 1)))
+                        .property("described-nullable", Schemas.ref("Server").nullable(true).description("A nullable server"))
+                        .property("defaulted",
+                                Schemas.ref("Server").defaultValue(new LinkedHashMap<>()).examples(Map.of("host", "example")).extension("x-order", 1))
+                        .property("anything", Schemas.ref("Anything")).property("nothing", Schemas.ref("Nothing")))
                 .define("Server", Schemas.object().property("host", Schemas.string()))
-                .define("Tolerant", Schemas.object().property("note", Schemas.string()).nullable(true)).root(Schemas.ref("Root")).build();
+                .define("Tolerant", Schemas.object().property("note", Schemas.string()).nullable(true)).define("Anything", Schemas.any())
+                .define("Nothing", Schemas.nul()).root(Schemas.ref("Root")).build();
     }
 
     /**

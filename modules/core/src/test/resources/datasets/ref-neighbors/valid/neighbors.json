@@ -10,5 +10,11 @@
     "note": "n"
   },
   "described-nullable": null,
-  "defaulted": {}
+  "defaulted": {},
+  "anything": {
+    "free": [
+      1,
+      "x"
+    ]
+  }
 }
