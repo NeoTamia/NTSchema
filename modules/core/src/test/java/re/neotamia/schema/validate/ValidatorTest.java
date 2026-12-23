@@ -500,6 +500,7 @@ class ValidatorTest {
         assertEquals("list", expectationOfAMissingValue(Schemas.list(Schemas.any()).build()));
         assertEquals("set", expectationOfAMissingValue(Schemas.set(Schemas.any()).build()));
         assertEquals("list of 2 items", expectationOfAMissingValue(Schemas.tuple(Schemas.any().build(), Schemas.any().build()).build()));
+        assertEquals("list of 1 item", expectationOfAMissingValue(Schemas.tuple(Schemas.string().build()).build()), "the singular, as for a wrong type");
         assertEquals("one of: \"easy\", \"hard\"", expectationOfAMissingValue(Schemas.enumOf("easy", "hard").build()));
     }
 

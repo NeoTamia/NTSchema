@@ -560,7 +560,7 @@ public final class Traversal {
         if (schema instanceof NullSchema) return "null";
         if (schema instanceof ObjectSchema) return "object";
         if (schema instanceof ArraySchema array) return array.unique() ? "set" : "list";
-        if (schema instanceof TupleSchema tuple) return "list of " + tuple.items().size() + " items";
+        if (schema instanceof TupleSchema tuple) return items(tuple.items().size());
         if (schema instanceof MapSchema) return "object";
         if (schema instanceof EnumSchema enumeration) return oneOf(enumeration.values());
         if (schema instanceof RefSchema reference) return typeName(document.resolve(reference));
