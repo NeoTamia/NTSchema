@@ -32,8 +32,8 @@ precise report.
   data: deep values, cyclic values and values of any Java type produce a report.
 - **Kotlin**: a separate module offers the same model as a declarative DSL.
 
-The core is plain Java 21 with **zero runtime dependency**: it applies nowhere, conflicts with nothing. The
-JSON Schema writer and the validator are both part of it; no JSON library is needed, the reader of a schema
+The core is plain Java 21 with **zero runtime dependency**: it adds no library to the classpath of an
+application, so it cannot conflict with one. The JSON Schema writer and the validator are both part of it; no JSON library is needed, the reader of a schema
 is not part of the scope (the library produces schemas, it does not consume them).
 
 ## Install
@@ -110,8 +110,9 @@ public final class Example {
 }
 ```
 
-`json` is the text of `example.schema.json`, ready for the JSON or YAML language server of an editor:
-`SchemaWriter.draft07()` is the default dialect, and the output is the same on every run. The data of
+`json` holds the schema as text, ready to be written to a file such as `example.schema.json` for the JSON or
+YAML language server of an editor: `SchemaWriter.draft07()` is the default dialect, and the output is the
+same on every run. The data of
 `config` carries three mistakes, so the report prints:
 
 ```text
@@ -120,7 +121,7 @@ ERROR $.autosaveMinutes [not-multiple-of] Expected multiple of 0.5, found 7.3.
 ERROR $.prot [unknown-key] Unknown key "prot".
 ```
 
-One line per anomaly: `<SEVERITY> <path> [<category>] <message>`. The path is a RFC 9535 JSONPath
+One line per anomaly: `<SEVERITY> <path> [<category>] <message>`. The path is an RFC 9535 JSONPath
 (`$['a.b'].port` for a key holding a dot, `$['servers'][2]['port']` for the normalized form), the category is
 a stable code, and the message reads on its own. `report.isSuccess()` is `true` when no `ERROR` is left;
 `report.anomalies()`, `errors()` and `warnings()` give the structured fields (`path`, `category`, `severity`,
@@ -206,8 +207,9 @@ val draft2020 = doc.toJson(Dialect.DRAFT_2020_12)
 ```
 
 Only the keywords of the dialect change: `definitions` becomes `$defs`, `#/definitions/…` becomes
-`#/$defs/…`, a tuple is written with `prefixItems`, and the deprecation uses `deprecated`. The model and the
-verdicts stay the same.
+`#/$defs/…`, a tuple is written with `prefixItems`, a deprecation writes `deprecated: true` beside its
+`deprecationMessage`, and a `$ref` with neighbors is written directly instead of inside `allOf`. The model and
+the verdicts stay the same.
 
 ## Strictness
 
