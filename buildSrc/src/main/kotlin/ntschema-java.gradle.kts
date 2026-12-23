@@ -76,7 +76,10 @@ spotless {
         // Cleanthat will refactor your code, but it may break your style: apply it before your formatter
         cleanthat()
         formatAnnotations()
-        palantirJavaFormat()
+        // Nothing here decides the width or the wrapping: `config/eclipse-formatter.xml` carries the
+        // values of `.editorconfig` Eclipse does not read by itself, and formats the Javadoc too, so
+        // the check is the only writer of a comment.
+        eclipse().configFile(rootProject.file("config/eclipse-formatter.xml"))
     }
 
     kotlin {

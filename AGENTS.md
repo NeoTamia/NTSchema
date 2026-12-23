@@ -42,8 +42,26 @@ All AI agents (Claude, Gemini, Codex, Junie, etc.) working on this project must 
   - Nothing is published by default. A module publishes only when it applies `ntschema-publish`;
     with no opt-in, `publish` fails with `Task 'publish' not found`.
   - Spotless, on Unix line endings, with the steps that are actually configured: Java gets
-    `removeUnusedImports`, then `cleanthat`, `formatAnnotations` and `palantirJavaFormat`;
+    `removeUnusedImports`, then `cleanthat`, `formatAnnotations` and the Eclipse formatter;
     Kotlin and the Gradle scripts (`*.gradle.kts`) get `ktlint`.
+    `eclipse()` reads `config/eclipse-formatter.xml`, a formatter profile carrying the values of
+    `.editorconfig` Eclipse does not read by itself (160 columns for the code and the comments, a
+    4-space indent, an 8-space continuation) and the wrapping of what the sources write on one
+    line. The same file imports in an Eclipse IDE, and the editor does not fight it: `.editorconfig`
+    turns its own Javadoc formatting off and sets its import thresholds to 999, so it never turns a
+    list of imports into a wildcard that the check would then have to expand.
+  - `check` is the gate, and it carries the modernisation too: it runs the format check of Spotless,
+    `rewriteDryRun` and the tests. A red `rewriteDryRun` is a patch `UpgradeToJava21` would apply,
+    written to `build/reports/rewrite/rewrite.patch` -- a cast replaced by a pattern variable,
+    `get(0)` by `getFirst()`, an `instanceof` chain by a `switch`. Fix it with `./gradlew rewriteRun`,
+    which writes the code, then `./gradlew spotlessApply`, which writes the layout `rewriteRun` leaves
+    behind. Only `modules/core-java` carries the OpenRewrite plugin: a Kotlin module has no Java source
+    to migrate.
+  - The git hooks are installed by `settings.gradle.kts`, not by hand: every build points
+    `core.hooksPath` at the relative `.githooks`, and only when the value differs, so a fresh clone is
+    guarded after one Gradle invocation and the editor's syncs do not rewrite `.git/config`. Relative
+    on purpose: each worktree runs the hook of its own branch. `.githooks/pre-push` runs
+    `./gradlew --quiet check`, the same gate as the build, so a push cannot slip past a red one.
 
 ## Module Conventions
 
@@ -75,8 +93,8 @@ Never apply the convention to an application or a standalone library: consumers 
 ## Development Rules
 1. **Code Style**: 
    - Strictly follow the styles enforced by Spotless (`removeUnusedImports`, `cleanthat`,
-     `formatAnnotations` and `palantirJavaFormat` for Java, `ktlint` for Kotlin and
-     `*.gradle.kts`).
+     `formatAnnotations` and the Eclipse profile of `config/eclipse-formatter.xml` for Java,
+     `ktlint` for Kotlin and `*.gradle.kts`).
    - Always run `./gradlew spotlessApply` after any code modification.
    - Use Unix (LF) line endings.
 2. **Language Best Practices**:
