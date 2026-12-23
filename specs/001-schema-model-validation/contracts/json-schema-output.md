@@ -50,6 +50,18 @@ An empty `properties` is not written. An absent bound, length or size is not wri
 written as declared in the model, never rewritten: the translations of [research.md](../research.md) R8
 (`$`, `.`, `\s`, `\b`, `\B`, `\u{…}`) only serve the internal compilation.
 
+### Standard formats and third-party verdicts
+
+The six standard formats are written `format: "<name>"` in both dialects, which is the right output: the
+keyword is the same, only its default status differs. In 2020-12, `format` belongs to the
+`format-annotation` vocabulary, so a validator left at the default of the specification treats it as an
+annotation and accepts a text that this library reports as `invalid-format`; draft-07 leaves the assertion
+optional too. The "same verdict in both dialects" of FR-011 therefore holds for the formats only with a
+validator that asserts `format`: the comparison of SC-002 enables it explicitly
+(`formatAssertionsEnabled(true)` in the test adapter of networknt), and a third-party verdict on a
+standard format must be read with that setting in mind. The local formats are written as a `pattern`, which
+every validator asserts, so they are not concerned.
+
 ## Accepted null value (`nullable`)
 
 | Shape | Writing |

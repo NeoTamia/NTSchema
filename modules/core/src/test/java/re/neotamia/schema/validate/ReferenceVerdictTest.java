@@ -35,6 +35,12 @@ import re.neotamia.schema.write.SchemaWriter;
  * verdicts must be the same, and equal to the one of this library (FR-011, US3 scenario 3). The folder also states the expected verdict, so a file that both
  * agree on but that is in the wrong folder fails here.
  *
+ * <p>
+ * The claim is narrower for the standard formats: networknt is configured to assert {@code format} in both dialects ({@code formatAssertionsEnabled(true)} in
+ * {@link NetworkntReferenceValidator}). A 2020-12 validator left at the default of the specification treats {@code format} as an annotation and accepts the
+ * texts of {@code invalid-format} data sets, so the same verdict in both dialects holds for a format only with the assertion enabled. The written schema is
+ * right either way; the limit is documented in the json-schema-output contract ("Standard formats and third-party verdicts").
+ *
  * <h2>Names of the files</h2>
  *
  * <p>
