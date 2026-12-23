@@ -4,7 +4,7 @@
 #
 # `check` is the whole gate — the format check of Spotless, the `UpgradeToJava21` recipes of
 # OpenRewrite and the tests — so this hook runs the same command as the build and a push cannot slip
-# past a red one. `settings.gradle.kts` points git at this directory on every build.
+# past a red one. `./gradlew installGitHooks`, run once per clone, points git at this directory.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"

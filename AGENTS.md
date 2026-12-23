@@ -118,9 +118,12 @@ Never apply the convention to an application or a standalone library: consumers 
      to rewrite (a `get(0)` that should be `getFirst()`, a cast that a pattern variable replaces, an
      `instanceof` chain that a `switch` replaces). `./gradlew rewriteRun` applies them, then `spotlessApply`
      restores the layout.
-   - A `pre-push` hook in `.githooks` runs `check`. `settings.gradle.kts` points git at that directory
-     on every build, so a clone is protected after its first Gradle invocation and there is no
-     `git config` to remember.
+   - A `pre-push` hook in `.githooks` runs `check`. Nothing installs it behind your back: run
+     `./gradlew installGitHooks` once per clone, which sets `core.hooksPath=.githooks`. The task
+     refuses when the root of the git work tree is not the root of this build (a vendored copy, an
+     `includeBuild`), and keeps another `core.hooksPath` (local or global) unless `-Pforce` is given.
+     The path is relative, so git resolves it in each linked worktree against that worktree's own
+     checkout: one install covers every worktree of the clone.
    - Use Unix (LF) line endings.
 2. **Language Best Practices**:
    - Java: `final` variables whenever possible, Javadoc on every public API.

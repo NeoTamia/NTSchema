@@ -121,6 +121,19 @@ You will need to [fork] the main repository to work on your changes.
 Navigate to our GitHub page and click the "[Fork][fork]" button at the top.
 Once you've forked the repository, you can clone your new repository and start making edits.
 
+Once cloned, install the git hooks of the project, once per clone:
+
+```bash
+./gradlew installGitHooks
+```
+
+It sets `core.hooksPath=.githooks`, whose `pre-push` hook runs `./gradlew check` before a push,
+so a push the CI would refuse is refused locally first (`git push --no-verify` skips it). Nothing else
+writes the git configuration: the task refuses to run when the root of the git work tree is not the
+root of this project (a vendored copy, an `includeBuild`), and leaves another `core.hooksPath`, local or
+global, alone unless you pass `-Pforce`. The path is relative, so each linked worktree (`git worktree`)
+runs the hooks of its own checkout, and one install covers all of them.
+
 In git, it is best to isolate each topic or feature into a "topic branch".
 While individual commits allow you to control over how small individual changes are made to the code, branches are a great way to group a set of commits all related to one feature together, or to isolate different efforts when you might be working on multiple topics at the same time.
 

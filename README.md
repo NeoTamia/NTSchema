@@ -105,8 +105,11 @@ Clone the project and build it.
 ```sh
 git clone git@github.com:NeoTamia/NTSchema.git
 cd NTSchema
+./gradlew installGitHooks   # once per clone: the pre-push hook runs `check`
 ./gradlew build
 ```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md#getting-started) for what `installGitHooks` changes and when it refuses.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

@@ -3,7 +3,7 @@ plugins {
     base
 }
 
-// Two build-wide rules live here, because no single module can enforce them.
+// Three build-wide concerns live here, because no single module can own them.
 //
 // 1. Every module that applies `ntschema-kotlin-provided` registers a `checkNoKotlinRuntime` task.
 //    This aggregator collects them, so that one publication waits for all of them: a module must not
@@ -30,4 +30,13 @@ val buildSrcTest = tasks.register<GradleBuild>("buildSrcTest") {
 
 tasks.named("check") {
     dependsOn(buildSrcTest)
+}
+
+// 3. The `pre-push` hook of `.githooks` runs `check`, but `core.hooksPath` is a setting of the clone,
+//    and writing it is the contributor's call: `./gradlew installGitHooks` does it once, explicitly,
+//    and nothing else ever does. The task refuses a work tree whose root is not this build (a vendored
+//    copy, an `includeBuild`) and keeps another hooks path unless `-Pforce` is given.
+tasks.register<InstallGitHooksTask>("installGitHooks") {
+    projectDirectory = layout.projectDirectory
+    force = providers.gradleProperty("force").map { it != "false" }.orElse(false)
 }
