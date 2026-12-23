@@ -22,6 +22,8 @@ import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import re.neotamia.schema.testing.Golden;
 import re.neotamia.schema.testing.NetworkntReferenceValidator;
 import re.neotamia.schema.validate.Anomaly;
@@ -41,9 +43,10 @@ import re.neotamia.schema.write.SchemaWriter;
  * Each snippet sits in this file between a {@code // README <name>: begin} and a {@code // README <name>: end} comment. The build passes the path of the README
  * and of this source file as the {@code ntschema.readme} and {@code ntschema.readmeTest} system properties (both inputs of the test task), and
  * {@link #theReadmeShowsTheCodeThisTestRuns()} compares each snippet with its fenced block of the README, whitespace outside the literals aside, and the
- * imports of the example with the ones its code needs. The other test runs the snippets: the example writes a valid draft-07 schema (SC-001), pinned to the
- * {@code readme-example} golden files that the Kotlin DSL example is compared with too, and prints the report the README shows; the dialect snippet writes the
- * same draft-07 text and a valid 2020-12 schema, and the strictness snippet turns the {@code decimal-for-integer} warning into an error.
+ * imports of the example with the ones its code needs. The other tests run the snippets: the example writes a valid draft-07 schema (SC-001) and prints the
+ * report the README shows; the dialect snippet writes the same draft-07 text and a valid 2020-12 schema, each dialect pinned, by a test of its own, to its
+ * {@code readme-example} golden file, which the Kotlin DSL example is compared with too; and the strictness snippet turns the {@code decimal-for-integer}
+ * warning into an error.
  */
 public class ReadmeExampleTest {
 
@@ -58,6 +61,80 @@ public class ReadmeExampleTest {
 
     @Test
     void theExampleOfTheReadmeDescribesWritesAndValidates() {
+        final Example example = runExample();
+
+        assertEquals(List.of(), new NetworkntReferenceValidator().validateSchema(example.json()), "a valid draft-07 schema");
+        assertFalse(example.report().isSuccess());
+        assertEquals(List.of("$.logLevel not-in-enum ERROR one of: \"OFF\", \"SEVERE\", \"WARNING\", \"INFO\", \"FINE\"" + " \"LOUD\"",
+                "$.autosaveMinutes not-multiple-of ERROR multiple of 0.5 7.3",
+                "$.prot unknown-key ERROR one of: server, worlds, plugins, permissions, motd, logLevel,"
+                        + " autosaveMinutes, whitelist, spawnProtection, enableQuery, $schema \"prot\""),
+                positionsAndFields(example.report()));
+        final String shown = fencedBlock(readme(), "## Example", "text");
+        assertEquals(shown, example.report().format(), "the report of the README");
+        assertEquals(shown, example.printed(), "what the example prints");
+    }
+
+    /**
+     * One test per dialect, so that each golden file is compared, or regenerated, even when the other one differs: a regeneration fails its test, and only its
+     * own.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"draft-07", "2020-12"})
+    void theExampleOfTheReadmeWritesItsGoldenFile(String dialect) {
+        final String written = dialects(runExample().doc()).get(dialect);
+
+        assertEquals(List.of(), new NetworkntReferenceValidator().validateSchema(written), "a valid " + dialect + " schema");
+        Golden.assertMatches(written, GOLDEN_CASE + "." + dialect + ".json");
+    }
+
+    @Test
+    void theDialectSnippetOfTheReadmeWritesBothDialects() {
+        final Example example = runExample();
+        final Map<String, String> written = dialects(example.doc());
+
+        assertEquals(example.json(), written.get("draft-07"), "draft-07 is the default dialect");
+        assertTrue(written.get("2020-12").contains("\"$defs\""), "the definitions under $defs");
+    }
+
+    @Test
+    void theStrictnessSnippetOfTheReadmeTurnsTheWarningIntoAnError() {
+        final SchemaDocument doc = runExample().doc();
+        final Map<String, Object> config = Map.of("server", Map.of("host", "play.example.com", "port", 25565.0));
+        final ValidationReport lenient = Validator.of(doc).validate(config);
+
+        // README strictness: begin
+        ValidationOptions strict = ValidationOptions.builder().severity(Category.DECIMAL_FOR_INTEGER, Severity.ERROR).build();
+        ValidationReport report = Validator.of(doc, strict).validate(config);
+        // README strictness: end
+
+        assertTrue(lenient.isSuccess(), "a warning by default");
+        assertEquals("WARNING $.server.port [decimal-for-integer] Expected integer, found 25565.0.\n", lenient.format());
+        assertFalse(report.isSuccess(), "an error once strict");
+        assertEquals("ERROR $.server.port [decimal-for-integer] Expected integer, found 25565.0.\n", report.format());
+    }
+
+    @Test
+    void theReadmeShowsTheCodeThisTestRuns() {
+        final String readme = readme();
+        final String source = readText(property("ntschema.readmeTest"));
+        final String example = fencedBlock(readme, "## Example", "java");
+        assertEquals(normalised(mainBody(example)), normalised(snippet(source, "example")), "the example");
+        assertEquals(importsNeededBy(snippet(source, "example"), source), importsOf(example), "the imports of the example");
+        assertEquals(normalised(fencedBlock(readme, "## Choose the dialect", "java")), normalised(snippet(source, "dialect")), "the dialect");
+        assertEquals(normalised(fencedBlock(readme, "## Strictness", "java")), normalised(snippet(source, "strictness")), "the strictness");
+    }
+
+    /**
+     * What the README example builds, writes, reports and prints.
+     */
+    private record Example(SchemaDocument doc, String json, ValidationReport report, String printed) {
+    }
+
+    /**
+     * Runs the README example, its standard output captured.
+     */
+    private static Example runExample() {
         final PrintStream standardOutput = System.out;
         final ByteArrayOutputStream printed = new ByteArrayOutputStream();
         System.setOut(new PrintStream(printed, true, StandardCharsets.UTF_8));
@@ -96,61 +173,22 @@ public class ReadmeExampleTest {
             System.out.print(report.format());
             // README example: end
 
-            assertEquals(List.of(), new NetworkntReferenceValidator().validateSchema(json), "a valid draft-07 schema");
-            Golden.assertMatches(json, GOLDEN_CASE + ".draft-07.json");
-            assertFalse(report.isSuccess());
-            assertEquals(List.of("$.logLevel not-in-enum ERROR one of: \"OFF\", \"SEVERE\", \"WARNING\", \"INFO\", \"FINE\"" + " \"LOUD\"",
-                    "$.autosaveMinutes not-multiple-of ERROR multiple of 0.5 7.3",
-                    "$.prot unknown-key ERROR one of: server, worlds, plugins, permissions, motd, logLevel,"
-                            + " autosaveMinutes, whitelist, spawnProtection, enableQuery, $schema \"prot\""),
-                    positionsAndFields(report));
-            final String shown = fencedBlock(readme(), "## Example", "text");
-            assertEquals(shown, report.format(), "the report of the README");
-            assertEquals(shown, printed.toString(StandardCharsets.UTF_8), "what the example prints");
-
-            assertDialects(doc, json);
-            assertStrictness(doc);
+            return new Example(doc, json, report, printed.toString(StandardCharsets.UTF_8));
         } finally {
             System.setOut(standardOutput);
         }
     }
 
-    @Test
-    void theReadmeShowsTheCodeThisTestRuns() {
-        final String readme = readme();
-        final String source = readText(property("ntschema.readmeTest"));
-        final String example = fencedBlock(readme, "## Example", "java");
-        assertEquals(normalised(mainBody(example)), normalised(snippet(source, "example")), "the example");
-        assertEquals(importsNeededBy(snippet(source, "example"), source), importsOf(example), "the imports of the example");
-        assertEquals(normalised(fencedBlock(readme, "## Choose the dialect", "java")), normalised(snippet(source, "dialect")), "the dialect");
-        assertEquals(normalised(fencedBlock(readme, "## Strictness", "java")), normalised(snippet(source, "strictness")), "the strictness");
-    }
-
-    private static void assertDialects(SchemaDocument doc, String json) {
+    /**
+     * The text the dialect snippet of the README writes, by the name of its dialect in the golden files.
+     */
+    private static Map<String, String> dialects(SchemaDocument doc) {
         // README dialect: begin
         String draft07 = SchemaWriter.draft07().toJson(doc);
         String draft2020 = SchemaWriter.of(Dialect.DRAFT_2020_12).toJson(doc);
         // README dialect: end
 
-        assertEquals(json, draft07, "draft-07 is the default dialect");
-        assertEquals(List.of(), new NetworkntReferenceValidator().validateSchema(draft2020), "a valid 2020-12 schema");
-        Golden.assertMatches(draft2020, GOLDEN_CASE + ".2020-12.json");
-        assertTrue(draft2020.contains("\"$defs\""), "the definitions under $defs");
-    }
-
-    private static void assertStrictness(SchemaDocument doc) {
-        final Map<String, Object> config = Map.of("server", Map.of("host", "play.example.com", "port", 25565.0));
-        final ValidationReport lenient = Validator.of(doc).validate(config);
-
-        // README strictness: begin
-        ValidationOptions strict = ValidationOptions.builder().severity(Category.DECIMAL_FOR_INTEGER, Severity.ERROR).build();
-        ValidationReport report = Validator.of(doc, strict).validate(config);
-        // README strictness: end
-
-        assertTrue(lenient.isSuccess(), "a warning by default");
-        assertEquals("WARNING $.server.port [decimal-for-integer] Expected integer, found 25565.0.\n", lenient.format());
-        assertFalse(report.isSuccess(), "an error once strict");
-        assertEquals("ERROR $.server.port [decimal-for-integer] Expected integer, found 25565.0.\n", report.format());
+        return Map.of("draft-07", draft07, "2020-12", draft2020);
     }
 
     private static List<String> positionsAndFields(ValidationReport report) {
