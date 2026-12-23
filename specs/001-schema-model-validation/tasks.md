@@ -934,16 +934,19 @@ commands of T063.
 
 - [X] T060 [US5] Write `modules/kotlin/src/test/kotlin/re/neotamia/schema/kotlin/DslEquivalenceTest.kt`, which
   must be red (US5 sc. 1; kotlin-dsl contract "Checks"): for the example of the kotlin-dsl contract and for the
-  golden cases of the core (`example`, `all-shapes`, `metadata`, `numbers` with `bigInteger`, `escaping`,
-  `local-formats`, `ref-neighbors`, `definitions-named`, `recursive`), rebuilt in Kotlin (the module has no
-  access to the test classes of the core), the document is built twice: by the DSL, and by the Java builders
-  (`Schemas.…`) called from Kotlin. `doc.toJson()` and `doc.toJson(Dialect.DRAFT_2020_12)` are identical
-  between the two, and equal to the golden `modules/core/src/test/resources/golden/<case>.<dialect>.json` (read
-  by a path relative to the module, `../core/src/test/resources/golden/`). The build cache being enabled,
-  declare that folder as input of the test in `modules/kotlin/build.gradle.kts`:
-  `tasks.test { inputs.dir(layout.projectDirectory.dir("../core/src/test/resources/golden")).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("coreGolden") }`
-  (otherwise a modified golden does not rerun the test). **Expected red**: does not compile (`schemaDocument`
-  absent). Depends on US1, US3 and US4 (2020-12 golden files and definition cases).
+  12 golden cases of the core (`example`, `all-shapes`, `metadata`, `numbers` with `bigInteger`, `escaping`,
+  `local-formats`, `ref-neighbors`, `definitions-named`, `definitions-extracted`, `extraction-scope`,
+  `extraction-segments`, `recursive`), rebuilt in Kotlin (the module has no access to the test classes of the
+  core), the document is built twice: by the DSL, and by the Java builders (`Schemas.…`) called from Kotlin.
+  `doc.toJson()` and `doc.toJson(Dialect.DRAFT_2020_12)` are identical between the two, and equal to the golden
+  `modules/core/src/test/resources/golden/<case>.<dialect>.json`; a golden file of the core without its DSL case
+  fails the test. The test reads the folder from the `goldenFolder` system property, which
+  `modules/kotlin/build.gradle.kts` passes through a `GoldenFolder` `CommandLineArgumentProvider` added to
+  `tasks.test { jvmArgumentProviders }`: the folder `../core/src/test/resources/golden` is an
+  `@InputDirectory` with `PathSensitivity.RELATIVE`, so a modified golden reruns the test although the build
+  cache is enabled, and its absolute path is not an input (a `systemProperty(...)` would make it one, and a
+  checkout elsewhere would miss the cache). **Expected red**: does not compile (`schemaDocument` absent).
+  Depends on US1, US3 and US4 (2020-12 golden files and definition cases).
 - [X] T061 [US5] Write `modules/kotlin/src/test/kotlin/re/neotamia/schema/kotlin/DslMetadataTest.kt`, which must
   be red: `default = null` assigned gives `hasDefault()`; not assigned, no default; `deprecated = ""` gives the
   `Deprecated.` message; `nullable = true`; `extension(…)` in order; `obj { open() }`, `additional(…)`,
