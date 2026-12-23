@@ -1004,8 +1004,13 @@ commands of T063.
   `grep -q 'SchemaWriter' README.md && grep -q 'schemaDocument' README.md`. Depends on US5.
 - [X] T066 Write `modules/core/src/test/java/re/neotamia/schema/ReadmeExampleTest.java`: the Java code of the
   example of the README, copied identically, compiles, is written in valid draft-07 and validates a
-  demonstration value with the expected report. **Done when**:
-  `./gradlew :modules:core:test --tests '*ReadmeExampleTest*'`. Depends on T065.
+  demonstration value with the expected report. The test reads the README (path passed by the build, an
+  input of the test task) and compares its example, dialect and strictness blocks with the code it runs,
+  whitespace aside, and the printed report with the block the README shows;
+  `modules/kotlin/src/test/kotlin/re/neotamia/schema/kotlin/ReadmeExampleTest.kt` does the same for the
+  Kotlin example and dialect blocks, and checks that the DSL example writes the text of the Java one.
+  **Done when**: `./gradlew :modules:core:test --tests '*ReadmeExampleTest*'` and
+  `./gradlew :modules:kotlin:test --tests '*ReadmeExampleTest*'`. Depends on T065.
   **Commit (T065, T066)**: `docs(readme): describe NTSchema with a runnable example`.
 - [X] T067 Check the published Javadoc: `./gradlew :modules:core:javadoc :modules:kotlin:javadocJar`.
   **Done when**: exit code 0 (strict doclint of T005) and
