@@ -164,6 +164,7 @@ public final class NumberSchema implements Schema {
          */
         public Builder minimum(BigDecimal value) {
             this.minimum = Objects.requireNonNull(value, "The bound must not be null.");
+            clearDeferred("minimum");
             return this;
         }
 
@@ -190,6 +191,7 @@ public final class NumberSchema implements Schema {
          */
         public Builder maximum(BigDecimal value) {
             this.maximum = Objects.requireNonNull(value, "The bound must not be null.");
+            clearDeferred("maximum");
             return this;
         }
 
@@ -216,6 +218,7 @@ public final class NumberSchema implements Schema {
          */
         public Builder exclusiveMinimum(BigDecimal value) {
             this.exclusiveMinimum = Objects.requireNonNull(value, "The bound must not be null.");
+            clearDeferred("exclusiveMinimum");
             return this;
         }
 
@@ -242,6 +245,7 @@ public final class NumberSchema implements Schema {
          */
         public Builder exclusiveMaximum(BigDecimal value) {
             this.exclusiveMaximum = Objects.requireNonNull(value, "The bound must not be null.");
+            clearDeferred("exclusiveMaximum");
             return this;
         }
 
@@ -283,14 +287,18 @@ public final class NumberSchema implements Schema {
          */
         public Builder multipleOf(BigDecimal value) {
             this.multipleOf = Objects.requireNonNull(value, "The multiple must not be null.");
+            clearDeferred("multipleOf");
             return this;
         }
 
         private BigDecimal decimal(double value, String location) {
+            // Keyed by the setter: the last call of `minimum` wins, so a valid one withdraws the error of
+            // an earlier `minimum(Double.NaN)`.
             if (!Double.isFinite(value)) {
-                defer(location, "`" + value + "` is not a number of the generic model");
+                defer(location, location, "`" + value + "` is not a number of the generic model");
                 return null;
             }
+            clearDeferred(location);
             return JsonValues.toBigDecimal(value);
         }
 

@@ -185,7 +185,9 @@ public final class ObjectSchema implements Schema {
                 return property(name, schema.build());
             } catch (InvalidSchemaException e) {
                 // Deferred, so that the place this object holds in the model prefixes the location too.
-                defer("properties." + name + "." + e.location(), e.reason());
+                // Never withdrawn: declaring the same name again is the duplicate the contract refuses,
+                // not a correction, so a property can only be fixed on a fresh builder.
+                defer("properties." + name, "properties." + name + "." + e.location(), e.reason());
                 return this;
             }
         }

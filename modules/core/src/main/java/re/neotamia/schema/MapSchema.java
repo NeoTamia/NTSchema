@@ -120,7 +120,7 @@ public final class MapSchema implements Schema {
             try {
                 builder.values = values.build();
             } catch (InvalidSchemaException e) {
-                builder.defer(prefix + e.location(), e.reason());
+                builder.defer("values", prefix + e.location(), e.reason());
             }
             return builder;
         }

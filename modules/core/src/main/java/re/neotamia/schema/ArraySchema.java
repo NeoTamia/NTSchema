@@ -136,7 +136,7 @@ public final class ArraySchema implements Schema {
             try {
                 builder.items = items.build();
             } catch (InvalidSchemaException e) {
-                builder.defer(prefix + e.location(), e.reason());
+                builder.defer("items", prefix + e.location(), e.reason());
             }
             return builder;
         }

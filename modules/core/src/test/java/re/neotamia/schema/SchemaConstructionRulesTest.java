@@ -123,6 +123,36 @@ class SchemaConstructionRulesTest {
     }
 
     @Test
+    void letsTheLastCallOfASetterWithdrawTheErrorOfAnEarlierOne() {
+        assertEquals(Optional.of(BigDecimal.ONE), Schemas.number().minimum(Double.NaN).minimum(1.0).build().minimum().map(BigDecimal::stripTrailingZeros),
+                "a valid double replaces NaN");
+        assertEquals(Optional.of(BigDecimal.TWO), Schemas.number().maximum(Double.POSITIVE_INFINITY).maximum(BigDecimal.TWO).build().maximum(),
+                "and so does a valid BigDecimal");
+        assertEquals(Optional.of(BigDecimal.ZERO), Schemas.number().exclusiveMinimum(Double.NaN).exclusiveMinimum(BigDecimal.ZERO).build().exclusiveMinimum(),
+                "an exclusive lower bound");
+        assertEquals(Optional.of(BigDecimal.TEN),
+                Schemas.number().exclusiveMaximum(Double.NEGATIVE_INFINITY).exclusiveMaximum(BigDecimal.TEN).build().exclusiveMaximum(),
+                "an exclusive upper one");
+        assertEquals(Optional.of(BigDecimal.ONE), Schemas.number().multipleOf(Double.NaN).multipleOf(BigDecimal.ONE).build().multipleOf(), "a multiple");
+
+        final InvalidSchemaException other = assertThrows(InvalidSchemaException.class,
+                () -> Schemas.number().minimum(Double.NaN).maximum(Double.NaN).maximum(1.0).build(), "another setter does not withdraw it");
+        assertEquals("minimum", other.location());
+        final InvalidSchemaException last = assertThrows(InvalidSchemaException.class, () -> Schemas.number().minimum(1.0).minimum(Double.NaN).build(),
+                "a NaN after a valid value is the last call");
+        assertEquals("minimum", last.location());
+    }
+
+    @Test
+    void keepsTheErrorOfAPropertyDeclaredAgain() {
+        final InvalidSchemaException failure = assertThrows(InvalidSchemaException.class,
+                () -> Schemas.object().property("a", Schemas.integer().minimum(2).maximum(1)).property("a", Schemas.integer()).build(),
+                "declaring a name again is the duplicate of the contract, not a correction");
+
+        assertEquals("properties.a.minimum", failure.location(), "the first error is the one reported");
+    }
+
+    @Test
     void refusesAnInconsistentEnumeration() {
         assertRefused(() -> Schemas.enumOf().build(), "no value");
         assertRefused(() -> Schemas.enumOf(List.of()).build(), "an empty list of values");

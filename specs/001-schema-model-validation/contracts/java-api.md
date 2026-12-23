@@ -12,6 +12,11 @@ General conventions:
 - The built objects are immutable and thread-safe; the builders are not.
 - A model inconsistency throws `InvalidSchemaException` (at the `build()` of a shape or of the document). A
   non-conforming value **never** throws an exception.
+- A setter called twice keeps its last value, and that holds for an invalid value too: an error a setter
+  finds itself (`number().minimum(Double.NaN)`) is reported at `build()`, and a later valid call of the same
+  setter withdraws it (`minimum(Double.NaN).minimum(1.0)` builds). A name is different: declaring a property
+  or a definition again is the duplicate the model refuses, never a correction, even when the first
+  declaration was itself refused.
 
 ## Package `re.neotamia.schema`: model
 
