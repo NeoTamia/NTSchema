@@ -15,9 +15,9 @@ public annotation class SchemaDsl
 /**
  * The scope of a document: its identifier, its named definitions and its root.
  *
- * Every call is handed to the builder of the core as it happens, so the core stays the one that decides: two
- * definitions of the same name are refused at `build()`, with the location and the message of the Java API
- * (constitution II).
+ * Every call is handed to the builder of the core as it happens, and the [id] when the document is built, so
+ * the core stays the one that decides: two definitions of the same name are refused at `build()`, with the
+ * location and the message of the Java API (constitution II).
  */
 @SchemaDsl
 public class DocumentScope internal constructor() : ShapeFactory {
@@ -26,14 +26,11 @@ public class DocumentScope internal constructor() : ShapeFactory {
     /**
      * The identifier of the document, written as `$id` when it is set.
      *
-     * It is handed to the builder of the core as soon as a value is assigned. The core offers no way to drop an
-     * identifier: assigning `null` leaves the document without one only if none was assigned before.
+     * The scope records it like [MetaScope] records the metadata and hands the last value to the builder of
+     * the core when the document is built: assigning `null` leaves the document without an identifier, even
+     * after a value was assigned.
      */
     public var id: String? = null
-        set(value) {
-            field = value
-            if (value != null) builder.id(value)
-        }
 
     /**
      * Sets the root shape of the document.
@@ -59,7 +56,10 @@ public class DocumentScope internal constructor() : ShapeFactory {
      *
      * @return the document
      */
-    internal fun build(): SchemaDocument = builder.build()
+    internal fun build(): SchemaDocument {
+        id?.let(builder::id)
+        return builder.build()
+    }
 }
 
 /**

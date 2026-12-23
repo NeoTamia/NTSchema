@@ -17,7 +17,7 @@ public fun schema(block: ShapeFactory.() -> Schema): Schema
 
 @SchemaDsl
 public class DocumentScope : ShapeFactory {
-    public var id: String?
+    public var id: String?              // the last value is applied at build(); null = no `$id`
     public fun root(schema: Schema)
     public fun define(name: String, schema: Schema)
 }

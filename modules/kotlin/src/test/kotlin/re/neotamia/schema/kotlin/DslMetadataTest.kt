@@ -232,21 +232,26 @@ class DslMetadataTest {
     }
 
     /**
-     * The scope records the identifier it was given and hands it to the core as soon as it is assigned. The
-     * core offers no way to drop one: a later `null` leaves the document as it was.
+     * The scope records the identifier like [MetaScope] records the metadata, and hands the last value to the
+     * core when the document is built: a later `null` drops an identifier assigned before it, so the document
+     * is the one the getter describes.
      */
     @Test
-    fun keepsTheIdentifierAssignedInTheBlock() {
+    fun writesTheLastIdentifierAssignedInTheBlock() {
         var recorded: String? = null
+        var cleared: String? = "not read"
         val document = schemaDocument {
-            id = "https://example.com/kept.json"
+            id = "https://example.com/dropped.json"
             recorded = id
             id = null
+            cleared = id
             root(obj {})
         }
 
-        assertEquals("https://example.com/kept.json", recorded, "the scope records the identifier")
-        assertEquals("https://example.com/kept.json", document.id().orElse(null), "a later `null` keeps it")
+        assertEquals("https://example.com/dropped.json", recorded, "the scope records the identifier")
+        assertEquals(null, cleared, "a later `null` clears it")
+        assertEquals(Optional.empty<String>(), document.id(), "the document follows the scope")
+        assertFalse(document.toJson().contains("\"${'$'}id\""), "no `\$id` once the identifier is cleared")
     }
 
     /**
