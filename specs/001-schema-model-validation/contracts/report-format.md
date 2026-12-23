@@ -103,6 +103,7 @@ Normalized form (`Path.toNormalizedPath()`): each key as `['…']`, each index a
 | `String` | JSON literal between quotes, escaped like the JSON output; beyond 64 code points, truncated to 64 followed by `…` before the closing quote |
 | `Map` | `object (N entries)` |
 | `List` | `list (N items)` |
+| container of a `cyclic-value` | `list (cycle to <path>)` or `object (cycle to <path>)`, `<path>` being the first occurrence of the container (`cycleTarget()`): `prefixed(Path)` moves it with the path of the anomaly |
 | other | `<full.name.of.the.Class>` |
 
 ## Line of `format()`

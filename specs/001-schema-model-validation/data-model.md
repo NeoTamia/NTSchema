@@ -148,9 +148,11 @@ Equality and `hashCode` by `code`. List of the core categories:
 | `expected` | `String` | readable text, non-null (may be empty) |
 | `found` | `String` | rendering of the found value (see report-format) |
 | `message` | `String` | English, non-empty |
+| `cycleTarget` | `Optional<Path>` | for `cyclic-value`: path of the first occurrence of the container, rendered in `found` |
 
 Built by the validator, or by an integrator through `Anomaly.builder()`. `withSeverity(Severity)` and
-`prefixed(Path)` return a copy.
+`prefixed(Path)` return a copy; `prefixed(Path)` moves the `cycleTarget` too, with the `found` that renders
+it and the generated message.
 
 ## ValidationReport
 

@@ -5,6 +5,7 @@ import java.math.BigInteger;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import re.neotamia.schema.internal.JsonText;
 
 /**
@@ -28,14 +29,18 @@ public final class Anomaly {
     private final String expected;
     private final String found;
     private final String message;
+    private final Cycle cycle;
+    private final boolean generated;
 
-    private Anomaly(Path path, Category category, Severity severity, String expected, String found, String message) {
+    private Anomaly(Path path, Category category, Severity severity, String expected, String found, String message, Cycle cycle, boolean generated) {
         this.path = path;
         this.category = category;
         this.severity = severity;
         this.expected = expected;
         this.found = found;
         this.message = message;
+        this.cycle = cycle;
+        this.generated = generated;
     }
 
     /**
@@ -96,6 +101,15 @@ public final class Anomaly {
     }
 
     /**
+     * Where the container of a {@code cyclic-value} anomaly first appears on the path, when the found value is a cycle.
+     *
+     * @return the path of the first occurrence, for example {@code $.a}; empty unless {@link Builder#foundCycle(String, Path)} gave the found value
+     */
+    public Optional<Path> cycleTarget() {
+        return cycle == null ? Optional.empty() : Optional.of(cycle.target());
+    }
+
+    /**
      * The readable sentence of the anomaly. Not contractual: only its shape, one line, is.
      *
      * @return the message, never empty
@@ -111,17 +125,23 @@ public final class Anomaly {
      * @return the copy
      */
     public Anomaly withSeverity(Severity severity) {
-        return new Anomaly(path, category, Objects.requireNonNull(severity, "The severity of an anomaly must not be null."), expected, found, message);
+        return new Anomaly(path, category, Objects.requireNonNull(severity, "The severity of an anomaly must not be null."), expected, found, message, cycle,
+                generated);
     }
 
     /**
-     * A copy of this anomaly whose path is moved under a base path.
+     * A copy of this anomaly whose path is moved under a base path. The target of a cycle moves with it, and so do the found value that renders it and the
+     * generated message; a message given to the builder is kept as is.
      *
      * @param base the path to prepend, never {@code null}
      * @return the copy
      */
     public Anomaly prefixed(Path base) {
-        return new Anomaly(Objects.requireNonNull(base, "The base path must not be null.").resolve(path), category, severity, expected, found, message);
+        Objects.requireNonNull(base, "The base path must not be null.");
+        final Cycle moved = cycle == null ? null : new Cycle(cycle.kind(), base.resolve(cycle.target()));
+        final String rendered = moved == null ? found : moved.render();
+        final String text = generated ? oneLine(generateMessage(category, expected, rendered)) : message;
+        return new Anomaly(base.resolve(path), category, severity, expected, rendered, text, moved, generated);
     }
 
     /**
@@ -182,6 +202,20 @@ public final class Anomaly {
         return "Expected " + expected + ", found " + found + ".";
     }
 
+    /**
+     * The found value of a {@code cyclic-value} anomaly: the kind of the container and the path of its first occurrence, rendered lazily so that a prefix moves
+     * the path.
+     *
+     * @param kind the kind of the container, {@code list} or {@code object}
+     * @param target the path of the first occurrence
+     */
+    private record Cycle(String kind, Path target) {
+
+        String render() {
+            return kind + " (cycle to " + target + ")";
+        }
+    }
+
     @Override
     public String toString() {
         return severity + " " + path + " [" + category.code() + "] " + message;
@@ -198,6 +232,7 @@ public final class Anomaly {
         private String expected = "";
         private String found;
         private String message;
+        private Cycle cycle;
 
         private Builder(Path path, Category category) {
             this.path = path;
@@ -235,6 +270,22 @@ public final class Anomaly {
          */
         public Builder found(String found) {
             this.found = Objects.requireNonNull(found, "The found value of an anomaly must not be null.");
+            this.cycle = null;
+            return this;
+        }
+
+        /**
+         * Sets what was found to a container met again on its own path, rendered {@code <kind> (cycle to <target>)}. The target is kept on the anomaly, so that
+         * {@link Anomaly#prefixed(Path)} moves it with the path.
+         *
+         * @param kind the kind of the container, for example {@code list} or {@code object}, never {@code null}
+         * @param target the path of the first occurrence of the container, never {@code null}
+         * @return this builder
+         */
+        public Builder foundCycle(String kind, Path target) {
+            this.cycle = new Cycle(Objects.requireNonNull(kind, "The kind of a cycle must not be null."),
+                    Objects.requireNonNull(target, "The target of a cycle must not be null."));
+            this.found = cycle.render();
             return this;
         }
 
@@ -277,7 +328,7 @@ public final class Anomaly {
                 throw new IllegalArgumentException("The message of an anomaly must not be empty.");
             }
             final String text = oneLine(message == null ? generateMessage(category, expected, found) : message);
-            return new Anomaly(path, category, severity, expected, found, text);
+            return new Anomaly(path, category, severity, expected, found, text, cycle, message == null);
         }
     }
 }

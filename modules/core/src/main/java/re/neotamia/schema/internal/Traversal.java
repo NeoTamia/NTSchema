@@ -544,7 +544,7 @@ public final class Traversal {
 
     private Anomaly cyclic(Path path, String kind, Path first) {
         return Anomaly.builder(path, Category.CYCLIC_VALUE).severity(options.severityOf(Category.CYCLIC_VALUE)).expected("acyclic value")
-                .found(kind + " (cycle to " + first + ")").build();
+                .foundCycle(kind, first).build();
     }
 
     private Anomaly anomaly(Path path, Category category, String expected, Object found) {

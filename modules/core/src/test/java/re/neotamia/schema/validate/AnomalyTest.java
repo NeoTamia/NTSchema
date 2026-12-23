@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import re.neotamia.schema.SchemaDocument;
@@ -79,6 +80,40 @@ class AnomalyTest {
     void refusesAnAnomalyWithoutAFoundValue() {
         assertThrows(IllegalStateException.class, () -> Anomaly.builder(Path.root(), Category.WRONG_TYPE).expected("integer").build(),
                 "the found value is mandatory in the report format");
+    }
+
+    @Test
+    void movesTheTargetOfACycleWithThePath() {
+        final List<Object> cyclic = new ArrayList<>();
+        cyclic.add(cyclic);
+        final Validator validator = Validator.of(SchemaDocument.of(Schemas.object().property("a", Schemas.list(Schemas.any())).build()));
+        final Map<String, Object> data = new LinkedHashMap<>();
+        data.put("a", cyclic);
+
+        final Anomaly anomaly = validator.validate(data).prefixed(Path.of("config", 2)).anomalies().getFirst();
+
+        assertEquals("$.config[2].a[0]", anomaly.path().toString());
+        assertEquals(Optional.of(Path.of("config", 2, "a")), anomaly.cycleTarget());
+        assertEquals("list (cycle to $.config[2].a)", anomaly.found(), "the target moves with the path");
+        assertEquals("Expected acyclic value, found list (cycle to $.config[2].a).", anomaly.message(), "and so does the generated message");
+        assertEquals(Optional.of(Path.of("config", 2, "a")), anomaly.withSeverity(Severity.WARNING).cycleTarget(), "a copy keeps the target");
+    }
+
+    @Test
+    void keepsAGivenMessageAndForgetsACycleReplacedByAnotherValue() {
+        final Anomaly given = Anomaly.builder(Path.of("b"), Category.CYCLIC_VALUE).expected("acyclic value").foundCycle("object", Path.root())
+                .message("A cycle of the integrator.").build();
+
+        final Anomaly moved = given.prefixed(Path.of("x"));
+
+        assertEquals("object (cycle to $.x)", moved.found());
+        assertEquals("A cycle of the integrator.", moved.message(), "a given message is the integrator's own");
+        final Anomaly replaced = Anomaly.builder(Path.root(), Category.CYCLIC_VALUE).foundCycle("list", Path.of("a")).found("list (1 items)").build();
+        assertEquals(Optional.empty(), replaced.cycleTarget(), "a found value set afterwards is no cycle");
+        assertEquals("list (1 items)", replaced.prefixed(Path.of("x")).found());
+        assertEquals(Optional.empty(), Anomaly.builder(Path.root(), Category.WRONG_TYPE).foundValue(1).build().cycleTarget());
+        assertThrows(NullPointerException.class, () -> Anomaly.builder(Path.root(), Category.CYCLIC_VALUE).foundCycle(null, Path.root()));
+        assertThrows(NullPointerException.class, () -> Anomaly.builder(Path.root(), Category.CYCLIC_VALUE).foundCycle("list", null));
     }
 
     @Test
