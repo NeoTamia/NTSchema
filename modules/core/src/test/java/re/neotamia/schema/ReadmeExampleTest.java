@@ -2,73 +2,138 @@ package re.neotamia.schema;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import re.neotamia.schema.testing.NetworkntReferenceValidator;
 import re.neotamia.schema.validate.Anomaly;
 import re.neotamia.schema.validate.Category;
 import re.neotamia.schema.validate.Severity;
+import re.neotamia.schema.validate.ValidationOptions;
 import re.neotamia.schema.validate.ValidationReport;
 import re.neotamia.schema.validate.Validator;
+import re.neotamia.schema.write.Dialect;
 import re.neotamia.schema.write.SchemaWriter;
 
 /**
- * The Java example of the README, copied identically: the body of its {@code main} is the body of this test, followed by the assertions. It compiles here, the
- * text it writes is a valid draft-07 schema (SC-001) and the report it produces is the one the README shows: the example is the first contact of a third-party
- * developer with the library (SC-005), so it must neither rot nor lie.
+ * The Java snippets of the README, run as they are written: the example is the first contact of a third-party developer with the library (SC-005), so it must
+ * neither rot nor lie.
+ *
+ * <p>
+ * Each snippet sits in this file between a {@code // README <name>: begin} and a {@code // README <name>: end} comment. The build passes the path of the README
+ * and of this source file as the {@code ntschema.readme} and {@code ntschema.readmeTest} system properties (both inputs of the test task), and
+ * {@link #theReadmeShowsTheCodeThisTestRuns()} compares each snippet with its fenced block of the README, whitespace aside. The other test runs the snippets:
+ * the example writes a valid draft-07 schema (SC-001) and prints the report the README shows, the dialect snippet writes the same draft-07 text and a valid
+ * 2020-12 schema, and the strictness snippet turns the {@code decimal-for-integer} warning into an error.
  */
 class ReadmeExampleTest {
 
+    private static final Pattern WHITESPACE = Pattern.compile("\\s+");
+
     @Test
     void theExampleOfTheReadmeDescribesWritesAndValidates() {
-        SchemaDocument doc = SchemaDocument.builder()
-                .define("Server",
-                        Schemas.object().property("host", Schemas.string().minLength(1).description("Host name"))
-                                .property("port", Schemas.integer().range(1, 65535).defaultValue(25565)).property("tls", Schemas.bool().defaultValue(true))
-                                .property("maxPlayers", Schemas.integer().range(1, 1000).defaultValue(100))
-                                .property("compression", Schemas.integer().range(0, 9).defaultValue(2)))
-                .define("World",
-                        Schemas.object().property("name", Schemas.string().minLength(1)).property("seed", Schemas.integer().nullable(true))
-                                .property("difficulty", Schemas.enumOf("easy", "normal", "hard"))
-                                .property("viewDistance", Schemas.integer().range(2, 32).defaultValue(10))
-                                .property("keepInventory", Schemas.bool().defaultValue(false)))
-                .root(Schemas.object().property("server", Schemas.ref("Server")).property("worlds", Schemas.list(Schemas.ref("World")))
-                        .property("plugins", Schemas.list(Schemas.string())).property("permissions", Schemas.map(Schemas.bool()))
-                        .property("motd", Schemas.string().maxLength(64).markdownDescription("**Message** shown in the server list"))
-                        .property("logLevel", Schemas.enumOf("OFF", "SEVERE", "WARNING", "INFO", "FINE"))
-                        .property("autosaveMinutes", Schemas.number().range(0.5, 60).multipleOf(0.5).defaultValue(5.0))
-                        .property("whitelist", Schemas.set(Schemas.string()))
-                        .property("spawnProtection", Schemas.integer().range(0, 64).deprecated("Use the world settings."))
-                        .property("enableQuery", Schemas.bool().defaultValue(false)).allowExtra("$schema"))
-                .build();
+        final PrintStream standardOutput = System.out;
+        final ByteArrayOutputStream printed = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(printed, true, StandardCharsets.UTF_8));
+        try {
+            // README example: begin
+            SchemaDocument doc = SchemaDocument.builder()
+                    .define("Server",
+                            Schemas.object().property("host", Schemas.string().minLength(1).description("Host name"))
+                                    .property("port", Schemas.integer().range(1, 65535).defaultValue(25565)).property("tls", Schemas.bool().defaultValue(true))
+                                    .property("maxPlayers", Schemas.integer().range(1, 1000).defaultValue(100))
+                                    .property("compression", Schemas.integer().range(0, 9).defaultValue(2)))
+                    .define("World",
+                            Schemas.object().property("name", Schemas.string().minLength(1)).property("seed", Schemas.integer().nullable(true))
+                                    .property("difficulty", Schemas.enumOf("easy", "normal", "hard"))
+                                    .property("viewDistance", Schemas.integer().range(2, 32).defaultValue(10))
+                                    .property("keepInventory", Schemas.bool().defaultValue(false)))
+                    .root(Schemas.object().property("server", Schemas.ref("Server")).property("worlds", Schemas.list(Schemas.ref("World")))
+                            .property("plugins", Schemas.list(Schemas.string())).property("permissions", Schemas.map(Schemas.bool()))
+                            .property("motd", Schemas.string().maxLength(64).markdownDescription("**Message** shown in the server list"))
+                            .property("logLevel", Schemas.enumOf("OFF", "SEVERE", "WARNING", "INFO", "FINE"))
+                            .property("autosaveMinutes", Schemas.number().range(0.5, 60).multipleOf(0.5).defaultValue(5.0))
+                            .property("whitelist", Schemas.set(Schemas.string()))
+                            .property("spawnProtection", Schemas.integer().range(0, 64).deprecated("Use the world settings."))
+                            .property("enableQuery", Schemas.bool().defaultValue(false)).allowExtra("$schema"))
+                    .build();
 
-        String json = SchemaWriter.draft07().toJson(doc);
+            String json = SchemaWriter.draft07().toJson(doc);
 
-        Map<String, Object> config = new LinkedHashMap<>();
-        config.put("server", Map.of("host", "play.example.com", "port", 25566));
-        config.put("logLevel", "LOUD");
-        config.put("autosaveMinutes", 7.3);
-        config.put("prot", 25565);
+            Map<String, Object> config = new LinkedHashMap<>();
+            config.put("server", Map.of("host", "play.example.com", "port", 25566));
+            config.put("logLevel", "LOUD");
+            config.put("autosaveMinutes", 7.3);
+            config.put("prot", 25565);
 
-        ValidationReport report = Validator.of(doc).validate(config);
-        System.out.print(report.format());
+            ValidationReport report = Validator.of(doc).validate(config);
+            System.out.print(report.format());
+            // README example: end
 
-        assertEquals(List.of(), new NetworkntReferenceValidator().validateSchema(json), "a valid draft-07 schema");
-        assertFalse(report.isSuccess());
-        assertEquals(List.of("$.logLevel not-in-enum ERROR one of: \"OFF\", \"SEVERE\", \"WARNING\", \"INFO\", \"FINE\"" + " \"LOUD\"",
-                "$.autosaveMinutes not-multiple-of ERROR multiple of 0.5 7.3",
-                "$.prot unknown-key ERROR one of: server, worlds, plugins, permissions, motd, logLevel,"
-                        + " autosaveMinutes, whitelist, spawnProtection, enableQuery, $schema \"prot\""),
-                positionsAndFields(report));
-        assertEquals("""
-                ERROR $.logLevel [not-in-enum] Expected one of: "OFF", "SEVERE", "WARNING", "INFO", "FINE", found "LOUD".
-                ERROR $.autosaveMinutes [not-multiple-of] Expected multiple of 0.5, found 7.3.
-                ERROR $.prot [unknown-key] Unknown key "prot".
-                """, report.format());
+            assertEquals(List.of(), new NetworkntReferenceValidator().validateSchema(json), "a valid draft-07 schema");
+            assertFalse(report.isSuccess());
+            assertEquals(List.of("$.logLevel not-in-enum ERROR one of: \"OFF\", \"SEVERE\", \"WARNING\", \"INFO\", \"FINE\"" + " \"LOUD\"",
+                    "$.autosaveMinutes not-multiple-of ERROR multiple of 0.5 7.3",
+                    "$.prot unknown-key ERROR one of: server, worlds, plugins, permissions, motd, logLevel,"
+                            + " autosaveMinutes, whitelist, spawnProtection, enableQuery, $schema \"prot\""),
+                    positionsAndFields(report));
+            final String shown = fencedBlock(readme(), "## Example", "text");
+            assertEquals(shown, report.format(), "the report of the README");
+            assertEquals(shown, printed.toString(StandardCharsets.UTF_8), "what the example prints");
+
+            assertDialects(doc, json);
+            assertStrictness(doc);
+        } finally {
+            System.setOut(standardOutput);
+        }
+    }
+
+    @Test
+    void theReadmeShowsTheCodeThisTestRuns() {
+        final String readme = readme();
+        final String source = readText(property("ntschema.readmeTest"));
+        assertEquals(normalised(mainBody(fencedBlock(readme, "## Example", "java"))), normalised(snippet(source, "example")), "the example");
+        assertEquals(normalised(fencedBlock(readme, "## Choose the dialect", "java")), normalised(snippet(source, "dialect")), "the dialect");
+        assertEquals(normalised(fencedBlock(readme, "## Strictness", "java")), normalised(snippet(source, "strictness")), "the strictness");
+    }
+
+    private static void assertDialects(SchemaDocument doc, String json) {
+        // README dialect: begin
+        String draft07 = SchemaWriter.draft07().toJson(doc);
+        String draft2020 = SchemaWriter.of(Dialect.DRAFT_2020_12).toJson(doc);
+        // README dialect: end
+
+        assertEquals(json, draft07, "draft-07 is the default dialect");
+        assertEquals(List.of(), new NetworkntReferenceValidator().validateSchema(draft2020), "a valid 2020-12 schema");
+        assertTrue(draft2020.contains("\"$defs\""), "the definitions under $defs");
+    }
+
+    private static void assertStrictness(SchemaDocument doc) {
+        final Map<String, Object> config = Map.of("server", Map.of("host", "play.example.com", "port", 25565.0));
+        final ValidationReport lenient = Validator.of(doc).validate(config);
+
+        // README strictness: begin
+        ValidationOptions strict = ValidationOptions.builder().severity(Category.DECIMAL_FOR_INTEGER, Severity.ERROR).build();
+        ValidationReport report = Validator.of(doc, strict).validate(config);
+        // README strictness: end
+
+        assertTrue(lenient.isSuccess(), "a warning by default");
+        assertEquals("WARNING $.server.port [decimal-for-integer] Expected integer, found 25565.0.\n", lenient.format());
+        assertFalse(report.isSuccess(), "an error once strict");
+        assertEquals("ERROR $.server.port [decimal-for-integer] Expected integer, found 25565.0.\n", report.format());
     }
 
     private static List<String> positionsAndFields(ValidationReport report) {
@@ -79,5 +144,80 @@ class ReadmeExampleTest {
             found.add(anomaly.path() + " " + category.code() + " " + severity + " " + anomaly.expected() + " " + anomaly.found());
         }
         return found;
+    }
+
+    private static String readme() {
+        return readText(property("ntschema.readme"));
+    }
+
+    private static String property(String name) {
+        final String value = System.getProperty(name);
+        assertNotNull(value, "the " + name + " system property, set by the build script");
+        return value;
+    }
+
+    private static String readText(String path) {
+        try {
+            return Files.readString(Path.of(path));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read " + path, e);
+        }
+    }
+
+    /**
+     * The content of the first {@code language} fenced block of the README section that starts with {@code heading}, each line ending with a line feed.
+     */
+    private static String fencedBlock(String readme, String heading, String language) {
+        final int section = readme.indexOf("\n" + heading + "\n");
+        assertTrue(section >= 0, "the README has a section " + heading);
+        final int next = readme.indexOf("\n## ", section + 1);
+        final String text = next < 0 ? readme.substring(section) : readme.substring(section, next);
+        final String fence = "\n```" + language + "\n";
+        final int start = text.indexOf(fence);
+        assertTrue(start >= 0, "the section " + heading + " has a " + language + " block");
+        final int end = text.indexOf("\n```", start + fence.length() - 1);
+        return text.substring(start + fence.length(), end + 1);
+    }
+
+    /**
+     * The body of the {@code main} method of a class, without its braces.
+     */
+    private static String mainBody(String example) {
+        final List<String> lines = example.lines().toList();
+        int main = 0;
+        while (!lines.get(main).contains("public static void main(String[] args) {")) {
+            main++;
+        }
+        final String closing = lines.get(main).substring(0, lines.get(main).indexOf("public")) + "}";
+        int end = main + 1;
+        while (!lines.get(end).equals(closing)) {
+            end++;
+        }
+        return String.join("\n", lines.subList(main + 1, end));
+    }
+
+    /**
+     * The lines of this source file between {@code // README <name>: begin} and {@code // README <name>: end}.
+     */
+    private static String snippet(String source, String name) {
+        final List<String> lines = source.lines().map(String::strip).toList();
+        final int begin = lines.indexOf("// README " + name + ": begin");
+        final int end = lines.indexOf("// README " + name + ": end");
+        assertTrue(begin >= 0 && end > begin, "the " + name + " snippet is marked in the test source");
+        return String.join("\n", lines.subList(begin + 1, end));
+    }
+
+    /**
+     * The code without its layout: a run of whitespace between two identifier characters becomes one space, any other run disappears, so that the formatter of
+     * the test sources and the hand layout of the README compare equal while a changed token does not.
+     */
+    private static String normalised(String code) {
+        final String text = code.strip();
+        return WHITESPACE.matcher(text)
+                .replaceAll(match -> isIdentifierPart(text.charAt(match.start() - 1)) && isIdentifierPart(text.charAt(match.end())) ? " " : "");
+    }
+
+    private static boolean isIdentifierPart(char character) {
+        return Character.isLetterOrDigit(character) || character == '_' || character == '$';
     }
 }

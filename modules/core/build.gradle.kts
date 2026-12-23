@@ -69,6 +69,21 @@ tasks.test {
     useJUnitPlatform {
         excludeTags("performance")
     }
+    // `ReadmeExampleTest` compares the snippets of the README with the code it runs, by the paths this
+    // script hands it: both files are inputs, so editing the README or the layout of the test reruns it
+    // even though the build cache is enabled.
+    val readme = layout.projectDirectory.file("../../README.md")
+    val readmeTest = layout.projectDirectory.file("src/test/java/re/neotamia/schema/ReadmeExampleTest.java")
+    inputs
+        .file(readme)
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("readme")
+    inputs
+        .file(readmeTest)
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("readmeTest")
+    systemProperty("ntschema.readme", readme.asFile.absolutePath)
+    systemProperty("ntschema.readmeTest", readmeTest.asFile.absolutePath)
 }
 
 val performanceTest = tasks.register<Test>("performanceTest") {
