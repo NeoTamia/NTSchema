@@ -1,11 +1,64 @@
 #!/usr/bin/env bash
 #
-# What a push must not carry: a tree the build would refuse.
+# What a push must not carry: a commit the build would refuse.
 #
 # `check` is the whole gate — the format check of Spotless, the `UpgradeToJava21` recipes of
-# OpenRewrite and the tests — so this hook runs the same command as the build and a push cannot slip
-# past a red one. `./gradlew installGitHooks`, run once per clone, points git at this directory.
+# OpenRewrite and the tests — so this hook runs the same command as the build on every commit the
+# push sends, and a push cannot slip past a red one.
+#
+# The commit is checked, not the working tree: git gives the pushed refs on stdin, and for each
+# distinct commit the hook runs `./gradlew --quiet check` in place when that commit is HEAD and the
+# working tree has no change (tracked or untracked, ignored files aside), and otherwise in a temporary
+# detached `git worktree` of the commit, removed when the hook exits. A deleted ref has nothing to
+# check, and a tag is skipped: it names a commit, it brings no code of its own.
+#
+# `git push --no-verify` skips this hook. `./gradlew installGitHooks`, run once per clone, points git
+# at this directory.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
-exec ./gradlew --quiet check
+
+checked=" "
+scratch=""
+
+cleanup() {
+    if [ -n "$scratch" ]; then
+        git worktree remove --force "$scratch/tree" >/dev/null 2>&1 || true
+        rm -rf "$scratch"
+        git worktree prune >/dev/null 2>&1 || true
+    fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
+
+run_check() {
+    local sha=$1
+    if [ "$sha" = "$(git rev-parse HEAD)" ] && [ -z "$(git status --porcelain)" ]; then
+        # stdin carries the refs still to read: Gradle must not swallow them.
+        ./gradlew --quiet check </dev/null
+        return
+    fi
+    echo "pre-push: checking ${sha} in a temporary worktree" >&2
+    cleanup
+    scratch=$(mktemp -d "${TMPDIR:-/tmp}/pre-push.XXXXXX")
+    git worktree add --detach --quiet "$scratch/tree" "$sha" </dev/null
+    (cd "$scratch/tree" && ./gradlew --quiet check </dev/null)
+    cleanup
+    scratch=""
+}
+
+while read -r _ local_sha remote_ref _; do
+    # A deletion pushes the zero id: nothing reaches the remote, nothing to check.
+    case "$local_sha" in
+        *[!0]*) ;;
+        *) continue ;;
+    esac
+    case "$remote_ref" in
+        refs/tags/*) continue ;;
+    esac
+    case "$checked" in
+        *" $local_sha "*) continue ;;
+    esac
+    run_check "$local_sha"
+    checked="$checked$local_sha "
+done

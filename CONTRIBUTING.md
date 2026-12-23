@@ -127,7 +127,7 @@ Once cloned, install the git hooks of the project, once per clone:
 ./gradlew installGitHooks
 ```
 
-It sets `core.hooksPath=.githooks`, whose `pre-push` hook runs `./gradlew check` before a push,
+It sets `core.hooksPath=.githooks`, whose `pre-push` hook runs `./gradlew check` on each commit you push,
 so a push the CI would refuse is refused locally first (`git push --no-verify` skips it). Nothing else
 writes the git configuration: the task refuses to run when the root of the git work tree is not the
 root of this project (a vendored copy, an `includeBuild`), and leaves another `core.hooksPath`, local or

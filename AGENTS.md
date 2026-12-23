@@ -118,7 +118,8 @@ Never apply the convention to an application or a standalone library: consumers 
      to rewrite (a `get(0)` that should be `getFirst()`, a cast that a pattern variable replaces, an
      `instanceof` chain that a `switch` replaces). `./gradlew rewriteRun` applies them, then `spotlessApply`
      restores the layout.
-   - A `pre-push` hook in `.githooks` runs `check`. Nothing installs it behind your back: run
+   - A `pre-push` hook in `.githooks` runs `check` on each pushed commit (in a temporary worktree
+     when it is not a clean HEAD). Nothing installs it behind your back: run
      `./gradlew installGitHooks` once per clone, which sets `core.hooksPath=.githooks`. The task
      refuses when the root of the git work tree is not the root of this build (a vendored copy, an
      `includeBuild`), and keeps another `core.hooksPath` (local or global) unless `-Pforce` is given.
