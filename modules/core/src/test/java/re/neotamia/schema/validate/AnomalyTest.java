@@ -108,9 +108,9 @@ class AnomalyTest {
 
         assertEquals("object (cycle to $.x)", moved.found());
         assertEquals("A cycle of the integrator.", moved.message(), "a given message is the integrator's own");
-        final Anomaly replaced = Anomaly.builder(Path.root(), Category.CYCLIC_VALUE).foundCycle("list", Path.of("a")).found("list (1 items)").build();
+        final Anomaly replaced = Anomaly.builder(Path.root(), Category.CYCLIC_VALUE).foundCycle("list", Path.of("a")).found("list (1 item)").build();
         assertEquals(Optional.empty(), replaced.cycleTarget(), "a found value set afterwards is no cycle");
-        assertEquals("list (1 items)", replaced.prefixed(Path.of("x")).found());
+        assertEquals("list (1 item)", replaced.prefixed(Path.of("x")).found());
         assertEquals(Optional.empty(), Anomaly.builder(Path.root(), Category.WRONG_TYPE).foundValue(1).build().cycleTarget());
         assertThrows(NullPointerException.class, () -> Anomaly.builder(Path.root(), Category.CYCLIC_VALUE).foundCycle(null, Path.root()));
         assertThrows(NullPointerException.class, () -> Anomaly.builder(Path.root(), Category.CYCLIC_VALUE).foundCycle("list", null));
@@ -153,6 +153,8 @@ class AnomalyTest {
         assertEquals("object (0 entries)", Anomaly.render(new LinkedHashMap<>()));
         assertEquals("list (3 items)", Anomaly.render(listOf(1, 2, 3)));
         assertEquals("list (0 items)", Anomaly.render(new ArrayList<>()));
+        assertEquals("list (1 item)", Anomaly.render(listOf(1)), "the singular for one item");
+        assertEquals("object (1 entry)", Anomaly.render(mapOf("host", "localhost")), "and for one entry");
         assertEquals("<java.time.LocalDate>", Anomaly.render(LocalDate.of(2026, 1, 1)));
         assertEquals("<java.lang.StringBuilder>", Anomaly.render(new StringBuilder()));
     }

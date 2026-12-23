@@ -182,7 +182,7 @@ class ValidatorContainersTest {
         assertEquals(List.of("$[2] duplicate", "$[3] duplicate", "$[7] duplicate", "$[4] wrong-type"), positions(report),
                 "an object and a list are compared by their content, a null with a null, and a value outside the model is never a duplicate, but a "
                         + "wrong-type of its own");
-        assertEquals("object (1 entries)", report.anomalies().getFirst().found());
+        assertEquals("object (1 entry)", report.anomalies().getFirst().found());
         assertEquals("list (2 items)", report.anomalies().get(1).found());
         assertEquals("null", report.anomalies().get(2).found());
         assertEquals("unique items", report.anomalies().getFirst().expected());

@@ -101,8 +101,8 @@ Normalized form (`Path.toNormalizedPath()`): each key as `['…']`, each index a
 | non-finite `Float`, `Double` | `NaN`, `Infinity`, `-Infinity` (the value is classified `wrong-type` before any conversion, never converted to `BigDecimal`) |
 | `BigDecimal` | `toString()` |
 | `String` | JSON literal between quotes, escaped like the JSON output; beyond 64 code points, truncated to 64 followed by `…` before the closing quote |
-| `Map` | `object (N entries)` |
-| `List` | `list (N items)` |
+| `Map` | `object (N entries)`, `object (1 entry)` for a single entry |
+| `List` | `list (N items)`, `list (1 item)` for a single item |
 | container of a `cyclic-value` | `list (cycle to <path>)` or `object (cycle to <path>)`, `<path>` being the first occurrence of the container (`cycleTarget()`): `prefixed(Path)` moves it with the path of the anomaly |
 | other | `<full.name.of.the.Class>` |
 

@@ -149,8 +149,8 @@ public final class Anomaly {
      * and a {@code NaN} or an infinity is rendered as such instead of being converted to a {@code BigDecimal}.
      *
      * @param value the found value, {@code null} included
-     * @return the rendering, for example {@code null}, {@code "abc"}, {@code 1.0E+20}, {@code object (2 entries)}, {@code list (3 items)} or
-     *         {@code <java.time.LocalDate>}
+     * @return the rendering, for example {@code null}, {@code "abc"}, {@code 1.0E+20}, {@code object (2 entries)}, {@code list (1 item)},
+     *         {@code list (3 items)} or {@code <java.time.LocalDate>}
      */
     public static String render(Object value) {
         if (value == null) return "null";
@@ -160,8 +160,8 @@ public final class Anomaly {
         if (value instanceof Float decimal) return renderFloat(decimal);
         if (value instanceof BigDecimal decimal) return decimal.toString();
         if (value instanceof Number number) return renderNumber(number);
-        if (value instanceof Map<?, ?> map) return "object (" + map.size() + " entries)";
-        if (value instanceof List<?> list) return "list (" + list.size() + " items)";
+        if (value instanceof Map<?, ?> map) return "object (" + map.size() + (map.size() == 1 ? " entry)" : " entries)");
+        if (value instanceof List<?> list) return "list (" + list.size() + (list.size() == 1 ? " item)" : " items)");
         return "<" + value.getClass().getName() + ">";
     }
 
