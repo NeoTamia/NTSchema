@@ -2,10 +2,12 @@ package re.neotamia.schema.validate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -157,6 +159,25 @@ class AnomalyTest {
         assertEquals("object (1 entry)", Anomaly.render(mapOf("host", "localhost")), "and for one entry");
         assertEquals("<java.time.LocalDate>", Anomaly.render(LocalDate.of(2026, 1, 1)));
         assertEquals("<java.lang.StringBuilder>", Anomaly.render(new StringBuilder()));
+    }
+
+    @Test
+    void rendersAHugeNumberByItsSize() {
+        final BigInteger limit = BigInteger.TEN.pow(64);
+        assertEquals("9".repeat(64), Anomaly.render(limit.subtract(BigInteger.ONE)), "64 digits are rendered in full");
+        assertEquals("-" + "9".repeat(64), Anomaly.render(limit.subtract(BigInteger.ONE).negate()));
+        assertEquals("<integer of 213 bits>", Anomaly.render(limit), "65 digits are not");
+        assertEquals("<negative integer of 213 bits>", Anomaly.render(limit.negate()));
+        assertEquals("<integer of 300 bits>", Anomaly.render(BigInteger.TWO.pow(299)), "the bit length is enough to tell");
+        assertEquals("9.99E+2147483647", Anomaly.render(new BigDecimal(BigInteger.valueOf(999), -2147483645)), "a short unscaled value, whatever its exponent");
+        assertEquals("<decimal of 213 bits, scale 3>", Anomaly.render(new BigDecimal(limit, 3)));
+        assertEquals("<negative decimal of 213 bits, scale -2>", Anomaly.render(new BigDecimal(limit.negate(), -2)));
+
+        final BigInteger huge = BigInteger.ONE.shiftLeft(1 << 23);
+        final String rendered = assertTimeoutPreemptively(Duration.ofSeconds(1), () -> Anomaly.render(huge), "the digits are never written out");
+        assertEquals("<integer of 8388609 bits>", rendered);
+        final Anomaly anomaly = Anomaly.builder(Path.root(), Category.OUT_OF_RANGE).expected("<= 1").foundValue(huge).build();
+        assertEquals("Expected <= 1, found <integer of 8388609 bits>.", anomaly.message());
     }
 
     @Test

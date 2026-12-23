@@ -23,6 +23,12 @@ public final class Anomaly {
 
     private static final String ELLIPSIS = "…";
 
+    /** The number of digits of an integer, or of the unscaled value of a decimal, beyond which {@link #render(Object)} gives its size instead. */
+    private static final int RENDERED_DIGIT_LIMIT = 64;
+
+    /** The smallest magnitude rendered by its size: {@code 10^64}, of 65 digits. */
+    private static final BigInteger RENDERED_MAGNITUDE_LIMIT = BigInteger.TEN.pow(RENDERED_DIGIT_LIMIT);
+
     private final Path path;
     private final Category category;
     private final Severity severity;
@@ -148,9 +154,15 @@ public final class Anomaly {
      * Renders a value as the report-format contract states it, without ever throwing: a value outside the generic model is rendered by the name of its class,
      * and a {@code NaN} or an infinity is rendered as such instead of being converted to a {@code BigDecimal}.
      *
+     *
+     * <p>
+     * A number whose digits (the unscaled value of a decimal) exceed 64 is rendered by its size, {@code <integer of N bits>} or
+     * {@code <decimal of N bits, scale S>}, preceded by {@code negative} when it is: writing out the digits of a huge number would take longer than the whole
+     * validation.
+     *
      * @param value the found value, {@code null} included
-     * @return the rendering, for example {@code null}, {@code "abc"}, {@code 1.0E+20}, {@code object (2 entries)}, {@code list (1 item)},
-     *         {@code list (3 items)} or {@code <java.time.LocalDate>}
+     * @return the rendering, for example {@code null}, {@code "abc"}, {@code 1.0E+20}, {@code <integer of 8388609 bits>}, {@code object (2 entries)},
+     *         {@code list (1 item)}, {@code list (3 items)} or {@code <java.time.LocalDate>}
      */
     public static String render(Object value) {
         if (value == null) return "null";
@@ -158,7 +170,7 @@ public final class Anomaly {
         if (value instanceof Boolean flag) return flag.booleanValue() ? "true" : "false";
         if (value instanceof Double decimal) return renderDouble(decimal);
         if (value instanceof Float decimal) return renderFloat(decimal);
-        if (value instanceof BigDecimal decimal) return decimal.toString();
+        if (value instanceof BigDecimal decimal) return renderDecimal(decimal);
         if (value instanceof Number number) return renderNumber(number);
         if (value instanceof Map<?, ?> map) return "object (" + map.size() + (map.size() == 1 ? " entry)" : " entries)");
         if (value instanceof List<?> list) return "list (" + list.size() + (list.size() == 1 ? " item)" : " items)");
@@ -178,10 +190,32 @@ public final class Anomaly {
     }
 
     private static String renderNumber(Number value) {
-        if (value instanceof Byte || value instanceof Short || value instanceof Integer || value instanceof Long || value instanceof BigInteger) {
+        if (value instanceof BigInteger integer) {
+            return isRenderedInFull(integer) ? integer.toString() : renderSize("integer", integer, "");
+        }
+        if (value instanceof Byte || value instanceof Short || value instanceof Integer || value instanceof Long) {
             return value.toString();
         }
         return "<" + value.getClass().getName() + ">";
+    }
+
+    private static String renderDecimal(BigDecimal decimal) {
+        final BigInteger unscaled = decimal.unscaledValue();
+        return isRenderedInFull(unscaled) ? decimal.toString() : renderSize("decimal", unscaled, ", scale " + decimal.scale());
+    }
+
+    /**
+     * Tells whether a whole value has at most {@value #RENDERED_DIGIT_LIMIT} digits. The bit length is read first, so a huge value is never compared, let alone
+     * written out: its digits would take seconds and megabytes.
+     */
+    private static boolean isRenderedInFull(BigInteger value) {
+        return value.bitLength() <= 4 * RENDERED_DIGIT_LIMIT && value.abs().compareTo(RENDERED_MAGNITUDE_LIMIT) < 0;
+    }
+
+    /** {@code <integer of N bits>}, {@code <negative decimal of N bits, scale S>}: the size of a value too long to render, which costs nothing to compute. */
+    private static String renderSize(String kind, BigInteger value, String suffix) {
+        final String sign = value.signum() < 0 ? "negative " : "";
+        return "<" + sign + kind + " of " + value.abs().bitLength() + " bits" + suffix + ">";
     }
 
     private static String renderText(String text) {

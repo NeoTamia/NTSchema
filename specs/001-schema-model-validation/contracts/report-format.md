@@ -96,10 +96,10 @@ Normalized form (`Path.toNormalizedPath()`): each key as `['…']`, each index a
 |---|---|
 | `null` | `null` |
 | `Boolean` | `true` / `false` |
-| integer (`Byte` … `BigInteger`) | decimal digits (`9223372036854775807`) |
+| integer (`Byte` … `BigInteger`) | decimal digits (`9223372036854775807`); beyond 64 digits, its size instead: `<integer of N bits>` (`N` the bit length of its magnitude, `<negative integer of N bits>` below zero), since writing out the digits of a huge number would cost seconds and megabytes |
 | finite `Float`, `Double` | `BigDecimal.valueOf(v).toString()` (`25565.0`, `1.0E+20`) for a `Double`; `new BigDecimal(Float.toString(v)).toString()` for a `Float`, so that `0.3f` gives `0.3` and not `0.30000001192092896` |
 | non-finite `Float`, `Double` | `NaN`, `Infinity`, `-Infinity` (the value is classified `wrong-type` before any conversion, never converted to `BigDecimal`) |
-| `BigDecimal` | `toString()` |
+| `BigDecimal` | `toString()`; when its unscaled value has more than 64 digits, its size instead: `<decimal of N bits, scale S>` (`<negative decimal of N bits, scale S>` below zero) |
 | `String` | JSON literal between quotes, escaped like the JSON output; beyond 64 code points, truncated to 64 followed by `…` before the closing quote |
 | `Map` | `object (N entries)`, `object (1 entry)` for a single entry |
 | `List` | `list (N items)`, `list (1 item)` for a single item |
