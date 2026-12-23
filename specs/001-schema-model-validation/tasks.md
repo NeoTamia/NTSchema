@@ -1017,8 +1017,10 @@ commands of T063.
 - [X] T069 Go through [quickstart.md](quickstart.md) §1 and §2 (§3, manual try in VS Code, optional).
   **Done when**: each command gives the expected result; note any gap in the PR. Depends on T064 to T068.
 - [X] T070 Full verification of `modules/core` and `modules/kotlin`: `./gradlew spotlessApply build` then
-  `git log --format=%s main..HEAD | grep -vE '^(feat|fix|docs|test|build|ci|chore|refactor)(\([a-z0-9-]+\))?!?: '`
-  must show nothing. **Done when**: exit code 0 and no line. Depends on T069.
+  `git log --format=%s main..HEAD | grep -vE '^(feat|fix|docs|test|build|ci|chore|refactor|perf|style|revert)(\([A-Za-z0-9-]+\))?!?: '`
+  must show nothing: the types are the ones of `CONTRIBUTING.md` plus `build`, and a scope may name a
+  directory such as `buildSrc`. **Done when**: the build exits with code 0 and the `grep` prints no line.
+  Depends on T069.
 
 ---
 
