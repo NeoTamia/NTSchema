@@ -11,6 +11,7 @@ import re.neotamia.schema.validate.Severity
 import re.neotamia.schema.validate.ValidationOptions
 import re.neotamia.schema.validate.Validator
 import re.neotamia.schema.write.SchemaWriter
+import java.io.DataInputStream
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.util.Optional
@@ -112,13 +113,114 @@ class DslMetadataTest {
 
     /**
      * The guard of the scoping the test above cannot assert: the compiler only hides the members of an outer
-     * scope from a receiver whose class carries the marker, so each scope of the contract must carry it.
-     * The `@DslMarker` on [SchemaDsl] itself has a binary retention, so reflection cannot read it.
+     * scope from a receiver whose class carries a marker, so each scope of the contract must carry
+     * [SchemaDsl], and [SchemaDsl] must itself be a marker. The compile-time rule — a block does not see the
+     * members of an outer scope — is then guaranteed by `@DslMarker`, which the compiler enforces; this test
+     * only guards the annotations it relies on.
+     *
+     * `@DslMarker` has a binary retention: it is written in the class file of [SchemaDsl] as an invisible
+     * annotation, which reflection cannot read, so the test reads the class file itself.
      */
     @Test
     fun marksEveryScopeOfTheDsl() {
         for (scope in listOf(ShapeFactory::class, MetaScope::class, ObjectScope::class, DocumentScope::class)) {
             assertTrue(scope.java.isAnnotationPresent(SchemaDsl::class.java), "${scope.simpleName} carries @SchemaDsl")
+        }
+        assertTrue(
+            "Lkotlin/DslMarker;" in invisibleAnnotationsOf(SchemaDsl::class.java),
+            "SchemaDsl is itself annotated with @DslMarker"
+        )
+    }
+
+    /**
+     * Reads the descriptors of the annotations a class file records in its `RuntimeInvisibleAnnotations`
+     * attribute (JVMS 4.7.17), the ones of a binary retention.
+     */
+    private fun invisibleAnnotationsOf(type: Class<*>): List<String> {
+        val bytes = requireNotNull(type.getResourceAsStream("${type.simpleName}.class")) { "the class file of $type" }
+        DataInputStream(bytes.buffered()).use { input ->
+            input.skipBytes(8) // magic, minor and major versions
+            val utf8 = arrayOfNulls<String>(input.readUnsignedShort())
+            var index = 1
+            while (index < utf8.size) {
+                when (val tag = input.readUnsignedByte()) {
+                    1 -> {
+                        utf8[index] = input.readUTF()
+                    }
+                    7, 8, 16, 19, 20 -> {
+                        input.skipBytes(2)
+                    }
+                    15 -> {
+                        input.skipBytes(3)
+                    }
+                    3, 4, 9, 10, 11, 12, 17, 18 -> {
+                        input.skipBytes(4)
+                    }
+                    5, 6 -> {
+                        input.skipBytes(8)
+                        index++ // a long or a double takes two entries
+                    }
+                    else -> {
+                        error("unknown constant pool tag $tag")
+                    }
+                }
+                index++
+            }
+            input.skipBytes(6) // access flags, this class, super class
+            input.skipBytes(2 * input.readUnsignedShort()) // interfaces
+            repeat(2) {
+                // fields, then methods
+                repeat(input.readUnsignedShort()) {
+                    input.skipBytes(6) // access flags, name, descriptor
+                    skipAttributes(input)
+                }
+            }
+            val annotations = mutableListOf<String>()
+            repeat(input.readUnsignedShort()) {
+                val name = utf8[input.readUnsignedShort()]
+                val length = input.readInt()
+                if (name == "RuntimeInvisibleAnnotations") {
+                    repeat(input.readUnsignedShort()) {
+                        annotations += requireNotNull(utf8[input.readUnsignedShort()])
+                        repeat(input.readUnsignedShort()) {
+                            input.skipBytes(2) // element name
+                            skipElementValue(input)
+                        }
+                    }
+                } else {
+                    input.skipBytes(length)
+                }
+            }
+            return annotations
+        }
+    }
+
+    private fun skipAttributes(input: DataInputStream) {
+        repeat(input.readUnsignedShort()) {
+            input.skipBytes(2)
+            input.skipBytes(input.readInt())
+        }
+    }
+
+    /** Skips an `element_value` of an annotation (JVMS 4.7.16.1). */
+    private fun skipElementValue(input: DataInputStream) {
+        when (val tag = input.readUnsignedByte().toChar()) {
+            'e' -> {
+                input.skipBytes(4)
+            }
+            '@' -> {
+                input.skipBytes(2)
+                repeat(input.readUnsignedShort()) {
+                    input.skipBytes(2)
+                    skipElementValue(input)
+                }
+            }
+            '[' -> {
+                repeat(input.readUnsignedShort()) { skipElementValue(input) }
+            }
+            else -> {
+                check(tag in "BCDFIJSZsc") { "unknown element value tag $tag" }.also { input.skipBytes(2) }
+            }
         }
     }
 
