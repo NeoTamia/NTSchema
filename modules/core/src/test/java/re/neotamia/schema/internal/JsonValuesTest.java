@@ -6,9 +6,11 @@ import re.neotamia.schema.InvalidSchemaException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -164,6 +166,22 @@ class JsonValuesTest {
         assertFalse(JsonValues.equalsJson(first, Map.of("a", 1, "c", 2)), "an object with another key");
         assertFalse(JsonValues.equalsJson(List.of(1, 2), List.of(1, 2, 3)), "a list of another size");
         assertFalse(JsonValues.equalsJson(first, List.of(1)), "an object is not a list");
+    }
+
+    @Test
+    void comparesAMapWithAKeyThatIsNotATextWithoutAskingTheOtherMap() {
+        final Map<Object, Object> nullKey = new HashMap<>();
+        nullKey.put(null, 1);
+        final Map<Object, Object> integerKey = new HashMap<>();
+        integerKey.put(1, 1);
+        final Map<String, Object> sorted = new TreeMap<>(Map.of("a", 1));
+        final Map<Integer, Object> sortedIntegers = new TreeMap<>(Map.of(1, 1));
+
+        assertFalse(JsonValues.equalsJson(nullKey, Map.of("a", 1)), "an immutable map refuses a null key with a NullPointerException");
+        assertFalse(JsonValues.equalsJson(integerKey, sorted), "a sorted map of texts refuses another key with a ClassCastException");
+        assertFalse(JsonValues.equalsJson(Map.of("a", 1), sortedIntegers), "a sorted map of integers refuses a text");
+        assertFalse(JsonValues.equalsJson(integerKey, new HashMap<>(integerKey)), "a map outside the model is equal to no other map");
+        assertTrue(JsonValues.equalsJson(sorted, Map.of("a", 1)), "a sorted map of texts is an object like the others");
     }
 
     @Test

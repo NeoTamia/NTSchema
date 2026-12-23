@@ -6,9 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 import re.neotamia.schema.SchemaDocument;
 import re.neotamia.schema.Schemas;
@@ -179,6 +181,27 @@ class ValidatorContainersTest {
         assertEquals("list (2 items)", report.anomalies().get(1).found());
         assertEquals("null", report.anomalies().get(2).found());
         assertEquals("unique items", report.anomalies().getFirst().expected());
+    }
+
+    @Test
+    void reportsTheNonTextKeysOfTheItemsOfASetInsteadOfComparingThem() {
+        final SchemaDocument document = SchemaDocument.of(Schemas.set(Schemas.any()).build());
+        final Map<Object, Object> nullKey = new HashMap<>();
+        nullKey.put(null, 1);
+        final Map<Object, Object> integerKey = new HashMap<>();
+        integerKey.put(1, 1);
+
+        final ValidationReport nullReport = validate(document, List.of(nullKey, Map.of("a", 1)));
+        assertEquals(List.of("$[0] wrong-type"), positions(nullReport), "a null key is no NullPointerException of the immutable map");
+        assertEquals("text key", nullReport.anomalies().getFirst().expected());
+        assertEquals("null", nullReport.anomalies().getFirst().found());
+
+        final ValidationReport integerReport = validate(document, List.of(integerKey, new TreeMap<>(Map.of("a", 1))));
+        assertEquals(List.of("$[0] wrong-type"), positions(integerReport), "an integer key is no ClassCastException of the sorted map");
+        assertEquals("1", integerReport.anomalies().getFirst().found());
+
+        assertEquals(List.of("$[0] wrong-type", "$[1] wrong-type"), positions(validate(document, List.of(integerKey, new HashMap<>(integerKey)))),
+                "two maps outside the model are never duplicates");
     }
 
     @Test

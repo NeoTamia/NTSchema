@@ -253,9 +253,9 @@ public final class JsonValues {
      *
      * <p>
      * Numbers are compared by mathematical value ({@code 1} equals {@code 1.0} and {@code 1.00}), texts exactly, objects by their set of keys and values
-     * whatever the order, lists by order and values. The comparison is iterative, so a deeply nested value never overflows the stack, and it terminates on a
-     * cyclic value: a value is equal to itself by identity, and a pair of containers met again while it is being compared is taken as equal, since inequality
-     * aborts the whole comparison at once.
+     * whatever the order, lists by order and values. A map with a key that is not a text is outside the model, and equal to no other map. The comparison is
+     * iterative, so a deeply nested value never overflows the stack, and it terminates on a cyclic value: a value is equal to itself by identity, and a pair of
+     * containers met again while it is being compared is taken as equal, since inequality aborts the whole comparison at once.
      *
      * @param left a value
      * @param right a value
@@ -275,7 +275,7 @@ public final class JsonValues {
                 continue;
             }
             if (first instanceof Map<?, ?> firstMap && second instanceof Map<?, ?> secondMap) {
-                if (firstMap.size() != secondMap.size()) return false;
+                if (firstMap.size() != secondMap.size() || !hasTextKeys(firstMap) || !hasTextKeys(secondMap)) return false;
                 if (!isFirstComparison(compared, first, second)) continue;
                 for (Map.Entry<?, ?> entry : firstMap.entrySet()) {
                     if (!secondMap.containsKey(entry.getKey())) return false;
@@ -384,6 +384,17 @@ public final class JsonValues {
         for (int index = items.size() - 1; index >= 0; index--) {
             pending.push(items.get(index));
         }
+    }
+
+    /**
+     * Tells whether every key of a map is a text. A map with another key is outside the model and equal to no other map; checking it first keeps
+     * {@code containsKey} away from a key the map refuses: a {@code null} for an immutable map, another type for a sorted one.
+     */
+    private static boolean hasTextKeys(Map<?, ?> map) {
+        for (Object key : map.keySet()) {
+            if (!(key instanceof String)) return false;
+        }
+        return true;
     }
 
     /**
