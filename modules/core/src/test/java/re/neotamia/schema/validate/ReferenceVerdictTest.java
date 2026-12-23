@@ -32,6 +32,13 @@ import re.neotamia.schema.write.SchemaWriter;
  * Each file of {@code datasets/<case>/{valid,invalid}/} is validated twice: by this library, on the model, and by networknt, on the text of
  * {@code SchemaWriter.draft07()}. The folder also states the expected verdict, so a file that both agree on but that is in the wrong folder fails here.
  *
+ * <h2>Names of the files</h2>
+ *
+ * <p>
+ * A file is named {@code <category>.json}, or {@code <category>.<qualifier>.json} when a case has several files of one category, for example
+ * {@code invalid-format.uuid.json}: its report holds anomalies of that core category and of no other. Any other name, such as {@code complete.json}, is
+ * reserved to {@code valid/} and expects an empty report. A file of {@code invalid/} that fails for another reason than its name says fails here.
+ *
  * <h2>Exclusions</h2>
  *
  * <p>
@@ -58,12 +65,19 @@ class ReferenceVerdictTest {
 
     private static final ReferenceValidator NETWORKNT = new NetworkntReferenceValidator();
 
+    private static final Set<String> CORE_CODES = Set.of(Category.MISSING_VALUE.code(), Category.UNKNOWN_KEY.code(), Category.WRONG_TYPE.code(),
+            Category.OUT_OF_RANGE.code(), Category.NOT_MULTIPLE_OF.code(), Category.INVALID_FORMAT.code(), Category.PATTERN_MISMATCH.code(),
+            Category.INVALID_LENGTH.code(), Category.INVALID_SIZE.code(), Category.DUPLICATE.code(), Category.NOT_IN_ENUM.code(),
+            Category.DECIMAL_FOR_INTEGER.code(), Category.CYCLIC_VALUE.code());
+
     @ParameterizedTest(name = "{0}")
     @MethodSource("datasets")
     void theVerdictIsTheOneOfNetworknt(String name, SchemaDocument document, String instance, boolean valid) {
-        final boolean ours = Validator.of(document).validate(asValue(name)).isSuccess();
+        final ValidationReport report = Validator.of(document).validate(asValue(name));
+        final boolean ours = report.isSuccess();
 
         assertEquals(valid, ours, () -> (valid ? "valid/" : "invalid/") + " is the expected verdict of " + name);
+        assertEquals(expectedCategories(name), categories(report), () -> "the categories the name of " + name + " states");
 
         final String excluded = EXCLUSIONS.get(name);
         if (excluded != null) return;
@@ -87,6 +101,29 @@ class ReferenceVerdictTest {
         for (String excluded : EXCLUSIONS.keySet()) {
             assertTrue(datasets.contains(excluded), "the exclusion " + excluded + " matches no dataset");
         }
+    }
+
+    @Test
+    void namesEachInvalidFileAfterACategory() {
+        for (Object[] dataset : arguments()) {
+            final String name = (String) dataset[0];
+            if (!(Boolean) dataset[3]) assertEquals(1, expectedCategories(name).size(), () -> name + " is named after the category it fails with");
+        }
+    }
+
+    /** The category the name of a file states: the part before its first dot, when it is a core category. */
+    private static Set<String> expectedCategories(String dataset) {
+        final String file = dataset.substring(dataset.lastIndexOf('/') + 1);
+        final String code = file.substring(0, file.indexOf('.'));
+        return CORE_CODES.contains(code) ? Set.of(code) : Set.of();
+    }
+
+    private static Set<String> categories(ValidationReport report) {
+        final Set<String> codes = new LinkedHashSet<>();
+        for (Anomaly anomaly : report.anomalies()) {
+            codes.add(anomaly.category().code());
+        }
+        return codes;
     }
 
     static Stream<Arguments> datasets() {

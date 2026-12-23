@@ -811,7 +811,8 @@ except T050 (verdicts compared to networknt on the written schema).
     `modules/core/src/test/resources/datasets/<case>/invalid/*.json` for the cases `example`, `all-shapes`,
     `numbers`, `formats` and `local-formats`: at least three valid files per case (including
     `numbers/valid/decimal-for-integer.json`, valid with a warning), and in `invalid/` one file per category
-    that the model can trigger, named by its code (`wrong-type.json`, …), including
+    that the model can trigger, named by its code (`wrong-type.json`, …, or `<code>.<qualifier>.json` for
+    another file of the same category) and failing with that category only, including
     `all-shapes/invalid/missing-value.json`: `null` on the non-`nullable` reference to the `nullable`
     definition, which networknt refuses on the written schema.
   - Write `modules/core/src/test/java/re/neotamia/schema/validate/ReferenceVerdictTest.java`: for each case of
