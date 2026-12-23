@@ -283,6 +283,9 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
      */
     final void copyOf(Schema schema) {
         final Metadata source = schema.metadata();
+        // A builder keeps a plain field per value, where `null` means "not set", while the schema it
+        // copies exposes `Optional` and its setters refuse `null`: hence `orElse(null)` here, and the
+        // shapes that copy their own fields writing them directly instead of calling those setters.
         this.title = source.title().orElse(null);
         this.description = source.description().orElse(null);
         this.markdownDescription = source.markdownDescription().orElse(null);

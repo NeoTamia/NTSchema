@@ -327,6 +327,8 @@ public final class Patterns {
     private static Escape readEscape(String pattern, int start, String location, boolean inClass) {
         if (start + 1 >= pattern.length()) throw refuse(location, "\\", "a pattern ends with a backslash");
         final char kind = pattern.charAt(start + 1);
+        // What follows the escape: the three escapes of the whitelist that carry a braced form read it.
+        final boolean followedByBrace = start + 2 < pattern.length() && pattern.charAt(start + 2) == '{';
         switch (kind) {
             case 'd', 'D', 'w', 'W' -> {
                 return new Escape("\\" + kind, start + 2, true, false);
@@ -344,7 +346,7 @@ public final class Patterns {
                 if (inClass) {
                     throw refuse(location, "\\b", "a word boundary is not a character inside a class");
                 }
-                if (start + 2 < pattern.length() && pattern.charAt(start + 2) == '{') {
+                if (followedByBrace) {
                     throw refuse(location, "\\b{", "a word boundary with a flag is not supported");
                 }
                 return new Escape(WORD_BOUNDARY, start + 2, false, false);
@@ -356,7 +358,7 @@ public final class Patterns {
                 return new Escape(NON_WORD_BOUNDARY, start + 2, false, false);
             }
             case 'x' -> {
-                if (start + 2 < pattern.length() && pattern.charAt(start + 2) == '{') {
+                if (followedByBrace) {
                     throw refuse(location, "\\x{", "a `\\x{…}` escape is not supported");
                 }
                 if (start + 3 < pattern.length() && isHex(pattern.charAt(start + 2)) && isHex(pattern.charAt(start + 3))) {
@@ -365,7 +367,7 @@ public final class Patterns {
                 throw refuse(location, "\\x", "a `\\x` escape is followed by two hexadecimal digits");
             }
             case 'u' -> {
-                if (start + 2 < pattern.length() && pattern.charAt(start + 2) == '{') {
+                if (followedByBrace) {
                     final int close = pattern.indexOf('}', start + 3);
                     if (close < 0) throw refuse(location, "\\u{", "a code point escape is not closed");
                     final String digits = pattern.substring(start + 3, close);

@@ -3,7 +3,6 @@ package re.neotamia.schema;
 import re.neotamia.schema.internal.JsonValues;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
@@ -23,7 +22,7 @@ public final class EnumSchema implements Schema {
     private EnumSchema(Builder builder) {
         this.metadata = builder.buildMetadata();
         this.nullable = builder.isNullable();
-        this.values = Collections.unmodifiableList(new ArrayList<>(builder.values));
+        this.values = List.copyOf(builder.values);
     }
 
     @Override
