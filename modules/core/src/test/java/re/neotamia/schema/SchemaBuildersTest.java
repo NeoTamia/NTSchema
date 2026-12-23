@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -309,6 +310,14 @@ class SchemaBuildersTest {
         final StringSchema withValue = Schemas.string().defaultValue("a").build();
         assertTrue(withValue.metadata().hasDefault());
         assertEquals("a", withValue.metadata().defaultValue());
+    }
+
+    @Test
+    void keepsANullExampleAsAValue() {
+        final StringSchema shape = Schemas.string().examples((Object) null).build();
+
+        assertEquals(1, shape.metadata().examples().size(), "a null example is one example");
+        assertNull(shape.metadata().examples().getFirst(), "and it is read back as null, not as a missing example");
     }
 
     @Test
