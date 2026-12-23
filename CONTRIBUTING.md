@@ -544,7 +544,11 @@ If your pull request reduces our test coverage because it lacks tests then it wi
 
 Please follow the **Kotlin Official Convention** for Kotlin and the **Java Best Practices** for
 Java, and **Spotless**, which runs **ktlint** on Kotlin and the Gradle scripts, and
-`removeUnusedImports`, `cleanthat`, `formatAnnotations` and **Palantir Java Format** on Java. </br>
+`removeUnusedImports`, `forbidWildcardImports`, `cleanthat`, `formatAnnotations`,
+`shortenFullyQualifiedTypes`, `tableTestFormatter` and the **Eclipse formatter** on Java, driven by
+the profile `config/eclipse-formatter.xml` (it imports in an Eclipse IDE too). `check` also fails while
+the OpenRewrite `UpgradeToJava21` recipes have something to rewrite: `./gradlew rewriteRun` applies
+them, then `./gradlew spotlessApply` restores the layout. </br>
 You can run it with: 
 
 ```bash
