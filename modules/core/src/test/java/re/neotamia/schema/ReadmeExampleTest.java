@@ -2,6 +2,7 @@ package re.neotamia.schema;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -123,6 +124,19 @@ public class ReadmeExampleTest {
         assertEquals(importsNeededBy(snippet(source, "example"), source), importsOf(example), "the imports of the example");
         assertEquals(normalised(fencedBlock(readme, "## Choose the dialect", "java")), normalised(snippet(source, "dialect")), "the dialect");
         assertEquals(normalised(fencedBlock(readme, "## Strictness", "java")), normalised(snippet(source, "strictness")), "the strictness");
+    }
+
+    @Test
+    void theNormalisationKeepsTheLineFeedThatEndsALineComment() {
+        final String code = "String draft07 = SchemaWriter.draft07().toJson(doc); // the default\nString draft2020 = SchemaWriter.of(Dialect.DRAFT_2020_12).toJson(doc);";
+
+        assertEquals(normalised(code), normalised(
+                "String draft07 = SchemaWriter.draft07().toJson(doc);   //  the   default  \n\n    String draft2020 =\n SchemaWriter.of(Dialect.DRAFT_2020_12).toJson(doc);"),
+                "the layout aside");
+        assertNotEquals(normalised(code), normalised(
+                "String draft07 = SchemaWriter.draft07().toJson(doc); // the default String draft2020 = SchemaWriter.of(Dialect.DRAFT_2020_12).toJson(doc);"),
+                "a declaration moved into the comment");
+        assertEquals("int a=1;//don't\nint b=2;", normalised("int a = 1; // don't\nint b = 2;"), "a quote inside a comment");
     }
 
     /**
@@ -327,30 +341,36 @@ public class ReadmeExampleTest {
     }
 
     /**
-     * The code without its layout: outside the text and character literals, a run of whitespace between two identifier characters becomes one space and any
-     * other run disappears, so that the formatter of the test sources and the hand layout of the README compare equal while a changed token, or a changed space
-     * inside a literal, does not.
+     * The code without its layout: outside the text and character literals, a run of whitespace that ends a {@code //} comment becomes one line feed, a run
+     * between two identifier characters becomes one space and any other run disappears, so that the formatter of the test sources and the hand layout of the
+     * README compare equal while a changed token, a changed space inside a literal, or code moved into a comment, does not. A quote inside a comment opens no
+     * literal.
      */
     private static String normalised(String code) {
         final String text = code.strip();
         final StringBuilder out = new StringBuilder();
+        boolean comment = false;
         int index = 0;
         while (index < text.length()) {
             final char character = text.charAt(index);
-            if (character == '"' || character == '\'') {
-                final int end = literalEnd(text, index);
-                out.append(text, index, end + 1);
-                index = end + 1;
-            } else if (Character.isWhitespace(character)) {
+            if (Character.isWhitespace(character)) {
                 int end = index;
                 while (Character.isWhitespace(text.charAt(end))) {
                     end++;
                 }
-                if (isIdentifierPart(text.charAt(index - 1)) && isIdentifierPart(text.charAt(end))) {
+                if (comment && text.substring(index, end).indexOf('\n') >= 0) {
+                    out.append('\n');
+                    comment = false;
+                } else if (isIdentifierPart(text.charAt(index - 1)) && isIdentifierPart(text.charAt(end))) {
                     out.append(' ');
                 }
                 index = end;
+            } else if (!comment && (character == '"' || character == '\'')) {
+                final int end = literalEnd(text, index);
+                out.append(text, index, end + 1);
+                index = end + 1;
             } else {
+                comment = comment || text.startsWith("//", index);
                 out.append(character);
                 index++;
             }

@@ -9,6 +9,7 @@ import java.lang.reflect.Modifier
 import java.math.BigDecimal
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -134,6 +135,23 @@ class ReadmeExampleTest {
             normalised(snippet(source, "dialect")),
             "the dialect"
         )
+    }
+
+    @Test
+    fun theNormalisationKeepsTheLineFeedThatEndsALineComment() {
+        val code = "val draft07 = doc.toJson() // Dialect.DRAFT_07\nval draft2020 = doc.toJson(Dialect.DRAFT_2020_12)"
+
+        assertEquals(
+            normalised(code),
+            normalised("val draft07 = doc.toJson()   //  Dialect.DRAFT_07  \n\n    val draft2020 =\n doc.toJson(Dialect.DRAFT_2020_12,)"),
+            "the layout aside"
+        )
+        assertNotEquals(
+            normalised(code),
+            normalised("val draft07 = doc.toJson() // Dialect.DRAFT_07 val draft2020 = doc.toJson(Dialect.DRAFT_2020_12)"),
+            "a declaration moved into the comment"
+        )
+        assertEquals("val a=1//don't,)\nval b=2", normalised("val a = 1 // don't, )\nval b = 2"), "a quote and a comma inside a comment")
     }
 
     private fun assertDialects(doc: SchemaDocument, json: String) {
@@ -266,36 +284,44 @@ class ReadmeExampleTest {
     }
 
     /**
-     * The code without its layout: outside the string and character literals, a run of whitespace between two
-     * identifier characters becomes one space, any other run disappears, and a trailing comma is dropped, so
-     * that ktlint and the hand layout of the README compare equal while a changed token, or a changed space
-     * inside a literal, does not.
+     * The code without its layout: outside the string and character literals, a run of whitespace that ends a
+     * `//` comment becomes one line feed, a run between two identifier characters becomes one space, any other
+     * run disappears, and a trailing comma is dropped, so that ktlint and the hand layout of the README compare
+     * equal while a changed token, a changed space inside a literal, or code moved into a comment, does not. A
+     * quote inside a comment opens no literal.
      */
     private fun normalised(code: String): String {
         val text = code.trim()
         val out = StringBuilder()
+        var comment = false
         var index = 0
         while (index < text.length) {
             val character = text[index]
             when {
-                character == '"' || character == '\'' -> {
+                character.isWhitespace() -> {
+                    var end = index
+                    while (text[end].isWhitespace()) end++
+                    if (comment && '\n' in text.substring(index, end)) {
+                        out.append('\n')
+                        comment = false
+                    } else if (isIdentifierPart(text[index - 1]) && isIdentifierPart(text[end])) {
+                        out.append(' ')
+                    }
+                    index = end
+                }
+
+                !comment && (character == '"' || character == '\'') -> {
                     val end = literalEnd(text, index)
                     out.append(text, index, end + 1)
                     index = end + 1
                 }
 
-                character.isWhitespace() -> {
-                    var end = index
-                    while (text[end].isWhitespace()) end++
-                    if (isIdentifierPart(text[index - 1]) && isIdentifierPart(text[end])) out.append(' ')
-                    index = end
-                }
-
-                character == ',' && nextNonBlank(text, index + 1) == ')' -> {
+                !comment && character == ',' && nextNonBlank(text, index + 1) == ')' -> {
                     index++
                 }
 
                 else -> {
+                    comment = comment || text.startsWith("//", index)
                     out.append(character)
                     index++
                 }
