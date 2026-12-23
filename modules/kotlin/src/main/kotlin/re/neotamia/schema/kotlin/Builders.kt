@@ -104,12 +104,12 @@ public open class MetaScope internal constructor() {
  * sealed: the contract publishes it as an interface, and an integrator may implement it.
  *
  * A factory returns the built shape, so the shape is built there, before its place in the document is known:
- * an inconsistency of the shape itself — an inverted bound, a pattern ECMAScript refuses — is located by its
- * own keywords (`minLength`), not by its path (`definitions.Server.properties.port.minLength`). Everything the
- * document checks itself works on the built shapes and keeps the location of the contract, for example
- * `definitions.Server.properties.port` or `properties.servers.items`; the Java API prefixes the first kind
- * because it receives the builder of the shape rather than the built shape. See the "Error locations" section
- * of the kotlin-dsl contract.
+ * an inconsistency of the shape itself — an inverted bound, a pattern ECMAScript refuses, a property declared
+ * twice — is located by its own keywords (`minLength`, `properties`), not by its path
+ * (`definitions.Server.properties.port.minLength`). Everything the document checks itself works on the built
+ * shapes and keeps the location of the contract, for example `definitions.Server.properties.port` or
+ * `properties.servers.items`; the Java API prefixes the first kind because it receives the builder of the
+ * shape rather than the built shape. See the "Error locations" section of the kotlin-dsl contract.
  */
 @SchemaDsl
 public interface ShapeFactory {
@@ -340,8 +340,11 @@ public interface ShapeFactory {
  * An object shape being written: its properties, its additional properties and its metadata.
  *
  * Every call is handed to the builder of the core as it happens, so the core stays the one that decides: two
- * properties of the same name are refused at `build()`, with the location and the message of the Java API
- * (constitution II).
+ * properties of the same name are refused at `build()`, for the reason the Java API gives (constitution II).
+ * The object is built by [ShapeFactory.obj], before its place in the document is known, so the duplicate is
+ * located by the keyword of the object alone, `properties`, like any other inconsistency of a shape itself:
+ * the Java API reports `definitions.S.properties` for the builder of an object handed to a definition, and
+ * the same `properties` at the root. See the "Error locations" section of the kotlin-dsl contract.
  */
 @SchemaDsl
 public class ObjectScope internal constructor() :

@@ -11,11 +11,12 @@ import kotlin.test.assertFailsWith
  * User Story 5: the errors of the DSL are the errors of the Java API.
  *
  * A scope forwards every call to the builder of the core, so a document the DSL refuses is refused for the
- * same reason, at the same location, with the same message as one the Java API refuses.
+ * same reason, worded the same way, as one the Java API refuses. What the document checks itself keeps the
+ * same location; an inconsistency of a shape itself is located without the path the shape holds.
  */
 class DslErrorsTest {
     @Test
-    fun refusesAPropertyDeclaredTwiceLikeTheJavaApi() {
+    fun refusesAPropertyDeclaredTwiceAtTheRootLikeTheJavaApi() {
         val dsl = assertFailsWith<InvalidSchemaException> {
             schemaDocument {
                 root(
@@ -36,6 +37,56 @@ class DslErrorsTest {
         assertEquals("properties", dsl.location(), "the location of the duplicate")
         assertEquals(java.message, dsl.message, "the message of the duplicate")
         assertEquals("properties: `a` is declared twice", dsl.message)
+    }
+
+    /**
+     * `obj {}` builds the object before `define` receives it, so a property declared twice in a definition is
+     * located by the keyword of the object alone, where the Java API, handed the builder, prefixes the place of
+     * the definition. The reason is the same.
+     */
+    @Test
+    fun locatesAPropertyDeclaredTwiceInADefinitionWithoutItsPath() {
+        val dsl = assertFailsWith<InvalidSchemaException> {
+            schemaDocument {
+                define(
+                    "S",
+                    obj {
+                        property("a", string())
+                        property("a", integer())
+                    }
+                )
+                root(obj {})
+            }
+        }
+        val java = assertFailsWith<InvalidSchemaException> {
+            SchemaDocument
+                .builder()
+                .define("S", Schemas.`object`().property("a", Schemas.string()).property("a", Schemas.integer()))
+                .root(Schemas.`object`())
+                .build()
+        }
+
+        assertEquals("properties", dsl.location(), "the keyword of the object, without its path")
+        assertEquals("properties: `a` is declared twice", dsl.message)
+        assertEquals("definitions.S.properties", java.location(), "the path the Java API prefixes")
+        assertEquals("definitions.S.properties: `a` is declared twice", java.message, "the same reason")
+
+        val nested = assertFailsWith<InvalidSchemaException> {
+            schemaDocument {
+                root(
+                    obj {
+                        property(
+                            "inner",
+                            obj {
+                                property("a", string())
+                                property("a", integer())
+                            }
+                        )
+                    }
+                )
+            }
+        }
+        assertEquals("properties", nested.location(), "a nested object is located the same way")
     }
 
     @Test

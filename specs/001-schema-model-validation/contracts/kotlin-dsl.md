@@ -89,20 +89,22 @@ them, an integrator does not.
 ## Error locations
 
 The DSL checks nothing itself: a scope hands every call to the builder of the core as it happens, so a document
-it refuses is refused for the same reason, at the same location and with the same message as the Java API — a
-property declared twice (``properties: `a` is declared twice``), a definition declared twice
+it refuses is refused for the same reason as the Java API, worded the same way. What the document checks itself
+is also reported at the same location, so the message is the same too: a definition declared twice
 (`definitions.A: this definition is declared twice`), a document without a root
 (`root: a document needs a root shape`).
 
 A shape factory returns the built shape (the surface above), so a shape is built as soon as its factory is
-called, before the place it holds in the document is known. An inconsistency of the shape itself — an inverted
-bound, a pattern ECMAScript refuses — is therefore reported where the shape is completed, located by its own
-keywords: `minLength`, and not `definitions.Server.properties.port.minLength`. The Java API prefixes that
-location because it receives the builder of the shape and not the built shape. Everything the document checks
-itself runs on the built shapes and keeps the location of [data-model.md](../data-model.md), prefixed
-`definitions.<name>.` under a definition and without prefix at the root: `definitions.Server.properties.port`
-(a default that does not conform, a reference to a missing definition) or `properties.servers.items`. Both kinds
-are covered by `DslErrorsTest`.
+called, before the place it holds in the document is known; `obj {}` is such a factory. An inconsistency of the
+shape itself — an inverted bound, a pattern ECMAScript refuses, a property declared twice in an object — is
+therefore reported where the shape is completed, located by its own keywords: `minLength`, and not
+`definitions.Server.properties.port.minLength`; ``properties: `a` is declared twice``, and not
+``definitions.S.properties: `a` is declared twice``. The Java API prefixes that location because it receives
+the builder of the shape and not the built shape; the two agree only for the root shape itself, which the Java
+API does not prefix either. Everything the document checks itself runs on the built shapes and keeps the location of
+[data-model.md](../data-model.md), prefixed `definitions.<name>.` under a definition and without prefix at the
+root: `definitions.Server.properties.port` (a default that does not conform, a reference to a missing
+definition) or `properties.servers.items`. Both kinds are covered by `DslErrorsTest`.
 
 ## Example (same document as the Java example)
 
