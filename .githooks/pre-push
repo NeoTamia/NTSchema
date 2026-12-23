@@ -10,7 +10,9 @@
 # distinct commit the hook runs `./gradlew --quiet check` in place when that commit is HEAD and the
 # working tree has no change (tracked or untracked, ignored files aside), and otherwise in a temporary
 # detached `git worktree` of the commit, removed when the hook exits. A deleted ref has nothing to
-# check, and a tag is skipped: it names a commit, it brings no code of its own.
+# check. A tag is checked through the commit it names, because the build publishes on `v*` tags: a
+# tag of a commit that a remote-tracking branch already contains is skipped, the push of that branch
+# checked it, and a tag of a tree or a blob has no commit to check.
 #
 # `git push --no-verify` skips this hook. `./gradlew installGitHooks`, run once per clone, points git
 # at this directory.
@@ -56,7 +58,12 @@ while read -r _ local_sha remote_ref _; do
         *) continue ;;
     esac
     case "$remote_ref" in
-        refs/tags/*) continue ;;
+        refs/tags/*)
+            local_sha=$(git rev-parse --verify --quiet "${local_sha}^{commit}") || continue
+            if [ -n "$(git branch -r --contains "$local_sha")" ]; then
+                continue
+            fi
+            ;;
     esac
     case "$checked" in
         *" $local_sha "*) continue ;;
