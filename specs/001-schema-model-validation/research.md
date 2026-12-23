@@ -267,6 +267,12 @@ Context of the [plan](plan.md).
   data**, as the [report-format contract](contracts/report-format.md#order-and-no-cascade) states it. After
   `wrong-type` or `missing-value`, the constraints of that value are skipped (no cascade). Cyclic data: an identity set of the containers present
   on the current path; a container met again gives a `cyclic-value` anomaly (error) and is not traversed.
+  Shared data (the same instance on several paths, a YAML alias): a container validated against a shape
+  without a single anomaly is not traversed again when another path leads to it against the same shape,
+  so `x = [x', x']` nested forty times costs forty containers, not 2^40 paths. Its result cannot depend on
+  the path: a clean traversal checked every value the container reaches, so it reaches no container of a
+  path that leads to it. A container with anomalies is traversed on each path, since each occurrence is
+  reported at its own path: the report of such data grows with the number of paths.
   JSON equality (enumerations, duplicates) is iterative too. The duplicates of a set are only looked for
   among the previous items of the same hash: a hash of the whole item, iterative, consistent with the
   JSON equality (a number by its value modulo a random prime, whatever its type and its scale; an object

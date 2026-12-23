@@ -56,6 +56,10 @@ strict = `decimal-for-integer → ERROR` plus its own categories as `ERROR`.
   `decimal-for-integer`, then format, pattern, length, bounds, multiple, enumeration, size, duplicates, then
   the unknown keys and the children in the order of the data.
 - All the independent anomalies are reported (no stop at the first one).
+- A container shared by several paths (the same instance, a YAML alias) is reported at each of its
+  paths. One validated against a shape without any anomaly is not traversed again against that shape,
+  which changes no report; one with anomalies is, so the report holds them once per path, and a value
+  with exponentially many paths to an anomaly gives an exponentially long report.
 - An absent key never produces an anomaly.
 
 ## Path

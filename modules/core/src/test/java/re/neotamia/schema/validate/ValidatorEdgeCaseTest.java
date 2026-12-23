@@ -396,6 +396,39 @@ class ValidatorEdgeCaseTest {
     }
 
     @Test
+    void validatesASharedContainerOnceWhenItIsClean() {
+        final SchemaDocument free = SchemaDocument.of(Schemas.any().build());
+        final SchemaDocument trees = SchemaDocument.builder().define("Tree", Schemas.map(Schemas.ref("Tree"))).root(Schemas.ref("Tree")).build();
+        final SchemaDocument pairs = SchemaDocument.builder().define("Pair", Schemas.list(Schemas.ref("Pair"))).root(Schemas.ref("Pair")).build();
+        Object list = List.of();
+        Object map = Map.of();
+        for (int level = 0; level < 40; level++) {
+            list = List.of(list, list);
+            map = mapOf("left", map, "right", map);
+        }
+        final Object lists = list;
+        final Object maps = map;
+
+        assertTrue(assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(free, List.of(lists, maps))).isSuccess(),
+                "2^40 paths through 80 containers, each validated once");
+        assertTrue(assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(trees, maps)).isSuccess(), "through a reference too");
+        assertTrue(assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(pairs, lists)).isSuccess());
+    }
+
+    @Test
+    void reportsASharedContainerWithAnomaliesOnEachPath() {
+        final SchemaDocument document = SchemaDocument
+                .of(Schemas.object().property("a", Schemas.list(Schemas.integer())).property("b", Schemas.list(Schemas.string()))
+                        .property("c", Schemas.list(Schemas.string())).property("d", Schemas.list(Schemas.integer())).build());
+        final List<Object> shared = List.of(1);
+
+        final ValidationReport report = validate(document, mapOf("a", shared, "b", shared, "c", shared, "d", shared));
+
+        assertEquals(List.of("$.b[0] wrong-type", "$.c[0] wrong-type"), positions(report),
+                "clean against a list of integers, so skipped on $.d, and reported on each path against a list of texts");
+    }
+
+    @Test
     void neverCallsTheEqualsOfAValueOutsideTheModelInASet() {
         final SchemaDocument document = SchemaDocument.of(Schemas.set(Schemas.any()).build());
         final Object thrower = new ThrowingEquals();

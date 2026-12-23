@@ -5,6 +5,7 @@ import java.math.BigInteger;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -13,6 +14,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.regex.Pattern;
 import re.neotamia.schema.AnySchema;
 import re.neotamia.schema.ArraySchema;
@@ -49,7 +51,8 @@ import re.neotamia.schema.validate.ValidationReport;
  * <p>
  * Anomalies are pushed onto the same stack as the checks, so that the unknown keys and the children of an object interleave exactly as the data orders them. A
  * container pushes an exit marker under its children, which keeps the set of the containers of the current path: a container met again gives one
- * {@code cyclic-value} anomaly and is not traversed.
+ * {@code cyclic-value} anomaly and is not traversed. The exit also remembers a container whose traversal added no anomaly, which is not traversed again when
+ * another path leads to it against the same shape (see {@link Containers}).
  */
 public final class Traversal {
 
@@ -105,12 +108,12 @@ public final class Traversal {
     public ValidationReport validate(Schema schema, Object data) {
         final List<Anomaly> anomalies = new ArrayList<>();
         final Deque<Task> tasks = new ArrayDeque<>();
-        final Map<Object, Path> containers = new IdentityHashMap<>();
+        final Containers containers = new Containers();
         tasks.push(new Check(schema, data, Path.root()));
         while (!tasks.isEmpty()) {
             final Task task = tasks.pop();
             switch (task) {
-                case Exit exit -> containers.remove(exit.container());
+                case Exit exit -> containers.leave(exit, anomalies.size());
                 case Emit emit -> anomalies.add(emit.anomaly());
                 case null, default -> check((Check) task, tasks, containers, anomalies);
             }
@@ -118,7 +121,7 @@ public final class Traversal {
         return ValidationReport.of(anomalies);
     }
 
-    private void check(Check check, Deque<Task> tasks, Map<Object, Path> containers, List<Anomaly> anomalies) {
+    private void check(Check check, Deque<Task> tasks, Containers containers, List<Anomaly> anomalies) {
         final Schema schema = check.schema();
         final Object value = check.value();
         final Path path = check.path();
@@ -179,11 +182,12 @@ public final class Traversal {
      * A value of a free shape, of an undeclared key of an open object or of an extra name: any generic value (data-model.md), so a scalar passes, a container
      * is traversed like the others, with the same set of the containers of the path, and anything else is {@code wrong-type}.
      */
-    private void checkGeneric(Object value, Path path, Deque<Task> tasks, Map<Object, Path> containers, List<Anomaly> anomalies) {
-        if (JsonValues.isScalar(value)) return;
+    private void checkGeneric(Object value, Path path, Deque<Task> tasks, Containers containers, List<Anomaly> anomalies) {
+        if (JsonValues.isScalar(value) || containers.isClean(value, ANY)) return;
+        final int before = anomalies.size();
         final List<Task> children = new ArrayList<>();
         if (value instanceof Map<?, ?> map) {
-            final Path first = containers.get(value);
+            final Path first = containers.first(value);
             if (first != null) {
                 anomalies.add(cyclic(path, "object", first));
                 return;
@@ -196,7 +200,7 @@ public final class Traversal {
                 }
             }
         } else if (value instanceof List<?> list) {
-            final Path first = containers.get(value);
+            final Path first = containers.first(value);
             if (first != null) {
                 anomalies.add(cyclic(path, "list", first));
                 return;
@@ -208,9 +212,9 @@ public final class Traversal {
             anomalies.add(anomaly(path, Category.WRONG_TYPE, "generic value", value));
             return;
         }
-        tasks.push(new Exit(value));
+        tasks.push(new Exit(value, ANY, before));
         pushReverse(tasks, children);
-        containers.put(value, path);
+        containers.enter(value, path);
     }
 
     private void checkText(StringSchema schema, Object value, Path path, List<Anomaly> anomalies) {
@@ -350,16 +354,18 @@ public final class Traversal {
                 .message(message.append('.').toString()).build());
     }
 
-    private void checkObject(ObjectSchema schema, Object value, Path path, Deque<Task> tasks, Map<Object, Path> containers, List<Anomaly> anomalies) {
+    private void checkObject(ObjectSchema schema, Object value, Path path, Deque<Task> tasks, Containers containers, List<Anomaly> anomalies) {
         if (!(value instanceof Map<?, ?> map)) {
             anomalies.add(anomaly(path, Category.WRONG_TYPE, "object", value));
             return;
         }
-        final Path first = containers.get(value);
+        if (containers.isClean(value, schema)) return;
+        final Path first = containers.first(value);
         if (first != null) {
             anomalies.add(cyclic(path, "object", first));
             return;
         }
+        final int before = anomalies.size();
         final List<Task> children = new ArrayList<>();
         final List<String> declared = admittedKeys(schema);
         for (Map.Entry<?, ?> entry : map.entrySet()) {
@@ -380,44 +386,48 @@ public final class Traversal {
                 children.add(new Check(ANY, entry.getValue(), path.key(name)));
             }
         }
-        tasks.push(new Exit(value));
+        tasks.push(new Exit(value, schema, before));
         pushReverse(tasks, children);
-        containers.put(value, path);
+        containers.enter(value, path);
     }
 
-    private void checkArray(ArraySchema schema, Object value, Path path, Deque<Task> tasks, Map<Object, Path> containers, List<Anomaly> anomalies) {
+    private void checkArray(ArraySchema schema, Object value, Path path, Deque<Task> tasks, Containers containers, List<Anomaly> anomalies) {
         final String kind = schema.unique() ? "set" : "list";
         if (!(value instanceof List<?> list)) {
             anomalies.add(anomaly(path, Category.WRONG_TYPE, kind, value));
             return;
         }
-        final Path first = containers.get(value);
+        if (containers.isClean(value, schema)) return;
+        final Path first = containers.first(value);
         if (first != null) {
             anomalies.add(cyclic(path, "list", first));
             return;
         }
+        final int before = anomalies.size();
         checkSize(path, value, list.size(), schema.minItems(), schema.maxItems(), anomalies);
         if (schema.unique()) checkDuplicates(list, path, anomalies);
         final List<Task> children = new ArrayList<>();
         for (int index = 0; index < list.size(); index++) {
             children.add(new Check(schema.items(), list.get(index), path.index(index)));
         }
-        tasks.push(new Exit(value));
+        tasks.push(new Exit(value, schema, before));
         pushReverse(tasks, children);
-        containers.put(value, path);
+        containers.enter(value, path);
     }
 
-    private void checkTuple(TupleSchema schema, Object value, Path path, Deque<Task> tasks, Map<Object, Path> containers, List<Anomaly> anomalies) {
+    private void checkTuple(TupleSchema schema, Object value, Path path, Deque<Task> tasks, Containers containers, List<Anomaly> anomalies) {
         final List<Schema> shapes = schema.items();
         if (!(value instanceof List<?> list)) {
             anomalies.add(anomaly(path, Category.WRONG_TYPE, items(shapes.size()), value));
             return;
         }
-        final Path first = containers.get(value);
+        if (containers.isClean(value, schema)) return;
+        final Path first = containers.first(value);
         if (first != null) {
             anomalies.add(cyclic(path, "list", first));
             return;
         }
+        final int before = anomalies.size();
         if (list.size() != shapes.size()) {
             anomalies.add(sized(path, "size == " + shapes.size(), Anomaly.render(value)));
         }
@@ -425,21 +435,23 @@ public final class Traversal {
         for (int index = 0; index < Math.min(list.size(), shapes.size()); index++) {
             children.add(new Check(shapes.get(index), list.get(index), path.index(index)));
         }
-        tasks.push(new Exit(value));
+        tasks.push(new Exit(value, schema, before));
         pushReverse(tasks, children);
-        containers.put(value, path);
+        containers.enter(value, path);
     }
 
-    private void checkDictionary(MapSchema schema, Object value, Path path, Deque<Task> tasks, Map<Object, Path> containers, List<Anomaly> anomalies) {
+    private void checkDictionary(MapSchema schema, Object value, Path path, Deque<Task> tasks, Containers containers, List<Anomaly> anomalies) {
         if (!(value instanceof Map<?, ?> map)) {
             anomalies.add(anomaly(path, Category.WRONG_TYPE, "object", value));
             return;
         }
-        final Path first = containers.get(value);
+        if (containers.isClean(value, schema)) return;
+        final Path first = containers.first(value);
         if (first != null) {
             anomalies.add(cyclic(path, "object", first));
             return;
         }
+        final int before = anomalies.size();
         checkSize(path, value, map.size(), schema.minEntries(), schema.maxEntries(), anomalies);
         final List<Task> children = new ArrayList<>();
         for (Map.Entry<?, ?> entry : map.entrySet()) {
@@ -449,9 +461,9 @@ public final class Traversal {
             }
             children.add(new Check(schema.values(), entry.getValue(), path.key(name)));
         }
-        tasks.push(new Exit(value));
+        tasks.push(new Exit(value, schema, before));
         pushReverse(tasks, children);
-        containers.put(value, path);
+        containers.enter(value, path);
     }
 
     /**
@@ -681,7 +693,49 @@ public final class Traversal {
      * The end of the traversal of a container, which leaves the set of the containers of the current path.
      *
      * @param container the container
+     * @param schema the shape the container was checked against
+     * @param anomalies the number of anomalies of the report when the container was entered
      */
-    private record Exit(Object container) implements Task {
+    private record Exit(Object container, Schema schema, int anomalies) implements Task {
+    }
+
+    /**
+     * The containers of one validation: those of the current path, which detect a cycle, and those already validated against a shape without a single anomaly.
+     *
+     * <p>
+     * A container shared by several paths (the same instance under two keys, or a YAML alias) would otherwise be traversed once per path, and a value that
+     * nests {@code x = [x', x']} forty times has 2^40 paths. A container validated <em>without anomalies</em> against a shape is skipped when it is met again
+     * against the same shape: its result does not depend on the path. Only a clean result is remembered, since an anomaly is reported at the path of each
+     * occurrence. A clean validation has checked every value the container reaches, since a value that is not checked is an anomaly ({@code unknown-key},
+     * {@code invalid-size}, {@code wrong-type}); so the container reaches none of the containers of any path that leads to it, which would make it cyclic and
+     * give a {@code cyclic-value} anomaly. A container met again with anomalies is traversed again, and the report holds one anomaly per path.
+     */
+    private static final class Containers {
+
+        private final Map<Object, Path> path = new IdentityHashMap<>();
+        private final Map<Object, Set<Schema>> clean = new IdentityHashMap<>();
+
+        /** The path of a container on the current path, or {@code null}. */
+        Path first(Object container) {
+            return path.get(container);
+        }
+
+        /** Tells whether a container has been validated against the shape without anomalies, on another path. */
+        boolean isClean(Object container, Schema schema) {
+            final Set<Schema> shapes = clean.get(container);
+            return shapes != null && shapes.contains(schema);
+        }
+
+        void enter(Object container, Path at) {
+            path.put(container, at);
+        }
+
+        /** Leaves the path, and remembers the container if its traversal added no anomaly. */
+        void leave(Exit exit, int anomalies) {
+            path.remove(exit.container());
+            if (anomalies == exit.anomalies()) {
+                clean.computeIfAbsent(exit.container(), container -> Collections.newSetFromMap(new IdentityHashMap<>())).add(exit.schema());
+            }
+        }
     }
 }
