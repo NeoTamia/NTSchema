@@ -3,13 +3,16 @@ package re.neotamia.schema.write;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import re.neotamia.schema.SchemaDocument;
 import re.neotamia.schema.Schemas;
@@ -27,9 +30,16 @@ import re.neotamia.schema.testing.Golden;
  * <p>
  * The comparison is only worth its name if the normalisation is strict: it walks the two trees in their own grammar (see {@link #asDraft07(Map)}), and it
  * refuses a tree that carries a keyword of the other dialect instead of collapsing it onto the expected one. {@link #refusesThe202012TreesThatAreNot202012()}
- * feeds it the shapes such a bug would produce.
+ * feeds it the shapes such a bug would produce. The two trees are compared with their key order (see {@link #ordered(Object)}), since the order of the keywords
+ * is part of the contract: the normalisation puts each rewritten keyword where draft-07 writes it.
  */
 class DialectTest {
+
+    /**
+     * The keywords draft-07 writes before the {@code allOf} that holds a reference with neighbours: the identifier of the root and the leading metadata
+     * (json-schema-output contract, "Keyword order").
+     */
+    private static final Set<String> BEFORE_ALL_OF = Set.of("$id", "title", "description", "markdownDescription", "deprecationMessage");
 
     @Test
     void writesEachCaseAsIts202012Golden() {
@@ -86,8 +96,9 @@ class DialectTest {
         for (Map.Entry<String, SchemaDocument> entry : SampleModels.all().entrySet()) {
             final SchemaDocument document = entry.getValue();
 
-            assertEquals(withoutDeclaration(SchemaWriter.draft07().toTree(document)), asDraft07(SchemaWriter.of(Dialect.DRAFT_2020_12).toTree(document)),
-                    entry.getKey() + ": only the dialect keywords differ (FR-011)");
+            assertEquals(ordered(withoutDeclaration(SchemaWriter.draft07().toTree(document))),
+                    ordered(asDraft07(SchemaWriter.of(Dialect.DRAFT_2020_12).toTree(document))),
+                    entry.getKey() + ": only the dialect keywords differ (FR-011), in the same key order");
         }
     }
 
@@ -119,19 +130,35 @@ class DialectTest {
         assertRefused(tree("properties", tree("a", tree("$ref", "#/definitions/Server"))), "a reference that still points into `#/definitions/`");
         assertRefused(tree("$ref", "#/$defs/Server", "allOf", List.of(tree("not", tree("type", "null")))),
                 "a `$ref` with neighbours while the object already carries an `allOf`");
+        assertRefused(tree("description", "A server", "$ref", "#/$defs/Server"), "a `$ref` written after its neighbours, whereas 2020-12 writes it first");
+    }
+
+    @Test
+    void comparesTheKeyOrder() {
+        assertEquals(ordered(tree("a", 1, "b", tree("c", 2))), ordered(tree("a", 1, "b", tree("c", 2))));
+        assertNotEquals(ordered(tree("a", 1, "b", 2)), ordered(tree("b", 2, "a", 1)), "two trees with the same entries in another order are not the same text");
+        assertNotEquals(ordered(tree("a", List.of(tree("b", 1, "c", 2)))), ordered(tree("a", List.of(tree("c", 2, "b", 1)))),
+                "nor are two lists whose objects differ by their order only");
     }
 
     @Test
     void normalisesTheDialectKeywordsOfAKnownTree() {
-        assertEquals(tree("definitions", tree("Server", tree("type", "object")), "allOf", List.of(tree("$ref", "#/definitions/Server"))),
-                asDraft07(tree("$schema", "https://json-schema.org/draft/2020-12/schema", "$defs", tree("Server", tree("type", "object")), "$ref",
-                        "#/$defs/Server")),
-                "the declaration is dropped, `$defs` renamed, the reference rewritten, and a `$ref` with " + "neighbours moved into `allOf`");
-        assertEquals(tree("type", "array", "items", List.of(tree("type", "string")), "additionalItems", false),
-                asDraft07(tree("type", "array", "prefixItems", List.of(tree("type", "string")), "items", false)),
-                "the tuple of 2020-12 becomes `items` plus `additionalItems: false`");
-        assertEquals(tree("type", "string", "description", "a text", "default", "#/$defs/kept"),
-                asDraft07(tree("type", "string", "description", "a text", "default", "#/$defs/kept")), "a value of `default` is data: it is never rewritten");
+        assertEquals(
+                ordered(tree("$id", "https://example.com/a.json", "title", "A", "allOf", List.of(tree("$ref", "#/definitions/Server")), "definitions",
+                        tree("Server", tree("type", "object")))),
+                ordered(asDraft07(tree("$schema", "https://json-schema.org/draft/2020-12/schema", "$id", "https://example.com/a.json", "$ref", "#/$defs/Server",
+                        "title", "A", "$defs", tree("Server", tree("type", "object"))))),
+                "the declaration is dropped, `$defs` renamed, the reference rewritten, and a `$ref` with "
+                        + "neighbours moved into `allOf`, after the metadata and before the definitions");
+        assertEquals(ordered(tree("description", "A server", "allOf", List.of(tree("$ref", "#/definitions/Server")), "default", tree(), "x-order", 1L)),
+                ordered(asDraft07(tree("$ref", "#/$defs/Server", "description", "A server", "default", tree(), "x-order", 1L))),
+                "the `allOf` of a reference goes between the head and the tail of its metadata");
+        assertEquals(ordered(tree("type", "array", "items", List.of(tree("type", "string")), "additionalItems", false, "minItems", 1L)),
+                ordered(asDraft07(tree("type", "array", "prefixItems", List.of(tree("type", "string")), "items", false, "minItems", 1L))),
+                "the tuple of 2020-12 becomes `items` plus `additionalItems: false`, in place");
+        assertEquals(ordered(tree("type", "string", "description", "a text", "default", "#/$defs/kept")),
+                ordered(asDraft07(tree("type", "string", "description", "a text", "default", "#/$defs/kept"))),
+                "a value of `default` is data: it is never rewritten");
     }
 
     private static void assertRefused(Map<String, Object> broken, String what) {
@@ -148,6 +175,24 @@ class DialectTest {
             out.put((String) keysAndValues[index], keysAndValues[index + 1]);
         }
         return out;
+    }
+
+    /**
+     * A value with the order of its keys made explicit: an object becomes the list of its {@code [key, value]} pairs, recursively, so that {@code assertEquals}
+     * compares the order {@code Map.equals} ignores.
+     */
+    private static Object ordered(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            final List<Object> entries = new ArrayList<>(map.size());
+            map.forEach((key, element) -> entries.add(Arrays.asList(key, ordered(element))));
+            return entries;
+        }
+        if (value instanceof List<?> list) {
+            final List<Object> elements = new ArrayList<>(list.size());
+            list.forEach(element -> elements.add(ordered(element)));
+            return elements;
+        }
+        return value;
     }
 
     /** A draft-07 tree without its declaration, which is the one keyword the dialect is expected to change. */
@@ -172,9 +217,13 @@ class DialectTest {
      * a schema, which is how {@code example} writes the property named {@code $schema}.
      *
      * <p>
-     * A keyword of draft-07 met in this tree, a tuple that is not closed by {@code items: false}, a deprecation flag that does not match its message, or a
-     * {@code $ref} that cannot be moved into an {@code allOf} is refused: the comparison must fail rather than compare two normalised trees that agree on the
-     * wrong thing.
+     * The rewritten keywords take the place draft-07 gives them: {@code items} and {@code additionalItems} that of {@code prefixItems}, and the {@code allOf}
+     * of a reference the place after the identifier and the leading metadata, before the default, the examples, the extensions and the definitions.
+     *
+     * <p>
+     * A keyword of draft-07 met in this tree, a tuple that is not closed by {@code items: false}, a deprecation flag that does not match its message, a
+     * {@code $ref} that does not come first (after the declaration and the identifier), or a {@code $ref} that cannot be moved into an {@code allOf} is
+     * refused: the comparison must fail rather than compare two normalised trees that agree on the wrong thing.
      */
     private static Object asDraft07(Map<String, Object> tree) {
         return schema(tree, true);
@@ -191,6 +240,9 @@ class DialectTest {
         for (Map.Entry<?, ?> entry : map.entrySet()) {
             final String keyword = (String) entry.getKey();
             final Object child = entry.getValue();
+            if ("$ref".equals(keyword) && !out.keySet().stream().allMatch("$id"::equals)) {
+                throw new AssertionError("2020-12 writes `$ref` before its neighbours: " + map);
+            }
             switch (keyword) {
                 case "$schema" -> {
                     if (!root) {
@@ -219,9 +271,17 @@ class DialectTest {
             if (!Boolean.FALSE.equals(out.get("items"))) {
                 throw new AssertionError("2020-12 closes a tuple with `items: false`: " + map);
             }
-            out.remove("items");
-            out.put("items", out.remove("prefixItems"));
-            out.put("additionalItems", Boolean.FALSE);
+            final Map<String, Object> tuple = new LinkedHashMap<>();
+            out.forEach((keyword, child) -> {
+                if ("prefixItems".equals(keyword)) {
+                    tuple.put("items", child);
+                    tuple.put("additionalItems", Boolean.FALSE);
+                } else if (!"items".equals(keyword)) {
+                    tuple.put(keyword, child);
+                }
+            });
+            out.clear();
+            out.putAll(tuple);
         } else if (Boolean.FALSE.equals(out.get("items"))) {
             throw new AssertionError("`items: false` only closes the `prefixItems` of a tuple: " + map);
         }
@@ -239,8 +299,15 @@ class DialectTest {
         }
         final Map<String, Object> holder = new LinkedHashMap<>();
         holder.put("$ref", reference);
-        out.put("allOf", List.of(holder));
-        return out;
+        final Map<String, Object> wrapped = new LinkedHashMap<>();
+        out.forEach((keyword, child) -> {
+            if (!wrapped.containsKey("allOf") && !BEFORE_ALL_OF.contains(keyword)) {
+                wrapped.put("allOf", List.of(holder));
+            }
+            wrapped.put(keyword, child);
+        });
+        wrapped.putIfAbsent("allOf", List.of(holder));
+        return wrapped;
     }
 
     private static Object itemsOf(Object value) {
