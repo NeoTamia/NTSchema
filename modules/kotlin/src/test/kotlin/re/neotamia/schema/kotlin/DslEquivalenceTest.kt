@@ -132,6 +132,7 @@ class DslEquivalenceTest {
             Case("definitions-named", dslDefinitionsNamed(), javaDefinitionsNamed()),
             Case("definitions-extracted", dslDefinitionsExtracted(), javaDefinitionsExtracted()),
             Case("extraction-scope", dslExtractionScope(), javaExtractionScope()),
+            Case("extraction-segments", dslExtractionSegments(), javaExtractionSegments()),
             Case("recursive", dslRecursive(), javaRecursive())
         )
 
@@ -501,9 +502,12 @@ class DslEquivalenceTest {
                             .defaultValue(linkedMapOf<String, Any?>())
                             .examples(linkedMapOf("host" to "example"))
                             .extension("x-order", 1)
-                    )
+                    ).property("anything", Schemas.ref("Anything"))
+                    .property("nothing", Schemas.ref("Nothing"))
             ).define("Server", Schemas.`object`().property("host", Schemas.string()))
             .define("Tolerant", Schemas.`object`().property("note", Schemas.string()).nullable(true))
+            .define("Anything", Schemas.any())
+            .define("Nothing", Schemas.nul())
             .root(Schemas.ref("Root"))
             .build()
 
@@ -531,6 +535,8 @@ class DslEquivalenceTest {
                             extension("x-order", 1)
                         }
                     )
+                    property("anything", ref("Anything"))
+                    property("nothing", ref("Nothing"))
                 }
             )
             define("Server", obj { property("host", string()) })
@@ -541,6 +547,8 @@ class DslEquivalenceTest {
                     property("note", string())
                 }
             )
+            define("Anything", any())
+            define("Nothing", nul())
             root(ref("Root"))
         }
 
@@ -676,6 +684,40 @@ class DslEquivalenceTest {
                     property("level-b", level)
                     property("one", reference)
                     property("two", reference)
+                }
+            )
+        }
+    }
+
+    // ----------------------------------------------------- extraction-segments
+
+    private fun javaExtractionSegments(): SchemaDocument {
+        val count = Schemas.integer().minimum(0).build()
+        val label = Schemas.string().minLength(1).build()
+        val flag = Schemas.bool().build()
+        return SchemaDocument
+            .builder()
+            .root(
+                Schemas
+                    .`object`()
+                    .property("t", Schemas.tuple(Schemas.string().build(), count))
+                    .property("m", Schemas.map(label))
+                    .property("o", Schemas.`object`().additional(flag))
+                    .property("again", Schemas.tuple(count, label, flag))
+            ).build()
+    }
+
+    private fun dslExtractionSegments(): SchemaDocument {
+        val count = schema { integer(min = 0) }
+        val label = schema { string(minLength = 1) }
+        val flag = schema { bool() }
+        return schemaDocument {
+            root(
+                obj {
+                    property("t", tuple(string(), count))
+                    property("m", map(label))
+                    property("o", obj { additional(flag) })
+                    property("again", tuple(count, label, flag))
                 }
             )
         }
