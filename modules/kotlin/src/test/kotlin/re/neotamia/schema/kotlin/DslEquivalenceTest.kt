@@ -83,32 +83,33 @@ class DslEquivalenceTest {
         }
     }
 
+    /**
+     * Every golden file of the core has its case here: a golden added to the core without its DSL case fails
+     * this test, instead of leaving the DSL unchecked against it.
+     */
     @Test
-    fun coversEveryCaseOfTheContract() {
-        assertEquals(
-            listOf(
-                "example",
-                "all-shapes",
-                "metadata",
-                "numbers",
-                "escaping",
-                "local-formats",
-                "ref-neighbors",
-                "definitions-named",
-                "definitions-extracted",
-                "extraction-scope",
-                "recursive"
-            ),
-            cases().map { it.name },
-            "the cases the kotlin-dsl contract asks for"
-        )
+    fun coversEveryGoldenFileOfTheCore() {
+        val goldens = goldenFolder()
+            .listFiles()
+            .orEmpty()
+            .filter { it.isFile }
+            .map { it.name.substringBefore('.') }
+            .distinct()
+            .sorted()
+
+        assertTrue(goldens.isNotEmpty(), "the golden folder lists the cases")
+        assertEquals(goldens, cases().map { it.name }.sorted(), "a DSL case for each golden file of the core")
     }
 
-    private fun golden(name: String, dialect: String): String {
+    private fun goldenFolder(): File {
         val folder = requireNotNull(System.getProperty("goldenFolder")) {
             "the `goldenFolder` system property, set by the build script"
         }
-        val file = File(folder, "$name.$dialect.json")
+        return File(folder)
+    }
+
+    private fun golden(name: String, dialect: String): String {
+        val file = File(goldenFolder(), "$name.$dialect.json")
         assertTrue(file.isFile, "the golden file $file exists")
         return file.readText()
     }
