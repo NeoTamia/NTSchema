@@ -558,7 +558,8 @@ You can run it with:
 ```
 
 `spotlessApply` formats the build logic of `buildSrc` too, and `check` runs the `check` of `buildSrc`
-(its tests and its Spotless check), so misformatted build logic fails the build like a module does.
+(its Spotless check and its `validatePlugins`), so misformatted build logic or a badly declared
+convention fails the build like a module does.
 
 You can also skip the enforce check of spotless (not recommended) with:
 ```bash

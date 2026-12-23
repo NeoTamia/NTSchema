@@ -53,8 +53,8 @@ spotless {
     }
 }
 
-// The goldens are compared byte for byte; regenerating one with `-Dntschema.golden.update=true` must
-// still fail, so the property only reaches the tests when the caller provides it.
+// The goldens are compared byte for byte, and regenerating one with `-Dntschema.golden.update=true` rewrites
+// the reference and fails the test anyway: the flag only reaches the tests when the caller gives it.
 val goldenUpdate = providers.systemProperty("ntschema.golden.update")
 tasks.withType<Test>().configureEach {
     if (goldenUpdate.isPresent) {

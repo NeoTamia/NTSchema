@@ -74,7 +74,8 @@ live in `specs/`.
     forced to a wildcard. Kotlin and the Gradle scripts (`*.gradle.kts`) get `ktlint`, which does
     read `.editorconfig`. The convention excludes the tests (`targetExclude`), but `modules/core`
     clears that exclusion on purpose: the core tests are formatted too. `buildSrc` formats itself with
-    the same rules: the root `check` runs the `check` of `buildSrc` (tests and `spotlessCheck`), and
+    the same rules: the root `check` runs the `check` of `buildSrc` (its `spotlessCheck` and its
+    `validatePlugins`), and
     the root `spotlessApply` formats it.
   - OpenRewrite, applied by `ntschema-java`: `check` runs `rewriteDryRun` with the `UpgradeToJava21`
     recipes (constitution, "Technical constraints").

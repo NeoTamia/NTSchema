@@ -31,7 +31,7 @@ sealed interface GitHooksDecision {
 }
 
 /**
- * The decision of `installGitHooks`, plain Kotlin so that it is unit tested without a repository.
+ * The decision of `installGitHooks`, plain Kotlin: it reads the state it is given and calls no git.
  *
  * `core.hooksPath` is written relative, `.githooks`: git resolves a relative hooks path against the
  * root of the work tree that runs the hook, so one setting of the clone serves every linked

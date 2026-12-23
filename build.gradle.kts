@@ -20,13 +20,14 @@ tasks.register("checkNoKotlinRuntime") {
 // 2. Gradle only *assembles* `buildSrc`, it never checks it, so the build logic was formatted by
 //    nothing: `./gradlew build` ran green over a misformatted convention. `check` now runs the
 //    `check` of `buildSrc` in a nested build, which is the only way to reach another build from a
-//    build script: its `spotlessCheck`, so misformatted build logic fails the build like a module.
+//    build script: its `spotlessCheck` and its `validatePlugins`, so misformatted build logic or a
+//    badly declared convention fails the build like a module.
 val buildSrcCheck = tasks.register<GradleBuild>("buildSrcCheck") {
     dir = file("buildSrc")
     buildName = "buildSrc-check"
     tasks = listOf("check")
     group = "verification"
-    description = "Runs the check of the build logic in buildSrc, which is its Spotless check."
+    description = "Runs the check of the build logic in buildSrc."
 }
 
 tasks.named("check") {
