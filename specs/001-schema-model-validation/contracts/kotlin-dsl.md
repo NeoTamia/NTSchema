@@ -37,9 +37,12 @@ public interface ShapeFactory {
                       meta: MetaScope.() -> Unit = {}): NumberSchema
     public fun bool(meta: MetaScope.() -> Unit = {}): BooleanSchema
     public fun nul(meta: MetaScope.() -> Unit = {}): NullSchema
+    /** One argument per value: spread an array with enumOf(*array). */
     public fun enumOf(vararg values: Any?, meta: MetaScope.() -> Unit = {}): EnumSchema
-    /** The collection is the list of the values; Kotlin picks it over the vararg overload. */
-    public fun enumOf(values: Collection<*>, meta: MetaScope.() -> Unit = {}): EnumSchema
+    /** The iterable (a collection included) is the list of the values; Kotlin picks it over the vararg one. */
+    public fun enumOf(values: Iterable<*>, meta: MetaScope.() -> Unit = {}): EnumSchema
+    /** The sequence is the list of the values too. */
+    public fun enumOf(values: Sequence<*>, meta: MetaScope.() -> Unit = {}): EnumSchema
     public fun obj(block: ObjectScope.() -> Unit): ObjectSchema
     public fun list(items: Schema, minItems: Int? = null, maxItems: Int? = null,
                     meta: MetaScope.() -> Unit = {}): ArraySchema

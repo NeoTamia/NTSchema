@@ -243,6 +243,10 @@ public interface ShapeFactory {
     /**
      * An enumeration of scalar values.
      *
+     * Each argument is one value: an array handed as is would be a single, non-scalar value, so spread it with
+     * `enumOf(*array)`. A collection, an iterable or a sequence is taken by the overloads below as the list of
+     * the values.
+     *
      * @param values the accepted values, at least one, no duplicate, no `null`
      * @param meta the metadata of the shape
      * @return the shape
@@ -250,16 +254,28 @@ public interface ShapeFactory {
     public fun enumOf(vararg values: Any?, meta: MetaScope.() -> Unit = {}): EnumSchema = built(Schemas.enumOf(*values), meta)
 
     /**
-     * An enumeration of scalar values, given as a collection.
+     * An enumeration of scalar values, given as an iterable, a collection included.
      *
-     * The collection is the list of the values, not one value: Kotlin picks this overload over the `vararg`
-     * one, so `enumOf(listOf("easy", "hard"))` declares two values.
+     * The iterable is the list of the values, not one value: Kotlin picks this overload over the `vararg`
+     * one, so `enumOf(listOf("easy", "hard"))` declares two values. An array is not an iterable: spread it with
+     * `enumOf(*array)`.
      *
      * @param values the accepted values, in iteration order, at least one, no duplicate, no `null`
      * @param meta the metadata of the shape
      * @return the shape
      */
-    public fun enumOf(values: Collection<*>, meta: MetaScope.() -> Unit = {}): EnumSchema = built(Schemas.enumOf(values), meta)
+    public fun enumOf(values: Iterable<*>, meta: MetaScope.() -> Unit = {}): EnumSchema = built(Schemas.enumOf(values.toList()), meta)
+
+    /**
+     * An enumeration of scalar values, given as a sequence.
+     *
+     * The sequence is the list of the values, not one value, like an [Iterable]; it is iterated once, here.
+     *
+     * @param values the accepted values, in iteration order, at least one, no duplicate, no `null`
+     * @param meta the metadata of the shape
+     * @return the shape
+     */
+    public fun enumOf(values: Sequence<*>, meta: MetaScope.() -> Unit = {}): EnumSchema = enumOf(values.toList(), meta)
 
     /**
      * An object shape, closed by default: an undeclared key is refused.

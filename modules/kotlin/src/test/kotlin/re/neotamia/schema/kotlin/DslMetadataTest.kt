@@ -403,6 +403,24 @@ class DslMetadataTest {
         assertEquals(Optional.of("Difficulty"), titled.metadata().title())
     }
 
+    /**
+     * An iterable that is not a collection, and a sequence, are the list of the values too; an array is spread
+     * into the `vararg` overload.
+     */
+    @Test
+    fun buildsAnEnumerationFromAnIterableASequenceOrASpreadArray() {
+        val expected = Schemas.enumOf("easy", "hard").build()
+        val iterable = Iterable { listOf("easy", "hard").iterator() }
+        val array = arrayOf("easy", "hard")
+
+        assertEquals(expected, schema { enumOf(iterable) })
+        assertEquals(expected, schema { enumOf(sequenceOf("easy", "hard")) })
+        assertEquals(expected, schema { enumOf(*array) })
+
+        val titled = assertIs<EnumSchema>(schema { enumOf(sequenceOf("easy", "hard")) { title = "Difficulty" } })
+        assertEquals(Optional.of("Difficulty"), titled.metadata().title())
+    }
+
     @Test
     fun buildsADocumentWithoutDefinitions() {
         val document: SchemaDocument = schemaDocument { root(obj { property("a", string()) }) }
