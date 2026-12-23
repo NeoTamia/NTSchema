@@ -86,19 +86,34 @@ class DslEquivalenceTest {
     /**
      * Every golden file of the core has its case here: a golden added to the core without its DSL case fails
      * this test, instead of leaving the DSL unchecked against it.
+     *
+     * The name of a case is the name of its file without the suffix of its dialect, so a case whose name holds
+     * a dot keeps it; a file that ends with no known suffix fails the test, since it would name no case.
      */
     @Test
     fun coversEveryGoldenFileOfTheCore() {
-        val goldens = goldenFolder()
+        val files = goldenFolder()
             .listFiles()
             .orEmpty()
             .filter { it.isFile }
-            .map { it.name.substringBefore('.') }
+            .map { it.name }
+        val unknown = files.filter { name -> GOLDEN_SUFFIXES.none { name.endsWith(it) } }
+        assertTrue(
+            unknown.isEmpty(),
+            "every golden file ends with one of $GOLDEN_SUFFIXES, these do not: ${unknown.sorted()}"
+        )
+        val goldens = files
+            .map { name -> name.removeSuffix(GOLDEN_SUFFIXES.first { name.endsWith(it) }) }
             .distinct()
             .sorted()
 
         assertTrue(goldens.isNotEmpty(), "the golden folder lists the cases")
         assertEquals(goldens, cases().map { it.name }.sorted(), "a DSL case for each golden file of the core")
+    }
+
+    private companion object {
+        /** The suffix of a golden file in each dialect, after the name of its case. */
+        val GOLDEN_SUFFIXES = listOf(".draft-07.json", ".2020-12.json")
     }
 
     private fun goldenFolder(): File {
