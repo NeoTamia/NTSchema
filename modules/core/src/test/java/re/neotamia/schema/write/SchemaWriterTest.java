@@ -135,6 +135,33 @@ class SchemaWriterTest {
         assertFalse(withoutId.containsKey("$id"), "no `$id` when the document has no identifier");
     }
 
+    /**
+     * The json-schema-output contract, "Depth of the model": the writer recurses once per level, and a model of a few hundred levels is written with the
+     * default stack.
+     */
+    @Test
+    void writesAModelOfAFewHundredLevelsInBothDialects() {
+        final int depth = 300;
+        Schema schema = Schemas.string().build();
+        for (int level = 0; level < depth; level++) {
+            schema = Schemas.object().property("next", schema).build();
+        }
+        final SchemaDocument document = SchemaDocument.of(schema);
+
+        for (Dialect dialect : Dialect.values()) {
+            final SchemaWriter writer = SchemaWriter.of(dialect);
+
+            Object node = writer.toTree(document);
+            for (int level = 0; level < depth; level++) {
+                node = assertInstanceOf(Map.class, assertInstanceOf(Map.class, ((Map<?, ?>) node).get("properties")).get("next"));
+            }
+            assertEquals("string", ((Map<?, ?>) node).get("type"), dialect + ": the tree holds every level");
+
+            final String text = writer.toJson(document);
+            assertEquals(depth, text.split("\"next\"", -1).length - 1, dialect + ": the text holds every level");
+        }
+    }
+
     @Test
     void knowsItsDialect() {
         assertEquals(Dialect.DRAFT_07, SchemaWriter.draft07().dialect());
