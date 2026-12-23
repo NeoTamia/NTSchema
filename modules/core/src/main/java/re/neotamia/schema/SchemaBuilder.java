@@ -116,7 +116,8 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
     /**
      * Adds examples to the shape.
      *
-     * @param values generic JSON values, none of them {@code null} as an array
+     * @param values generic JSON values, {@code null} included; the array itself is never {@code null}, so a lone null example is
+     *            {@code examples((Object) null)}
      * @return this builder
      */
     public final B examples(Object... values) {

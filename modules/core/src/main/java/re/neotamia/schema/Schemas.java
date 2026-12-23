@@ -171,7 +171,7 @@ public final class Schemas {
         Objects.requireNonNull(items, "The shapes of the items must not be null.");
         final TupleSchema.Builder builder = new TupleSchema.Builder();
         for (Schema item : items) {
-            builder.item(Objects.requireNonNull(item, "The shape of an item must not be null."));
+            builder.item(item);
         }
         return builder;
     }

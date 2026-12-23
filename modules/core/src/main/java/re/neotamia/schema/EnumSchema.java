@@ -3,6 +3,7 @@ package re.neotamia.schema;
 import re.neotamia.schema.internal.JsonValues;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
@@ -22,7 +23,7 @@ public final class EnumSchema implements Schema {
     private EnumSchema(Builder builder) {
         this.metadata = builder.buildMetadata();
         this.nullable = builder.isNullable();
-        this.values = List.copyOf(builder.values);
+        this.values = Collections.unmodifiableList(new ArrayList<>(builder.values));
     }
 
     @Override
@@ -37,6 +38,10 @@ public final class EnumSchema implements Schema {
 
     /**
      * The accepted values, in the order they were given.
+     *
+     * <p>
+     * The list is a plain unmodifiable copy, not the strict copy of {@code List.copyOf}: a datum matched against the values may be a JSON {@code null}, so
+     * {@code contains(null)} answers {@code false} and does not throw.
      *
      * @return an unmodifiable list of scalar values
      */

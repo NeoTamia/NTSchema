@@ -1,10 +1,12 @@
 package re.neotamia.schema;
 
 import org.junit.jupiter.api.Test;
+import re.neotamia.schema.write.SchemaWriter;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -318,6 +320,15 @@ class SchemaBuildersTest {
 
         assertEquals(1, shape.metadata().examples().size(), "a null example is one example");
         assertNull(shape.metadata().examples().getFirst(), "and it is read back as null, not as a missing example");
+        assertEquals(Collections.singletonList(null), SchemaWriter.draft07().toTree(SchemaDocument.of(shape)).get("examples"),
+                "and the writer writes the null, it does not drop the example");
+    }
+
+    @Test
+    void answersAFalseQueryOnTheValuesOfAnEnumeration() {
+        final EnumSchema shape = Schemas.enumOf("easy", "normal").build();
+
+        assertFalse(shape.values().contains(null), "a datum matched against the values may be a JSON null, which is never one of them");
     }
 
     @Test
