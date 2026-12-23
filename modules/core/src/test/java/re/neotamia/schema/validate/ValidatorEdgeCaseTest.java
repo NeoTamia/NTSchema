@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import re.neotamia.schema.SchemaDocument;
 import re.neotamia.schema.Schemas;
+import re.neotamia.schema.StringFormat;
 
 /**
  * The edge cases of the validation: a cyclic value, a value nested over a hundred thousand levels, ten thousand anomalies, a non-finite number, a {@code null}
@@ -31,6 +32,8 @@ import re.neotamia.schema.Schemas;
 class ValidatorEdgeCaseTest {
 
     private static final Duration LIMIT = Duration.ofSeconds(30);
+
+    private static final int HUNDRED_THOUSAND = 100_000;
 
     @Test
     void reportsAListThatContainsItself() {
@@ -247,6 +250,47 @@ class ValidatorEdgeCaseTest {
         assertEquals("Infinity", validate(decimal, Double.POSITIVE_INFINITY).anomalies().getFirst().found());
         assertEquals("-Infinity", validate(decimal, Float.NEGATIVE_INFINITY).anomalies().getFirst().found());
         assertEquals("NaN", validate(integer, Double.NaN).anomalies().getFirst().found(), "an integer shape classifies it before any conversion");
+    }
+
+    @Test
+    void validatesATextOfAHundredThousandCharactersForEveryFormat() {
+        final String run = "a".repeat(HUNDRED_THOUSAND);
+        final String digits = "1".repeat(HUNDRED_THOUSAND);
+        final Map<StringFormat, List<String>> texts = new LinkedHashMap<>();
+        texts.put(StringFormat.URI, List.of("https://example.com/?q=" + run, run));
+        texts.put(StringFormat.EMAIL, List.of("a.".repeat(HUNDRED_THOUSAND / 2) + "a@example.com", run));
+        texts.put(StringFormat.DATE, List.of("2026-01-01", "2026-01-01" + digits));
+        texts.put(StringFormat.TIME, List.of("10:00:00." + digits + "Z", run));
+        texts.put(StringFormat.DATE_TIME, List.of("2026-01-01T10:00:00." + digits + "Z", run));
+        texts.put(StringFormat.UUID, List.of("2eb8aa08-aa98-11ea-b4aa-73b441d16380", run));
+        texts.put(StringFormat.LOCAL_DATE_TIME, List.of("2026-01-01T10:00:00", "2026-01-01T10:00:00." + digits));
+        texts.put(StringFormat.LOCAL_TIME, List.of("10:00:00", "10:00:00." + digits));
+
+        for (Map.Entry<StringFormat, List<String>> entry : texts.entrySet()) {
+            final Validator validator = Validator.of(SchemaDocument.of(Schemas.string().format(entry.getKey()).build()));
+            assertTrue(validate(validator, entry.getValue().getFirst()).isSuccess(), entry.getKey() + " accepts its text");
+            final ValidationReport report = assertTimeoutPreemptively(LIMIT, () -> validate(validator, entry.getValue().get(1)));
+            assertEquals(1, report.anomalies().size(), entry.getKey().toString());
+            assertEquals(Category.INVALID_FORMAT, report.anomalies().getFirst().category(), entry.getKey() + " refuses the other");
+        }
+    }
+
+    @Test
+    void reportsAPatternTooLongToDecideInsteadOfOverflowing() {
+        final Validator validator = Validator.of(SchemaDocument.of(Schemas.string().pattern("^(a|b)*$").build()));
+
+        final ValidationReport report = assertTimeoutPreemptively(LIMIT, () -> validate(validator, "ab".repeat(HUNDRED_THOUSAND * 5)));
+
+        assertEquals(1, report.anomalies().size());
+        final Anomaly anomaly = report.anomalies().getFirst();
+        assertEquals(Path.root(), anomaly.path());
+        assertEquals(Category.PATTERN_MISMATCH, anomaly.category());
+        assertEquals(Severity.ERROR, anomaly.severity());
+        assertEquals("match for ^(a|b)*$", anomaly.expected());
+        assertEquals("\"" + "ab".repeat(32) + "…\"", anomaly.found(), "the text truncated as the contract renders it");
+        assertTrue(anomaly.message().contains("too long to decide"), anomaly.message());
+        assertTrue(validate(validator, "abab").isSuccess(), "a short text is still matched");
+        assertEquals("Expected match for ^(a|b)*$, found \"c\".", validate(validator, "c").anomalies().getFirst().message());
     }
 
     @Test

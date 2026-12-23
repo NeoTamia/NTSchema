@@ -55,6 +55,17 @@ class SchemaDocumentDefaultsTest {
     }
 
     @Test
+    void checksALongDefaultWithoutOverflowing() {
+        final String query = "https://example.com/?q=" + "a".repeat(100_000);
+        assertDoesNotThrow(() -> SchemaDocument.of(Schemas.string().format(StringFormat.URI).defaultValue(query).build()));
+
+        final InvalidSchemaException failure = assertThrows(InvalidSchemaException.class,
+                () -> SchemaDocument.of(Schemas.string().pattern("^(a|b)*$").defaultValue("ab".repeat(500_000)).build()));
+        assertEquals("root", failure.location());
+        assertTrue(failure.getMessage().contains("too long to decide"), failure.getMessage());
+    }
+
+    @Test
     void checksTheDefaultOfAPropertyAgainstItsDefinition() {
         final InvalidSchemaException failure = assertThrows(InvalidSchemaException.class, () -> SchemaDocument.builder()
                 .define("Port", Schemas.integer().range(1, 65535)).root(Schemas.object().property("port", Schemas.ref("Port").defaultValue("abc"))).build());

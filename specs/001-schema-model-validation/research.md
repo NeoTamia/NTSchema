@@ -135,6 +135,11 @@ Context of the [plan](plan.md).
       refused (a trailing line break does not pass, as in an editor).
   - A shape cannot combine a local format and an explicit `pattern` (refused at construction): a single
     `pattern` is written.
+  - No check recurses once per character (FR-020): `java.util.regex` recurses for each repetition of a
+    group, so `uri` and `email` are read by single-pass scanners, and the regular expressions left (dates,
+    times, UUID, IP literals) only repeat groups a bounded number of times. A `pattern` of the author is
+    matched as is: when its match overflows the stack on a long text, the text gets a `pattern-mismatch`
+    whose message says the match could not be decided.
 - **Rationale**: clarification Q3; editors and third-party validators ignore unknown formats, so only a
   pattern gives the same verdict everywhere.
 - **Alternatives**: home-made formats (`local-date-time`), ignored by editors; `allOf` of two patterns to

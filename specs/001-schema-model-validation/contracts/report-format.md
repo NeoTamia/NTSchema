@@ -30,7 +30,7 @@ Core categories. The Java constants carry the name given in `Category`.
 | `out-of-range` | `OUT_OF_RANGE` | ERROR | numeric bound not respected | `>= 1 and <= 65535` | `70000` |
 | `not-multiple-of` | `NOT_MULTIPLE_OF` | ERROR | `multipleOf` not respected | `multiple of 5` | `12` |
 | `invalid-format` | `INVALID_FORMAT` | ERROR | text format not respected (standard and local formats) | `date (RFC 3339 full-date)` | `"2026-13-01"` |
-| `pattern-mismatch` | `PATTERN_MISMATCH` | ERROR | pattern not respected | `match for ^[a-z]+$` | `"Abc"` |
+| `pattern-mismatch` | `PATTERN_MISMATCH` | ERROR | pattern not respected, or not decidable: a text too long for the regular expression engine (its stack overflows) is reported here, with a message that says so | `match for ^[a-z]+$` | `"Abc"` |
 | `invalid-length` | `INVALID_LENGTH` | ERROR | text length (in code points) outside the limits | `length >= 1` | `""` |
 | `invalid-size` | `INVALID_SIZE` | ERROR | size of a list, a dictionary or a tuple outside the limits | `size <= 5` | `list (6 items)` |
 | `duplicate` | `DUPLICATE` | ERROR | item equal to a previous item in a set (reported on the second one) | `unique items` | `"a"` |

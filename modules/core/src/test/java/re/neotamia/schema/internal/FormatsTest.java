@@ -34,6 +34,9 @@ class FormatsTest {
      */
     private static final Map<String, String> EXCLUSIONS = Map.of();
 
+    /** The length of the texts that would overflow the stack of an engine recursing once per character. */
+    private static final int MILLION = 1_000_000;
+
     @Test
     void followsTheJsonSchemaTestSuite() {
         final List<String> failures = new ArrayList<>();
@@ -120,6 +123,56 @@ class FormatsTest {
         assertFalse(Formats.matches(StringFormat.LOCAL_TIME, "10:00:00.1234567890"), "ten digits of fraction");
         assertFalse(Formats.matches(StringFormat.LOCAL_TIME, "24:00"));
         assertFalse(Formats.matches(StringFormat.LOCAL_TIME, "10:00\n"), "a trailing line break is refused");
+    }
+
+    @Test
+    void decidesEachRuleOfTheUriAndOfTheMailboxAsTheirGrammars() {
+        for (String text : List.of("a+b-c.d:x", "a1:x", "a:#/?:@", "a:?x#y", "a:#x?y", "a://user:pw@h:80/p", "a://[::1]", "a://[::1]:80", "a://", "a://h:",
+                "a:%41", "a:%a1", "a:%A1", "a:_~-.", "a:a@", "z:Z", "A:z", "a://@h")) {
+            assertTrue(Formats.matches(StringFormat.URI, text), text);
+        }
+        for (String text : List.of(":a", "1a:b", "a b:c", "a:#a b", "a:?a b", "a://u ser@h", "a://[::1", "a://[zz]", "a://[::1]x", "a://[::1]:8a", "a:%",
+                "a:%4", "a:%4g", "a:%g4", "a:%@1", "a:%`1", "a:/a b", "a://h/p q", "a:a{", "a:a[", "a:a`", "a://h:x")) {
+            assertFalse(Formats.matches(StringFormat.URI, text), text);
+        }
+        for (String text : List.of("\"a\"@x.com", "\"a\\b\"@x.com", "a@[127.0.0.1]", "a@[IPv6:::1]", "a@x-y.z", "a@X9.com", "a{b@x", "a~b@x", "\"a b\"@x",
+                "\"a\\\\\"@x", "\"\"@x")) {
+            assertTrue(Formats.matches(StringFormat.EMAIL, text), text);
+        }
+        for (String text : List.of("@x.com", "\"a\\@x.com", "\"a\"b@x.com", "\"a\\\"@x.com", "\"abc@x.com", "a@[127.0.0.1", "a@[", "a@[x]", "a@", "a@x..y",
+                "a@-x", "a@x-", "a@x_y", ".a@x", "a..b@x", "a.@x", "a b@x", "a@x.", "a@.x", "a@x@y", "\"a\u0001\"@x.com", "\"a\\\u0001\"@x.com",
+                "\"a\u007f\"@x.com")) {
+            assertFalse(Formats.matches(StringFormat.EMAIL, text), text);
+        }
+    }
+
+    @Test
+    void readsAMillionCharactersOfEveryFormatWithoutRecursing() {
+        final String run = "a".repeat(MILLION);
+        final String digits = "1".repeat(MILLION);
+
+        assertTrue(Formats.matches(StringFormat.URI, "https://example.com/?q=" + run), "a long query");
+        assertTrue(Formats.matches(StringFormat.URI, "https://example.com/" + "a/".repeat(MILLION / 2)), "a long path of segments");
+        assertTrue(Formats.matches(StringFormat.URI, "https://example.com/#" + run), "a long fragment");
+        assertTrue(Formats.matches(StringFormat.URI, "https://" + run + ".com:8080/"), "a long host");
+        assertTrue(Formats.matches(StringFormat.URI, "https://" + "%41".repeat(MILLION / 3) + "@example.com"), "a long user information");
+        assertTrue(Formats.matches(StringFormat.URI, "https://[v1." + run + "]/"), "a long IP-literal of the future");
+        assertTrue(Formats.matches(StringFormat.URI, "urn:" + "a:".repeat(MILLION / 2)), "a long rootless path");
+        assertFalse(Formats.matches(StringFormat.URI, "https://example.com/?q=" + run + " "), "a long query ended by a space");
+        assertFalse(Formats.matches(StringFormat.URI, run), "a long text without a scheme");
+
+        assertTrue(Formats.matches(StringFormat.EMAIL, "a.".repeat(MILLION / 2) + "a@example.com"), "a long dot-atom");
+        assertTrue(Formats.matches(StringFormat.EMAIL, "\"" + "\\\"".repeat(MILLION / 2) + "\"@example.com"), "a long quoted string");
+        assertTrue(Formats.matches(StringFormat.EMAIL, "joe@" + "a.".repeat(MILLION / 2) + "com"), "a long domain");
+        assertFalse(Formats.matches(StringFormat.EMAIL, "a.".repeat(MILLION / 2) + "@example.com"), "a long dot-atom ended by a dot");
+        assertFalse(Formats.matches(StringFormat.EMAIL, "joe@[" + digits + "]"), "a long address literal");
+
+        assertTrue(Formats.matches(StringFormat.DATE_TIME, "2026-01-01T10:00:00." + digits + "Z"), "a long fraction of a second");
+        assertTrue(Formats.matches(StringFormat.TIME, "10:00:00." + digits + "Z"), "a long fraction of a second");
+        assertFalse(Formats.matches(StringFormat.DATE, "2026-01-01" + digits));
+        assertFalse(Formats.matches(StringFormat.UUID, run));
+        assertFalse(Formats.matches(StringFormat.LOCAL_DATE_TIME, "2026-01-01T10:00:00." + digits), "more than nine digits of fraction");
+        assertFalse(Formats.matches(StringFormat.LOCAL_TIME, "10:00:00." + digits), "more than nine digits of fraction");
     }
 
     private static StringFormat jsonFormat(String name) {

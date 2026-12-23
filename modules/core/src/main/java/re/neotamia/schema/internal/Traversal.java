@@ -164,9 +164,7 @@ public final class Traversal {
             anomalies.add(anomaly(path, Category.INVALID_FORMAT, Formats.expected(format.get()), value));
         }
         final Optional<String> declared = schema.pattern();
-        if (declared.isPresent() && !patternOf(schema).matcher(text).find()) {
-            anomalies.add(anomaly(path, Category.PATTERN_MISMATCH, "match for " + declared.get(), value));
-        }
+        if (declared.isPresent()) checkPattern(schema, declared.get(), text, path, anomalies);
         final int length = text.codePointCount(0, text.length());
         if (schema.minLength().isPresent() && length < schema.minLength().getAsInt()) {
             anomalies.add(anomaly(path, Category.INVALID_LENGTH, "length >= " + schema.minLength().getAsInt(), value));
@@ -174,6 +172,24 @@ public final class Traversal {
         if (schema.maxLength().isPresent() && length > schema.maxLength().getAsInt()) {
             anomalies.add(anomaly(path, Category.INVALID_LENGTH, "length <= " + schema.maxLength().getAsInt(), value));
         }
+    }
+
+    /**
+     * The pattern of a text shape. The pattern belongs to the author of the model, and {@code java.util.regex} recurses once per repetition of a group: a long
+     * enough text overflows the stack whatever the pattern is checked with. The validation never throws (FR-020), so that text gets a {@code pattern-mismatch}
+     * anomaly whose message says the match could not be decided.
+     */
+    private void checkPattern(StringSchema schema, String declared, String text, Path path, List<Anomaly> anomalies) {
+        final String expected = "match for " + declared;
+        try {
+            if (patternOf(schema).matcher(text).find()) return;
+        } catch (StackOverflowError e) {
+            final String found = Anomaly.render(text);
+            anomalies.add(Anomaly.builder(path, Category.PATTERN_MISMATCH).severity(options.severityOf(Category.PATTERN_MISMATCH)).expected(expected)
+                    .found(found).message("Expected " + expected + ", found " + found + ": the text is too long to decide the match.").build());
+            return;
+        }
+        anomalies.add(anomaly(path, Category.PATTERN_MISMATCH, expected, text));
     }
 
     private void checkInteger(IntegerSchema schema, Object value, Path path, List<Anomaly> anomalies) {

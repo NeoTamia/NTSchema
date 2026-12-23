@@ -21,17 +21,17 @@ import re.neotamia.schema.StringFormat;
  *
  * <p>
  * Every check is anchored, so a text with a trailing space or a trailing line break is refused.
+ *
+ * <p>
+ * No check recurses once per character: {@code java.util.regex} does so for each repetition of a group such as {@code (?:A|B)*}, and a long text would end in a
+ * {@code StackOverflowError} (FR-020). The URI and the mailbox are read by single-pass scanners; the regular expressions left repeat a group a bounded number
+ * of times only, and leave the unbounded repetitions to character classes, which the engine matches in a loop.
  */
 public final class Formats {
 
     /** The hexadecimal digit, of a percent-encoding, an address or a UUID. */
     private static final String HEX = "[0-9A-Fa-f]";
 
-    private static final String UNRESERVED = "[A-Za-z0-9\\-._~]";
-    private static final String SUB_DELIMITS = "[!$&'()*+,;=]";
-    private static final String PERCENT = "%" + HEX + "{2}";
-    private static final String PCHAR = "(?:" + UNRESERVED + "|" + PERCENT + "|" + SUB_DELIMITS + "|[:@])";
-    private static final String USER_INFO = "(?:" + UNRESERVED + "|" + PERCENT + "|" + SUB_DELIMITS + "|:)*";
     private static final String DEC_OCTET = "(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])";
     private static final String IPV4 = DEC_OCTET + "(?:\\." + DEC_OCTET + "){3}";
     private static final String H16 = HEX + "{1,4}";
@@ -44,24 +44,27 @@ public final class Formats {
             + H16 + ")?::" + H16 + "|(?:(?:" + H16 + ":){0,6}" + H16 + ")?::)";
 
     private static final String IPV_FUTURE = "v" + HEX + "+\\.[A-Za-z0-9\\-._~!$&'()*+,;=:]+";
-    private static final String REG_NAME = "(?:" + UNRESERVED + "|" + PERCENT + "|" + SUB_DELIMITS + ")*";
-    private static final String HOST = "(?:\\[(?:" + IPV6 + "|" + IPV_FUTURE + ")\\]|" + IPV4 + "|" + REG_NAME + ")";
-    private static final String AUTHORITY = "(?:" + USER_INFO + "@)?" + HOST + "(?::[0-9]*)?";
-    private static final String PATH_ABEMPTY = "(?:/" + PCHAR + "*)*";
-    private static final String PATH_ABSOLUTE = "/(?:" + PCHAR + "+(?:/" + PCHAR + "*)*)?";
-    private static final String PATH_ROOTLESS = PCHAR + "+(?:/" + PCHAR + "*)*";
-    private static final String SCHEME = "[A-Za-z][A-Za-z0-9+\\-.]*";
-    private static final String QUERY = "(?:\\?(?:" + PCHAR + "|[/?])*)?";
-    private static final String FRAGMENT = "(?:#(?:" + PCHAR + "|[/?])*)?";
 
-    /** The {@code atext} of RFC 5321, without its brackets. */
-    private static final String ATEXT = "A-Za-z0-9!#$%&'*+\\-/=?^_`{|}~";
+    /** The sub-delims of RFC 3986. */
+    private static final String SUB_DELIMITERS = "!$&'()*+,;=";
 
-    private static final String DOT_ATOM_TEXT = "[" + ATEXT + "]+(?:\\.[" + ATEXT + "]+)*";
-    private static final String QUOTED_STRING = "\"(?:[\\x20-\\x21\\x23-\\x5B\\x5D-\\x7E]|\\\\[\\x20-\\x7E])*\"";
-    private static final String LABEL = "[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?";
-    private static final String DOMAIN_NAME = LABEL + "(?:\\." + LABEL + ")*";
-    private static final String ADDRESS_LITERAL = "\\[(?:" + IPV4 + "|[Ii][Pp][Vv]6:" + IPV6 + ")\\]";
+    /** The characters a path admits besides the unreserved ones, the percent-encodings and the sub-delims: {@code pchar} and the slash. */
+    private static final String PATH_EXTRA = ":@/";
+
+    /** The characters a query and a fragment admit besides the unreserved ones, the percent-encodings and the sub-delims. */
+    private static final String QUERY_EXTRA = ":@/?";
+
+    /** The symbols of the {@code atext} of RFC 5321, besides the letters and the digits. */
+    private static final String ATEXT_SYMBOLS = "!#$%&'*+-/=?^_`{|}~";
+
+    /**
+     * The inside of an IP-literal of RFC 3986, between its brackets. Every repetition of the alternatives is bounded and the unbounded ones are character
+     * classes, which {@code java.util.regex} matches without recursing.
+     */
+    private static final Pattern IP_LITERAL_PATTERN = Pattern.compile("(?:" + IPV6 + "|" + IPV_FUTURE + ")");
+
+    /** The inside of an address literal of RFC 5321, between its brackets. */
+    private static final Pattern ADDRESS_LITERAL_PATTERN = Pattern.compile("(?:" + IPV4 + "|[Ii][Pp][Vv]6:" + IPV6 + ")");
 
     private static final Pattern DATE_PATTERN = Pattern.compile("^([0-9]{4})-([0-9]{2})-([0-9]{2})\\z");
 
@@ -69,12 +72,6 @@ public final class Formats {
 
     private static final Pattern DATE_TIME_PATTERN = Pattern
             .compile("^([0-9]{4})-([0-9]{2})-([0-9]{2})[Tt]([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\\.[0-9]+)?" + "(?:[Zz]|([+\\-])([0-9]{2}):([0-9]{2}))\\z");
-
-    private static final Pattern URI_PATTERN = Pattern
-            .compile("^" + SCHEME + ":(?://" + AUTHORITY + PATH_ABEMPTY + "|" + PATH_ABSOLUTE + "|" + PATH_ROOTLESS + "|" + ")" + QUERY + FRAGMENT + "\\z");
-
-    private static final Pattern EMAIL_PATTERN = Pattern
-            .compile("^(?:" + DOT_ATOM_TEXT + "|" + QUOTED_STRING + ")@(?:" + DOMAIN_NAME + "|" + ADDRESS_LITERAL + ")\\z");
 
     private static final Pattern UUID_PATTERN = Pattern.compile("^" + HEX + "{8}-" + HEX + "{4}-" + HEX + "{4}-" + HEX + "{4}-" + HEX + "{12}\\z");
 
@@ -104,8 +101,8 @@ public final class Formats {
             case DATE -> isDate(text);
             case TIME -> isTime(text);
             case DATE_TIME -> isDateTime(text);
-            case URI -> URI_PATTERN.matcher(text).matches();
-            case EMAIL -> EMAIL_PATTERN.matcher(text).matches();
+            case URI -> isUri(text);
+            case EMAIL -> isEmail(text);
             case UUID -> UUID_PATTERN.matcher(text).matches();
             case LOCAL_DATE_TIME -> LOCAL_DATE_TIME_PATTERN.matcher(text).find();
             case LOCAL_TIME -> LOCAL_TIME_PATTERN.matcher(text).find();
@@ -149,6 +146,175 @@ public final class Formats {
             case LOCAL_DATE_TIME -> "local date-time (YYYY-MM-DDThh:mm[:ss[.fraction]])";
             case LOCAL_TIME -> "local time (hh:mm[:ss[.fraction]])";
         };
+    }
+
+    /**
+     * The absolute URI of RFC 3986, {@code scheme ":" hier-part [ "?" query ] [ "#" fragment ]}, checked in one pass over the text.
+     *
+     * <p>
+     * The grammar splits without any backtracking: a scheme never contains a colon, so the first colon ends it; nothing before a fragment contains a {@code #},
+     * nor anything before a query a {@code ?}; an authority starts with {@code //} and ends at the first slash. The host and the port of an authority without
+     * an IP-literal are a reg-name, which every IPv4 address already is, then the digits after the first colon.
+     */
+    private static boolean isUri(String text) {
+        final int colon = text.indexOf(':');
+        if (colon < 1 || !isAlpha(text.charAt(0))) return false;
+        for (int index = 1; index < colon; index++) {
+            if (!isSchemeCharacter(text.charAt(index))) return false;
+        }
+        final int length = text.length();
+        final int fragment = find(text, '#', colon, length);
+        if (fragment < length && !isUriRun(text, fragment + 1, length, QUERY_EXTRA)) return false;
+        final int query = find(text, '?', colon, fragment);
+        if (query < fragment && !isUriRun(text, query + 1, fragment, QUERY_EXTRA)) return false;
+        int path = colon + 1;
+        if (text.startsWith("//", path)) {
+            final int authority = find(text, '/', path + 2, query);
+            if (!isAuthority(text, path + 2, authority)) return false;
+            path = authority;
+        }
+        return isUriRun(text, path, query, PATH_EXTRA);
+    }
+
+    /** {@code [ userinfo "@" ] host [ ":" port ]}, between two indexes of the text. */
+    private static boolean isAuthority(String text, int from, int to) {
+        final int at = find(text, '@', from, to);
+        int host = from;
+        if (at < to) {
+            if (!isUriRun(text, from, at, ":")) return false;
+            host = at + 1;
+        }
+        if (host < to && text.charAt(host) == '[') {
+            final int close = find(text, ']', host, to);
+            if (close == to || !IP_LITERAL_PATTERN.matcher(text.substring(host + 1, close)).matches()) return false;
+            return isPort(text, close + 1, to);
+        }
+        final int port = find(text, ':', host, to);
+        return isUriRun(text, host, port, "") && isPort(text, port, to);
+    }
+
+    /** Nothing, or a colon followed by digits, between two indexes of the text. */
+    private static boolean isPort(String text, int from, int to) {
+        if (from == to) return true;
+        if (text.charAt(from) != ':') return false;
+        for (int index = from + 1; index < to; index++) {
+            if (!isDigit(text.charAt(index))) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Tells whether the text holds, between two indexes, only unreserved characters, percent-encodings, sub-delims and the given extra characters.
+     */
+    private static boolean isUriRun(String text, int from, int to, String extra) {
+        int index = from;
+        while (index < to) {
+            final char character = text.charAt(index);
+            if (character == '%') {
+                if (to - index < 3 || !isHex(text.charAt(index + 1)) || !isHex(text.charAt(index + 2))) return false;
+                index += 3;
+            } else if (isUnreserved(character) || SUB_DELIMITERS.indexOf(character) >= 0 || extra.indexOf(character) >= 0) {
+                index++;
+            } else {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The first index of a character between two indexes of the text, or the upper index when it is not there. */
+    private static int find(String text, char character, int from, int to) {
+        final int found = text.indexOf(character, from);
+        return found < 0 || found > to ? to : found;
+    }
+
+    /**
+     * The mailbox of RFC 5321, {@code Local-part "@" ( Domain / address-literal )}, checked in one pass over the text. Neither a domain nor an address literal
+     * contains an {@code @}, so the last one of the text separates the two parts, even when a quoted local part holds another.
+     */
+    private static boolean isEmail(String text) {
+        final int at = text.lastIndexOf('@');
+        if (at < 0) return false;
+        final boolean local = at > 0 && text.charAt(0) == '"' ? isQuotedString(text, at) : isDotAtom(text, at);
+        return local && isMailDomain(text, at + 1);
+    }
+
+    /** {@code Dot-string}: atoms of {@code atext} separated by single dots, before an index of the text. */
+    private static boolean isDotAtom(String text, int end) {
+        boolean atomStart = true;
+        for (int index = 0; index < end; index++) {
+            final char character = text.charAt(index);
+            if (character == '.') {
+                if (atomStart) return false;
+                atomStart = true;
+            } else if (isAlpha(character) || isDigit(character) || ATEXT_SYMBOLS.indexOf(character) >= 0) {
+                atomStart = false;
+            } else {
+                return false;
+            }
+        }
+        return !atomStart;
+    }
+
+    /**
+     * {@code Quoted-string}: a double quote, printable characters other than the double quote and the backslash or a backslash followed by a printable
+     * character, then the closing double quote, which must be the last character before an index of the text.
+     */
+    private static boolean isQuotedString(String text, int end) {
+        int index = 1;
+        while (index < end) {
+            final char character = text.charAt(index);
+            if (character == '"') return index == end - 1;
+            if (!isPrintable(character)) return false;
+            if (character == '\\') {
+                if (index + 1 == end || !isPrintable(text.charAt(index + 1))) return false;
+                index++;
+            }
+            index++;
+        }
+        return false;
+    }
+
+    /** A domain of labels separated by dots, or an address literal between brackets, from an index to the end of the text. */
+    private static boolean isMailDomain(String text, int from) {
+        final int length = text.length();
+        if (from < length && text.charAt(from) == '[') {
+            return text.charAt(length - 1) == ']' && ADDRESS_LITERAL_PATTERN.matcher(text.substring(from + 1, length - 1)).matches();
+        }
+        int labelStart = from;
+        for (int index = from; index <= length; index++) {
+            if (index == length || text.charAt(index) == '.') {
+                if (index == labelStart || text.charAt(labelStart) == '-' || text.charAt(index - 1) == '-') return false;
+                labelStart = index + 1;
+            } else if (!isAlpha(text.charAt(index)) && !isDigit(text.charAt(index)) && text.charAt(index) != '-') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isSchemeCharacter(char character) {
+        return isAlpha(character) || isDigit(character) || character == '+' || character == '-' || character == '.';
+    }
+
+    private static boolean isUnreserved(char character) {
+        return isAlpha(character) || isDigit(character) || character == '-' || character == '.' || character == '_' || character == '~';
+    }
+
+    private static boolean isAlpha(char character) {
+        return (character >= 'A' && character <= 'Z') || (character >= 'a' && character <= 'z');
+    }
+
+    private static boolean isDigit(char character) {
+        return character >= '0' && character <= '9';
+    }
+
+    private static boolean isHex(char character) {
+        return isDigit(character) || (character >= 'A' && character <= 'F') || (character >= 'a' && character <= 'f');
+    }
+
+    private static boolean isPrintable(char character) {
+        return character >= 0x20 && character <= 0x7E;
     }
 
     private static boolean isDate(String text) {
