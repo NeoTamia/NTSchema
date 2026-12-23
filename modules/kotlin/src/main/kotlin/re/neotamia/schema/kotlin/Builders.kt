@@ -113,6 +113,11 @@ public open class MetaScope internal constructor() {
  * exactly one builder of the core and returns the built shape, so a shape composes in place:
  * `property("servers", list(ref("Server")))`.
  *
+ * A factory only returns the shape: it does not register it anywhere. A shape is part of the document only once
+ * it is handed to [ObjectScope.property], [DocumentScope.root], [DocumentScope.define] or another factory; a
+ * result left unused is silently discarded, so `obj { string(minLength = 1) }` builds an object without any
+ * property, and nothing reports it.
+ *
  * It carries [SchemaDsl] like the scopes it is mixed into: a block received as a [ShapeFactory] does not see
  * the members of an outer scope, so `schema { id = "leaked" }` inside a document does not compile. It is not
  * sealed: the contract publishes it as an interface, and an integrator may implement it.
@@ -301,6 +306,9 @@ public interface ShapeFactory {
     /**
      * An object shape, closed by default: an undeclared key is refused.
      *
+     * A factory called in the block only returns its shape: hand it to [ObjectScope.property] to declare it,
+     * since a result left unused is silently discarded (`obj { string() }` is an object without property).
+     *
      * @param block the properties, the additional properties and the metadata of the shape
      * @return the shape
      */
@@ -387,6 +395,10 @@ public interface ShapeFactory {
 
 /**
  * An object shape being written: its properties, its additional properties and its metadata.
+ *
+ * Only [property], [additional] and the metadata change the object: the factories the scope inherits from
+ * [ShapeFactory] return a shape without declaring it, so a factory result that is not handed to [property] or
+ * [additional] is silently discarded.
  *
  * Every call is handed to the builder of the core as it happens, so the core stays the one that decides: two
  * properties of the same name are refused at `build()`, for the reason the Java API gives (constitution II).
