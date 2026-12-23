@@ -16,8 +16,8 @@ public final class TupleSchema implements Schema {
     private TupleSchema(Builder builder) {
         this.metadata = builder.buildMetadata();
         this.nullable = builder.isNullable();
-        // `item` refuses `null`, so the strict copy applies here: unlike the values of an enumeration,
-        // a shape is never `null` and no caller queries the list with one.
+        // `item` refuses `null` and nothing queries the shapes with one, so the strict copy applies:
+        // the values of an enumeration are queried with data, which may be a null.
         this.items = List.copyOf(builder.items);
     }
 

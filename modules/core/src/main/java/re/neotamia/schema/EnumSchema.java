@@ -40,8 +40,8 @@ public final class EnumSchema implements Schema {
      * The accepted values, in the order they were given.
      *
      * <p>
-     * The list is a plain unmodifiable copy, not the strict copy of {@code List.copyOf}: a datum matched against the values may be a JSON {@code null}, so
-     * {@code contains(null)} answers {@code false} and does not throw.
+     * The list is a plain unmodifiable copy, not the strict copy of {@code List.copyOf}: a null query is answered, not refused, so {@code contains(null)} is
+     * {@code false}. Matching a datum is the equality of JSON, where {@code 1} equals {@code 1.0}, and {@code contains} does not implement it.
      *
      * @return an unmodifiable list of scalar values
      */
