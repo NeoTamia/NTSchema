@@ -22,7 +22,9 @@ rootProject.name = "NTSchema"
 // A module is a directory of `modules/` that carries a build script. Anything else there is not a
 // project: `modules/build` is where Gradle writes the output of this aggregator, and a plain
 // `modules/src` would otherwise become an empty project with a `projects.modules.src` accessor.
-file("modules").listFiles().orEmpty()
+file("modules")
+    .listFiles()
+    .orEmpty()
     .filter { it.isDirectory && it.resolve("build.gradle.kts").isFile }
     .forEach { module ->
         println("Include modules:${module.name}")
