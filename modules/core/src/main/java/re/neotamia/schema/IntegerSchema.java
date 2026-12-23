@@ -1,5 +1,7 @@
 package re.neotamia.schema;
 
+import re.neotamia.schema.internal.JsonValues;
+
 import java.math.BigInteger;
 import java.util.Objects;
 import java.util.Optional;
@@ -251,9 +253,19 @@ public final class IntegerSchema implements Schema {
             return this;
         }
 
+        private static void requireWritable(BigInteger value, String location) {
+            if (value != null) JsonValues.requireWritable(value, location);
+        }
+
         @Override
         public IntegerSchema build() {
             throwIfDeferred();
+            // First, so that no message below renders a number too long to write.
+            requireWritable(minimum, "minimum");
+            requireWritable(maximum, "maximum");
+            requireWritable(exclusiveMinimum, "exclusiveMinimum");
+            requireWritable(exclusiveMaximum, "exclusiveMaximum");
+            requireWritable(multipleOf, "multipleOf");
             if (multipleOf != null && multipleOf.signum() <= 0) {
                 throw new InvalidSchemaException("multipleOf", "the multiple must be greater than zero: " + multipleOf);
             }

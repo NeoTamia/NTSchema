@@ -103,6 +103,9 @@ public final class EnumSchema implements Schema {
                 if (!isScalar(value)) {
                     throw new InvalidSchemaException("values", "an enumeration only contains scalars, found " + value.getClass().getName());
                 }
+                if (value instanceof Number number) {
+                    JsonValues.requireWritable(number, "values");
+                }
                 for (Object previous : checked) {
                     if (JsonValues.equalsJson(previous, value)) {
                         throw new InvalidSchemaException("values", "`" + value + "` is given twice, in the sense of JSON equality");

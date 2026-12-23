@@ -30,7 +30,48 @@ import java.util.Set;
  */
 public final class JsonValues {
 
+    /**
+     * The most digits a number of the model is written with: the digits of a whole value, trailing zeros included, or the significant digits of any other
+     * value.
+     *
+     * <p>
+     * A whole value is written in digits whatever its exponent, so {@code BigDecimal("1E+1000000000")} would be a text of a billion digits, built in memory
+     * before the first one is written. The model refuses such a number at {@code build()} instead (contracts/json-schema-output.md, "JSON text").
+     */
+    public static final int MAX_WRITTEN_DIGITS = 10_000;
+
+    /**
+     * Beyond this many bits, an integer has more than {@link #MAX_WRITTEN_DIGITS} digits: each bit gives at least {@code log10(2) > 0.3} of a digit.
+     */
+    private static final long MAX_WRITTEN_BITS = 4L * MAX_WRITTEN_DIGITS;
+
     private JsonValues() {}
+
+    /**
+     * Refuses a number that would be written with more than {@link #MAX_WRITTEN_DIGITS} digits.
+     *
+     * <p>
+     * The count never materialises the digits: it reads the precision and the scale of the value, so an exponent of a billion costs nothing.
+     *
+     * @param value a number of the model
+     * @param location the location of the number in the model, for the message
+     * @throws InvalidSchemaException if the number is too long to write
+     */
+    public static void requireWritable(Number value, String location) {
+        if (!isWritable(value)) {
+            throw refuse(location, "a number of the model is written with at most " + MAX_WRITTEN_DIGITS
+                    + " digits (a whole value counts its trailing zeros, any other value its significant digits), and this one would take more");
+        }
+    }
+
+    private static boolean isWritable(Number value) {
+        if (value instanceof BigInteger integer) {
+            return integer.bitLength() <= MAX_WRITTEN_BITS && new BigDecimal(integer).precision() <= MAX_WRITTEN_DIGITS;
+        }
+        final BigDecimal stripped = toBigDecimal(value).stripTrailingZeros();
+        final long digits = stripped.scale() <= 0 ? (long) stripped.precision() - stripped.scale() : stripped.precision();
+        return digits <= MAX_WRITTEN_DIGITS;
+    }
 
     /**
      * Tells whether a value belongs to the generic model, deeply.
@@ -112,7 +153,10 @@ public final class JsonValues {
     private static Object copy(Object value, String location, Set<Object> path) {
         if (value == null) return null;
         if (value instanceof String || value instanceof Boolean) return value;
-        if (isIntegerNumber(value) || isDecimalNumber(value)) return value;
+        if (isIntegerNumber(value) || isDecimalNumber(value)) {
+            requireWritable((Number) value, location);
+            return value;
+        }
         if (value instanceof Map<?, ?> map) {
             refuseCycle(map, path, location);
             final Map<String, Object> copy = new LinkedHashMap<>();

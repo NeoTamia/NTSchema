@@ -143,6 +143,14 @@ reserved too; any other vendor name (`x-…`) passes through untouched.
   (`9223372036854775807`, `25565`), whatever its exponent: a whole value of 301 digits stays written in
   301 digits, never in an exponent form. A non-whole value is written without trailing zeros, in decimal
   notation if its decimal exponent is in [-6, 21], otherwise in scientific notation (`1.5E-7`).
+- Bound: a number is written with at most **10 000 digits**, counted on the value without materialising it:
+  a whole value counts its digits, trailing zeros included (`1E+9999` has 10 000 and passes, `1E+10000`
+  has 10 001), any other value counts its significant digits (`1E-1000000000` has one). The model refuses a
+  longer number at `build()` with an `InvalidSchemaException` at its location (`minimum`, `multipleOf`,
+  `values`, `defaultValue.limits[]`, `extension.x-max`…), in every place a number reaches the output: the
+  bounds of an integer or a decimal shape, the values of an enumeration, the default, the examples and the
+  extensions. Without it, `number().maximum(new BigDecimal("1E+1000000000"))` would ask the writer for a
+  billion digits.
 
 ## Generic tree (`toTree`)
 

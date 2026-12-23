@@ -291,6 +291,10 @@ public final class NumberSchema implements Schema {
             return this;
         }
 
+        private static void requireWritable(BigDecimal value, String location) {
+            if (value != null) JsonValues.requireWritable(value, location);
+        }
+
         private BigDecimal decimal(double value, String location) {
             // Keyed by the setter: the last call of `minimum` wins, so a valid one withdraws the error of
             // an earlier `minimum(Double.NaN)`.
@@ -305,6 +309,12 @@ public final class NumberSchema implements Schema {
         @Override
         public NumberSchema build() {
             throwIfDeferred();
+            // First, so that no message below renders a number too long to write.
+            requireWritable(minimum, "minimum");
+            requireWritable(maximum, "maximum");
+            requireWritable(exclusiveMinimum, "exclusiveMinimum");
+            requireWritable(exclusiveMaximum, "exclusiveMaximum");
+            requireWritable(multipleOf, "multipleOf");
             if (multipleOf != null && multipleOf.signum() <= 0) {
                 throw new InvalidSchemaException("multipleOf", "the multiple must be greater than zero: " + multipleOf);
             }

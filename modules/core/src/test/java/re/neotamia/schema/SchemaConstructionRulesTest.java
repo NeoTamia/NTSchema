@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -11,6 +12,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -153,6 +155,34 @@ class SchemaConstructionRulesTest {
     }
 
     @Test
+    void refusesANumberTooLongToWrite() {
+        final BigDecimal billionDigits = new BigDecimal("1E+1000000000");
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+            assertLocated("minimum", () -> Schemas.number().minimum(billionDigits).build());
+            assertLocated("maximum", () -> Schemas.number().maximum(billionDigits).build());
+            assertLocated("exclusiveMinimum", () -> Schemas.number().exclusiveMinimum(billionDigits.negate()).build());
+            assertLocated("exclusiveMaximum", () -> Schemas.number().exclusiveMaximum(billionDigits).build());
+            assertLocated("multipleOf", () -> Schemas.number().multipleOf(billionDigits).build());
+            assertLocated("defaultValue", () -> Schemas.any().defaultValue(billionDigits).build());
+            assertLocated("defaultValue.limits[]", () -> Schemas.any().defaultValue(Map.of("limits", List.of(billionDigits))).build());
+            assertLocated("examples", () -> Schemas.any().examples(billionDigits).build());
+            assertLocated("extension.x-max", () -> Schemas.any().extension("x-max", billionDigits).build());
+            assertLocated("values", () -> Schemas.enumOf(1, billionDigits).build());
+            assertLocated("maximum", () -> Schemas.integer().maximum(BigInteger.ONE.shiftLeft(1_000_000)).build());
+        }, "the digits are counted, never materialised");
+
+        final BigInteger tenThousandDigits = BigInteger.TEN.pow(9_999);
+        assertEquals(Optional.of(tenThousandDigits), Schemas.integer().maximum(tenThousandDigits).build().maximum(), "10 000 digits are written");
+        assertLocated("minimum", () -> Schemas.integer().minimum(BigInteger.TEN.pow(10_000).negate()).build());
+        assertEquals(Optional.of(new BigDecimal("1E+9999")), Schemas.number().maximum(new BigDecimal("1E+9999")).build().maximum(),
+                "a whole decimal counts its trailing zeros: 1E+9999 has 10 000 digits");
+        assertLocated("maximum", () -> Schemas.number().maximum(new BigDecimal("1E+10000")).build());
+        assertLocated("minimum", () -> Schemas.number().minimum(new BigDecimal("0." + "3".repeat(10_001))).build());
+        assertEquals(Optional.of(new BigDecimal("1E-1000000000")), Schemas.number().minimum(new BigDecimal("1E-1000000000")).build().minimum(),
+                "a tiny value has one significant digit, written in scientific notation");
+    }
+
+    @Test
     void refusesAnInconsistentEnumeration() {
         assertRefused(() -> Schemas.enumOf().build(), "no value");
         assertRefused(() -> Schemas.enumOf(List.of()).build(), "an empty list of values");
@@ -251,6 +281,12 @@ class SchemaConstructionRulesTest {
                 .build();
 
         assertTrue(document.definitions().containsKey("Server"));
+    }
+
+    private static void assertLocated(String location, Runnable build) {
+        final InvalidSchemaException failure = assertThrows(InvalidSchemaException.class, build::run, location);
+        assertEquals(location, failure.location());
+        assertTrue(failure.getMessage().contains("10000 digits"), "the message gives the bound: " + failure.getMessage());
     }
 
     private static void assertRefused(Runnable build, String reason) {

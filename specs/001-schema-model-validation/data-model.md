@@ -20,7 +20,8 @@ extensions), the written tree and the validated data.
 | null | `null` |
 
 - **In the model** (default, examples, enumeration, extensions): any other value, a `NaN`/infinity, a
-  non-text key or a cyclic structure makes the construction fail. The value is copied deeply into
+  number written with more than 10 000 digits ([json-schema-output.md](contracts/json-schema-output.md#json-text)),
+  a non-text key or a cyclic structure makes the construction fail. The value is copied deeply into
   unmodifiable `Map` (original iteration order preserved) and `List`.
 - **In the validated data**: any other value gives a `wrong-type` anomaly (found: name of the class), never
   an exception. A `NaN` or an infinity (`Float`, `Double`) is classified `wrong-type` before any conversion
