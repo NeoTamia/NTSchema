@@ -63,8 +63,10 @@ tasks.withType<Test>().configureEach {
     }
 }
 
-// SC-006 measures a time, and the agent of the test task would measure the instrumentation instead: the
-// measurement lives in its own task, which `test` skips and which runs without JaCoCo.
+// The tests tagged `performance` measure a time (SC-006, and the duplicate search over 200,000 items of
+// `ValidatorContainersTest`), and the agent of the test task would measure the instrumentation instead:
+// they live in their own task, which `test` skips and which runs without JaCoCo. The `test` workflow of
+// CI runs `test` only; the `build` workflow runs `build -x test`, whose `check` runs `performanceTest`.
 tasks.test {
     useJUnitPlatform {
         excludeTags("performance")
@@ -88,7 +90,9 @@ tasks.test {
 
 val performanceTest = tasks.register<Test>("performanceTest") {
     group = "verification"
-    description = "Validates 10,000 values and checks the time against SC-006, outside JaCoCo."
+    description =
+        "Runs the tests tagged performance outside JaCoCo: SC-006 (10,000 values validated in less " +
+        "than 100 ms) and the duplicate search over 200,000 items."
     testClassesDirs = tasks.test.get().testClassesDirs
     classpath = tasks.test.get().classpath
     useJUnitPlatform {
@@ -114,6 +118,7 @@ val performanceTest = tasks.register<Test>("performanceTest") {
     doNotTrackState("SC-006 measures a time: every run must time the validation again")
 }
 
+// `check`, hence `build`, runs the timed tests too: they are the only run of the `performance` tag.
 tasks.named("check") {
     dependsOn(performanceTest)
 }

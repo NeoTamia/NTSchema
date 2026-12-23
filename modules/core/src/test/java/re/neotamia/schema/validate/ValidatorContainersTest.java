@@ -227,6 +227,9 @@ class ValidatorContainersTest {
                 "a list is equal to itself whatever it holds: only a map with a key that is not a text is never a duplicate");
     }
 
+    /**
+     * Tagged {@code performance}: it bounds a time, so it runs in {@code performanceTest}, outside JaCoCo, and {@code check} runs that task.
+     */
     @Test
     @Tag("performance")
     void findsTheDuplicatesOfTwoHundredThousandItemsWithoutComparingEveryPair() {

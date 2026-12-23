@@ -241,7 +241,7 @@ The normative documents of the feature live in
 ```bash
 ./gradlew installGitHooks                  # once per clone: the pre-push hook runs `check`
 ./gradlew spotlessApply build              # compile, Spotless, tests, Javadoc, JaCoCo, integrity checks
-./gradlew :modules:core:performanceTest    # SC-006: 10,000 values validated, outside JaCoCo
+./gradlew :modules:core:performanceTest    # the timed tests (SC-006: 10,000 values), outside JaCoCo
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md#getting-started) for what `installGitHooks` changes and when it refuses.
