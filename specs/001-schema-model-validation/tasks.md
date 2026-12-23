@@ -983,7 +983,9 @@ commands of T063.
 - [X] T064 Measure the validation (SC-006), without the JaCoCo agent, which skews the timings:
   - `modules/core/src/test/java/re/neotamia/schema/validate/ValidationPerformanceTest.java`, annotated
     `@Tag("performance")`: a data structure of 10,000 values (1,000 objects of 10 properties of varied
-    shapes), 20 warm-up validations, then median of 5 measurements `System.nanoTime()` < 100 ms;
+    shapes), 20 warm-up validations, then median of 5 measurements `System.nanoTime()` < 100 ms, on a
+    conforming data set and on one where nine properties of every object are wrong; the first call of
+    each data set is printed, not asserted;
   - `modules/core/build.gradle.kts`: `tasks.test { useJUnitPlatform { excludeTags("performance") } }`, and a
     `performanceTest` task (type `Test`, same `testClassesDirs` and `classpath` as `test`,
     `useJUnitPlatform { includeTags("performance") }`, JaCoCo disabled by
