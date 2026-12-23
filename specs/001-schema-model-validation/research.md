@@ -285,11 +285,15 @@ Context of the [plan](plan.md).
 
 ## R13. Formatting and tooling
 
-- **Decision**: Spotless Java = `removeUnusedImports` + `cleanthat` + `palantirJavaFormat` +
-  `formatAnnotations`; ktlint for Kotlin and `*.gradle.kts`; tests included in the formatting. JUnit 6 (BOM)
-  for both modules; `kotlin-test-junit5` in test in the Kotlin module.
-- **Rationale**: the constitution requires "Cleanthat and Java formatting" whereas the current
-  configuration has no Java formatter. Palantir (4 spaces, 120 columns) is the closest to the Kotlin/ktlint
-  style of the repository.
-- **Alternatives**: google-java-format (2 spaces, clashes with the rest); Eclipse JDT (configuration to
-  maintain).
+- **Decision**: Spotless Java = `removeUnusedImports` + `forbidWildcardImports` + `cleanthat` +
+  `formatAnnotations` + `shortenFullyQualifiedTypes` + the Eclipse formatter (`eclipse()`, profile
+  `config/eclipse-formatter.xml`: 160 columns, 4-space indent, 8-space continuation, Javadoc formatted) +
+  `tableTestFormatter`; ktlint for Kotlin and `*.gradle.kts`; tests included in the formatting. JUnit 6
+  (BOM) for both modules; `kotlin-test-junit5` in test in the Kotlin module. This is the formatter
+  constitution 1.2.0 describes, and it supersedes the first version of this decision, which chose
+  `palantirJavaFormat`.
+- **Rationale**: the constitution requires "Cleanthat and Java formatting" whereas the first configuration
+  had no Java formatter. The Eclipse profile takes the values of `.editorconfig` (160 columns, 4 spaces),
+  so the build, the editor and ktlint agree on the layout.
+- **Alternatives**: `palantirJavaFormat` (chosen first, then refused: fixed 120 columns and structural
+  line breaks that disagree with the editor); google-java-format (2 spaces, clashes with the rest).
