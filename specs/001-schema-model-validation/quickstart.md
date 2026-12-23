@@ -1,6 +1,10 @@
 # Quickstart: verify the feature end to end
 
-Verification guide, not implementation. The test class names are indicative; `tasks.md` will settle them.
+Verification guide, not implementation. The `--tests` patterns below match the test classes of the
+repository: `*Writer*` is `SchemaWriterTest`, `*MetaSchema*` is `MetaSchemaConformanceTest`, `*EdgeCase*` is
+`ValidatorEdgeCaseTest`, `*Format*` is `FormatsTest`, `*Validator*` covers `ValidatorTest`,
+`ValidatorContainersTest`, `ValidatorEdgeCaseTest` and `ReferenceValidatorTest`, and every other pattern is the
+name of its class without the `Test` suffix (`*ReferenceVerdict*` is `ReferenceVerdictTest`).
 
 ## Prerequisites
 

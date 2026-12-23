@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-01
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: split of the NTConfig roadmap (`NTConfig/docs/roadmap.md`, spec A). Standalone library, usable outside NTConfig and outside night-config, that describes the expected shape of a tree-shaped value, writes it as JSON Schema in the chosen dialect (draft-07 by default, 2020-12 optionally) and validates generic data by producing a precise report (path, reason, expected, found). A separate module provides an idiomatic API for Kotlin.
 
