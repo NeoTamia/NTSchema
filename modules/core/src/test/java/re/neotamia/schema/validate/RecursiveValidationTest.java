@@ -32,7 +32,7 @@ class RecursiveValidationTest {
         final ValidationReport report = assertTimeoutPreemptively(LIMIT, () -> Validator.of(document).validate(data));
 
         assertEquals(1, report.anomalies().size(), "one anomaly at the bottom: " + report.format());
-        final Anomaly anomaly = report.anomalies().get(0);
+        final Anomaly anomaly = report.anomalies().getFirst();
         assertEquals("$" + ".children[0]".repeat(50) + ".name", anomaly.path().toString());
         assertEquals(Category.WRONG_TYPE, anomaly.category());
         assertEquals("text", anomaly.expected());
@@ -47,8 +47,8 @@ class RecursiveValidationTest {
         final ValidationReport report = assertTimeoutPreemptively(LIMIT, () -> Validator.of(document).validate(data));
 
         assertEquals(1, report.anomalies().size());
-        assertEquals(2 * 100_000 + 1, report.anomalies().get(0).path().segments().size(), "one segment per descent, no StackOverflowError");
-        assertEquals(Category.WRONG_TYPE, report.anomalies().get(0).category(), "the innermost name is not a text");
+        assertEquals(2 * 100_000 + 1, report.anomalies().getFirst().path().segments().size(), "one segment per descent, no StackOverflowError");
+        assertEquals(Category.WRONG_TYPE, report.anomalies().getFirst().category(), "the innermost name is not a text");
     }
 
     @Test

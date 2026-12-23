@@ -145,19 +145,22 @@ final class DefinitionPlanner {
     /** The shapes a shape holds, in the order of the model, each with the segments that lead to it. */
     private static List<Step> children(Schema schema) {
         final List<Step> children = new ArrayList<>();
-        if (schema instanceof ObjectSchema object) {
-            object.properties().forEach((name, property) -> children.add(new Step(property, schema, List.of(name), true)));
-            if (object.additional() instanceof ObjectSchema.Additional.Typed typed) {
-                children.add(new Step(typed.schema(), schema, List.of("additionalProperties"), true));
+        switch (schema) {
+            case ObjectSchema object -> {
+                object.properties().forEach((name, property) -> children.add(new Step(property, schema, List.of(name), true)));
+                if (object.additional() instanceof ObjectSchema.Additional.Typed typed) {
+                    children.add(new Step(typed.schema(), schema, List.of("additionalProperties"), true));
+                }
             }
-        } else if (schema instanceof ArraySchema array) {
-            children.add(new Step(array.items(), schema, List.of("items"), true));
-        } else if (schema instanceof TupleSchema tuple) {
-            for (int index = 0; index < tuple.items().size(); index++) {
-                children.add(new Step(tuple.items().get(index), schema, List.of("items", Integer.toString(index)), true));
+            case ArraySchema array -> children.add(new Step(array.items(), schema, List.of("items"), true));
+            case TupleSchema tuple -> {
+                for (int index = 0; index < tuple.items().size(); index++) {
+                    children.add(new Step(tuple.items().get(index), schema, List.of("items", Integer.toString(index)), true));
+                }
             }
-        } else if (schema instanceof MapSchema dictionary) {
-            children.add(new Step(dictionary.values(), schema, List.of("values"), true));
+            case MapSchema dictionary -> children.add(new Step(dictionary.values(), schema, List.of("values"), true));
+            case null, default -> {
+            }
         }
         return children;
     }
