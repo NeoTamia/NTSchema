@@ -240,7 +240,7 @@ public final class Path {
     private static void appendUnicodeEscape(StringBuilder out, char character) {
         out.append("\\u");
         final String hex = Integer.toHexString(character);
-        for (int pad = hex.length(); pad < 4; pad++) out.append('0');
+        out.repeat("0", 4 - hex.length());
         out.append(hex);
     }
 
