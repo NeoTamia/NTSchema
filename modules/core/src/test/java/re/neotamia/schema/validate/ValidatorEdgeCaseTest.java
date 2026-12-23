@@ -180,7 +180,7 @@ class ValidatorEdgeCaseTest {
                 "a cyclic value is not a JSON value: it is a duplicate only of itself");
 
         assertEquals(List.of("$[0][0] cyclic-value", "$[1][0] cyclic-value"), positions(report));
-        assertEquals("list (cycle to $[0])", report.anomalies().get(0).found());
+        assertEquals("list (cycle to $[0])", report.anomalies().getFirst().found());
         assertEquals("list (cycle to $[1])", report.anomalies().get(1).found());
     }
 
