@@ -1,6 +1,8 @@
 package re.neotamia.schema.write;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.FieldSource;
 import re.neotamia.schema.RefSchema;
 import re.neotamia.schema.Schema;
 import re.neotamia.schema.SchemaDocument;
@@ -33,12 +35,16 @@ class SchemaWriterTest {
      */
     static final List<String> GOLDEN_CASES = List.of("example", "all-shapes", "metadata", "numbers", "escaping", "local-formats", "ref-neighbors");
 
-    @Test
-    void writesEachCaseAsItsGolden() {
-        for (String name : GOLDEN_CASES) {
-            final SchemaDocument document = SampleModels.all().get(name);
-            Golden.assertMatches(SchemaWriter.draft07().toJson(document), name + ".draft-07.json");
-        }
+    /**
+     * One test per case, so that a mismatch names its case and never hides the cases after it.
+     *
+     * @param name the case, a key of {@link SampleModels#all()}
+     */
+    @ParameterizedTest(name = "{0}")
+    @FieldSource("GOLDEN_CASES")
+    void writesEachCaseAsItsGolden(String name) {
+        final SchemaDocument document = SampleModels.all().get(name);
+        Golden.assertMatches(SchemaWriter.draft07().toJson(document), name + ".draft-07.json");
     }
 
     @Test
@@ -65,16 +71,15 @@ class SchemaWriterTest {
         assertEquals(SchemaWriter.draft07().toJson(document), out.toString());
     }
 
-    @Test
-    void producesAGenericTreeThatWritesBackToTheSameText() {
-        for (String name : GOLDEN_CASES) {
-            final SchemaDocument document = SampleModels.all().get(name);
-            final Map<String, Object> tree = SchemaWriter.draft07().toTree(document);
+    @ParameterizedTest(name = "{0}")
+    @FieldSource("GOLDEN_CASES")
+    void producesAGenericTreeThatWritesBackToTheSameText(String name) {
+        final SchemaDocument document = SampleModels.all().get(name);
+        final Map<String, Object> tree = SchemaWriter.draft07().toTree(document);
 
-            assertEquals(SchemaWriter.draft07().toJson(document), JsonText.write(tree), "the tree of " + name + " gives back the text");
+        assertEquals(SchemaWriter.draft07().toJson(document), JsonText.write(tree), "the tree of " + name + " gives back the text");
 
-            assertThrows(UnsupportedOperationException.class, () -> tree.put("x", 1), "the tree of " + name + " is unmodifiable");
-        }
+        assertThrows(UnsupportedOperationException.class, () -> tree.put("x", 1), "the tree of " + name + " is unmodifiable");
     }
 
     @Test
@@ -283,12 +288,18 @@ class SchemaWriterTest {
         assertEquals(new BigDecimal("0.5"), tree.get("multipleOf"), "the multiple");
     }
 
+    @ParameterizedTest(name = "{0}")
+    @FieldSource("GOLDEN_CASES")
+    void startsWithTheDialectOfTheSchema(String name) {
+        final String text = SchemaWriter.draft07().toJson(SampleModels.all().get(name));
+        assertTrue(text.startsWith("{\n  \"$schema\": \"http://json-schema.org/draft-07/schema#\","),
+                "the text of " + name + " starts with its dialect: " + text.lines().findFirst().orElse(""));
+    }
+
     @Test
-    void startsWithTheDialectOfTheSchema() {
-        for (String name : GOLDEN_CASES) {
-            final String text = SchemaWriter.draft07().toJson(SampleModels.all().get(name));
-            assertTrue(text.startsWith("{\n  \"$schema\": \"http://json-schema.org/draft-07/schema#\","),
-                    "the text of " + name + " starts with its dialect: " + text.lines().findFirst().orElse(""));
-        }
+    void hasACaseForEveryGoldenFile() {
+        final List<String> expected = GOLDEN_CASES.stream().map(name -> name + ".draft-07.json").sorted().toList();
+
+        assertEquals(expected, MetaSchemaConformanceTest.goldenFileNames(), "a golden file without a case would never be compared");
     }
 }

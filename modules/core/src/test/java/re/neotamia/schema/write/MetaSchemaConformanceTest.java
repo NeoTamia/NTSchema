@@ -55,6 +55,19 @@ class MetaSchemaConformanceTest {
         }
     }
 
+    /**
+     * The names of every JSON file of the golden directory, whatever its dialect, sorted.
+     *
+     * @return the file names, for example {@code example.draft-07.json}
+     */
+    static List<String> goldenFileNames() {
+        try (Stream<Path> files = Files.list(goldenDirectory())) {
+            return files.map(path -> path.getFileName().toString()).filter(name -> name.endsWith(".json")).sorted().toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot list the golden directory.", e);
+        }
+    }
+
     private static Path goldenDirectory() {
         return Path.of(new File("src/test/resources/golden").getAbsolutePath());
     }
