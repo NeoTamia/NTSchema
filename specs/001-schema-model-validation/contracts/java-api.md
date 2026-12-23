@@ -75,7 +75,28 @@ public final class Metadata {
 ### Shapes
 
 Each shape exposes its fields (see [data-model.md](../data-model.md)), `toBuilder()`, `equals`, `hashCode`
-(structural equality) and `toString()`. Builders (methods in addition to `SchemaBuilder`):
+(structural equality) and `toString()`.
+
+The structural equality of the shapes, of `Metadata` and of `SchemaDocument` follows the written JSON: two
+models built from the same fields are `equals`, with the same `hashCode`, exactly when the writer gives them
+the same text.
+
+- Numbers compare by value, whatever their Java type or scale: `number().minimum(1.0)` equals
+  `minimum(BigDecimal.ONE)` (`BigDecimal.equals` would compare the scale), `defaultValue(1)` equals
+  `defaultValue(1L)`, `enumOf(1)` equals `enumOf(1L)`; all of them are written `1`. The hash code hashes the
+  value without trailing zeros, so it agrees.
+- Every ordered collection compares in its order, because the writer keeps it: the properties and the extra
+  names of an object, the definitions of a document, the extensions, the examples, the values of an
+  enumeration, and the objects inside a default, an example or an extension. The same properties declared in
+  another order are another model. The JSON equality of [data-model.md](../data-model.md) (enumeration
+  duplicates, check of the defaults) still ignores the order of the keys of an object.
+- The accessors keep what was given: `defaultValue()` of `defaultValue(1)` stays an `Integer`. Two equal
+  models may therefore hand back values of another Java type or scale.
+- The equality compares the fields of the model, not the text alone: a `description` equal to the
+  `markdownDescription` that would fill it writes the same `description` keyword as no `description`, and
+  the two models stay different.
+
+Builders (methods in addition to `SchemaBuilder`):
 
 ```java
 public final class StringSchema implements Schema {

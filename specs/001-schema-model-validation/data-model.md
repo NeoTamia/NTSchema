@@ -28,6 +28,8 @@ extensions), the written tree and the validated data.
 - **JSON equality** (enumeration, duplicates, check of the defaults): numbers equal by mathematical value
   (`1` == `1.0` == `BigDecimal("1.00")`), texts by exact equality (case included), objects by set of keys
   and values, lists by order and values.
+- **Written equality** (`equals`/`hashCode` of the model): the same, except that objects compare their
+  entries in iteration order, since the writer keeps it; see [java-api.md](contracts/java-api.md#shapes).
 
 ## SchemaDocument
 

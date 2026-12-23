@@ -135,12 +135,13 @@ public final class SchemaDocument {
     public boolean equals(Object other) {
         if (this == other) return true;
         if (!(other instanceof SchemaDocument that)) return false;
-        return root.equals(that.root) && definitions.equals(that.definitions) && id.equals(that.id);
+        // In declaration order: the definitions are written in it.
+        return root.equals(that.root) && Ordered.equals(definitions, that.definitions) && id.equals(that.id);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(root, definitions, id);
+        return Objects.hash(root, Ordered.hash(definitions), id);
     }
 
     @Override

@@ -61,12 +61,13 @@ public final class EnumSchema implements Schema {
     public boolean equals(Object other) {
         if (this == other) return true;
         if (!(other instanceof EnumSchema that)) return false;
-        return nullable == that.nullable && metadata.equals(that.metadata) && values.equals(that.values);
+        // As written: `1` and `1L` are the same value of the enumeration, `1` and `1.5` are not.
+        return nullable == that.nullable && metadata.equals(that.metadata) && JsonValues.equalsWritten(values, that.values);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(metadata, nullable, values);
+        return Objects.hash(metadata, nullable, JsonValues.hashWritten(values));
     }
 
     @Override

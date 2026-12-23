@@ -1,5 +1,7 @@
 package re.neotamia.schema;
 
+import re.neotamia.schema.internal.JsonValues;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -13,6 +15,10 @@ import java.util.SequencedMap;
  *
  * <p>
  * Immutable: the collections returned are unmodifiable copies of the values given to the builder, and a default value is deep-copied when the shape is built.
+ *
+ * <p>
+ * The equality follows the written JSON: the default value, the examples and the extensions are compared with their numbers by value ({@code 1} equals
+ * {@code 1L} and {@code 1.0}) and their objects in iteration order, so two metadata are equal exactly when their values are written the same way.
  */
 public final class Metadata {
 
@@ -129,13 +135,14 @@ public final class Metadata {
         if (!(other instanceof Metadata that)) return false;
         return hasDefault == that.hasDefault && deprecated == that.deprecated && Objects.equals(title, that.title)
                 && Objects.equals(description, that.description) && Objects.equals(markdownDescription, that.markdownDescription)
-                && Objects.equals(defaultValue, that.defaultValue) && examples.equals(that.examples)
-                && Objects.equals(deprecationMessage, that.deprecationMessage) && extensions.equals(that.extensions);
+                && JsonValues.equalsWritten(defaultValue, that.defaultValue) && JsonValues.equalsWritten(examples, that.examples)
+                && Objects.equals(deprecationMessage, that.deprecationMessage) && JsonValues.equalsWritten(extensions, that.extensions);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(title, description, markdownDescription, hasDefault, defaultValue, examples, deprecated, deprecationMessage, extensions);
+        return Objects.hash(title, description, markdownDescription, hasDefault, JsonValues.hashWritten(defaultValue), JsonValues.hashWritten(examples),
+                deprecated, deprecationMessage, JsonValues.hashWritten(extensions));
     }
 
     @Override

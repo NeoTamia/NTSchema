@@ -104,13 +104,22 @@ public final class NumberSchema implements Schema {
     public boolean equals(Object other) {
         if (this == other) return true;
         if (!(other instanceof NumberSchema that)) return false;
-        return nullable == that.nullable && metadata.equals(that.metadata) && minimum.equals(that.minimum) && maximum.equals(that.maximum)
-                && exclusiveMinimum.equals(that.exclusiveMinimum) && exclusiveMaximum.equals(that.exclusiveMaximum) && multipleOf.equals(that.multipleOf);
+        // By value and not by `BigDecimal.equals`, which compares the scale: `1.0` and `1` are both written `1`.
+        return nullable == that.nullable && metadata.equals(that.metadata) && same(minimum, that.minimum) && same(maximum, that.maximum)
+                && same(exclusiveMinimum, that.exclusiveMinimum) && same(exclusiveMaximum, that.exclusiveMaximum) && same(multipleOf, that.multipleOf);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(metadata, nullable, minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf);
+        return Objects.hash(metadata, nullable, hash(minimum), hash(maximum), hash(exclusiveMinimum), hash(exclusiveMaximum), hash(multipleOf));
+    }
+
+    private static boolean same(Optional<BigDecimal> left, Optional<BigDecimal> right) {
+        return JsonValues.equalsWritten(left.orElse(null), right.orElse(null));
+    }
+
+    private static int hash(Optional<BigDecimal> value) {
+        return JsonValues.hashWritten(value.orElse(null));
     }
 
     @Override

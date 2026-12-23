@@ -199,4 +199,27 @@ class JsonValuesTest {
         }
         return value;
     }
+
+    @Test
+    void comparesTheWayTheValuesAreWritten() {
+        final Map<String, Object> ab = new LinkedHashMap<>();
+        ab.put("a", 1);
+        ab.put("b", List.of(1.0, "x"));
+        final Map<String, Object> abAgain = new LinkedHashMap<>();
+        abAgain.put("a", new BigDecimal("1.00"));
+        abAgain.put("b", List.of(BigInteger.ONE, "x"));
+        final Map<String, Object> ba = new LinkedHashMap<>();
+        ba.put("b", List.of(1.0, "x"));
+        ba.put("a", 1);
+
+        assertTrue(JsonValues.equalsWritten(ab, abAgain), "numbers by value, objects in order");
+        assertEquals(JsonValues.hashWritten(ab), JsonValues.hashWritten(abAgain), "with the same hash code");
+        assertFalse(JsonValues.equalsWritten(ab, ba), "another order is another text");
+        assertTrue(JsonValues.equalsJson(ab, ba), "where the JSON equality ignores the order");
+        assertFalse(JsonValues.equalsWritten(Map.of(), List.of()), "an object is not a list");
+        assertFalse(JsonValues.equalsWritten(List.of(), "[]"), "nor is a list a text");
+        assertFalse(JsonValues.equalsWritten(1, null), "nor a number null");
+        assertTrue(JsonValues.equalsWritten(null, null), "null is null");
+        assertEquals(JsonValues.hashWritten(true), JsonValues.hashWritten(Boolean.TRUE), "a boolean hashes as itself");
+    }
 }

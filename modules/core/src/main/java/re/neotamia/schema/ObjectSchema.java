@@ -89,13 +89,14 @@ public final class ObjectSchema implements Schema {
     public boolean equals(Object other) {
         if (this == other) return true;
         if (!(other instanceof ObjectSchema that)) return false;
-        return nullable == that.nullable && metadata.equals(that.metadata) && properties.equals(that.properties) && additional.equals(that.additional)
-                && extraNames.equals(that.extraNames);
+        // In declaration order: the writer keeps it, so the same properties in another order are another schema.
+        return nullable == that.nullable && metadata.equals(that.metadata) && Ordered.equals(properties, that.properties) && additional.equals(that.additional)
+                && Ordered.equals(extraNames, that.extraNames);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(metadata, nullable, properties, additional, extraNames);
+        return Objects.hash(metadata, nullable, Ordered.hash(properties), additional, Ordered.hash(extraNames));
     }
 
     @Override

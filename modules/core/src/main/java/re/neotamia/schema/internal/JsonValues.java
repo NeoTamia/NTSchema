@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -230,6 +231,96 @@ public final class JsonValues {
             if (!Objects.equals(first, second)) return false;
         }
         return true;
+    }
+
+    /**
+     * Compares two generic values the way they are written: the equality of {@code equals} and {@code hashCode} in the model.
+     *
+     * <p>
+     * Two values are equal exactly when the writer gives them the same JSON text: numbers by mathematical value ({@code 1}, {@code 1L}, {@code 1.0} and
+     * {@code BigDecimal("1.00")} are all written {@code 1}), texts and booleans exactly, lists by order and values, and objects by their entries <strong>in
+     * iteration order</strong>, since the writer keeps that order. It differs from {@link #equalsJson(Object, Object)} on the order of the keys only. The
+     * comparison is iterative.
+     *
+     * @param left a value of the model
+     * @param right a value of the model
+     * @return {@code true} if the two values are written the same way
+     * @see #hashWritten(Object)
+     */
+    public static boolean equalsWritten(Object left, Object right) {
+        final Deque<Object[]> pending = new ArrayDeque<>();
+        pending.push(new Object[]{left, right});
+        while (!pending.isEmpty()) {
+            final Object[] pair = pending.pop();
+            final Object first = pair[0];
+            final Object second = pair[1];
+            if (first instanceof Number number && second instanceof Number number1) {
+                if (!numbersEqual(number, number1)) return false;
+                continue;
+            }
+            if (first instanceof Map<?, ?> firstMap && second instanceof Map<?, ?> secondMap) {
+                if (firstMap.size() != secondMap.size()) return false;
+                final Iterator<? extends Map.Entry<?, ?>> others = secondMap.entrySet().iterator();
+                for (Map.Entry<?, ?> entry : firstMap.entrySet()) {
+                    final Map.Entry<?, ?> other = others.next();
+                    if (!Objects.equals(entry.getKey(), other.getKey())) return false;
+                    pending.push(new Object[]{entry.getValue(), other.getValue()});
+                }
+                continue;
+            }
+            if (first instanceof List<?> firstList && second instanceof List<?> secondList) {
+                if (firstList.size() != secondList.size()) return false;
+                for (int index = 0; index < firstList.size(); index++) {
+                    pending.push(new Object[]{firstList.get(index), secondList.get(index)});
+                }
+                continue;
+            }
+            if (!Objects.equals(first, second)) return false;
+        }
+        return true;
+    }
+
+    /**
+     * The hash code that goes with {@link #equalsWritten(Object, Object)}: a number hashes its value without trailing zeros, whatever its Java type, and an
+     * object or a list hashes its elements in order. Iterative, like the comparison.
+     *
+     * @param value a value of the model
+     * @return the hash code, equal for two values written the same way
+     */
+    public static int hashWritten(Object value) {
+        int hash = 1;
+        final Deque<Object> pending = new ArrayDeque<>();
+        pending.push(new Object[]{value});
+        while (!pending.isEmpty()) {
+            final Object current = ((Object[]) pending.pop())[0];
+            switch (current) {
+                case Number number -> hash = 31 * hash + toBigDecimal(number).stripTrailingZeros().hashCode();
+                case Map<?, ?> map -> {
+                    hash = 31 * hash + map.size();
+                    final List<Object[]> entries = new ArrayList<>(map.size() * 2);
+                    map.forEach((key, element) -> {
+                        entries.add(new Object[]{key});
+                        entries.add(new Object[]{element});
+                    });
+                    pushInOrder(pending, entries);
+                }
+                case List<?> list -> {
+                    hash = 31 * hash + list.size() + 7;
+                    final List<Object[]> elements = new ArrayList<>(list.size());
+                    list.forEach(element -> elements.add(new Object[]{element}));
+                    pushInOrder(pending, elements);
+                }
+                case null -> hash *= 31;
+                default -> hash = 31 * hash + current.hashCode();
+            }
+        }
+        return hash;
+    }
+
+    private static void pushInOrder(Deque<Object> pending, List<Object[]> items) {
+        for (int index = items.size() - 1; index >= 0; index--) {
+            pending.push(items.get(index));
+        }
     }
 
     private static boolean numbersEqual(Number first, Number second) {
