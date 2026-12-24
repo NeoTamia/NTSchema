@@ -3,8 +3,10 @@ package re.neotamia.schema;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -35,6 +37,20 @@ class SchemaDocumentDefaultsTest {
 
         assertEquals("root", failure.location());
         assertTrue(failure.getMessage().contains("Expected integer"), failure.getMessage());
+    }
+
+    @Test
+    void checksADefaultBesideASharedShapeWithoutWalkingEachOfItsPaths() {
+        Schema shape = Schemas.string().build();
+        for (int level = 0; level < 40; level++) {
+            shape = Schemas.tuple(shape, shape).build();
+        }
+        final Schema pairs = shape;
+
+        final SchemaDocument document = assertTimeoutPreemptively(Duration.ofSeconds(1),
+                () -> SchemaDocument.of(Schemas.object().property("pairs", pairs).property("port", Schemas.integer().defaultValue(1)).build()),
+                "the check of the defaults compiles the patterns of 41 shapes, not of 2^41 paths");
+        assertEquals(1, ((ObjectSchema) document.root()).properties().get("port").metadata().defaultValue());
     }
 
     @Test

@@ -23,6 +23,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import re.neotamia.schema.Schema;
 import re.neotamia.schema.SchemaDocument;
 import re.neotamia.schema.Schemas;
 import re.neotamia.schema.StringFormat;
@@ -454,6 +455,25 @@ class ValidatorEdgeCaseTest {
         assertTrue(assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(pairs, lists)).isSuccess());
         assertTrue(assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(nodes, tree)).isSuccess(), "an object of declared properties");
         assertTrue(assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(couples, tuples)).isSuccess(), "a tuple");
+    }
+
+    @Test
+    void compilesThePatternsOfASharedShapeOnce() {
+        Schema shape = Schemas.string().pattern("^a+$").build();
+        Object clean = "aa";
+        Object faulty = "b";
+        for (int level = 0; level < 40; level++) {
+            shape = Schemas.tuple(shape, shape).build();
+            faulty = List.of(faulty, clean);
+            clean = List.of(clean, clean);
+        }
+        final SchemaDocument document = SchemaDocument.of(shape);
+        final Object data = faulty;
+
+        final Validator validator = assertTimeoutPreemptively(Duration.ofSeconds(1), () -> Validator.of(document),
+                "41 shapes, 2^41 paths through them: each shape is visited once");
+        final ValidationReport report = validate(validator, data);
+        assertEquals(List.of("$" + "[0]".repeat(40) + " pattern-mismatch"), positions(report), "the pattern of the shared text is compiled and checked");
     }
 
     @Test

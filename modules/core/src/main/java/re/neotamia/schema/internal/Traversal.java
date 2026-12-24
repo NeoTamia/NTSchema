@@ -651,8 +651,13 @@ public final class Traversal {
                 schema.exclusiveMaximum().orElse(null), schema.multipleOf().orElse(null));
     }
 
+    /**
+     * Compiles the pattern of every text shape of the document. A shape shared by several paths is visited once, by its identity: a tuple of a shape and itself
+     * nested forty times holds 41 shapes, and 2^41 paths through them.
+     */
     private static Map<StringSchema, Pattern> compilePatterns(SchemaDocument document) {
         final Map<StringSchema, Pattern> compiled = new IdentityHashMap<>();
+        final Set<Schema> visited = Collections.newSetFromMap(new IdentityHashMap<>());
         final Deque<Schema> pending = new ArrayDeque<>();
         pending.push(document.root());
         for (Schema definition : document.definitions().values()) {
@@ -660,6 +665,7 @@ public final class Traversal {
         }
         while (!pending.isEmpty()) {
             final Schema schema = pending.pop();
+            if (!visited.add(schema)) continue;
             switch (schema) {
                 case StringSchema text -> text.pattern().ifPresent(pattern -> compiled.put(text, Patterns.compile(pattern, "pattern")));
                 case ObjectSchema object -> {
