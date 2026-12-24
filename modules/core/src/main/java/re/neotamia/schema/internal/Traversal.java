@@ -9,6 +9,7 @@ import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -205,8 +206,9 @@ public final class Traversal {
                 anomalies.add(cyclic(path, "list", first));
                 return;
             }
-            for (int index = 0; index < list.size(); index++) {
-                children.add(new Check(ANY, list.get(index), path.index(index)));
+            int index = 0;
+            for (Object item : list) {
+                children.add(new Check(ANY, item, path.index(index++)));
             }
         } else {
             anomalies.add(anomaly(path, Category.WRONG_TYPE, "generic value", value));
@@ -406,9 +408,10 @@ public final class Traversal {
         final int before = anomalies.size();
         checkSize(path, value, list.size(), schema.minItems(), schema.maxItems(), anomalies);
         if (schema.unique()) checkDuplicates(list, path, anomalies);
-        final List<Task> children = new ArrayList<>();
-        for (int index = 0; index < list.size(); index++) {
-            children.add(new Check(schema.items(), list.get(index), path.index(index)));
+        final List<Task> children = new ArrayList<>(list.size());
+        int index = 0;
+        for (Object item : list) {
+            children.add(new Check(schema.items(), item, path.index(index++)));
         }
         tasks.push(new Exit(value, schema, before));
         pushReverse(tasks, children);
@@ -432,8 +435,9 @@ public final class Traversal {
             anomalies.add(sized(path, "size == " + shapes.size(), Anomaly.render(value)));
         }
         final List<Task> children = new ArrayList<>();
-        for (int index = 0; index < Math.min(list.size(), shapes.size()); index++) {
-            children.add(new Check(shapes.get(index), list.get(index), path.index(index)));
+        final Iterator<?> items = list.iterator();
+        for (int index = 0; index < shapes.size() && items.hasNext(); index++) {
+            children.add(new Check(shapes.get(index), items.next(), path.index(index)));
         }
         tasks.push(new Exit(value, schema, before));
         pushReverse(tasks, children);
@@ -490,14 +494,15 @@ public final class Traversal {
         final JsonHash.Items hashes = hash.items();
         final Map<Long, List<Object>> buckets = new HashMap<>();
         final Set<Object> cyclic = Collections.newSetFromMap(new IdentityHashMap<>());
-        for (int index = 0; index < list.size(); index++) {
-            final Object item = list.get(index);
+        int index = 0;
+        for (Object item : list) {
+            final int position = index++;
             if (!isComparable(item)) continue;
             final long code = hashes.hash(item);
             final boolean duplicate = hashes.isCyclic(item) ? !cyclic.add(item) : !addDistinct(buckets.computeIfAbsent(code, key -> new ArrayList<>(1)), item);
             if (duplicate) {
-                anomalies.add(Anomaly.builder(path.index(index), Category.DUPLICATE).severity(options.severityOf(Category.DUPLICATE)).expected("unique items")
-                        .foundValue(item).build());
+                anomalies.add(Anomaly.builder(path.index(position), Category.DUPLICATE).severity(options.severityOf(Category.DUPLICATE))
+                        .expected("unique items").foundValue(item).build());
             }
         }
     }

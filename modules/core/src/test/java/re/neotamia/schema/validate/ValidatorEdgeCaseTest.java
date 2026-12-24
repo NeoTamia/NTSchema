@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -451,6 +452,25 @@ class ValidatorEdgeCaseTest {
 
         assertEquals(List.of("$.b[0] wrong-type", "$.c[0] wrong-type"), positions(report),
                 "clean against a list of integers, so skipped on $.d, and reported on each path against a list of texts");
+    }
+
+    @Test
+    void walksALinkedListOnceInsteadOfIndexingIt() {
+        final List<Object> linked = new LinkedList<>();
+        for (int index = 0; index < HUNDRED_THOUSAND; index++) linked.add(index);
+        final List<Object> copy = new LinkedList<>(linked);
+        final Duration limit = Duration.ofSeconds(2);
+
+        assertTrue(assertTimeoutPreemptively(limit, () -> validate(SchemaDocument.of(Schemas.set(Schemas.integer()).build()), linked)).isSuccess(),
+                "the items and the duplicates of a set: get(index) walks the list from its end each time");
+        assertTrue(assertTimeoutPreemptively(limit, () -> validate(SchemaDocument.of(Schemas.any().build()), linked)).isSuccess(), "a free shape");
+        assertEquals(List.of("$[1] duplicate"),
+                positions(assertTimeoutPreemptively(limit, () -> validate(SchemaDocument.of(Schemas.set(Schemas.any()).build()), List.of(linked, copy)))),
+                "and the JSON equality of two linked lists");
+        final List<Object> pair = new LinkedList<>(List.of(1, "a"));
+        assertEquals(List.of("$[1] wrong-type"),
+                positions(validate(SchemaDocument.of(Schemas.tuple(Schemas.integer().build(), Schemas.integer().build()).build()), pair)),
+                "a tuple, item by item");
     }
 
     @Test

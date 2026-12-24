@@ -302,8 +302,9 @@ public final class JsonValues {
             } else if (first instanceof List<?> firstList && second instanceof List<?> secondList) {
                 if (firstList.size() != secondList.size()) return false;
                 if (!isFirstComparison(compared, first, second)) continue;
-                for (int index = 0; index < firstList.size(); index++) {
-                    pending.push(new Object[]{firstList.get(index), secondList.get(index)});
+                final Iterator<?> others = secondList.iterator();
+                for (Object item : firstList) {
+                    pending.push(new Object[]{item, others.next()});
                 }
             } else if (!scalarsEqual(first, second)) {
                 return false;
