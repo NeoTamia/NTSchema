@@ -272,8 +272,9 @@ public final class JsonValues {
      * <p>
      * Two values are equal exactly when the writer gives them the same JSON text: numbers by mathematical value ({@code 1}, {@code 1L}, {@code 1.0} and
      * {@code BigDecimal("1.00")} are all written {@code 1}), texts and booleans exactly, lists by order and values, and objects by their entries <strong>in
-     * iteration order</strong>, since the writer keeps that order. It differs from {@link #equalsJson(Object, Object)} on the order of the keys only. The
-     * comparison is iterative.
+     * iteration order</strong>, since the writer keeps that order. It differs from {@link #equalsJson(Object, Object)} on the order of the keys only, and
+     * shares its walk: the comparison is iterative, a value is equal to itself by identity before anything else is read, and a pair of containers met again
+     * while it is being compared is taken as equal, so the comparison terminates on a cyclic value, which a value of the model never is.
      *
      * @param left a value of the model
      * @param right a value of the model
@@ -351,6 +352,10 @@ public final class JsonValues {
     /**
      * The hash code that goes with {@link #equalsWritten(Object, Object)}: a number hashes its value without trailing zeros, whatever its Java type, and an
      * object or a list hashes its elements in order. Iterative, like the comparison.
+     *
+     * <p>
+     * Defined for the values of the model only, which {@link #copy(Object, String)} has checked: a value outside the model is hashed by its own
+     * {@code hashCode}, and a cyclic value is walked without end, since nothing here remembers the containers already met.
      *
      * @param value a value of the model
      * @return the hash code, equal for two values written the same way
