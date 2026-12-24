@@ -502,10 +502,12 @@ class ValidatorEdgeCaseTest {
         assertEquals(List.of("$[1] duplicate"),
                 positions(assertTimeoutPreemptively(limit, () -> validate(SchemaDocument.of(Schemas.set(Schemas.any()).build()), List.of(linked, copy)))),
                 "and the JSON equality of two linked lists");
-        final List<Object> pair = new LinkedList<>(List.of(1, "a"));
-        assertEquals(List.of("$[1] wrong-type"),
-                positions(validate(SchemaDocument.of(Schemas.tuple(Schemas.integer().build(), Schemas.integer().build()).build()), pair)),
-                "a tuple, item by item");
+        final SchemaDocument pairs = SchemaDocument.of(Schemas.tuple(Schemas.integer().build(), Schemas.integer().build()).build());
+        assertEquals(List.of("$[1] wrong-type"), positions(validate(pairs, new LinkedList<>(List.of(1, "a")))), "a tuple, item by item");
+        assertEquals(List.of("$ invalid-size", "$[0] wrong-type"), positions(validate(pairs, new LinkedList<>(List.of("a")))),
+                "up to the last item of a short list");
+        assertEquals(List.of("$ invalid-size", "$[1] wrong-type"), positions(validate(pairs, new LinkedList<>(List.of(1, "a", "b")))),
+                "and to the last shape of a long one");
     }
 
     @Test
