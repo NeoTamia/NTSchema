@@ -8,6 +8,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -252,9 +253,10 @@ public final class JsonValues {
      *
      * <p>
      * Numbers are compared by mathematical value ({@code 1} equals {@code 1.0} and {@code 1.00}), texts exactly, objects by their set of keys and values
-     * whatever the order, lists by order and values. A map with a key that is not a text is outside the model, and equal to no other map. The comparison is
-     * iterative, so a deeply nested value never overflows the stack, and it terminates on a cyclic value: a value is equal to itself by identity, and a pair of
-     * containers met again while it is being compared is taken as equal, since inequality aborts the whole comparison at once.
+     * whatever the order, lists by order and values. The keys are compared by their text, whatever the lookup of the map. A map with a key that is not a text
+     * is outside the model, and a map with two keys of the same text (an {@link IdentityHashMap} can hold them) is no JSON object: each is equal to no other
+     * map. The comparison is iterative, so a deeply nested value never overflows the stack, and it terminates on a cyclic value: a value is equal to itself by
+     * identity, and a pair of containers met again while it is being compared is taken as equal, since inequality aborts the whole comparison at once.
      *
      * @param left a value
      * @param right a value
@@ -322,11 +324,27 @@ public final class JsonValues {
             }
             return true;
         }
-        for (Map.Entry<?, ?> entry : first.entrySet()) {
-            if (!second.containsKey(entry.getKey())) return false;
-            pending.push(new Object[]{entry.getValue(), second.get(entry.getKey())});
+        final Map<String, Object> mine = byText(first);
+        final Map<String, Object> others = byText(second);
+        if (mine == null || others == null) return false;
+        for (Map.Entry<String, Object> entry : mine.entrySet()) {
+            if (!others.containsKey(entry.getKey())) return false;
+            pending.push(new Object[]{entry.getValue(), others.get(entry.getKey())});
         }
         return true;
+    }
+
+    /**
+     * The entries of a map of text keys, looked up by their text. The lookup of the map itself belongs to the data: an {@link IdentityHashMap} looks a key up
+     * by its identity, a sorted map by its comparator, so it could miss a key of the same text or find a key of another one. A map that holds one text under
+     * two keys, which an {@link IdentityHashMap} can, is no object of JSON, and equal to no other map: the view is then {@code null}.
+     */
+    private static Map<String, Object> byText(Map<?, ?> map) {
+        final Map<String, Object> view = new HashMap<>();
+        for (Map.Entry<?, ?> entry : map.entrySet()) {
+            view.put((String) entry.getKey(), entry.getValue());
+        }
+        return view.size() == map.size() ? view : null;
     }
 
     /**

@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -186,6 +187,18 @@ class ValidatorContainersTest {
         assertEquals("list (2 items)", report.anomalies().get(1).found());
         assertEquals("null", report.anomalies().get(2).found());
         assertEquals("unique items", report.anomalies().getFirst().expected());
+    }
+
+    @Test
+    void findsTwoObjectsOfASetEqualWhateverTheIdentityOfTheirKeys() {
+        final SchemaDocument document = SchemaDocument.of(Schemas.set(Schemas.any()).build());
+        final Map<String, Object> first = new IdentityHashMap<>();
+        first.put(new String("a"), 1);
+        final Map<String, Object> second = new IdentityHashMap<>();
+        second.put(new String("a"), 1);
+
+        assertEquals(List.of("$[1] duplicate"), positions(validate(document, List.of(first, second))),
+                "an identity map looks its keys up by identity, the JSON equality by their text");
     }
 
     @Test

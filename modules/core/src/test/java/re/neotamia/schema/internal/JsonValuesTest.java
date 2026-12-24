@@ -8,6 +8,7 @@ import java.math.BigInteger;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -187,6 +188,25 @@ class JsonValuesTest {
         assertFalse(JsonValues.equalsJson(Map.of("a", 1), sortedIntegers), "a sorted map of integers refuses a text");
         assertFalse(JsonValues.equalsJson(integerKey, new HashMap<>(integerKey)), "a map outside the model is equal to no other map");
         assertTrue(JsonValues.equalsJson(sorted, Map.of("a", 1)), "a sorted map of texts is an object like the others");
+    }
+
+    @Test
+    void comparesTheKeysOfTwoObjectsByTheirTextWhateverTheLookupOfTheMap() {
+        final Map<String, Object> first = new IdentityHashMap<>();
+        first.put(new String("a"), 1);
+        final Map<String, Object> second = new IdentityHashMap<>();
+        second.put(new String("a"), 1);
+        final Map<String, Object> folded = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        folded.put("A", 1);
+        final Map<String, Object> twice = new IdentityHashMap<>();
+        twice.put(new String("a"), 1);
+        twice.put(new String("a"), 1);
+
+        assertTrue(JsonValues.equalsJson(first, second), "two keys of the same text are the same key, whatever their identity");
+        assertFalse(JsonValues.equalsJson(Map.of("a", 1), folded), "and two keys of another case are two keys, whatever the order of the map");
+        assertFalse(JsonValues.equalsJson(twice, Map.of("a", 1, "b", 1)), "a map that holds one text twice is no object");
+        assertFalse(JsonValues.equalsJson(Map.of("a", 1, "b", 1), twice), "on either side");
+        assertTrue(JsonValues.equalsJson(twice, twice), "but is still equal to itself");
     }
 
     @Test

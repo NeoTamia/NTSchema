@@ -28,8 +28,11 @@ extensions), the written tree and the validated data.
   to `BigDecimal`, hence never converted; the found value is rendered `NaN`, `Infinity` or `-Infinity`.
 - **JSON equality** (enumeration, duplicates, check of the defaults): numbers equal by mathematical value
   (`1` == `1.0` == `BigDecimal("1.00")`), texts by exact equality (case included), objects by set of keys
-  and values, lists by order and values. A map with a non-text key is outside the model and equal to no
-  other map: it is reported `wrong-type` on its own, never as a duplicate. Any other value outside the
+  and values, lists by order and values. The keys are compared by their text, whatever the lookup of the
+  map (an `IdentityHashMap` compares them by identity, a sorted map by its comparator). A map with a non-text
+  key is outside the model and equal to no other map: it is reported `wrong-type` on its own, never as a
+  duplicate. A map holding two keys of the same text (two distinct `String` instances of an
+  `IdentityHashMap`) is no JSON object either, and equal to no other map. Any other value outside the
   model, nested in a container, is equal only to itself (the same instance): its own `equals` belongs to
   the data and is never called, since it could throw or overflow the stack. A cyclic value is not a JSON
   value: in a set, it is a duplicate only of itself (the same instance), never of another cycle of the
