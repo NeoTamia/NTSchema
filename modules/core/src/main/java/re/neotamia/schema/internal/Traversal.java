@@ -553,11 +553,12 @@ public final class Traversal {
     }
 
     /**
-     * Tells whether a value of a container can be compared with another: a value outside the model is reported as {@code wrong-type} on its own, and never as a
-     * duplicate.
+     * Tells whether a value of a container can be compared with another: a value outside the model, and a map with a key that is not a text, are reported as
+     * {@code wrong-type} on their own, and never as a duplicate, even of the same instance (data-model.md, "JSON equality").
      */
     private static boolean isComparable(Object value) {
-        return value == null || JsonValues.isScalar(value) || value instanceof Map<?, ?> || value instanceof List<?>;
+        if (value instanceof Map<?, ?> map) return JsonValues.hasTextKeys(map);
+        return value == null || JsonValues.isScalar(value) || value instanceof List<?>;
     }
 
     /** The compiled pattern of a shape: the constructor compiles every pattern the document declares. */

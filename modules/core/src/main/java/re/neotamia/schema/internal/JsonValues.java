@@ -413,8 +413,11 @@ public final class JsonValues {
     /**
      * Tells whether every key of a map is a text. A map with another key is outside the model and equal to no other map; checking it first keeps
      * {@code containsKey} away from a key the map refuses: a {@code null} for an immutable map, another type for a sorted one.
+     *
+     * @param map the map
+     * @return {@code true} if every key is a {@link String}
      */
-    private static boolean hasTextKeys(Map<?, ?> map) {
+    public static boolean hasTextKeys(Map<?, ?> map) {
         for (Object key : map.keySet()) {
             if (!(key instanceof String)) return false;
         }

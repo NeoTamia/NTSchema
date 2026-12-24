@@ -220,6 +220,8 @@ class ValidatorContainersTest {
 
         assertEquals(List.of("$[0] wrong-type", "$[1] wrong-type"), positions(validate(document, List.of(integerKey, new HashMap<>(integerKey)))),
                 "two maps outside the model are never duplicates");
+        assertEquals(List.of("$[0] wrong-type", "$[1] wrong-type"), positions(validate(document, List.of(integerKey, integerKey))),
+                "nor is the same map outside the model twice");
     }
 
     @Test
