@@ -12,7 +12,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * Rule 3 of data-model.md {@code SchemaDocument}: each default value conforms to its shape when the document is built, with the default severities — a warning
+ * Rule 3 of data-model.md {@code SchemaDocument}: each default value conforms to its shape when the document is built, with the default severities: a warning
  * is tolerated, an error is refused (data-model.md {@code Metadata.defaultValue}; FR-006).
  */
 class SchemaDocumentDefaultsTest {
