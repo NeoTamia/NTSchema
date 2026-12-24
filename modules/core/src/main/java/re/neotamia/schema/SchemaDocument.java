@@ -6,6 +6,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -209,7 +210,7 @@ public final class SchemaDocument {
         public Builder define(String name, Schema schema) {
             Objects.requireNonNull(name, "The name of a definition must not be null.");
             Objects.requireNonNull(schema, "The shape of a definition must not be null.");
-            if (definitionNames.contains(name)) {
+            if (definitions.containsKey(name)) {
                 duplicates.add(name);
             }
             definitionNames.add(name);
@@ -318,17 +319,24 @@ public final class SchemaDocument {
             }
         }
 
+        /**
+         * Rule 2 of data-model.md: no cycle of references without a container. A definition whose references end on another shape is remembered, so the walk of
+         * each chain stops at the first definition already known to end, and a chain of n references costs n steps instead of n²/2.
+         */
         private void refuseReferenceCycles() {
+            final Set<String> ending = new HashSet<>();
             for (String name : definitions.keySet()) {
                 final Set<String> seen = new LinkedHashSet<>();
                 Schema current = definitions.get(name);
-                while (current instanceof RefSchema ref) {
+                while (current instanceof RefSchema ref && !ending.contains(ref.name())) {
                     if (!seen.add(ref.name())) {
                         throw new InvalidSchemaException("definitions." + name,
                                 "the references form a cycle without a container: " + seen + " -> " + ref.name());
                     }
                     current = definitions.get(ref.name());
                 }
+                ending.add(name);
+                ending.addAll(seen);
             }
         }
 
