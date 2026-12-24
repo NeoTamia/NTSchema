@@ -147,6 +147,13 @@ class FormatsTest {
     }
 
     @Test
+    void acceptsTheVersionFlagOfAnIpLiteralOfTheFutureInEitherCase() {
+        assertTrue(Formats.matches(StringFormat.URI, "a://[v1.x]"), "the flag of RFC 3986 is the quoted string \"v\"");
+        assertTrue(Formats.matches(StringFormat.URI, "a://[V1.x]"), "and a quoted string of RFC 5234 ignores the case");
+        assertFalse(Formats.matches(StringFormat.URI, "a://[w1.x]"), "another letter is no flag");
+    }
+
+    @Test
     void readsAMillionCharactersOfEveryFormatWithoutRecursing() {
         final String run = "a".repeat(MILLION);
         final String digits = "1".repeat(MILLION);

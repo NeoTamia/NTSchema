@@ -43,7 +43,8 @@ public final class Formats {
             + "|(?:(?:" + H16 + ":){0,3}" + H16 + ")?::" + H16 + ":" + LS32 + "|(?:(?:" + H16 + ":){0,4}" + H16 + ")?::" + LS32 + "|(?:(?:" + H16 + ":){0,5}"
             + H16 + ")?::" + H16 + "|(?:(?:" + H16 + ":){0,6}" + H16 + ")?::)";
 
-    private static final String IPV_FUTURE = "v" + HEX + "+\\.[A-Za-z0-9\\-._~!$&'()*+,;=:]+";
+    /** IPvFuture of RFC 3986: its flag is the quoted string {@code "v"}, which ABNF (RFC 5234) matches in either case. */
+    private static final String IPV_FUTURE = "[Vv]" + HEX + "+\\.[A-Za-z0-9\\-._~!$&'()*+,;=:]+";
 
     /** The sub-delims of RFC 3986. */
     private static final String SUB_DELIMITERS = "!$&'()*+,;=";
