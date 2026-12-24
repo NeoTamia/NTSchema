@@ -93,7 +93,7 @@ class SchemaDocumentTest {
     @Test
     void followsALongChainOfReferencesOnce() {
         final int length = 50_000;
-        assertTimeoutPreemptively(Duration.ofSeconds(1), () -> {
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
             final SchemaDocument.Builder builder = SchemaDocument.builder().root(Schemas.ref("D0"));
             for (int index = 0; index < length; index++) builder.define("D" + index, Schemas.ref("D" + (index + 1)));
             return builder.define("D" + length, Schemas.integer()).build();

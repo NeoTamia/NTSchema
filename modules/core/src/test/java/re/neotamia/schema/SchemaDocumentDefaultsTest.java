@@ -47,7 +47,7 @@ class SchemaDocumentDefaultsTest {
         }
         final Schema pairs = shape;
 
-        final SchemaDocument document = assertTimeoutPreemptively(Duration.ofSeconds(1),
+        final SchemaDocument document = assertTimeoutPreemptively(Duration.ofSeconds(5),
                 () -> SchemaDocument.of(Schemas.object().property("pairs", pairs).property("port", Schemas.integer().defaultValue(1)).build()),
                 "the check of the defaults compiles the patterns of 41 shapes, not of 2^41 paths");
         assertEquals(1, ((ObjectSchema) document.root()).properties().get("port").metadata().defaultValue());

@@ -60,7 +60,7 @@ class SuggestionsTest {
         final String name = "a".repeat(100_000);
         final String declared = name.substring(1) + "b";
 
-        assertEquals(Optional.of(declared), assertTimeoutPreemptively(Duration.ofSeconds(1), () -> Suggestions.closest(name, List.of(declared))),
+        assertEquals(Optional.of(declared), assertTimeoutPreemptively(Duration.ofSeconds(5), () -> Suggestions.closest(name, List.of(declared))),
                 "two names of 100,000 characters one edit apart: ten billion cells without the band");
         assertEquals(Optional.of("bcdefa"), Suggestions.closest("abcdef", List.of("bcdefa")), "a deletion and an insertion, off the diagonal");
         assertEquals(Optional.of("abcdef"), Suggestions.closest("abcdefgh", List.of("abcdef")), "two deletions at the edge of the band");

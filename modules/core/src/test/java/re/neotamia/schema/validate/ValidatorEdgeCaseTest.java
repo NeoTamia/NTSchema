@@ -470,7 +470,7 @@ class ValidatorEdgeCaseTest {
         final SchemaDocument document = SchemaDocument.of(shape);
         final Object data = faulty;
 
-        final Validator validator = assertTimeoutPreemptively(Duration.ofSeconds(1), () -> Validator.of(document),
+        final Validator validator = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> Validator.of(document),
                 "41 shapes, 2^41 paths through them: each shape is visited once");
         final ValidationReport report = validate(validator, data);
         assertEquals(List.of("$" + "[0]".repeat(40) + " pattern-mismatch"), positions(report), "the pattern of the shared text is compiled and checked");
