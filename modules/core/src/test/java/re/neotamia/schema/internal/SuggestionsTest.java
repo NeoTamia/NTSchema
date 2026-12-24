@@ -2,7 +2,9 @@ package re.neotamia.schema.internal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -51,6 +53,18 @@ class SuggestionsTest {
     void settlesATieByTheOrderOfTheCandidates() {
         assertEquals(Optional.of("abc"), Suggestions.closest("ab", List.of("abc", "abx")));
         assertEquals(Optional.of("abx"), Suggestions.closest("ab", List.of("abx", "abc")));
+    }
+
+    @Test
+    void measuresLongNamesWithinTheBandOfTwoEdits() {
+        final String name = "a".repeat(100_000);
+        final String declared = name.substring(1) + "b";
+
+        assertEquals(Optional.of(declared), assertTimeoutPreemptively(Duration.ofSeconds(1), () -> Suggestions.closest(name, List.of(declared))),
+                "two names of 100,000 characters one edit apart: ten billion cells without the band");
+        assertEquals(Optional.of("bcdefa"), Suggestions.closest("abcdef", List.of("bcdefa")), "a deletion and an insertion, off the diagonal");
+        assertEquals(Optional.of("abcdef"), Suggestions.closest("abcdefgh", List.of("abcdef")), "two deletions at the edge of the band");
+        assertEquals(Optional.empty(), Suggestions.closest("abcdef", List.of("xyzdef")), "and nothing beyond it");
     }
 
     @Test

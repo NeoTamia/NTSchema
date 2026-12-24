@@ -1,5 +1,6 @@
 package re.neotamia.schema.internal;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Locale;
 import java.util.Objects;
@@ -49,23 +50,35 @@ public final class Suggestions {
     /**
      * The Levenshtein distance of two texts, computed row by row and bounded by {@link #MAX_DISTANCE}: beyond the bound the exact value does not matter, so the
      * computation stops as soon as a row cannot come back under it.
+     *
+     * <p>
+     * Only the band of the cells at most {@link #MAX_DISTANCE} away from the diagonal is computed: a cell farther away is at least its distance to the
+     * diagonal, so beyond the bound, and two names of a hundred thousand characters cost a few hundred thousand cells instead of ten billion. A cell outside
+     * the band reads as {@code MAX_DISTANCE + 1}.
      */
     private static int distance(String left, String right) {
         final int leftLength = left.length();
         final int rightLength = right.length();
-        if (Math.abs(leftLength - rightLength) > MAX_DISTANCE) return MAX_DISTANCE + 1;
+        final int beyond = MAX_DISTANCE + 1;
+        if (Math.abs(leftLength - rightLength) > MAX_DISTANCE) return beyond;
         int[] previous = new int[rightLength + 1];
         int[] current = new int[rightLength + 1];
-        for (int column = 0; column <= rightLength; column++) previous[column] = column;
+        Arrays.fill(previous, beyond);
+        Arrays.fill(current, beyond);
+        for (int column = 0; column <= Math.min(rightLength, MAX_DISTANCE); column++) previous[column] = column;
         for (int row = 1; row <= leftLength; row++) {
-            current[0] = row;
-            int smallest = current[0];
-            for (int column = 1; column <= rightLength; column++) {
+            final int low = Math.max(1, row - MAX_DISTANCE);
+            final int high = Math.min(rightLength, row + MAX_DISTANCE);
+            // The cell left of the band: the first column on the first rows, outside the band afterwards. The
+            // cell right of the band in the previous row was never written, so it still reads as beyond.
+            current[low - 1] = low == 1 ? row : beyond;
+            int smallest = current[low - 1];
+            for (int column = low; column <= high; column++) {
                 final int substitution = previous[column - 1] + (left.charAt(row - 1) == right.charAt(column - 1) ? 0 : 1);
                 current[column] = Math.min(substitution, Math.min(previous[column] + 1, current[column - 1] + 1));
                 smallest = Math.min(smallest, current[column]);
             }
-            if (smallest > MAX_DISTANCE) return MAX_DISTANCE + 1;
+            if (smallest > MAX_DISTANCE) return beyond;
             final int[] swap = previous;
             previous = current;
             current = swap;
