@@ -222,6 +222,9 @@ class ValidatorContainersTest {
                 "two maps outside the model are never duplicates");
         assertEquals(List.of("$[0] wrong-type", "$[1] wrong-type"), positions(validate(document, List.of(integerKey, integerKey))),
                 "nor is the same map outside the model twice");
+        final List<Object> holder = List.of(integerKey);
+        assertEquals(List.of("$[1] duplicate", "$[0][0] wrong-type", "$[1][0] wrong-type"), positions(validate(document, List.of(holder, holder))),
+                "a list is equal to itself whatever it holds: only a map with a key that is not a text is never a duplicate");
     }
 
     @Test
