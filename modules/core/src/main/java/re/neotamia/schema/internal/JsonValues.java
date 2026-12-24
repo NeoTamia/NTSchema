@@ -272,9 +272,9 @@ public final class JsonValues {
      * <p>
      * Two values are equal exactly when the writer gives them the same JSON text: numbers by mathematical value ({@code 1}, {@code 1L}, {@code 1.0} and
      * {@code BigDecimal("1.00")} are all written {@code 1}), texts and booleans exactly, lists by order and values, and objects by their entries <strong>in
-     * iteration order</strong>, since the writer keeps that order. It differs from {@link #equalsJson(Object, Object)} on the order of the keys only, and
-     * shares its walk: the comparison is iterative, a value is equal to itself by identity before anything else is read, and a pair of containers met again
-     * while it is being compared is taken as equal, so the comparison terminates on a cyclic value, which a value of the model never is.
+     * iteration order</strong>, since the writer keeps that order. For values of the model, it differs from {@link #equalsJson(Object, Object)} on the order of
+     * the keys only, and shares its walk: the comparison is iterative, a value is equal to itself by identity before anything else is read, and a pair of
+     * containers met again while it is being compared is taken as equal, so the comparison terminates on a cyclic value, which a value of the model never is.
      *
      * @param left a value of the model
      * @param right a value of the model
@@ -422,7 +422,7 @@ public final class JsonValues {
      * @param map the map
      * @return {@code true} if every key is a {@link String}
      */
-    public static boolean hasTextKeys(Map<?, ?> map) {
+    static boolean hasTextKeys(Map<?, ?> map) {
         for (Object key : map.keySet()) {
             if (!(key instanceof String)) return false;
         }
