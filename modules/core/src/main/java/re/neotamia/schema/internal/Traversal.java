@@ -586,8 +586,13 @@ public final class Traversal {
         return Anomaly.builder(path, category).severity(options.severityOf(category)).expected(expected).foundValue(found).build();
     }
 
-    /** The readable expectation of a shape, used by {@code missing-value} and {@code wrong-type}. */
-    private String typeName(Schema schema) {
+    /**
+     * The readable expectation of a shape, used by {@code missing-value} and {@code wrong-type}. A reference names the shape at the end of its chain, followed
+     * in a loop: the chain has no length limit, and the document refuses a cycle of references without a container.
+     */
+    private String typeName(Schema shape) {
+        Schema schema = shape;
+        while (schema instanceof RefSchema ref) schema = document.resolve(ref);
         if (schema instanceof StringSchema) return "text";
         if (schema instanceof IntegerSchema) return "integer";
         if (schema instanceof NumberSchema) return "decimal";
@@ -598,7 +603,6 @@ public final class Traversal {
         if (schema instanceof TupleSchema tuple) return items(tuple.items().size());
         if (schema instanceof MapSchema) return "object";
         if (schema instanceof EnumSchema enumeration) return oneOf(enumeration.values());
-        if (schema instanceof RefSchema reference) return typeName(document.resolve(reference));
         return "any value";
     }
 

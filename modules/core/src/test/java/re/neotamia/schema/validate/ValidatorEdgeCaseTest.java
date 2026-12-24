@@ -41,6 +41,9 @@ class ValidatorEdgeCaseTest {
 
     private static final int HUNDRED_THOUSAND = 100_000;
 
+    /** The length of a chain of references that a recursion per reference cannot follow. */
+    private static final int CHAIN = 50_000;
+
     private static final int THREADS = 8;
 
     /** The validations of each thread, all started at once, so that they overlap. */
@@ -366,6 +369,18 @@ class ValidatorEdgeCaseTest {
         assertEquals(Category.MISSING_VALUE, report.anomalies().getFirst().category());
         assertEquals("integer", report.anomalies().getFirst().expected());
         assertEquals("null", report.anomalies().getFirst().found());
+    }
+
+    @Test
+    void namesTheShapeAtTheEndOfALongChainOfReferencesForAMissingValue() {
+        final SchemaDocument.Builder builder = SchemaDocument.builder().root(Schemas.ref("D0"));
+        for (int index = 0; index < CHAIN; index++) builder.define("D" + index, Schemas.ref("D" + (index + 1)));
+        final SchemaDocument document = builder.define("D" + CHAIN, Schemas.integer()).build();
+
+        final ValidationReport report = assertTimeoutPreemptively(LIMIT, () -> validate(document, null));
+
+        assertEquals(List.of("$ missing-value"), positions(report), "followed in a loop, not by a recursion per reference");
+        assertEquals("integer", report.anomalies().getFirst().expected());
     }
 
     @Test

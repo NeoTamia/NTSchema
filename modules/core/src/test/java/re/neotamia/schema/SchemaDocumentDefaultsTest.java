@@ -25,6 +25,19 @@ class SchemaDocumentDefaultsTest {
     }
 
     @Test
+    void refusesANullDefaultAtTheStartOfALongChainOfReferences() {
+        final int length = 50_000;
+        final InvalidSchemaException failure = assertThrows(InvalidSchemaException.class, () -> {
+            final SchemaDocument.Builder builder = SchemaDocument.builder().root(Schemas.ref("D0").defaultValue(null));
+            for (int index = 0; index < length; index++) builder.define("D" + index, Schemas.ref("D" + (index + 1)));
+            builder.define("D" + length, Schemas.integer()).build();
+        }, "the expectation of the missing value is found in a loop, without a StackOverflowError");
+
+        assertEquals("root", failure.location());
+        assertTrue(failure.getMessage().contains("Expected integer"), failure.getMessage());
+    }
+
+    @Test
     void acceptsAWholeDecimalAsTheDefaultOfAnInteger() {
         final SchemaDocument document = SchemaDocument.of(Schemas.integer().range(1, 65535).defaultValue(25565.0).build());
 
