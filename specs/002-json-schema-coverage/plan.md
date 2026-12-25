@@ -265,7 +265,7 @@ holds this list, each entry with its RFC rule; the corpora of phases 3a to 3c co
     has no absolute `$id` (a reader can supply the retrieval URI as that `$id`); the patterns R18 refuses (a
     backreference to a group inside a lookaround outside the negative-lookaround case, a backreference inside
     a lookbehind, under an `i` modifier or to a group in a repeated quantifier, a lookbehind whose
-    translation `Pattern.compile` refuses, such as `(?<=(?:ab)+)c`, a lookbehind with more than one unbounded quantifier on one path (`(?<=\d+\.\d+)x`, which Java compiles but matches wrongly), a quantifier count above 2147483647), which spec 003's FR-007 covers already
+    translation `Pattern.compile` refuses, such as `(?<=(?:ab)+)c`, a lookbehind with more than one unbounded quantifier, or one inside an alternation or a quantified group or beside a variable-length part (`(?<=\d+\.\d+)x`, which Java compiles but matches wrongly), a quantifier count above 2147483647), which spec 003's FR-007 covers already
     under "a construct the platform cannot express".
 - **Choice to confirm at review**: anchors and `$id` live only on documents and definitions (R4); spec 003
   reads an inline one as a definition with a reference in its place.
