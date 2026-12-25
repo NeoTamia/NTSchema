@@ -118,6 +118,23 @@ class ModelGraphTest {
         assertEquals(List.of(), graph.inPlace(Schemas.ref("Missing").build()), "a reference to nothing has no edge: the document refuses it");
     }
 
+    @Test
+    void exposesTheDependentShapesAsInPlaceChildren() {
+        final Schema shared = Schemas.ref("Port").build();
+        final Schema certificate = Schemas.object().open().required("key").build();
+        final ObjectSchema object = Schemas.object().open().property("ssl", Schemas.bool()).dependentSchema("certificate", certificate)
+                .dependentSchema("proxy", shared).dependentSchema("port", shared).build();
+        final SchemaDocument document = SchemaDocument.builder().define("Port", Schemas.object().open()).root(object).build();
+        final List<ModelGraph.Child> children = ModelGraph.children(object);
+
+        assertEquals(List.of("properties.ssl", "dependentSchemas.certificate", "dependentSchemas.proxy", "dependentSchemas.port"),
+                children.stream().map(ModelGraph.Child::location).toList());
+        assertEquals(List.of(false, true, true, true), children.stream().map(ModelGraph.Child::inPlace).toList(), "a dependent shape is evaluated in place");
+        assertEquals(List.of("dependentSchemas", "certificate"), children.get(1).segments());
+        assertEquals(List.of(certificate, shared, shared), ModelGraph.of(document).inPlace(object), "the in-place edges of the object");
+        assertEquals(List.of("Port"), ModelGraph.inPlaceReferences(object), "a reference reached twice through in-place edges is named once");
+    }
+
     private static Schema nestedTuple(int depth) {
         Schema shape = Schemas.string().build();
         for (int level = 0; level < depth; level++) {

@@ -115,6 +115,8 @@ class RequiredKeysTest {
         assertTrue(shortcut.toString().contains("required=[host, port]"), shortcut.toString());
         assertThrows(UnsupportedOperationException.class, () -> shortcut.required().add("x"), "unmodifiable");
         assertEquals(List.of(), List.copyOf(Schemas.object().build().required()), "no required key by default");
+        assertEquals(shortcut, Schemas.object().requiredProperty("host", Schemas.string().build()).requiredProperty("port", Schemas.integer().build()).build(),
+                "a built shape or its builder");
     }
 
     @Test

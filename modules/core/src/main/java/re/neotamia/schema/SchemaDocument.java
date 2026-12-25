@@ -347,7 +347,8 @@ public final class SchemaDocument {
                         continue;
                     }
                     final String name = next.next();
-                    if (ending.contains(name) || !definitions.containsKey(name)) continue;
+                    // Every reference resolves here: refuseMissingReferences runs first.
+                    if (ending.contains(name)) continue;
                     if (!path.add(name)) {
                         throw new InvalidSchemaException("definitions." + start, "the references form a cycle without a container: " + path + " -> " + name);
                     }

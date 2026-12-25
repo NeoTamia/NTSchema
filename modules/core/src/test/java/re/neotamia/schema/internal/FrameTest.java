@@ -141,6 +141,8 @@ class FrameTest {
         assertEquals(root.child(3).child(1), Frame.Position.ROOT.child(3).child(1));
         assertEquals(root.child(3).child(1).hashCode(), Frame.Position.ROOT.child(3).child(1).hashCode());
         assertNotEquals(root.child(3), root.child(3).child(1));
+        final Frame.Position same = root.child(4);
+        assertTrue(same.equals(same), "a position equals itself");
         assertNotEquals(root.child(3), (Object) "3");
         assertEquals("[3, 1]", root.child(3).child(1).toString());
         assertEquals("[]", root.toString());

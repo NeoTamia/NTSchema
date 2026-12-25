@@ -152,7 +152,8 @@ public final class Traversal {
         for (Frame part : join.parts()) {
             if (part.size() > 0) return;
         }
-        if (join.value() instanceof Map<?, ?> || join.value() instanceof List<?>) containers.remember(join.value(), join.schema());
+        // Only an object has parts in this phase, so the value of a Join is a container; a Join of a scalar will need a guard.
+        containers.remember(join.value(), join.schema());
     }
 
     private void check(Check check, Deque<Task> tasks, Containers containers) {

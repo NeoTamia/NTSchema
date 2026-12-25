@@ -187,6 +187,8 @@ class DependenciesTest {
         assertNotEquals(schema, Schemas.object().open().dependentRequired("ssl", "key", "certificate").dependentRequired("empty")
                 .dependentSchema("proxy", Schemas.object().open().required("port")).build(), "the order of the required keys is written");
         assertNotEquals(schema, Schemas.object().open().dependentRequired("ssl", "certificate", "key").dependentRequired("empty").build());
+        assertNotEquals(schema, Schemas.object().open().dependentRequired("tls", "certificate", "key").dependentRequired("empty")
+                .dependentSchema("proxy", Schemas.object().open().required("port")).build(), "another key");
         assertTrue(schema.toString().contains("dependentRequired={ssl=[certificate, key], empty=[]}"), schema.toString());
         assertTrue(schema.toString().contains("dependentSchemas=[proxy]"), schema.toString());
         assertThrows(UnsupportedOperationException.class, () -> schema.dependentRequired().get("ssl").add("x"));

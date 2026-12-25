@@ -231,7 +231,11 @@ require keys, depend on keys and bound its number of properties (FR-001, FR-002)
   `ObjectScope` in `modules/kotlin/src/main/kotlin/re/neotamia/schema/kotlin/Builders.kt`, with KDoc. **Expected
   red**: the test does not compile. **Done when**: `./gradlew :modules:kotlin:check`.
   **Commit (T019, T020)**: `feat(kotlin): require keys and declare dependencies in the DSL`.
-- [ ] T021 Gate of phase 1 (conventions). **Done when**: the gate passes.
+- [x] T021 Gate of phase 1 (conventions). **Done when**: the gate passes.
+  **Done**: `./gradlew build` exits with 0 (733 core and 35 Kotlin tests, 7 performance tests; SC-006 medians
+  about 4 to 5 ms against 100 ms); `git diff b353c76 -- modules/core/src/test/resources/golden/` only adds the 8
+  goldens of this phase; the runtime classpath of the core shows `No dependencies`; JaCoCo covers every changed
+  line and branch of `src/main`.
 
 **Checkpoint**: required keys and dependencies written and validated in both dialects; spec 001 unchanged.
 
