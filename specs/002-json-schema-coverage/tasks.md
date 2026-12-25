@@ -269,7 +269,7 @@ keyword exists in draft-07).
   `modules/core/src/test/resources/datasets/{composition,conditional,key-selection,recursive-logic}/{valid,invalid}/*.json`)
   from contract json-schema-output ("Shape mapping", "Compositions in the shape of a reference form",
   "Example").
-- [ ] T023 [P] [US2] Copy the US2 suite excerpts listed in the header, with the README rows.
+- [x] T023 [P] [US2] Copy the US2 suite excerpts listed in the header, with the README rows.
 - [ ] T024 [US2] Write `modules/core/src/test/java/re/neotamia/schema/LogicModelTest.java` (R2; data-model.md
   `Schema.logic`, `Logic.allOf`, `Logic.anyOf`, `Logic.oneOf`, `Logic.not`, `Logic.condition`, `Logic.then`, `Logic.otherwise`):
   `allOf`/`anyOf`/`oneOf` append, `not`/`when`/`then`/`otherwise` keep the last value; `then` or `otherwise`
