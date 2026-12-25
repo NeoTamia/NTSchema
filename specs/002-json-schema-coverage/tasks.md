@@ -215,12 +215,17 @@ require keys, depend on keys and bound its number of properties (FR-001, FR-002)
 - [x] T018 [US1] Replace the ad hoc order of `TreeWriter` by one order table (package-private, the full list of
   the contract) used by every shape. **Done when**: `./gradlew :modules:core:test --tests '*KeywordOrder*' --tests '*Writer*' --tests '*Dialect*'`.
   **Commit (T010 to T018)**: `feat(core): require keys and declare dependencies between keys`.
-- [ ] T019 [US1] Extend `modules/core/src/test/java/re/neotamia/schema/validate/ReferenceVerdictTest.java` with
+- [x] T019 [US1] Extend `modules/core/src/test/java/re/neotamia/schema/validate/ReferenceVerdictTest.java` with
   the data sets of T010, both dialects (SC-002), and `modules/core/src/test/java/re/neotamia/schema/write/MetaSchemaConformanceTest.java`
   with the new golden files if it lists them (SC-001); register in `SuiteCaseTest` the cases of the excerpts of
   T008 that the model of this phase expresses. **Done when**:
   `./gradlew :modules:core:test --tests '*ReferenceVerdict*' --tests '*MetaSchema*' --tests '*SuiteCase*'`.
-- [ ] T020 [US1] Kotlin (FR-060, SC-009, contract kotlin-dsl "Typed scopes"): add to
+  **Done**: the lists of `ReferenceVerdictTest` and `MetaSchemaConformanceTest` moved to T010 (see there); 20
+  cases registered in `SuiteCaseTest`, those whose tests are all objects (an open object stands for a schema
+  without type). The 15 others are listed in `SuiteCaseTest.DEFERRED` with the phase that expresses them (a
+  shape without type or the `false` schema, phase 4), and a test fails when a case of a copied file is neither
+  registered nor deferred.
+- [x] T020 [US1] Kotlin (FR-060, SC-009, contract kotlin-dsl "Typed scopes"): add to
   `modules/kotlin/src/test/kotlin/re/neotamia/schema/kotlin/DslEquivalenceTest.kt` the cases of T010, then add
   `required`, `requiredProperty`, `dependentRequired`, `dependentSchema`, `minProperties`, `maxProperties` to
   `ObjectScope` in `modules/kotlin/src/main/kotlin/re/neotamia/schema/kotlin/Builders.kt`, with KDoc. **Expected
