@@ -38,7 +38,8 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
 - **The break, and how it is marked**: the permits of `Schema` and `SchemaBuilder` grow (`UnionSchema`,
   `ConstSchema`, `VerdictSchema`, and two builders), so an exhaustive `switch` over `Schema` in an
   integrator stops compiling. The compatibility table of spec 001 (`contracts/java-api.md`) lists exactly
-  this as a break: the commits that add a permit are `feat(core)!:`, the changelog says it, and NTConfig is
+  this as a break: the commits that add a permit are `feat(core)!:` with a `BREAKING CHANGE:` footer, the release notes
+  release-please builds from the commits say it, and NTConfig is
   told through its roadmap (constitution, "Development flow"). The break is a compile error, which is the
   safe kind: an integrator that switches on the shapes learns that new ones exist. The alternative below
   that avoids it trades it for a silent change of meaning.
@@ -786,7 +787,7 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
   | 6a | US6 (P3), part 1: embedded documents, anchors, the static `Reference` kinds; refusal of a shape with both a document `$id` and an anchor in draft-07 | 2 |
   | 6b | US6, part 2: annotation collection and `unevaluatedProperties`/`unevaluatedItems`; their draft-07 refusals | 2, 4 |
   | 6c | US6, part 3: dynamic anchors and references, the dynamic scope; their draft-07 refusals | 6a |
-  | 7 | README, changelog (`!` of R1), quickstart run end to end | all |
+  | 7 | README, AGENTS.md, the `BREAKING CHANGE:` footers of R1 checked, quickstart run end to end | all |
 
   Phases 3a to 3c and 5 touch the formats, the patterns and the test harness only, so they can run in
   parallel with 2, 4 and 6a to 6c.

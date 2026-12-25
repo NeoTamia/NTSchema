@@ -88,7 +88,7 @@ No `NEEDS CLARIFICATION` remains: every open technical point is decided in [rese
 |---|---|---|
 | I. Zero runtime dependency in the core | Formats, Punycode, IDNA and the pattern translator are written in `internal`; the Unicode data the JDK lacks is a generated Java table, not a library; GraalJS, networknt and Jackson stay `testImplementation`, checked by `verifyNoRuntimeDependencies` and the POM test (SC-010). | ✅ |
 | II. Java for the core, Kotlin as a layer | Everything is in the Java core; each DSL function calls one core builder method; no Kotlin in `modules/core`. | ✅ |
-| III. Stable and shared contract | The model stays immutable; the report grows by addition only (FR-054); integrators build held alternatives and selections with the public builder. The new permits of `Schema`/`SchemaBuilder` are an incompatible change for exhaustive switches: marked `!`, written in the changelog and announced to NTConfig (R1, "Open points"). Everything else is additive (contracts/java-api.md, Compatibility). | ✅ (with the `!` of R1) |
+| III. Stable and shared contract | The model stays immutable; the report grows by addition only (FR-054); integrators build held alternatives and selections with the public builder. The new permits of `Schema`/`SchemaBuilder` are an incompatible change for exhaustive switches: marked `!` with a `BREAKING CHANGE:` footer, which the release notes of release-please carry, and announced to NTConfig (R1, "Open points"). Everything else is additive (contracts/java-api.md, Compatibility). | ✅ (with the `!` of R1) |
 | IV. Conforming and deterministic output | Every new golden and generated schema is checked against its meta-schema; the keyword order is fixed (R6); draft-07 refuses instead of approximating (R7); the validation returns a complete report and never throws (R9, R12); the library still reads no annotation and no class. | ✅ |
 | V. Tests first | Every phase starts with failing tests (goldens, data sets, suite cases); verdicts compared with networknt in both dialects (SC-002); pattern matches compared with an ECMA-262 engine (SC-005). | ✅ |
 | Java 21 toolchain, conventions in `buildSrc` untouched | Only `gradle/libs.versions.toml` and the module scripts change (GraalJS test dependencies in `modules/core`, ABI validation and nothing else in `modules/kotlin`). | ✅ |
@@ -165,9 +165,12 @@ modules/core/
         │   │               LegacyPatterns (spec 001 translator, oracle of SC-005), SuiteCase, SuiteCatalog
         │   ├── internal/regex/    EcmaParserTest, EcmaPatternsTest, EcmaDifferentialTest,
         │   │                      LegacyPatternsDifferentialTest
-        │   ├── internal/unicode/  UnicodeTablesGenerator, UnicodeTablesTest, IdnTablesTest
+        │   ├── internal/unicode/  UnicodeTablesGenerator, UnicodeTablesTest
+        │   ├── internal/format/   PunycodeTest, IdnTablesTest
+        │   ├── internal/          ModelGraphTest, FrameTest
         │   └── …                  RequiredKeysTest, DependenciesTest, CompositionTest, KeySelectionTest,
-        │                          AlternativeReportTest, ReferenceFormsTest, KeysItemsValuesTest,
+        │                          AlternativeReportTest, ReferenceFormsTest, LogicModelTest, ConstSchemaTest,
+        │                          InPlaceCycleTest, KeyShapesTest, ContainsTest, TupleRestTest, AnnotationsTest,
         │                          UnionSchemaTest, VerdictSchemaTest, UnevaluatedTest, DynamicScopeTest,
         │                          EmbeddedDocumentTest, DialectRefusalTest, SuiteCaseTest,
         │                          CompositionPerformanceTest (tag performance)
@@ -216,7 +219,7 @@ phase ever writes one of its constructs approximately in draft-07).
 | 6a | US6 (P3) | embedded documents, anchors, static `Reference` kinds; draft-07 refusal of a shape with both a document `$id` and an anchor | 2 |
 | 6b | US6 | annotation collection, `unevaluatedProperties`, `unevaluatedItems`; their draft-07 refusals | 2, 4 |
 | 6c | US6 | dynamic anchors and references (current or another document), dynamic scope; their draft-07 refusals | 6a |
-| 7 | - | README, changelog (`feat(core)!` of R1 recorded), quickstart run end to end | all |
+| 7 | - | README, AGENTS.md, the `BREAKING CHANGE:` footers of R1 checked (release-please builds the release notes from them), quickstart run end to end | all |
 
 Phases 3a to 3c and 5 touch `Patterns`, `Formats`, the Unicode tables and the test harness only, so they can
 run in parallel with 2, 4 and 6a to 6c. The `!` commits are the ones of phases 2 (`ConstSchema`) and 4

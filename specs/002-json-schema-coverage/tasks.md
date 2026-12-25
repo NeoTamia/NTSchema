@@ -66,15 +66,16 @@ style, paths, references, commits), with these additions:
 
 Found while preparing this list. None awaits a decision.
 
-- **G1, changelog.** The plan (phase 7, R1) speaks of "the changelog"; the repository has none by hand:
-  release-please (`release-please-config.json`) builds it from the conventional commits. Decision: the `!`
-  commits carry a `BREAKING CHANGE:` footer (conventions above); T124 checks them; the plan is reworded.
+- **G1, changelog.** The plan spoke of "the changelog"; the repository has none by hand: release-please
+  (`release-please-config.json`) builds the release notes from the conventional commits. Decision: the `!`
+  commits carry a `BREAKING CHANGE:` footer (conventions above), T124 checks them, and the plan and R1 now say
+  "release notes".
 - **G2, Kotlin ABI.** `modules/kotlin/build.gradle.kts` says the module is unreleased, "so there is no binary
   compatibility to preserve", while the plan (R20, kotlin-dsl contract) promises an unchanged ABI. Decision:
   the contract wins, T002 records the baseline; the comment of the script is updated by T002.
 - **G3, patterns of keys before phase 5.** `patternProperties` (phase 4) compiles its patterns with
   `internal/Patterns`, which keeps the whitelist of spec 001 until phase 5. Decision: phase 4 tests use
-  patterns inside that whitelist; phase 5 widens both `pattern` and `patternProperties` at once (T098).
+  patterns inside that whitelist; the translator of phase 5 (T099) serves `pattern` and `patternProperties` alike through that entry point, whichever of phases 4 and 5 merges first.
 - **G4, the `xn--` hostname cases.** Suite 1.041 tests A-labels in `hostname.json`; phase 3b does not decode
   them (plan, phase 3b). Decision: T057 lists those case descriptions as "deferred to 3c" in
   `FormatsTest`, and T072 removes the list.
@@ -139,7 +140,7 @@ require keys, depend on keys and bound its number of properties (FR-001, FR-002)
   `./gradlew :modules:core:test` (FrameTest and the spec 001 suite).
   **Commit (T003 to T006)**: `refactor(core): walk the model once and evaluate parts in frames`.
 - [ ] T007 Write `modules/core/src/test/java/re/neotamia/schema/write/DialectRefusalTest.java` (R7; data-model.md
-  `DialectException.refusals`, `DialectException.Refusal`): every model of `SampleModels` and every golden case
+  `DialectException.dialect`, `DialectException.refusals`, `DialectException.Refusal`): every model of `SampleModels` and every golden case
   of spec 001 writes in both dialects without exception; a refusal registered through a package-private hook of
   `DialectCheck` makes `toJson`, `writeJson` and `toTree` throw `DialectException` with `dialect()`, every
   refusal (location, construct) in writing order and a message listing them, and `writeJson` appends nothing to
@@ -247,7 +248,7 @@ keyword exists in draft-07).
   "Example").
 - [ ] T024 [P] [US2] Copy the US2 suite excerpts listed in the header, with the README rows.
 - [ ] T025 [US2] Write `modules/core/src/test/java/re/neotamia/schema/LogicModelTest.java` (R2; data-model.md
-  `Logic.allOf`, `Logic.anyOf`, `Logic.oneOf`, `Logic.not`, `Logic.condition`, `Logic.then`, `Logic.otherwise`):
+  `Schema.logic`, `Logic.allOf`, `Logic.anyOf`, `Logic.oneOf`, `Logic.not`, `Logic.condition`, `Logic.then`, `Logic.otherwise`):
   `allOf`/`anyOf`/`oneOf` append, `not`/`when`/`then`/`otherwise` keep the last value; `then` or `otherwise`
   without `when` are kept; logic on a `RefSchema` is refused at build; builder overloads prefix locations
   (`allOf[1].minLength`); equality and `toBuilder()` keep the logic; `Logic.empty()` on every spec 001 model.
@@ -270,7 +271,8 @@ keyword exists in draft-07).
   `BREAKING CHANGE: Schema permits ConstSchema; an exhaustive switch over Schema needs a new branch.`
 - [ ] T029 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/AnomalyAlternativesTest.java`
   (FR-054; data-model.md `Anomaly.alternatives`, `Anomaly.selection`, `Anomaly.Alternative.index`,
-  `Anomaly.Selection.alternative`; report-format "Anomalies held by an anomaly", "Line of format()",
+  `Anomaly.Alternative.anomalies`, `Anomaly.Selection.key`, `Anomaly.Selection.alternative`,
+  `Anomaly.Selection.anomalies`; report-format "Anomalies held by an anomaly", "Line of format()",
   "Integrators"): builder `alternative(index, anomalies)` with strictly increasing indexes, `selection(...)`;
   `prefixed(Path)` moves held anomalies and selection anomalies; `Anomaly.withSeverity` changes the anomaly only,
   `ValidationReport.withSeverity` at every depth; `isSuccess()`, `errors()`, `warnings()` read the top level
@@ -407,7 +409,7 @@ valid and invalid). **Draft-07 refusals added**: none.
   **Expected red**: does not compile (`StringFormat.REGEX`, `checkFormats` absent).
 - [ ] T053 [US3] Add `REGEX` to `modules/core/src/main/java/re/neotamia/schema/StringFormat.java` (Javadoc: ECMA-262
   2025, syntax only), its check in `modules/core/src/main/java/re/neotamia/schema/internal/Formats.java`
-  through `EcmaParser`, `checkFormats`/`checksFormats` in
+  through `EcmaParser` and its name in `Formats.byJsonName` (every later format task adds its names there too), `checkFormats`/`checksFormats` in
   `modules/core/src/main/java/re/neotamia/schema/validate/ValidationOptions.java`, honoured by `Traversal` for
   every format written as `format`. **Done when**:
   `./gradlew :modules:core:test --tests '*Format*' --tests '*ValidationOptions*'`.
@@ -566,7 +568,8 @@ than 1, any `maxContains`, a `minContains` or `maxContains` without `contains`.
   writing and the three refusals in `DialectCheck`. **Done when**:
   `./gradlew :modules:core:test --tests '*Contains*' --tests '*DialectRefusal*'`.
 - [ ] T082 [US4] Write `modules/core/src/test/java/re/neotamia/schema/TupleRestTest.java` (US4 sc. 7; FR-005;
-  data-model.md `TupleSchema.rest`, `TupleSchema.minItems`, `TupleSchema.maxItems`, `TupleSchema.unique`):
+  data-model.md `TupleSchema.rest`, `TupleSchema.minItems`, `TupleSchema.maxItems`, `TupleSchema.unique`,
+  `TupleSchema.contains`, `TupleSchema.minContains`, `TupleSchema.maxContains`):
   `["a", 1, true, "x"]` against text, integer then booleans gives `wrong-type` at `$[3]`; closed, open and typed
   rests; no prefix item with an open or typed rest; `minItems` below the prefix; a closed tuple with
   `maxItems` or `minItems` above its prefix refused; `contains` on a tuple; a spec 001 tuple written and
@@ -603,7 +606,12 @@ than 1, any `maxContains`, a `minContains` or `maxContains` without `contains`.
   `EnumSchema` row): the annotations are written in both dialects (`contentSchema` too) and never checked;
   the references of `contentSchema` must resolve and it takes part in the extraction; an enumeration of
   objects compares by JSON equality; a spec 001 scalar enumeration still gives `wrong-type` for a container.
-  **Expected red**: does not compile.
+  Rewrite the two cases of `SchemaConstructionRulesTest` that expect the refusal of a container value
+  (`enumOf(Map.of("a", 1))`, `enumOf((Object) List.of(1))`) into acceptance cases, and re-read the case of
+  `modules/core/src/test/java/re/neotamia/schema/SchemaDocumentDefaultsTest.java` that builds an enumeration of
+  a map holding one text twice: it stays refused, since such a map is no JSON value, and only its message may
+  change (a refusal, never a written output or a report: SC-007 is untouched). **Expected red**: does not
+  compile.
 - [ ] T089 [US4] Add the annotations to `Metadata` and `SchemaBuilder`, their writing, and lift the scalar-only
   rule of `EnumSchema`. **Done when**: `./gradlew :modules:core:test --tests '*Annotations*' --tests '*SchemaConstructionRules*'`.
 - [ ] T090 [US4] Verdicts, conformance and suite cases of this phase (SC-001, SC-002). **Done when**:
@@ -651,13 +659,13 @@ refusals added**: none.
   one written outside a negative lookaround as the empty text); each "refused" row refused with its construct and
   index (`(?<=a+)`, `/^(?:(?=(a))b|a)\1$/`, a backreference under `i`, into a repeated group, inside a
   lookbehind, `{2147483648}`). **Expected red**: the new constructs are refused by the whitelist.
-- [ ] T098 [US5] Create `modules/core/src/main/java/re/neotamia/schema/internal/regex/JavaTranslator.java` and make
-  `Patterns.compile(pattern, location)` parse with `EcmaParser` and translate (R19: same entry point).
-  **Done when**: `./gradlew :modules:core:test --tests '*EcmaPatterns*'`.
-- [ ] T099 [US5] Rewrite the cases of `modules/core/src/test/java/re/neotamia/schema/internal/PatternsTest.java`
+- [ ] T098 [US5] Rewrite the cases of `modules/core/src/test/java/re/neotamia/schema/internal/PatternsTest.java`
   that expected the refusal of a construct now translated (`\1`, `\k<…>`, `\p{L}`, `[]`, `[^]`, `\cX`,
   `(?i:…)`, `\0`) into acceptance cases (R19; refusals, never written outputs or reports, so SC-007 is
-  untouched). **Done when**: `./gradlew :modules:core:test --tests '*PatternsTest*'`.
+  untouched). **Expected red**: the rewritten cases fail against the whitelist.
+- [ ] T099 [US5] Create `modules/core/src/main/java/re/neotamia/schema/internal/regex/JavaTranslator.java` and make
+  `Patterns.compile(pattern, location)` parse with `EcmaParser` and translate (R19: same entry point).
+  **Done when**: `./gradlew :modules:core:test --tests '*EcmaPatterns*' --tests '*PatternsTest*'` and the whole suite.
 - [ ] T100 [US5] Write `modules/core/src/test/java/re/neotamia/schema/internal/regex/LegacyPatternsDifferentialTest.java`
   (SC-005, US5 sc. 5): every pattern of the spec 001 tests and a generated corpus of whitelisted patterns
   compile with both translators and give the same `find()` on the texts of `corpus.json`. **Done when**:
@@ -699,7 +707,7 @@ them). **Draft-07 refusals added**: a shape that carries both a document `$id` a
   `ModelGraph`, `DefinitionPlanner` per document, and the written forms in `TreeWriter`. **Done when**:
   `./gradlew :modules:core:test --tests '*EmbeddedDocument*' --tests '*Definitions*'`.
 - [ ] T107 [US6] Write `modules/core/src/test/java/re/neotamia/schema/AnchorsTest.java` (US6 sc. 2; R4; data-model.md
-  `Schema.anchor`, `Reference` table rows `DEFINITION`, `ANCHOR`, `DOCUMENT`): an anchor only on a root or a
+  `Schema.anchor`, `RefSchema.target`, `Reference` table rows `DEFINITION`, `ANCHOR`, `DOCUMENT`): an anchor only on a root or a
   definition shape, its syntax, a static name once per document; `refAnchor` resolves to the anchored shape;
   `Reference.definition(id, name)` and `Reference.document(id)`; draft-07 writes `$id: "#name"` and wraps a
   reference that carries an anchor in `allOf`; `DialectRefusalTest` gains the `$id`-and-anchor refusal; written
@@ -790,9 +798,8 @@ FR-009, R11).
   sub-packages of `internal`, the UCD generator and how to regenerate the tables, the Kotlin ABI check.
   **Done when**: `grep -q 'GraalJS' AGENTS.md && grep -q 'UnicodeTablesGenerator' AGENTS.md`.
 - [ ] T124 Check the breaking commits (gap G1): `git log --format='%s%n%b' spec/002-json-schema-coverage..HEAD`
-  shows `feat(core)!:` with a `BREAKING CHANGE:` footer for `ConstSchema`, `UnionSchema`, `VerdictSchema`; word
-  [plan.md](plan.md) phase 7 and R1 as "the release notes release-please builds from those commits".
-  **Done when**: the three footers are found.
+  shows `feat(core)!:` with a `BREAKING CHANGE:` footer for `ConstSchema`, `UnionSchema`, `VerdictSchema`, the
+  release notes release-please builds from them. **Done when**: the three footers are found.
 - [ ] T125 Run [quickstart.md](quickstart.md) end to end and tick the FR and SC coverage table below against the
   test names that exist. **Done when**: every command exits with code 0 and every row of the table names an
   existing test.
@@ -818,7 +825,7 @@ FR-009, R11).
 | FR-020 | T052, T053, T057 to T060, T069 to T073 |
 | FR-021 | T061 |
 | FR-022 | T052, T053 |
-| FR-030 | T097, T098, T101 |
+| FR-030 | T097, T099, T101 |
 | FR-031 | T097 to T100 |
 | FR-040 | T014 (dependencies), T082 (tuple and rest), T105 (definitions), T107 (anchors), T036 (reference with neighbours) |
 | FR-041 | T007, T008, T080, T107, T112, T117, T119 |
@@ -917,6 +924,8 @@ Agent B (patterns) : T093, T094 → T095 → … → T103
 
 - Review: at each gate, re-read the diff of the phase against the cited contracts, and check that every
   "Expected red" was observed.
+- `CompositionPerformanceTest` (T040) measures the behaviour delivered by T033 and T035 rather than adding one,
+  so it follows them; it fails the phase if the threshold is missed.
 - `CompositionPerformanceTest` and the spec 001 performance tests measure a time outside JaCoCo: on a slow CI a
   threshold may be exceeded without a regression. Do not relax a threshold without a decision; report it.
 - A divergence with networknt that is not in the FR-050 exception table of the plan is a bug, never a new
