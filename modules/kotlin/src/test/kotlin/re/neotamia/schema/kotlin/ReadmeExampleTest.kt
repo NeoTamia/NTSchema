@@ -172,6 +172,16 @@ class ReadmeExampleTest {
             normalised("val doc = schema {\n    int(\"a\").build()\n}"),
             "a wrapped expression goes on"
         )
+        assertNotEquals(
+            normalised("define(\n    obj {\n        property(\"a\", string())\n        property(\"b\", string())\n    },\n)"),
+            normalised("define(obj { property(\"a\", string()) property(\"b\", string()) })"),
+            "nor two statements of a block passed as an argument"
+        )
+        assertNotEquals(normalised("val a = b!!\nval c = 1"), normalised("val a = b!! val c = 1"), "nor after a non-null assertion")
+        assertNotEquals(normalised("i++\nfoo()"), normalised("i++ foo()"), "nor after an increment")
+        assertNotEquals(normalised("var a: String?\nfoo()"), normalised("var a: String? foo()"), "nor after a nullable type")
+        assertNotEquals(normalised("val a: List<String>\nfoo()"), normalised("val a: List<String> foo()"), "nor after a type argument")
+        assertEquals(normalised("list.map { it ->\n    it + 1\n}"), normalised("list.map { it -> it + 1 }"), "an arrow goes on")
     }
 
     private fun assertDialects(doc: SchemaDocument, json: String) {
@@ -313,16 +323,19 @@ class ReadmeExampleTest {
      * `//` comment becomes one line feed, a run between two identifier characters becomes one space, any other
      * run disappears, and a trailing comma is dropped, so that ktlint and the hand layout of the README compare
      * equal while a changed token, a changed space inside a literal, or code moved into a comment, does not. A
-     * quote inside a comment opens no literal. A line feed outside parentheses and brackets that the line around it
-     * does not continue (no operator, dot, comma or opening brace before it, no dot, operator or closing bracket
-     * after it) ends a statement and becomes a `;`, so that two statements joined on one line, which Kotlin does
-     * not compile, differ from the same two on their own lines.
+     * quote inside a comment opens no literal. A line feed at the top level or directly in a block (not inside
+     * parentheses or brackets, even when the block itself is an argument) that the line around it does not
+     * continue (no binary operator, dot, comma, arrow or opening bracket before it, no dot, operator or closing
+     * bracket after it) ends a statement and becomes a `;`, so that two statements joined on one line, which
+     * Kotlin does not compile, differ from the same two on their own lines. This is stricter than Kotlin: a valid
+     * layout ktlint would not write, such as `else` or an infix call on the next line, also differs, and fails the
+     * comparison loudly.
      */
     private fun normalised(code: String): String {
         val text = code.trim()
         val out = StringBuilder()
         var comment = false
-        var depth = 0
+        val open = ArrayDeque<Char>()
         var index = 0
         while (index < text.length) {
             val character = text[index]
@@ -334,7 +347,7 @@ class ReadmeExampleTest {
                     if (comment && lineFeed) {
                         out.append('\n')
                         comment = false
-                    } else if (!comment && lineFeed && depth == 0 && endsStatement(text[index - 1], text[end])) {
+                    } else if (!comment && lineFeed && open.lastOrNull().let { it == null || it == '{' } && endsStatement(text, index, text[end])) {
                         out.append(';')
                     } else if (isIdentifierPart(text[index - 1]) && isIdentifierPart(text[end])) {
                         out.append(' ')
@@ -354,8 +367,8 @@ class ReadmeExampleTest {
 
                 else -> {
                     comment = comment || text.startsWith("//", index)
-                    if (!comment && (character == '(' || character == '[')) depth++
-                    if (!comment && (character == ')' || character == ']')) depth--
+                    if (!comment && character in "([{") open.addLast(character)
+                    if (!comment && character in ")]}") open.removeLastOrNull()
                     out.append(character)
                     index++
                 }
@@ -364,8 +377,16 @@ class ReadmeExampleTest {
         return out.toString()
     }
 
-    /** Whether a line feed between these two characters ends a statement rather than wrapping one. */
-    private fun endsStatement(before: Char, after: Char): Boolean = before !in "=+-*/%,.({&|:<>!?" && after !in ".)]}?:&|=+*/%<>"
+    /**
+     * Whether the line feed in the whitespace that starts at [at] ends a statement rather than wrapping one: `++`,
+     * `--`, `!!` and the end of a block comment end one, an arrow or a binary operator before it, or a dot, an
+     * operator or a closing bracket after it, wrap it.
+     */
+    private fun endsStatement(text: String, at: Int, after: Char): Boolean {
+        val pair = text.substring(maxOf(0, at - 2), at)
+        if (pair in setOf("++", "--", "!!", "*/")) return true
+        return pair != "->" && text[at - 1] !in "=+-*/%,.([{&|:" && after !in ".)]}?:&|=*/%<>"
+    }
 
     private fun nextNonBlank(text: String, from: Int): Char? = text.substring(from).firstOrNull { !it.isWhitespace() }
 
