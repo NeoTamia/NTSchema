@@ -23,6 +23,11 @@ import re.neotamia.schema.internal.Traversal;
  * it, because a path segment is a key or an index and has no form for a non-text key. A map holding one text under two keys, which only a map comparing its
  * keys by identity can, is reported the same way, once per text: the first entry of the text is validated, and the others, whose path would be the same, are
  * not.
+ *
+ * <p>
+ * The validator reads the containers it is given in place, without copying them: the value must not be modified during {@link #validate(Object)}, by another
+ * thread or otherwise. A value modified during its validation is outside this contract: the iteration of its containers may throw, as a
+ * {@link java.util.ConcurrentModificationException}, or the report may describe a state the value never had.
  */
 public final class Validator {
 
@@ -58,7 +63,7 @@ public final class Validator {
     /**
      * Validates a value and returns every anomaly it carries, in the order of the data.
      *
-     * @param data the value, {@code null} included; never an exception because of it
+     * @param data the value, {@code null} included; never an exception because of it, as long as it is not modified during the call
      * @return the report, which is a success if and only if it holds no {@link Severity#ERROR} anomaly
      */
     public ValidationReport validate(Object data) {
