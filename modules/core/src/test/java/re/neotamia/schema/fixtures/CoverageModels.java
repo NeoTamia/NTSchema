@@ -36,7 +36,22 @@ public final class CoverageModels {
         cases.put("const", constant());
         cases.put("recursive-logic", recursiveLogic());
         cases.put("key-selection", keySelection());
+        cases.put("reference-forms", referenceForms());
         return Collections.unmodifiableSequencedMap(cases);
+    }
+
+    /**
+     * The three compositions that spell a reference form of spec 001 (FR-042, research.md R8): a reference or {@code null}, a reference to a definition that
+     * accepts {@code null} and not {@code null}, and in draft-07 the reference with neighbours.
+     *
+     * @return the document
+     */
+    public static SchemaDocument referenceForms() {
+        return SchemaDocument.builder().define("Optional", Schemas.string().nullable(true)).define("Strict", Schemas.string().minLength(1))
+                .root(Schemas.object().property("nullable", Schemas.any().anyOf(Schemas.ref("Optional"), Schemas.nul()))
+                        .property("excluded", Schemas.any().description("Never null").allOf(Schemas.ref("Optional"), Schemas.any().not(Schemas.nul())))
+                        .property("neighbours", Schemas.any().title("Strict").allOf(Schemas.ref("Strict"))))
+                .build();
     }
 
     /**

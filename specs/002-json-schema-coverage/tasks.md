@@ -385,13 +385,17 @@ validation computes (measured with `CompositionPerformanceTest`, T039).
   the anomaly of an absent key is `No alternative matches: "type" is missing.` (the contract gives only the two others);
   a selected alternative that passes is reported as a matching one (its warnings at their paths). `Prepared` holds no
   "has logic" fact: `Schema.logic().isEmpty()` is one field read.
-- [ ] T035 [US2] Write `modules/core/src/test/java/re/neotamia/schema/write/ReferenceFormsTest.java` (FR-042, R8,
+- [x] T035 [US2] Write `modules/core/src/test/java/re/neotamia/schema/write/ReferenceFormsTest.java` (FR-042, R8,
   contract json-schema-output "Compositions in the shape of a reference form"): the three compositions write
   the text of the spec 001 reference they spell, in both dialects (the third in draft-07 only), with the inner
   reference bare even when its target accepts `null`; their report stays a composition report.
   **Expected red**: the natural writing differs for the target that accepts `null`.
-- [ ] T036 [US2] Implement the recognition of the three forms in `TreeWriter`. **Done when**:
+- [x] T036 [US2] Implement the recognition of the three forms in `TreeWriter`. **Done when**:
   `./gradlew :modules:core:test --tests '*ReferenceForms*'`.
+  **Done**: the golden `reference-forms` of T022 lands here. Two forms need a rule (a bare reference written where it
+  would carry its own exclusion of `null`); the third, the draft-07 reference with neighbours, already has the text of
+  the reference, which the test asserts. A composition is a form only on a free shape whose parts are bare and are not
+  definitions of the plan.
 - [x] T037 [US2] Write `modules/core/src/test/java/re/neotamia/schema/InPlaceCycleTest.java` (R5, FR-056,
   data-model.md `SchemaDocument` rule 2): `A = allOf(ref B)`, `B = anyOf(ref A)` refused with the location and
   the cycle; a cycle through `not`, `if`, `then`, `else` and dependent shapes refused; a recursion through

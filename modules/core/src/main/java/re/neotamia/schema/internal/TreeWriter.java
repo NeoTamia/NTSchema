@@ -175,7 +175,7 @@ public final class TreeWriter {
     private static void wrapped(Schema schema, Context context, Map<String, Object> out, Runnable keywords) {
         head(out, schema.metadata(), context.dialect());
         keywords.run();
-        logic(schema.logic(), context, out);
+        logic(schema, context, out);
         tail(out, schema.metadata());
     }
 
@@ -183,8 +183,20 @@ public final class TreeWriter {
      * The logic of a shape: {@code allOf}, {@code anyOf}, {@code oneOf}, {@code not}, {@code if}, {@code then} and {@code else}, each written even without the
      * others. A reference carries no logic, so the {@code allOf} and {@code anyOf} its own forms write never meet these.
      */
-    private static void logic(Logic logic, Context context, Map<String, Object> out) {
+    private static void logic(Schema schema, Context context, Map<String, Object> out) {
+        final Logic logic = schema.logic();
         if (logic.isEmpty()) return;
+        final String form = schema instanceof AnySchema ? referenceForm(logic, context) : null;
+        if (form != null) {
+            // FR-042, research.md R8: the composition is written as the reference form of spec 001 it spells, its
+            // reference bare even where, alone, it would exclude the null its target accepts.
+            final List<Schema> parts = "anyOf".equals(form) ? logic.anyOf() : logic.allOf();
+            final List<Object> written = new ArrayList<>(2);
+            written.add(ref(referencePrefix(context.dialect()) + ((RefSchema) parts.getFirst()).name()));
+            written.add(tree(parts.get(1), context));
+            out.put(form, written);
+            return;
+        }
         list("allOf", logic.allOf(), context, out);
         list("anyOf", logic.anyOf(), context, out);
         list("oneOf", logic.oneOf(), context, out);
@@ -192,6 +204,51 @@ public final class TreeWriter {
         logic.condition().ifPresent(shape -> out.put("if", tree(shape, context)));
         logic.then().ifPresent(shape -> out.put("then", tree(shape, context)));
         logic.otherwise().ifPresent(shape -> out.put("else", tree(shape, context)));
+    }
+
+    /**
+     * The keyword of the composition of a free shape whose natural writing differs from the reference form of spec 001 it spells (research.md R8, contract
+     * json-schema-output): {@code anyOf} for {@code anyOf(r, nul())}, the form of a nullable reference, {@code allOf} for {@code allOf(r, any().not(nul()))}
+     * with {@code r} targeting a definition that accepts {@code null}, the form of a reference that excludes it. Every part is bare. The third form, the
+     * reference with neighbours of draft-07, {@code allOf(r)} on a free shape with metadata, already has the text of the reference: it needs no rule.
+     *
+     * @return {@code anyOf}, {@code allOf}, or {@code null} for any other logic
+     */
+    private static String referenceForm(Logic logic, Context context) {
+        if (!logic.oneOf().isEmpty() || logic.not().isPresent() || logic.condition().isPresent() || logic.then().isPresent() || logic.otherwise().isPresent()) {
+            return null;
+        }
+        if (logic.allOf().isEmpty() && logic.anyOf().size() == 2) {
+            return bareReference(logic.anyOf().getFirst(), context) && bareNull(logic.anyOf().get(1), context) ? "anyOf" : null;
+        }
+        if (!logic.anyOf().isEmpty() || logic.allOf().size() != 2 || !(logic.allOf().getFirst() instanceof RefSchema ref) || !bareReference(ref, context)) {
+            return null;
+        }
+        final Schema second = logic.allOf().get(1);
+        final boolean notNull = second instanceof AnySchema && isBare(second, context) && onlyNot(second.logic())
+                && bareNull(second.logic().not().orElseThrow(), context);
+        return notNull && acceptsNull(context.document().resolve(ref)) ? "allOf" : null;
+    }
+
+    /** Tells whether a logic is a {@code not} and nothing else. */
+    private static boolean onlyNot(Logic logic) {
+        return logic.not().isPresent() && logic.allOf().isEmpty() && logic.anyOf().isEmpty() && logic.oneOf().isEmpty() && logic.condition().isEmpty()
+                && logic.then().isEmpty() && logic.otherwise().isEmpty();
+    }
+
+    /** A reference without metadata that does not accept {@code null}, written in place. */
+    private static boolean bareReference(Schema schema, Context context) {
+        return schema instanceof RefSchema ref && !ref.nullable() && isBare(ref, context);
+    }
+
+    /** The shape of {@code null}, without metadata nor logic, written in place. */
+    private static boolean bareNull(Schema schema, Context context) {
+        return schema instanceof NullSchema && schema.logic().isEmpty() && isBare(schema, context);
+    }
+
+    /** A shape without metadata, that the plan does not write as a definition of its own. */
+    private static boolean isBare(Schema schema, Context context) {
+        return !hasNeighbours(schema.metadata()) && context.plan().nameOf(schema) == null;
     }
 
     private static void list(String keyword, List<Schema> shapes, Context context, Map<String, Object> out) {
