@@ -694,14 +694,15 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
     `dependentRequired`, `dependentSchema`, `minProperties`, `maxProperties`, `unevaluatedProperties`, and a
     `MapScope` holds `propertyNames`. The block parameter of `list`, `set`, `tuple` and `map` becomes
     `ArrayScope.() -> Unit`, `TupleScope.() -> Unit` or `MapScope.() -> Unit`:
-    the erased signature is unchanged and a `MetaScope.() -> Unit` value still fits, so the Kotlin module
-    stays binary and source compatible;
+    the erased signature is unchanged and a `MetaScope.() -> Unit` value still fits, so the existing calls keep
+    compiling. The module is unreleased and makes no binary-compatibility promise: before 1.0 its API may
+    break, and no ABI check is run;
   - new factories: `constant`, `union`, `untyped`, `accept`, `reject`, `refAnchor`, `dynamicRef`, `ref` to
     another document; `DocumentScope.embed(name, document)`; `checkFormats` through the options builder.
 - **Rationale**: FR-060 and SC-009; the existing shape of the DSL (named parameters for the constraints
-  spec 001 had, a block for the rest) extended without changing any signature.
-- **Alternatives**: new named parameters on `list`/`tuple` (refused: a new parameter changes the JVM
-  signature of a Kotlin function); composition factories (refused: they clash with the logic members inside
+  spec 001 had, a block for the rest) extended, keeping the existing calls.
+- **Alternatives**: new named parameters on `list`/`tuple` (refused: the keywords of one shape stay
+  together in its typed scope, and the named parameters stay those of spec 001); composition factories (refused: they clash with the logic members inside
   `ObjectScope`, which is both a `MetaScope` and a `ShapeFactory`).
 
 ## R21. Test strategy
@@ -775,22 +776,24 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
   reports of spec 001), each with its Java API, its Kotlin forms, its tests, and the draft-07 refusal of
   every construct it introduces (R7):
 
-  | Phase | Content | Depends on |
+  | Phase | Content | Based on |
   |---|---|---|
   | 1 | US1 (P1) on frames: the frame and `Join` of R9 (exercised from the start by `dependentSchemas`, plus internal tests of the merge and the verdict), `required`, dependencies, property counts, `missing-key`, the keyword order of R6, the dependency translations, `DialectCheck` and `DialectException` with an empty refusal list | - |
   | 2 | US2 (P1): `Logic` on every shape, `ConstSchema`, composition categories, held alternatives and selection, data-order merge and deduplication, in-place cycle refusal, FR-042 forms, SC-008 | 1 |
-  | 3a | US3 (P1), part 1: the ECMA-262 parser (R17), the `regex` format, the GraalJS harness (`UnicodeRegularExpressionFactory`, oracle context), `checkFormats` | 1 |
+  | 3a | US3 (P1), part 1: the ECMA-262 parser (R17), the `regex` format, the GraalJS harness (`UnicodeRegularExpressionFactory`, oracle context), `checkFormats` | 2 |
   | 3b | US3, part 2: `duration`, `ipv4`, `ipv6`, `uri-reference`, `iri`, `iri-reference`, `uri-template`, `json-pointer`, `relative-json-pointer`, `hostname` without the A-label decoding, with their corpora | 3a |
   | 3c | US3, part 3: the UCD generator and the Unicode tables, Punycode, IDNA2008, the A-labels of `hostname`, `idn-hostname`, `idn-email`, the IANA cross-check | 3b |
-  | 4 | US4 (P2): patterns of keys, key names, `contains` and its bounds, tuple rest modes and bounds, `UnionSchema`, `VerdictSchema`, enumerations of containers, the annotations of R2; refusals of `minContains`/`maxContains` in draft-07 | 2 |
-  | 5 | US5 (P2): the translator of R18, the property tables (Script_Extensions, binary properties) added to the generator of 3c, `i` case closure, `LegacyPatterns`, SC-005 | 3a, 3c |
-  | 6a | US6 (P3), part 1: embedded documents, anchors, the static `Reference` kinds; refusal of a shape with both a document `$id` and an anchor in draft-07 | 2 |
-  | 6b | US6, part 2: annotation collection and `unevaluatedProperties`/`unevaluatedItems`; their draft-07 refusals | 2, 4 |
-  | 6c | US6, part 3: dynamic anchors and references, the dynamic scope; their draft-07 refusals | 6a |
-  | 7 | README, AGENTS.md, the `BREAKING CHANGE:` footers of R1 checked, quickstart run end to end | all |
+  | 4 | US4 (P2): patterns of keys, key names, `contains` and its bounds, tuple rest modes and bounds, `UnionSchema`, `VerdictSchema`, enumerations of containers, the annotations of R2; refusals of `minContains`/`maxContains` in draft-07 | 3c |
+  | 5 | US5 (P2): the translator of R18, the property tables (Script_Extensions, binary properties) added to the generator of 3c, `i` case closure, `LegacyPatterns`, SC-005 | 4 |
+  | 6a | US6 (P3), part 1: embedded documents, anchors, the static `Reference` kinds; refusal of a shape with both a document `$id` and an anchor in draft-07 | 5 |
+  | 6b | US6, part 2: annotation collection and `unevaluatedProperties`/`unevaluatedItems`; their draft-07 refusals | 6a |
+  | 6c | US6, part 3: dynamic anchors and references, the dynamic scope; their draft-07 refusals | 6b |
+  | 7 | README, AGENTS.md, the `BREAKING CHANGE:` footers of R1 checked, quickstart run end to end | 6c |
 
-  Phases 3a to 3c and 5 touch the formats, the patterns and the test harness only, so they can run in
-  parallel with 2, 4 and 6a to 6c.
+  The phases form one linear stack (`gh stack`) in this order, each based on the previous one: 6c needs the
+  `unevaluated*` of 6b and the `contains` bounds of 4 (its refusal test holds every draft-07 refusal, and the
+  "strict-tree" case of the suite uses `unevaluatedProperties: false`), and 5 needs the `patternProperties` of
+  4.
 - **Rationale**: the order of the priorities (the three P1 stories first) and of the dependencies: the frame
   is the base of every composition, the parser serves both the `regex` format and the patterns, the UCD
   generator serves both IDNA and the property escapes. Landing the refusal framework in phase 1 means no

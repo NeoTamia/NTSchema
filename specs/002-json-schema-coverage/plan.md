@@ -91,7 +91,7 @@ No `NEEDS CLARIFICATION` remains: every open technical point is decided in [rese
 | III. Stable and shared contract | The model stays immutable; the report grows by addition only (FR-054); integrators build held alternatives and selections with the public builder. The new permits of `Schema`/`SchemaBuilder` are an incompatible change for exhaustive switches: marked `!` with a `BREAKING CHANGE:` footer, which the release notes of release-please carry, and announced to NTConfig (R1, "Open points"). Everything else is additive (contracts/java-api.md, Compatibility). | ✅ (with the `!` of R1) |
 | IV. Conforming and deterministic output | Every new golden and generated schema is checked against its meta-schema; the keyword order is fixed (R6); draft-07 refuses instead of approximating (R7); the validation returns a complete report and never throws (R9, R12); the library still reads no annotation and no class. | ✅ |
 | V. Tests first | Every phase starts with failing tests (goldens, data sets, suite cases); verdicts compared with networknt in both dialects (SC-002); pattern matches compared with an ECMA-262 engine (SC-005). | ✅ |
-| Java 21 toolchain, conventions in `buildSrc` untouched | Only `gradle/libs.versions.toml` and the module scripts change (GraalJS test dependencies in `modules/core`, ABI validation and nothing else in `modules/kotlin`). | ✅ |
+| Java 21 toolchain, conventions in `buildSrc` untouched | Only `gradle/libs.versions.toml` and the module scripts change (GraalJS test dependencies in `modules/core`; nothing in `modules/kotlin`). | ✅ |
 | Spotless, OpenRewrite `UpgradeToJava21` | Unchanged gates; the generated Unicode table is formatted like any source (or kept as a resource read at class initialisation if its size makes the formatter slow, decided at implementation, both zero-dependency). | ✅ |
 | `final` everywhere, Javadoc/KDoc on every public API | Unchanged rules; `-Xdoclint:all` and `explicitApi()` enforce them. | ✅ |
 | Dependencies in `gradle/libs.versions.toml` | `graaljs = "25.0.1"` and its three libraries added to the catalog. | ✅ |
@@ -102,8 +102,8 @@ No gap: the Complexity Tracking section stays empty.
 **Post-design re-check (Phase 1)**: the contracts add no dependency, no reflection and no public record other
 than the frozen single-component markers of `TupleSchema.Rest` (same rule as `ObjectSchema.Additional`).
 `Reference`, `Logic`, `Anomaly.Alternative`, `Anomaly.Selection` and `DialectException.Refusal` are final
-classes so they can grow. The only incompatible change is the one Principle III allows with a `!` (R1), and
-the Kotlin module keeps its ABI (R20). ✅
+classes so they can grow. The only incompatible change of the core is the one Principle III allows with a `!` (R1); the Kotlin
+module is unreleased and makes no binary-compatibility promise before 1.0 (R20). ✅
 
 ## Project Structure
 
@@ -187,7 +187,7 @@ modules/core/
             └── datasets/<case>/{valid,invalid}/*.json
 
 modules/kotlin/
-├── build.gradle.kts                          # + ABI validation of the Kotlin Gradle plugin
+├── build.gradle.kts                          # unchanged
 └── src/
     ├── main/kotlin/re/neotamia/schema/kotlin/   # Builders.kt (MetaScope additions, new factories),
     │                                            # Scopes.kt (ArrayScope, TupleScope, MapScope)
@@ -207,22 +207,23 @@ Eleven phases, the same as [research.md](research.md) R22. Each phase is one PR,
 goldens, data sets and suite cases, and the draft-07 refusal of every construct it introduces (FR-041: no
 phase ever writes one of its constructs approximately in draft-07).
 
-| Phase | Stories | Content | Depends on |
+| Phase | Stories | Content | Based on |
 |---|---|---|---|
-| 1 | US1 (P1) | Frames and `Join` in `Traversal` (exercised by `dependentSchemas`, plus internal tests of the merge, the deduplication and the verdict with the default severities); `ModelGraph` replacing the ad hoc walks; `required`, `requiredProperty`, dependencies (one key may hold both kinds), property counts, `missing-key`; keyword order of R6; dependency translations; `DialectCheck` and `DialectException` with an empty refusal list; ABI baseline of the Kotlin module | - |
+| 1 | US1 (P1) | Frames and `Join` in `Traversal` (exercised by `dependentSchemas`, plus internal tests of the merge, the deduplication and the verdict with the default severities); `ModelGraph` replacing the ad hoc walks; `required`, `requiredProperty`, dependencies (one key may hold both kinds), property counts, `missing-key`; keyword order of R6; dependency translations; `DialectCheck` and `DialectException` with an empty refusal list | - |
 | 2 | US2 (P1) | `Logic` on every shape (`then`/`otherwise` kept without `when`), `ConstSchema`, the composition categories, held alternatives and selection (R13, R14), data-order merge, no cascade, in-place cycle refusal, FR-042 forms, `CompositionPerformanceTest` (SC-008) | 1 |
-| 3a | US3 (P1) | ECMA-262 2025 parser (R17), `regex` format, `checkFormats`, GraalJS harness (`UnicodeRegularExpressionFactory` in networknt, ES2025 oracle context) | 1 |
+| 3a | US3 (P1) | ECMA-262 2025 parser (R17), `regex` format, `checkFormats`, GraalJS harness (`UnicodeRegularExpressionFactory` in networknt, ES2025 oracle context) | 2 |
 | 3b | US3 | `duration`, `ipv4`, `ipv6`, `uri-reference`, `iri`, `iri-reference`, `uri-template`, `json-pointer`, `relative-json-pointer`, `hostname` without A-label decoding, their corpora and the FR-050 exception list; the `xn--` cases of the `hostname` corpus (A-label decoding, CONTEXTJ, CONTEXTO) are added in 3c, so that 3b is green on its own | 3a |
 | 3c | US3 | UCD generator and Unicode tables, Punycode, IDNA2008, A-labels of `hostname`, `idn-hostname`, `idn-email`, IANA cross-check | 3b |
-| 4 | US4 (P2) | `patternProperties`, `propertyNames`, `contains` and bounds (kept without `contains`), tuple rest modes and bounds, `UnionSchema`, `VerdictSchema`, enumerations of containers, the annotations of R2; draft-07 refusals of `minContains`/`maxContains` | 2 |
-| 5 | US5 (P2) | translator of R18, Script_Extensions and binary property tables added to the generator, `i` case closure, `LegacyPatterns`, SC-005 and the GraalJS differential corpus | 3a, 3c |
-| 6a | US6 (P3) | embedded documents, anchors, static `Reference` kinds; draft-07 refusal of a shape with both a document `$id` and an anchor | 2 |
-| 6b | US6 | annotation collection, `unevaluatedProperties`, `unevaluatedItems`; their draft-07 refusals | 2, 4 |
-| 6c | US6 | dynamic anchors and references (current or another document), dynamic scope; their draft-07 refusals | 6a |
-| 7 | - | README, AGENTS.md, the `BREAKING CHANGE:` footers of R1 checked (release-please builds the release notes from them), quickstart run end to end | all |
+| 4 | US4 (P2) | `patternProperties`, `propertyNames`, `contains` and bounds (kept without `contains`), tuple rest modes and bounds, `UnionSchema`, `VerdictSchema`, enumerations of containers, the annotations of R2; draft-07 refusals of `minContains`/`maxContains` | 3c |
+| 5 | US5 (P2) | translator of R18, Script_Extensions and binary property tables added to the generator, `i` case closure, `LegacyPatterns`, SC-005 and the GraalJS differential corpus | 4 |
+| 6a | US6 (P3) | embedded documents, anchors, static `Reference` kinds; draft-07 refusal of a shape with both a document `$id` and an anchor | 5 |
+| 6b | US6 | annotation collection, `unevaluatedProperties`, `unevaluatedItems`; their draft-07 refusals | 6a |
+| 6c | US6 | dynamic anchors and references (current or another document), dynamic scope; their draft-07 refusals | 6b |
+| 7 | - | README, AGENTS.md, the `BREAKING CHANGE:` footers of R1 checked (release-please builds the release notes from them), quickstart run end to end | 6c |
 
-Phases 3a to 3c and 5 touch `Patterns`, `Formats`, the Unicode tables and the test harness only, so they can
-run in parallel with 2, 4 and 6a to 6c. The `!` commits are the ones of phases 2 (`ConstSchema`) and 4
+The phases form one linear stack (`gh stack`) in this order: each is based on the previous one and holds
+everything below it (6c needs the `unevaluated*` of 6b and the `contains` bounds of 4; 5 needs the
+`patternProperties` of 4). The `!` commits are the ones of phases 2 (`ConstSchema`) and 4
 (`UnionSchema`, `VerdictSchema`).
 
 ## Exceptions of FR-050 (verdict parity with the reference validator)
@@ -269,9 +270,7 @@ holds this list, each entry with its RFC rule; the corpora of phases 3a to 3c co
 - **To verify when the phase starts**: GraalJS 25.0.1 on the JDK 21 toolchain in interpreter mode, with
   `js.ecmascript-version=2025` (fallback: the newest version networknt accepts that runs on JDK 21); the
   availability of the IANA derived property table for Unicode 15.0.0 (fallback: the table computed from the
-  UCD files by the RFC 5892 algorithm, checked against the IDN cases of the suite only); the name and
-  stability of the ABI validation of the Kotlin Gradle plugin 2.5 (fallback: a test that compares the public
-  declarations of the module with a committed list).
+  UCD files by the RFC 5892 algorithm, checked against the IDN cases of the suite only).
 
 ## Complexity Tracking
 

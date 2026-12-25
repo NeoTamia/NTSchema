@@ -3,8 +3,8 @@
 Extends [the DSL contract of spec 001](../../001-schema-model-validation/contracts/kotlin-dsl.md): package
 `re.neotamia.schema.kotlin`, `explicitApi()`, KDoc on every public symbol, each function calls exactly one
 builder method of the core and checks nothing itself (constitution II), the scopes carry `@SchemaDsl` and
-have an `internal constructor`. No existing signature changes (research.md R20): the module stays source and
-binary compatible for its callers.
+have an `internal constructor`. The existing calls keep compiling (research.md R20); the module is unreleased
+and makes no binary-compatibility promise before 1.0.
 
 ## Common part: `MetaScope`
 
@@ -92,10 +92,13 @@ public interface ShapeFactory {
     public fun untyped(vararg members: Schema, meta: MetaScope.() -> Unit = {}): UnionSchema
     public fun accept(): VerdictSchema
     public fun reject(): VerdictSchema
-    public fun refAnchor(anchor: String, document: String? = null, meta: MetaScope.() -> Unit = {}): RefSchema
+    public fun refAnchor(anchor: String, meta: MetaScope.() -> Unit = {}): RefSchema
+    public fun refAnchor(document: String, anchor: String, meta: MetaScope.() -> Unit = {}): RefSchema
     public fun ref(document: String, name: String, meta: MetaScope.() -> Unit = {}): RefSchema
     public fun refDocument(document: String, meta: MetaScope.() -> Unit = {}): RefSchema
-    public fun dynamicRef(anchor: String, document: String? = null, meta: MetaScope.() -> Unit = {}): RefSchema
+    public fun dynamicRef(anchor: String, meta: MetaScope.() -> Unit = {}): RefSchema
+    /** The document `$id` first, as `Schemas.dynamicRef(documentId, anchor)` and `Reference.dynamic(documentId, anchor)`. */
+    public fun dynamicRef(document: String, anchor: String, meta: MetaScope.() -> Unit = {}): RefSchema
 }
 ```
 
@@ -138,6 +141,3 @@ check(doc.toJson(Dialect.DRAFT_2020_12) == SchemaWriter.of(Dialect.DRAFT_2020_12
   gives the same text in each dialect that expresses it.
 - Errors: a model the core refuses is refused with the core's message and location (spec 001 rules on where
   a shape built by a factory is located).
-- Compatibility: the ABI validation of the Kotlin Gradle plugin (`abiValidation`, configured in
-  `modules/kotlin/build.gradle.kts`, no new dependency) records the public API of spec 001 before phase 1, and
-  its check shows no removed or changed signature at the end of each phase.

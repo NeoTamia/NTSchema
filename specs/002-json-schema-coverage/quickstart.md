@@ -42,7 +42,7 @@ only in `testRuntimeClasspath`; the POM of `ntschema-core` still has no `<depend
 | Verdicts | `./gradlew :modules:core:test --tests '*ReferenceVerdict*' --tests '*SuiteCase*'` | every data set of every new construct: NTSchema `isSuccess()` equals networknt (Unicode-mode GraalJS regex, format assertion on) on the written schema, both dialects (SC-002); every curated suite case agrees four ways (the ignored `then`/`else` without `if` and `minContains`/`maxContains` without `contains` included) (suite expectation, networknt on the suite schema, networknt on the written schema, NTSchema) |
 | Conformance | `./gradlew :modules:core:test --tests '*MetaSchema*'` | every new golden and every generated schema valid against its meta-schema (SC-001) |
 | SC-008 | `./gradlew :modules:core:performanceTest` | 10,000 values each checked by a `oneOf` of three, < 300 ms, median of 5 after warm-up, on conforming and on failing data; the spec 001 classes (SC-006) still < 100 ms |
-| US2-US6 Kotlin | `./gradlew :modules:kotlin:check` (its `test` and the ABI check task of the Kotlin Gradle plugin, whatever name the pinned plugin version gives it) | the DSL writes the same text as the Java API for every new golden (SC-009); the public ABI of spec 001 is unchanged |
+| US2-US6 Kotlin | `./gradlew :modules:kotlin:check` | the DSL writes the same text as the Java API for every new golden (SC-009) |
 
 ## 3. Manual try in VS Code (optional)
 
