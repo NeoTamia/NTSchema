@@ -980,45 +980,59 @@ commands of T063.
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T064 Measure the validation (SC-006), without the JaCoCo agent, which skews the timings:
-  - `modules/core/src/test/java/re/neotamia/schema/validate/ValidationPerformanceTest.java`, annotated
-    `@Tag("performance")`: a data structure of 10,000 values (1,000 objects of 10 properties of varied
-    shapes), 20 warm-up validations, then median of 5 measurements `System.nanoTime()` < 100 ms;
+- [X] T064 Measure the validation (SC-006), without the JaCoCo agent, which skews the timings:
+  - `modules/core/src/test/java/re/neotamia/schema/validate/ValidationPerformance.java`: a data structure of
+    10,000 values (1,000 objects of 10 properties of varied shapes), 20 warm-up validations, then median of
+    5 measurements `System.nanoTime()` < 100 ms; `ConformingDataPerformanceTest` runs it on a conforming
+    data set and `AnomalousDataPerformanceTest` on one where nine properties of every object are wrong, both
+    annotated `@Tag("performance")`; the first call of each data set is printed, not asserted;
   - `modules/core/build.gradle.kts`: `tasks.test { useJUnitPlatform { excludeTags("performance") } }`, and a
     `performanceTest` task (type `Test`, same `testClassesDirs` and `classpath` as `test`,
     `useJUnitPlatform { includeTags("performance") }`, JaCoCo disabled by
-    `extensions.configure<JacocoTaskExtension> { isEnabled = false }`), wired to `check`.
+    `extensions.configure<JacocoTaskExtension> { isEnabled = false }`), wired to `check`. It forks a JVM
+    per test class (`forkEvery = 1`), so the first call of each data set is the first validation of its
+    JVM, shows the standard output of the tests on the console, and keeps no state
+    (`doNotTrackState`), so neither an up-to-date check nor the build cache replays a timing.
 
   If the test fails, profile `Traversal` before touching the threshold. **Done when**:
   `./gradlew :modules:core:performanceTest` exits with code 0, and
-  `./gradlew :modules:core:test --tests '*ValidationPerformanceTest*'` does not run it (Gradle then fails with
+  `./gradlew :modules:core:test --tests '*PerformanceTest*'` does not run it (Gradle then fails with
   "No tests found for given includes": that is the expected result). Depends on T059 (queue of the core).
   **Commit**: `test(core): measure validation time on 10 000 values`.
-- [ ] T065 [P] Rewrite `README.md` (file excluded from the synchronization; today the text of the template) for
+- [X] T065 [P] Rewrite `README.md` (file excluded from the synchronization; today the text of the template) for
   SC-005: what NTSchema is, coordinates `re.neotamia.schema:ntschema-core` and
   `re.neotamia.schema:ntschema-kotlin`, a Java example of about twenty keys that describes, writes and
   validates, the same in Kotlin, the form of the report (`format()`), the choice of dialect, the links to
   `specs/001-schema-model-validation/contracts/`. **Done when**:
   `grep -q 'SchemaWriter' README.md && grep -q 'schemaDocument' README.md`. Depends on US5.
-- [ ] T066 Write `modules/core/src/test/java/re/neotamia/schema/ReadmeExampleTest.java`: the Java code of the
+- [X] T066 Write `modules/core/src/test/java/re/neotamia/schema/ReadmeExampleTest.java`: the Java code of the
   example of the README, copied identically, compiles, is written in valid draft-07 and validates a
-  demonstration value with the expected report. **Done when**:
-  `./gradlew :modules:core:test --tests '*ReadmeExampleTest*'`. Depends on T065.
+  demonstration value with the expected report. The test reads the README (path passed by the build, an
+  input of the test task) and compares its example, dialect and strictness blocks with the code it runs,
+  whitespace aside, and the printed report with the block the README shows;
+  `modules/kotlin/src/test/kotlin/re/neotamia/schema/kotlin/ReadmeExampleTest.kt` does the same for the
+  Kotlin example and dialect blocks. The output of the Java example is pinned, in both dialects, to
+  `golden/readme-example.draft-07.json` and `golden/readme-example.2020-12.json`, and the DSL example must
+  write those same files.
+  **Done when**: `./gradlew :modules:core:test --tests '*ReadmeExampleTest*'` and
+  `./gradlew :modules:kotlin:test --tests '*ReadmeExampleTest*'`. Depends on T065.
   **Commit (T065, T066)**: `docs(readme): describe NTSchema with a runnable example`.
-- [ ] T067 Check the published Javadoc: `./gradlew :modules:core:javadoc :modules:kotlin:javadocJar`.
+- [X] T067 Check the published Javadoc: `./gradlew :modules:core:javadoc :modules:kotlin:javadocJar`.
   **Done when**: exit code 0 (strict doclint of T005) and
   `test ! -e modules/core/build/docs/javadoc/re/neotamia/schema/internal`. The Javadoc JAR of the Kotlin module
   stays empty without Dokka (deferred, plan "Open points"); the KDoc is re-read by T062. Depends on US5.
-- [ ] T068 [P] Update `specs/001-schema-model-validation/quickstart.md` §1 (gap E12): the POM command becomes
+- [X] T068 [P] Update `specs/001-schema-model-validation/quickstart.md` §1 (gap E12): the POM command becomes
   `./gradlew :modules:core:generatePomFileForMavenPublication :modules:kotlin:generatePomFileForMavenPublication`,
   the publication being enabled by `ntschema-publish`; check that the SC-006 line is indeed
   `./gradlew :modules:core:performanceTest` (T064, already in place) and note the verdict exclusions kept by
   T050 (gap E6). **Commit**: `docs(specs): align the quickstart with the synced build`. Depends on T063.
-- [ ] T069 Go through [quickstart.md](quickstart.md) §1 and §2 (§3, manual try in VS Code, optional).
+- [X] T069 Go through [quickstart.md](quickstart.md) §1 and §2 (§3, manual try in VS Code, optional).
   **Done when**: each command gives the expected result; note any gap in the PR. Depends on T064 to T068.
-- [ ] T070 Full verification of `modules/core` and `modules/kotlin`: `./gradlew spotlessApply build` then
-  `git log --format=%s main..HEAD | grep -vE '^(feat|fix|docs|test|build|ci|chore|refactor)(\([a-z0-9-]+\))?!?: '`
-  must show nothing. **Done when**: exit code 0 and no line. Depends on T069.
+- [X] T070 Full verification of `modules/core` and `modules/kotlin`: `./gradlew spotlessApply build` then
+  `git log --format=%s main..HEAD | grep -vE '^(feat|fix|docs|test|build|ci|chore|refactor|perf|style|revert)(\([A-Za-z0-9-]+\))?!?: '`
+  must show nothing: the types are the ones of `CONTRIBUTING.md` plus `build`, and a scope may name a
+  directory such as `buildSrc`. **Done when**: the build exits with code 0 and the `grep` prints no line.
+  Depends on T069.
 
 ---
 

@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-01
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: split of the NTConfig roadmap (`NTConfig/docs/roadmap.md`, spec A). Standalone library, usable outside NTConfig and outside night-config, that describes the expected shape of a tree-shaped value, writes it as JSON Schema in the chosen dialect (draft-07 by default, 2020-12 optionally) and validates generic data by producing a precise report (path, reason, expected, found). A separate module provides an idiomatic API for Kotlin.
 
@@ -195,7 +195,7 @@ A Kotlin developer describes a schema with a concise declarative syntax (nested 
 - **SC-003**: For a data set containing N independent anomalies, the report contains exactly N of them, each with the right path.
 - **SC-004**: The main module has zero runtime dependency.
 - **SC-005**: A third-party developer describes, writes and uses to validate a configuration schema of about twenty keys in less than 15 minutes, starting from the documentation and an example.
-- **SC-006**: The validation of data holding 10,000 values terminates in less than 100 ms on a common development machine.
+- **SC-006**: The validation of data holding 10,000 values terminates in less than 100 ms on a common development machine, measured as the median of 5 calls after warm-up. The first call of a fresh JVM, slowed by class loading and the JIT, is reported but not bound.
 
 ## Assumptions
 

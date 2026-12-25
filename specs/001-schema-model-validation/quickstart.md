@@ -1,6 +1,10 @@
 # Quickstart: verify the feature end to end
 
-Verification guide, not implementation. The test class names are indicative; `tasks.md` will settle them.
+Verification guide, not implementation. The `--tests` patterns below match the test classes of the
+repository: `*Writer*` is `SchemaWriterTest`, `*MetaSchema*` is `MetaSchemaConformanceTest`, `*EdgeCase*` is
+`ValidatorEdgeCaseTest`, `*Format*` is `FormatsTest`, `*Validator*` covers `ValidatorTest`,
+`ValidatorContainersTest`, `ValidatorEdgeCaseTest` and `ReferenceValidatorTest`, and every other pattern is the
+name of its class without the `Test` suffix (`*ReferenceVerdict*` is `ReferenceVerdictTest`).
 
 ## Prerequisites
 
@@ -19,12 +23,16 @@ Verification guide, not implementation. The test class names are indicative; `ta
 Expected: green build; the last command shows **no** dependency (SC-004, FR-030). No `*-all.jar` in
 `modules/*/build/libs/` (no fat JAR). `modules/core` contains no `.kt` file.
 
+The publication is enabled by the `ntschema-publish` convention, which both modules apply: the POM tasks
+therefore exist, and no property has to be passed (gap E12).
+
 ```bash
-./gradlew :modules:core:generatePomFileForMavenJavaPublication -Ppublish   # if publication is enabled
+./gradlew :modules:core:generatePomFileForMavenPublication :modules:kotlin:generatePomFileForMavenPublication
 ```
 
-Expected: the POM of `ntschema-core` has no `<dependencies>` block; the one of `ntschema-kotlin` depends on
-`ntschema-core` and on `kotlin-stdlib` (US5 sc. 2).
+Expected: the POM of `ntschema-core` (`modules/core/build/publications/maven/pom-default.xml`) has no
+`<dependencies>` block; the one of `ntschema-kotlin` depends on `ntschema-core` and on `kotlin-stdlib`, both
+in `compile` scope (US5 sc. 2).
 
 ## 2. Scenarios per user story
 
@@ -39,7 +47,8 @@ Expected: the POM of `ntschema-core` has no `<dependencies>` block; the one of `
 | US4 definitions | `./gradlew :modules:core:test --tests '*Definitions*' --tests '*RecursiveValidation*'` | named definition used 3 times → 1 definition + 3 `$ref`; named one used once → extracted; reused anonymous instance → extracted under a deterministic name; distinct equal instances → inline; recursion: writing and validation over 50 levels with full paths; cycle of references without a container refused |
 | Edge cases | `./gradlew :modules:core:test --tests '*EdgeCase*' --tests '*PatternsTest*' --tests '*ValidatorTest*' --tests '*SchemaConstructionRules*' --tests '*SchemaDocumentDefaults*' --tests '*SchemaDocumentTest*'` | invalid pattern or pattern outside the whitelist of R8 (backreferences, inline flags, quantifier on an assertion… refused while naming the construct), inverted bounds, non-conforming default, non-existent reference → `InvalidSchemaException` with location; translations of `$`, `.`, `\s`, `\b` and `\B` (ECMA-262 verdict, including in front of a combining mark); arbitrary Java object → `wrong-type` `<class>`; `NaN` and infinity → `wrong-type` `NaN` / `Infinity`; list that contains itself → `cyclic-value`, without a loop; deep data of 100,000 levels → no `StackOverflowError`; 10,000 anomalies → all reported |
 | Formats | `./gradlew :modules:core:test --tests '*Format*'` | `optional/format` excerpts of the JSON-Schema-Test-Suite (draft7, 2020-12); local patterns (`2026-01-01T10:00` accepted, `2026-13-01T10:00:00` refused, `2026-02-31T10:00:00` accepted, `2026-01-01T10:00\n` refused) |
-| SC-006 | `./gradlew :modules:core:performanceTest` | validation of 10,000 values (after warm-up) < 100 ms, median of 5 measurements |
+| SC-006 | `./gradlew :modules:core:performanceTest` | validation of 10,000 values < 100 ms, median of 5 measurements after warm-up, on conforming data and on data with 9,000 anomalies, one test class each; the first call of each data set, timed in a fresh JVM (`forkEvery = 1`), is printed on the console, not asserted |
+| SC-005 README | `./gradlew :modules:core:test --tests '*ReadmeExampleTest*' :modules:kotlin:test --tests '*ReadmeExampleTest*'` | the Java and Kotlin blocks of the README are the code the tests run, whitespace aside; the example prints the report the README shows; the Java example writes the `golden/readme-example.*.json` files and the DSL example writes the same text |
 | US5 Kotlin | `./gradlew :modules:kotlin:test` | same `toJson` for the DSL and the Java API on every case of the example and of the US1 golden files |
 
 ## 3. Manual try in VS Code (optional)
@@ -57,5 +66,9 @@ Expected: the POM of `ntschema-core` has no `<dependencies>` block; the one of `
 - A golden changes without the model having changed (non-determinism).
 - A written schema is refused by its meta-schema.
 - A verdict differs from networknt without a documented exclusion (format case decided by the
-  JSON-Schema-Test-Suite, see [research.md](research.md) R7).
+  JSON-Schema-Test-Suite, see [research.md](research.md) R7). The exclusion table of
+  `ReferenceVerdictTest` is **empty**: gap E6 (`uuid` is not a draft-07 format) does not materialise, because
+  networknt asserts `format: "uuid"` in draft-07 as this library does, and a local date-time is written as a
+  `pattern`, which both agree on. A future divergence is documented there, with its gap, rather than worked
+  around.
 - An exception escapes `Validator.validate`.

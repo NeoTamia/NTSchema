@@ -40,7 +40,7 @@ reflection, no `ServiceLoader`, no logging, no dependency.
 
 **Project Type**: multi-module library (Gradle).
 
-**Performance Goals**: validation of 10,000 values < 100 ms (SC-006); writing of a schema of a few
+**Performance Goals**: validation of 10,000 values < 100 ms after warm-up (SC-006); writing of a schema of a few
 hundred nodes in a few milliseconds (non-contractual).
 
 **Constraints**: zero runtime dependency (FR-030); deterministic output byte for byte (FR-014); no

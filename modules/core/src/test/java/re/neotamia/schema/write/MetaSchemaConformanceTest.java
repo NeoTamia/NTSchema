@@ -3,6 +3,7 @@ package re.neotamia.schema.write;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import re.neotamia.schema.ReadmeExampleTest;
 import re.neotamia.schema.fixtures.SampleModels;
 import re.neotamia.schema.testing.NetworkntReferenceValidator;
 import re.neotamia.schema.testing.ReferenceValidator;
@@ -60,10 +61,11 @@ class MetaSchemaConformanceTest {
         return cases.stream();
     }
 
-    /** The cases that have a golden in both dialects: those of the writer and those of the definitions. */
+    /** The cases that have a golden in both dialects: those of the writer, those of the definitions and the README example. */
     private static Set<String> goldenCases() {
         final Set<String> names = new LinkedHashSet<>(SchemaWriterTest.GOLDEN_CASES);
         names.addAll(DefinitionsTest.CASES);
+        names.add(ReadmeExampleTest.GOLDEN_CASE);
         return names;
     }
 
