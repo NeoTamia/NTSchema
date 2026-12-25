@@ -1198,6 +1198,8 @@ public final class Traversal {
          * @param from the mark of the frame when the check started
          */
         void finish(Object container, Schema schema, Check check, int from) {
+            // A Join also ends the check of a scalar, which is never met again by identity: nothing to remember.
+            if (!isContainer(container)) return;
             final Frame frame = check.frame();
             if (frame.mark() == from) {
                 clean.computeIfAbsent(container, key -> Collections.newSetFromMap(new IdentityHashMap<>())).add(schema);

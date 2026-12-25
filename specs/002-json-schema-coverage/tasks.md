@@ -264,6 +264,23 @@ contract json-schema-output "Example"), `reference-forms`, each in both dialects
 `ref.json`, `infinite-loop-detection.json` (both dialects). **Draft-07 refusals added**: none (every logic
 keyword exists in draft-07).
 
+**Carried over from the review of phase 1** (two items, tests first, each in its own commit):
+
+- [x] C1 The quadratic merge on adversarial data: with a `Join` and an anomaly at every level, each level sorted and
+  merged again every anomaly below it, and the replay copied that range again (6.3 s at 10,000 levels, 28 s at
+  20,000). **Moved into phase 1** (`perf(core): merge the parts of a Join in linear time on nested data`, PR #19), after
+  a review of phase 1 found an `OutOfMemoryError` at 8,000 levels with a dependent shape at every level; this phase only
+  restores the identity of the anomalies that hold others (`Frame.Keys`).
+- [x] C2 The clean-cache guard: a `Join` marked its value clean without checking its type, because only objects created
+  a `Join` in phase 1. Phase 2 creates joins on scalars, so only a container is remembered. **Test**:
+  `FrameTest.remembersOnlyAContainerAsClean`, red on T032 (a text validated against a shape with `allOf` was remembered
+  as clean by identity).
+
+The memo of the finished checks stays exact (container, shape and path, all by identity but the path) and confined to
+the `Containers` of one validation. With many alternatives, it holds one shared segment per finished container check that
+had anomalies, failing alternatives included, until the end of the validation: memory is linear in the anomalies the
+validation computes (measured with `CompositionPerformanceTest`, T039).
+
 - [ ] T022 [P] [US2] Write the golden files and data sets of this phase
   (`modules/core/src/test/resources/golden/{composition,conditional,not,const,key-selection,reference-forms}.{draft-07,2020-12}.json`,
   `modules/core/src/test/resources/datasets/{composition,conditional,key-selection,recursive-logic}/{valid,invalid}/*.json`)

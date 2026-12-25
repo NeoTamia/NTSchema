@@ -146,6 +146,20 @@ class FrameTest {
     }
 
     @Test
+    void remembersOnlyAContainerAsClean() {
+        final Schema text = Schemas.string().allOf(Schemas.string().minLength(1)).build();
+        final Traversal traversal = new Traversal(SchemaDocument.of(text), ValidationOptions.defaults());
+        final String value = "abc";
+
+        assertTrue(traversal.validate(value).isSuccess());
+        assertFalse(traversal.remembersClean(value, value, text), "a Join of a scalar remembers nothing: only a container is met again by identity");
+        final Schema list = Schemas.list(Schemas.string()).allOf(Schemas.list(Schemas.any())).build();
+        final List<Object> items = List.of("a");
+        assertTrue(new Traversal(SchemaDocument.of(list), ValidationOptions.defaults()).remembersClean(items, items, list),
+                "the Join of a clean list remembers it");
+    }
+
+    @Test
     void replaysTheAnomaliesOfAnotherFrame() {
         final Frame.Position old = Frame.Position.ROOT.child(1);
         final Frame source = new Frame(true);
