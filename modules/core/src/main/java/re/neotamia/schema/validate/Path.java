@@ -32,10 +32,13 @@ public final class Path {
     private final Path parent;
     /** The hash of {@link #segments()}, computed once: a path may be compared and hashed many times, and be a hundred thousand segments deep. */
     private final int hash;
+    /** The number of segments. */
+    private final int depth;
 
     private Path(PathSegment segment, Path parent) {
         this.segment = segment;
         this.parent = parent;
+        this.depth = parent == null ? 0 : parent.depth + 1;
         // The hash of a list, segment by segment from the root: 31 * hash(parent) + hash(segment), 1 for the root.
         this.hash = parent == null ? 1 : 31 * parent.hash + segment.hashCode();
     }
@@ -255,11 +258,12 @@ public final class Path {
     @Override
     public boolean equals(Object other) {
         if (this == other) return true;
-        if (!(other instanceof Path path) || hash != path.hash) return false;
+        if (!(other instanceof Path path) || depth != path.depth || hash != path.hash) return false;
         Path left = this;
         Path right = path;
+        // Of one length, the two walks reach the root together, and the root is one instance.
         while (left != right) {
-            if (left.parent == null || right.parent == null || !left.segment.equals(right.segment)) return false;
+            if (!left.segment.equals(right.segment)) return false;
             left = left.parent;
             right = right.parent;
         }
