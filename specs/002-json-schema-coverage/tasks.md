@@ -418,9 +418,17 @@ spec 001 on the same data.
   The alternatives fix no key, so every one is evaluated: the selection of FR-057 is not the path measured. The memory of
   many alternatives was checked here: see C2 above and the commit `perf(core): forget the finished checks when the
   outermost Join ends`.
-- [ ] T040 [US2] Verdicts and conformance (SC-001, SC-002): data sets of T022 in `ReferenceVerdictTest`, both
+- [x] T040 [US2] Verdicts and conformance (SC-001, SC-002): data sets of T022 in `ReferenceVerdictTest`, both
   dialects; new golden files in `MetaSchemaConformanceTest`; suite cases of T023 in `SuiteCaseTest`. **Done when**:
   `./gradlew :modules:core:test --tests '*ReferenceVerdict*' --tests '*MetaSchema*' --tests '*SuiteCase*'`.
+  **Done**: the data sets and the categories of `ReferenceVerdictTest` moved to T032 and T034 (see there);
+  `MetaSchemaConformanceTest` reads the goldens of `CoverageModels`, so it covers the new ones without a change. In
+  `SuiteCaseTest`, 148 cases of the nine copied files (both dialects) are registered, 434 tests of the suite checked four
+  ways each; the 93 others are listed in `DEFERRED_LOGIC` with what expresses them: the `true` and `false` schemas, an enumeration of containers,
+  an empty enumeration and a shape without type (phase 4), `unevaluatedProperties` (phase 6b), `$id`, anchors and
+  references by URI (phase 6a), and a JSON pointer to any place, a remote reference or a definition name outside
+  `[A-Za-z0-9._-]` (spec 003). `{"const": null}` is registered as `nul()`. `SuiteCaseTest.registered()` is public, for
+  `AlternativeReportTest`.
 - [ ] T041 [US2] Kotlin: cases of T022 in `DslEquivalenceTest.kt`, then `allOf`, `anyOf`, `oneOf`, `not`,
   `condition(test, then, otherwise)`, `then`, `otherwise` on `MetaScope` and `constant(...)` on `ShapeFactory`
   in `Builders.kt` (contract kotlin-dsl "Common part", "New factories"). **Expected red**: does not compile.
