@@ -36,13 +36,12 @@ class PropertyCountsTest {
 
     @Test
     void countsTheSizeBeforeTheMissingKeysAndTheChildren() {
-        final ObjectSchema schema = Schemas.object().property("a", Schemas.integer()).required("a").minProperties(2).allowExtra("b").build();
+        final ObjectSchema schema = Schemas.object().open().property("b", Schemas.string()).required("a").minProperties(2).build();
 
         assertEquals(List.of("$ invalid-size size >= 2 object (1 entry)", "$ missing-key a object (1 entry)", "$.b wrong-type text 1"),
-                render(Validator.of(SchemaDocument.of(Schemas.object().open().property("b", Schemas.string()).required("a").minProperties(2).build()))
-                        .validate(Map.of("b", 1))),
+                render(Validator.of(SchemaDocument.of(schema)).validate(Map.of("b", 1))),
                 "the size, then the missing keys: own keywords in the order of report-format, then the children");
-        assertTrue(Validator.of(SchemaDocument.of(schema)).validate(Map.of("a", 1, "b", 2)).isSuccess());
+        assertTrue(Validator.of(SchemaDocument.of(schema)).validate(Map.of("a", 1, "b", "x")).isSuccess());
     }
 
     @Test

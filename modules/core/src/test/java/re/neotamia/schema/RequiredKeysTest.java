@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -98,6 +99,18 @@ class RequiredKeysTest {
         final ValidationReport report = Validator.of(SchemaDocument.of(server())).validate(value);
 
         assertEquals(List.of("$ missing-key", "$ wrong-type"), render(report), "a non-text key is not a key of JSON, and keeps the place of its entry");
+    }
+
+    @Test
+    void findsARequiredKeyHeldByAnotherInstanceOfItsText() {
+        // An IdentityHashMap finds a key by its instance: a lookup of "host" would miss the key new String("host").
+        final Map<Object, Object> value = new IdentityHashMap<>();
+        value.put(new String("host"), "a");
+        value.put(new String("port"), 1);
+
+        assertTrue(Validator.of(SchemaDocument.of(server())).validate(value).isSuccess(), "every required key is present");
+        value.remove(value.keySet().stream().filter("port"::equals).findFirst().orElseThrow());
+        assertEquals(List.of("$ missing-key"), render(Validator.of(SchemaDocument.of(server())).validate(value)));
     }
 
     @Test
