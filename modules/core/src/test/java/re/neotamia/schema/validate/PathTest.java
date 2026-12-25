@@ -2,6 +2,7 @@ package re.neotamia.schema.validate;
 
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 
@@ -9,12 +10,39 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The path of a value in the data: the two renderings of the report-format contract, the escaping of a key, and the operations of the java-api contract.
  */
 class PathTest {
+
+    @Test
+    void comparesAndHashesDeepPathsWithoutWalkingThemEachTime() {
+        Path left = Path.root();
+        Path right = Path.root();
+        for (int level = 0; level < 100_000; level++) {
+            left = left.key("c").index(level);
+            right = right.key("c").index(level);
+        }
+        final Path first = left;
+        final Path second = right;
+
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+            for (int round = 0; round < 10_000; round++) {
+                assertEquals(first.hashCode(), second.hashCode());
+            }
+        }, "the hash of a path is computed once, when the path is built");
+        assertEquals(first.segments().hashCode(), first.hashCode(), "the hash of its segments, as before");
+        assertEquals(1, Path.root().hashCode(), "the hash of an empty list");
+        assertEquals(first, second, "two deep paths built apart are equal, without a deep recursion");
+        assertNotEquals(first, second.key("d"));
+        assertNotEquals(first, Path.root().key("c").index(0), "nor are two paths of different lengths");
+        assertNotEquals(Path.of("a", "b"), Path.of("a", "c"), "a different last segment");
+        assertNotEquals(Path.of("x", "b"), Path.of("y", "b"), "a different first segment");
+        assertNotEquals(Path.of(0, 31), Path.of(1, 0), "two paths of one hash are still compared");
+    }
 
     @Test
     void rendersTheRoot() {
