@@ -57,62 +57,57 @@ class DialectRefusalTest {
     }
 
     @Test
-    void refusesEveryConstructBeforeWritingAnything() throws Exception {
+    void refusesEveryConstructBeforeWritingAnything() {
         final Schema marked = Schemas.string().title("marked").build();
         final Schema other = Schemas.integer().title("marked").build();
         final SchemaDocument document = SchemaDocument.builder().define("Later", Schemas.object().property("deep", other))
                 .root(Schemas.object().property("first", marked).property("second", Schemas.list(other))).build();
-        final AutoCloseable hook = DialectChecks.refuse((schema, dialect) -> dialect == Dialect.DRAFT_07 && schema.metadata().title().isPresent()
+        DialectChecks.refuse((schema, dialect) -> dialect == Dialect.DRAFT_07 && schema.metadata().title().isPresent()
                 ? List.of(Map.entry("title", "title: " + schema.metadata().title().get()), Map.entry("", "the whole shape"))
-                : List.of());
-        try {
-            final SchemaWriter writer = SchemaWriter.draft07();
-            final List<Function<SchemaDocument, Object>> writings = List.of(writer::toJson, writer::toTree, doc -> {
-                final StringBuilder out = new StringBuilder();
-                try {
-                    writer.writeJson(doc, out);
-                } catch (IOException e) {
-                    throw new AssertionError(e);
-                } finally {
-                    assertEquals("", out.toString(), "writeJson appends nothing");
-                }
-                return out;
-            });
-            for (Function<SchemaDocument, Object> writing : writings) {
-                final DialectException failure = assertThrows(DialectException.class, () -> writing.apply(document));
+                : List.of(), () -> {
+                    final SchemaWriter writer = SchemaWriter.draft07();
+                    final List<Function<SchemaDocument, Object>> writings = List.of(writer::toJson, writer::toTree, doc -> {
+                        final StringBuilder out = new StringBuilder();
+                        try {
+                            writer.writeJson(doc, out);
+                        } catch (IOException e) {
+                            throw new AssertionError(e);
+                        } finally {
+                            assertEquals("", out.toString(), "writeJson appends nothing");
+                        }
+                        return out;
+                    });
+                    for (Function<SchemaDocument, Object> writing : writings) {
+                        final DialectException failure = assertThrows(DialectException.class, () -> writing.apply(document));
 
-                assertEquals(Dialect.DRAFT_07, failure.dialect());
-                assertEquals(
-                        List.of("properties.first.title title: marked", "properties.first the whole shape", "properties.second.items.title title: marked",
-                                "properties.second.items the whole shape"),
-                        render(failure.refusals()), "every refusal in writing order, a shared instance once, at its first written place");
-                assertTrue(failure.getMessage().contains("draft-07"), failure.getMessage());
-                for (DialectException.Refusal refusal : failure.refusals()) {
-                    assertTrue(failure.getMessage().contains(refusal.construct() + " at " + refusal.location()), failure.getMessage());
-                }
-            }
-            assertDoesNotThrow(() -> SchemaWriter.of(Dialect.DRAFT_2020_12).toJson(document), "the same model is written in 2020-12");
-        } finally {
-            hook.close();
-        }
+                        assertEquals(Dialect.DRAFT_07, failure.dialect());
+                        assertEquals(
+                                List.of("properties.first.title title: marked", "properties.first the whole shape",
+                                        "properties.second.items.title title: marked", "properties.second.items the whole shape"),
+                                render(failure.refusals()), "every refusal in writing order, a shared instance once, at its first written place");
+                        assertTrue(failure.getMessage().contains("draft-07"), failure.getMessage());
+                        for (DialectException.Refusal refusal : failure.refusals()) {
+                            assertTrue(failure.getMessage().contains(refusal.construct() + " at " + refusal.location()), failure.getMessage());
+                        }
+                    }
+                    assertDoesNotThrow(() -> SchemaWriter.of(Dialect.DRAFT_2020_12).toJson(document), "the same model is written in 2020-12");
+                });
         assertDoesNotThrow(() -> SchemaWriter.draft07().toJson(document), "the hook is withdrawn");
     }
 
     @Test
-    void locatesARefusalOfTheRootAndOfADefinition() throws Exception {
+    void locatesARefusalOfTheRootAndOfADefinition() {
         final Schema root = Schemas.object().property("a", Schemas.ref("Item")).title("root").build();
         final SchemaDocument document = SchemaDocument.builder().define("Item", Schemas.string().title("item")).root(root).build();
-        final AutoCloseable hook = DialectChecks.refuse(
-                (schema, dialect) -> schema.metadata().title().isPresent() ? List.of(Map.entry("", "shape " + schema.metadata().title().get())) : List.of());
-        try {
-            final DialectException failure = assertThrows(DialectException.class, () -> SchemaWriter.of(Dialect.DRAFT_2020_12).toJson(document));
+        DialectChecks.refuse(
+                (schema, dialect) -> schema.metadata().title().isPresent() ? List.of(Map.entry("", "shape " + schema.metadata().title().get())) : List.of(),
+                () -> {
+                    final DialectException failure = assertThrows(DialectException.class, () -> SchemaWriter.of(Dialect.DRAFT_2020_12).toJson(document));
 
-            assertEquals(Dialect.DRAFT_2020_12, failure.dialect());
-            assertEquals(List.of("root shape root", "definitions.Item shape item"), render(failure.refusals()),
-                    "the root first, then the definitions; the empty location of the root is written root");
-        } finally {
-            hook.close();
-        }
+                    assertEquals(Dialect.DRAFT_2020_12, failure.dialect());
+                    assertEquals(List.of("root shape root", "definitions.Item shape item"), render(failure.refusals()),
+                            "the root first, then the definitions; the empty location of the root is written root");
+                });
     }
 
     @Test
@@ -126,6 +121,7 @@ class DialectRefusalTest {
         assertNotEquals(refusal, DialectException.Refusal.of("items", "minContains: 2"));
         assertNotEquals(refusal, DialectException.Refusal.of("items.minContains", "maxContains: 2"));
         assertNotEquals(refusal, (Object) "items.minContains");
+        assertTrue(refusal.equals(refusal), "a refusal equals itself");
         assertEquals("minContains: 2 at items.minContains", refusal.toString());
         assertThrows(NullPointerException.class, () -> DialectException.Refusal.of(null, "x"));
         assertThrows(NullPointerException.class, () -> DialectException.Refusal.of("x", null));

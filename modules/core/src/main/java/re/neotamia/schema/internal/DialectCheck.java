@@ -31,7 +31,7 @@ public final class DialectCheck {
     /** The refusals of the constructs of the model, phase by phase. */
     private static final List<Rule> RULES = List.of();
 
-    /** The rules the tests register through {@link #refuse(Rule)}. */
+    /** The rules the tests register through {@link #refuse(Rule, Runnable)}. */
     private static final List<Rule> REGISTERED = new CopyOnWriteArrayList<>();
 
     private DialectCheck() {}
@@ -44,7 +44,9 @@ public final class DialectCheck {
      * @throws DialectException if the document holds a construct the dialect cannot express
      */
     public static void check(SchemaDocument document, Dialect dialect) {
-        if (RULES.isEmpty() && REGISTERED.isEmpty()) return;
+        final List<Rule> rules = new ArrayList<>(RULES);
+        rules.addAll(REGISTERED);
+        if (rules.isEmpty()) return;
         final List<DialectException.Refusal> refusals = new ArrayList<>();
         final Set<Schema> visited = Collections.newSetFromMap(new IdentityHashMap<>());
         final Deque<ModelGraph.Node> pending = new ArrayDeque<>();
@@ -56,7 +58,7 @@ public final class DialectCheck {
         while (!pending.isEmpty()) {
             final ModelGraph.Node current = pending.pop();
             if (!visited.add(current.schema())) continue;
-            for (Rule rule : rules()) {
+            for (Rule rule : rules) {
                 for (Refused refused : rule.refusals(current.schema(), dialect)) {
                     refusals.add(DialectException.Refusal.of(locate(current.location(), refused.keyword()), refused.construct()));
                 }
@@ -70,21 +72,18 @@ public final class DialectCheck {
     }
 
     /**
-     * Registers a rule until the returned handle is closed, for the tests.
+     * Registers a rule while a body runs, for the tests: the rule is withdrawn when the body returns or throws.
      *
      * @param rule the rule
-     * @return the handle that withdraws it
+     * @param body what runs with the rule registered
      */
-    static AutoCloseable refuse(Rule rule) {
+    static void refuse(Rule rule, Runnable body) {
         REGISTERED.add(rule);
-        return () -> REGISTERED.remove(rule);
-    }
-
-    private static List<Rule> rules() {
-        if (REGISTERED.isEmpty()) return RULES;
-        final List<Rule> all = new ArrayList<>(RULES);
-        all.addAll(REGISTERED);
-        return all;
+        try {
+            body.run();
+        } finally {
+            REGISTERED.remove(rule);
+        }
     }
 
     private static ModelGraph.Node node(String location, Schema schema) {
