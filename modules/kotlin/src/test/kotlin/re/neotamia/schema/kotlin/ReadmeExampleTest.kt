@@ -9,9 +9,11 @@ import java.lang.reflect.Modifier
 import java.math.BigDecimal
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 /**
  * The Kotlin snippets of the README, run as they are written.
@@ -138,6 +140,13 @@ class ReadmeExampleTest {
     }
 
     @Test
+    fun theImportsOfTheReadmeAreReadOneTypeAtATime() {
+        assertEquals(listOf("a.B", "c.D"), importsOf("import c.D\nval x = 1\nimport a.B"))
+        assertFailsWith<AssertionError>("a wildcard is not skipped") { importsOf("import a.B\nimport no.such.packagename.*") }
+        assertFailsWith<AssertionError>("nor an alias") { importsOf("import a.B as C") }
+    }
+
+    @Test
     fun theNormalisationKeepsTheLineFeedThatEndsALineComment() {
         val code = "val draft07 = doc.toJson() // Dialect.DRAFT_07\nval draft2020 = doc.toJson(Dialect.DRAFT_2020_12)"
 
@@ -152,6 +161,17 @@ class ReadmeExampleTest {
             "a declaration moved into the comment"
         )
         assertEquals("val a=1//don't,)\nval b=2", normalised("val a = 1 // don't, )\nval b = 2"), "a quote and a comma inside a comment")
+        assertNotEquals(normalised("val a = 1\nval b = 2"), normalised("val a = 1 val b = 2"), "two statements joined on one line")
+        assertNotEquals(
+            normalised("val json = doc.toJson()\nval config = 1"),
+            normalised("val json = doc.toJson() val config = 1"),
+            "nor after a call"
+        )
+        assertEquals(
+            normalised("val doc =\n    schema {\n        int(\"a\")\n            .build()\n    }"),
+            normalised("val doc = schema {\n    int(\"a\").build()\n}"),
+            "a wrapped expression goes on"
+        )
     }
 
     private fun assertDialects(doc: SchemaDocument, json: String) {
@@ -207,12 +227,17 @@ class ReadmeExampleTest {
         return lines.subList(begin + 1, end).joinToString("\n")
     }
 
-    /** The imports of a README block, sorted: the qualified names its `import` lines name. */
+    /**
+     * The imports of a README block, sorted: the qualified names its `import` lines name. An `import` line this
+     * cannot read, such as a wildcard or an alias, fails rather than being skipped, since the comparison would then
+     * miss it.
+     */
     private fun importsOf(block: String): List<String> =
         block
             .lines()
             .map(String::trim)
-            .mapNotNull { IMPORT.matchEntire(it)?.groupValues?.get(1) }
+            .filter { it.startsWith("import ") }
+            .map { IMPORT.matchEntire(it)?.groupValues?.get(1) ?: fail("the README imports one type by its qualified name: $it") }
             .sorted()
 
     /**
@@ -288,12 +313,16 @@ class ReadmeExampleTest {
      * `//` comment becomes one line feed, a run between two identifier characters becomes one space, any other
      * run disappears, and a trailing comma is dropped, so that ktlint and the hand layout of the README compare
      * equal while a changed token, a changed space inside a literal, or code moved into a comment, does not. A
-     * quote inside a comment opens no literal.
+     * quote inside a comment opens no literal. A line feed outside parentheses and brackets that the line around it
+     * does not continue (no operator, dot, comma or opening brace before it, no dot, operator or closing bracket
+     * after it) ends a statement and becomes a `;`, so that two statements joined on one line, which Kotlin does
+     * not compile, differ from the same two on their own lines.
      */
     private fun normalised(code: String): String {
         val text = code.trim()
         val out = StringBuilder()
         var comment = false
+        var depth = 0
         var index = 0
         while (index < text.length) {
             val character = text[index]
@@ -301,9 +330,12 @@ class ReadmeExampleTest {
                 character.isWhitespace() -> {
                     var end = index
                     while (text[end].isWhitespace()) end++
-                    if (comment && '\n' in text.substring(index, end)) {
+                    val lineFeed = '\n' in text.substring(index, end)
+                    if (comment && lineFeed) {
                         out.append('\n')
                         comment = false
+                    } else if (!comment && lineFeed && depth == 0 && endsStatement(text[index - 1], text[end])) {
+                        out.append(';')
                     } else if (isIdentifierPart(text[index - 1]) && isIdentifierPart(text[end])) {
                         out.append(' ')
                     }
@@ -322,6 +354,8 @@ class ReadmeExampleTest {
 
                 else -> {
                     comment = comment || text.startsWith("//", index)
+                    if (!comment && (character == '(' || character == '[')) depth++
+                    if (!comment && (character == ')' || character == ']')) depth--
                     out.append(character)
                     index++
                 }
@@ -329,6 +363,9 @@ class ReadmeExampleTest {
         }
         return out.toString()
     }
+
+    /** Whether a line feed between these two characters ends a statement rather than wrapping one. */
+    private fun endsStatement(before: Char, after: Char): Boolean = before !in "=+-*/%,.({&|:<>!?" && after !in ".)]}?:&|=+*/%<>"
 
     private fun nextNonBlank(text: String, from: Int): Char? = text.substring(from).firstOrNull { !it.isWhitespace() }
 

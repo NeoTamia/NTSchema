@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
@@ -25,6 +26,7 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.opentest4j.AssertionFailedError;
 import re.neotamia.schema.testing.Golden;
 import re.neotamia.schema.testing.NetworkntReferenceValidator;
 import re.neotamia.schema.validate.Anomaly;
@@ -124,6 +126,13 @@ public class ReadmeExampleTest {
         assertEquals(importsNeededBy(snippet(source, "example"), source), importsOf(example), "the imports of the example");
         assertEquals(normalised(fencedBlock(readme, "## Choose the dialect", "java")), normalised(snippet(source, "dialect")), "the dialect");
         assertEquals(normalised(fencedBlock(readme, "## Strictness", "java")), normalised(snippet(source, "strictness")), "the strictness");
+    }
+
+    @Test
+    void theImportsOfTheReadmeAreReadOneTypeAtATime() {
+        assertEquals(List.of("a.B", "c.D"), importsOf("import c.D;\nvar x = 1;\nimport a.B;"));
+        assertThrows(AssertionFailedError.class, () -> importsOf("import a.B;\nimport no.such.package_name.*;"), "a wildcard is not skipped");
+        assertThrows(AssertionFailedError.class, () -> importsOf("import static a.B.c;"), "nor a static import");
     }
 
     @Test
@@ -278,10 +287,15 @@ public class ReadmeExampleTest {
     }
 
     /**
-     * The imports of a README block, sorted: the qualified names its {@code import} lines name.
+     * The imports of a README block, sorted: the qualified names its {@code import} lines name. An {@code import} line this cannot read, such as a wildcard,
+     * fails rather than being skipped, since the comparison would then miss it.
      */
     private static List<String> importsOf(String block) {
-        return block.lines().map(String::strip).map(IMPORT::matcher).filter(Matcher::matches).map(matcher -> matcher.group(1)).sorted().toList();
+        return block.lines().map(String::strip).filter(line -> line.startsWith("import ")).map(line -> {
+            final Matcher matcher = IMPORT.matcher(line);
+            assertTrue(matcher.matches(), () -> "the README imports one type by its qualified name: " + line);
+            return matcher.group(1);
+        }).sorted().toList();
     }
 
     /**
