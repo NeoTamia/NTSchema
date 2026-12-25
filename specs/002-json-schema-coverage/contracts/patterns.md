@@ -73,7 +73,7 @@ Only what `java.util.regex` cannot express at all (FR-031).
 |---|---|
 | a backreference inside an `i` scope | ECMA-262 compares simple case foldings, Java its own case mappings (they differ on U+0130, U+0131) |
 | a lookbehind without an obvious maximum length (`(?<=a+)`) | `java.util.regex` cannot express it |
-| a backreference to a group inside a lookaround (positive or negative, ahead or behind), unless it is written outside a negative lookaround holding the group (translated above) | `java.util.regex` does not restore the groups set inside a lookaround when it backtracks out of it: `/^(?:(?=(a))b\|a)\1$/u` matches `"a"` in ECMA-262 and not in Java |
+| a backreference written outside a lookaround (positive or negative, ahead or behind) to a group inside it, unless the lookaround is negative (translated above); a backreference written inside the same lookaround as its group, such as `(?=(a)\1)`, is translated like any other, since Java backtracks normally inside the lookaround | `java.util.regex` does not restore the groups set inside a lookaround when it backtracks out of it: `/^(?:(?=(a))b\|a)\1$/u` matches `"a"` in ECMA-262 and not in Java |
 | a backreference inside a lookbehind | ECMA-262 matches a lookbehind from right to left; the text it compares differs from Java's |
 | a backreference to a group nested in a quantifier whose maximum is above 1 | ECMA-262 resets the captures of each iteration; Java keeps the last one |
 | a quantifier count above 2147483647 | beyond the counts of `java.util.regex` |
