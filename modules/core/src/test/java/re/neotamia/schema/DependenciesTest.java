@@ -3,8 +3,10 @@ package re.neotamia.schema;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -118,6 +120,59 @@ class DependenciesTest {
                 "a container is remembered clean only once its parts pass");
         final Map<String, Object> clean = Map.of("a", 1, "b", 2);
         assertTrue(validator.validate(List.of(clean, clean, clean)).isSuccess());
+    }
+
+    @Test
+    void validatesARecursiveModelWithOneBadLeafInLinearTime() {
+        // Each level checks its child against A twice, through the property of the object and through the property of the
+        // dependent shape: only clean results are cached, so without the memo of the finished checks one bad leaf forty
+        // levels down costs 2^40 checks.
+        final SchemaDocument document = SchemaDocument.builder()
+                .define("A", Schemas.object().property("c", Schemas.ref("A")).dependentSchema("c", Schemas.object().open().property("c", Schemas.ref("A"))))
+                .root(Schemas.ref("A")).build();
+        Object value = 1;
+        final StringBuilder path = new StringBuilder("$");
+        for (int level = 0; level < 40; level++) {
+            value = Map.of("c", value);
+            path.append(".c");
+        }
+        final Object data = value;
+
+        final ValidationReport report = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> Validator.of(document).validate(data));
+        assertEquals(List.of(path + " wrong-type"), render(report), "the leaf once, as the merge keeps identical anomalies once");
+    }
+
+    @Test
+    void replaysAFinishedCheckInItsPlaceInTheData() {
+        final SchemaDocument withPart = SchemaDocument.builder().define("A", Schemas.object().open().property("c", Schemas.ref("A"))
+                .property("d", Schemas.integer()).dependentSchema("c", Schemas.object().open().property("c", Schemas.ref("A")))).root(Schemas.ref("A")).build();
+        final SchemaDocument alone = SchemaDocument.builder()
+                .define("A", Schemas.object().open().property("c", Schemas.ref("A")).property("d", Schemas.integer())).root(Schemas.ref("A")).build();
+        Object value = 1;
+        for (int level = 0; level < 4; level++) {
+            final Map<String, Object> object = new LinkedHashMap<>();
+            object.put("c", value);
+            object.put("d", "x");
+            value = object;
+        }
+
+        final ValidationReport expected = Validator.of(alone).validate(value);
+        assertEquals(List.of("$.c.c.c.c wrong-type", "$.c.c.c.d wrong-type", "$.c.c.d wrong-type", "$.c.d wrong-type", "$.d wrong-type"), render(expected));
+        assertEquals(render(expected), render(Validator.of(withPart).validate(value)),
+                "the replayed anomalies keep their place among the others: the report of the model without the dependent shape");
+    }
+
+    @Test
+    void reportsACycleOfTheDataThroughADependentShapeOnce() {
+        final SchemaDocument document = SchemaDocument.builder()
+                .define("A",
+                        Schemas.object().open().property("x", Schemas.ref("A")).dependentSchema("x", Schemas.object().open().property("x", Schemas.ref("A"))))
+                .root(Schemas.ref("A")).build();
+        final Map<String, Object> value = new LinkedHashMap<>();
+        value.put("x", value);
+
+        final ValidationReport report = Validator.of(document).validate(value);
+        assertEquals(List.of("$.x cyclic-value"), render(report), "the object and its dependent shape meet the cycle at the same place: one anomaly (FR-056)");
     }
 
     @Test

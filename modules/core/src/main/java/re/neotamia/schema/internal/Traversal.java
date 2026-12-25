@@ -127,9 +127,26 @@ public final class Traversal {
      * check, so a model of spec 001 never creates another frame (research.md R9).
      */
     private Frame evaluate(Schema schema, Object data) {
+        return evaluate(schema, data, new Containers());
+    }
+
+    /**
+     * Tells whether a validation of a value against the root remembers a container as clean for a shape, for the tests of the {@code Join}.
+     *
+     * @param data the value
+     * @param container the container, by identity
+     * @param schema the shape, by identity
+     * @return {@code true} if the container was validated against the shape without a single anomaly
+     */
+    boolean remembersClean(Object data, Object container, Schema schema) {
+        final Containers containers = new Containers();
+        evaluate(document.root(), data, containers);
+        return containers.isClean(container, schema);
+    }
+
+    private Frame evaluate(Schema schema, Object data, Containers containers) {
         final Frame report = new Frame(false);
         final Deque<Task> tasks = new ArrayDeque<>();
-        final Containers containers = new Containers();
         tasks.push(new Check(schema, data, Path.root(), report, null));
         while (!tasks.isEmpty()) {
             final Task task = tasks.pop();
@@ -145,15 +162,12 @@ public final class Traversal {
 
     /**
      * Combines the frames of the parts of a shape once they are all complete: they are merged into the frame of the check, in data order and without the
-     * duplicates (FR-053), and a container whose parts all passed without a single anomaly is remembered as clean for the shape.
+     * duplicates (FR-053), and the result is remembered as for any finished check of a container (see {@link Containers}). Only an object has parts in this
+     * phase, so the value of a Join is always a container.
      */
     private static void join(Join join, Containers containers) {
         join.target().merge(join.parts());
-        for (Frame part : join.parts()) {
-            if (part.size() > 0) return;
-        }
-        // Only an object has parts in this phase, so the value of a Join is a container; a Join of a scalar will need a guard.
-        containers.remember(join.value(), join.schema());
+        containers.finish(join.value(), join.schema(), join.check(), join.anomalies());
     }
 
     private void check(Check check, Deque<Task> tasks, Containers containers) {
@@ -207,6 +221,7 @@ public final class Traversal {
                 report(check, cyclic(path, "object", first));
                 return;
             }
+            if (containers.replays(check, ANY)) return;
             final Map<String, Boolean> texts = texts(map);
             int index = 0;
             for (Map.Entry<?, ?> entry : map.entrySet()) {
@@ -221,6 +236,7 @@ public final class Traversal {
                 report(check, cyclic(path, "list", first));
                 return;
             }
+            if (containers.replays(check, ANY)) return;
             int index = 0;
             for (Object item : list) {
                 children.add(check.child(ANY, item, path.index(index), index++));
@@ -229,7 +245,7 @@ public final class Traversal {
             report(check, anomaly(path, Category.WRONG_TYPE, "generic value", value));
             return;
         }
-        tasks.push(new Exit(value, ANY, check.frame(), before));
+        tasks.push(new Exit(value, ANY, check, before));
         pushReverse(tasks, children);
         containers.enter(value, path);
     }
@@ -392,6 +408,7 @@ public final class Traversal {
             report(check, cyclic(path, "object", first));
             return;
         }
+        if (containers.replays(check, schema)) return;
         final Set<String> present = hasKeyRules(schema) ? textKeys(map) : Set.of();
         final List<Schema> parts = new ArrayList<>();
         schema.dependentSchemas().forEach((key, dependent) -> {
@@ -426,7 +443,7 @@ public final class Traversal {
             }
         }
         // Under a Join, the container is clean only once its parts pass too: the Join decides, not the exit.
-        tasks.push(new Exit(value, own == check ? schema : null, own.frame(), before));
+        tasks.push(new Exit(value, own == check ? schema : null, own, before));
         pushReverse(tasks, children);
         containers.enter(value, path);
     }
@@ -445,7 +462,7 @@ public final class Traversal {
         for (int index = 0; index <= parts.size(); index++) {
             frames.add(new Frame(true));
         }
-        tasks.push(new Join(check.value(), schema, check.frame(), List.copyOf(frames)));
+        tasks.push(new Join(schema, check, check.frame().size(), List.copyOf(frames)));
         for (int index = parts.size() - 1; index >= 0; index--) {
             tasks.push(new Check(parts.get(index), check.value(), check.path(), frames.get(index + 1), start));
         }
@@ -515,6 +532,7 @@ public final class Traversal {
             report(check, cyclic(path, "list", first));
             return;
         }
+        if (containers.replays(check, schema)) return;
         final int before = check.frame().size();
         checkSize(check, list.size(), schema.minItems(), schema.maxItems());
         if (schema.unique()) checkDuplicates(list, check);
@@ -523,7 +541,7 @@ public final class Traversal {
         for (Object item : list) {
             children.add(check.child(schema.items(), item, path.index(index), index++));
         }
-        tasks.push(new Exit(value, schema, check.frame(), before));
+        tasks.push(new Exit(value, schema, check, before));
         pushReverse(tasks, children);
         containers.enter(value, path);
     }
@@ -542,6 +560,7 @@ public final class Traversal {
             report(check, cyclic(path, "list", first));
             return;
         }
+        if (containers.replays(check, schema)) return;
         final int before = check.frame().size();
         if (list.size() != shapes.size()) {
             report(check, sized(path, "size == " + shapes.size(), Anomaly.render(value)));
@@ -551,7 +570,7 @@ public final class Traversal {
         for (int index = 0; index < shapes.size() && items.hasNext(); index++) {
             children.add(check.child(shapes.get(index), items.next(), path.index(index), index));
         }
-        tasks.push(new Exit(value, schema, check.frame(), before));
+        tasks.push(new Exit(value, schema, check, before));
         pushReverse(tasks, children);
         containers.enter(value, path);
     }
@@ -569,6 +588,7 @@ public final class Traversal {
             report(check, cyclic(path, "object", first));
             return;
         }
+        if (containers.replays(check, schema)) return;
         final int before = check.frame().size();
         checkSize(check, map.size(), schema.minEntries(), schema.maxEntries());
         final List<Task> children = new ArrayList<>();
@@ -580,7 +600,7 @@ public final class Traversal {
                 children.add(check.child(schema.values(), entry.getValue(), path.key((String) entry.getKey()), at));
             }
         }
-        tasks.push(new Exit(value, schema, check.frame(), before));
+        tasks.push(new Exit(value, schema, check, before));
         pushReverse(tasks, children);
         containers.enter(value, path);
     }
@@ -866,21 +886,36 @@ public final class Traversal {
      *
      * @param container the container
      * @param schema the shape the container was checked against, {@code null} when its {@code Join} decides whether it is clean
-     * @param frame the frame of the check of the container
+     * @param check the check of the container
      * @param anomalies the number of anomalies of the frame when the container was entered
      */
-    private record Exit(Object container, Schema schema, Frame frame, int anomalies) implements Task {
+    private record Exit(Object container, Schema schema, Check check, int anomalies) implements Task {
+
+        /** The frame of the check of the container. */
+        Frame frame() {
+            return check.frame();
+        }
     }
 
     /**
      * The end of the evaluation of the parts of a shape on one value: their frames are complete, and are merged into the frame of the check.
      *
-     * @param value the value
      * @param schema the shape whose parts are joined
-     * @param target the frame of the check of the value
+     * @param check the check of the value, whose frame receives the merge
+     * @param anomalies the number of anomalies of that frame when the parts started
      * @param parts the frames of the own keywords of the shape, then of each part, in keyword order
      */
-    private record Join(Object value, Schema schema, Frame target, List<Frame> parts) implements Task {
+    private record Join(Schema schema, Check check, int anomalies, List<Frame> parts) implements Task {
+
+        /** The value whose parts are joined. */
+        Object value() {
+            return check.value();
+        }
+
+        /** The frame of the check of the value, which receives the merge. */
+        Frame target() {
+            return check.frame();
+        }
     }
 
     /**
@@ -898,6 +933,7 @@ public final class Traversal {
 
         private final Map<Object, Path> path = new IdentityHashMap<>();
         private final Map<Object, Set<Schema>> clean = new IdentityHashMap<>();
+        private final Map<Finished, Result> finished = new HashMap<>();
 
         /** The path of a container on the current path, or {@code null}. */
         Path first(Object container) {
@@ -914,15 +950,95 @@ public final class Traversal {
             path.put(container, at);
         }
 
-        /** Leaves the path, and remembers the container if its traversal added no anomaly and no {@code Join} decides it. */
+        /** Leaves the path, and remembers the result of the check of the container unless a {@code Join} decides it. */
         void leave(Exit exit) {
             path.remove(exit.container());
-            if (exit.schema() != null && exit.frame().size() == exit.anomalies()) remember(exit.container(), exit.schema());
+            if (exit.schema() != null) finish(exit.container(), exit.schema(), exit.check(), exit.anomalies());
         }
 
-        /** Remembers a container validated against a shape without a single anomaly. */
-        void remember(Object container, Schema schema) {
-            clean.computeIfAbsent(container, key -> Collections.newSetFromMap(new IdentityHashMap<>())).add(schema);
+        /**
+         * Remembers the finished check of a container: clean for its shape when it added no anomaly to its frame; otherwise, in a frame under a {@code Join},
+         * its anomalies and their positions relative to the container, for that container, shape and path.
+         *
+         * @param container the container
+         * @param schema the shape it was checked against
+         * @param check the check, whose frame received its anomalies after the first {@code from}
+         * @param from the number of anomalies of the frame when the check started
+         */
+        void finish(Object container, Schema schema, Check check, int from) {
+            final Frame frame = check.frame();
+            if (frame.size() == from) {
+                clean.computeIfAbsent(container, key -> Collections.newSetFromMap(new IdentityHashMap<>())).add(schema);
+            } else if (frame.records()) {
+                finished.put(new Finished(container, schema, check.path()), new Result(frame, from, check.position()));
+            }
+        }
+
+        /**
+         * Replays a finished check of the same container, shape and path under a {@code Join}, and tells whether it did. The result of a check depends only on
+         * them (the path decides the containers above it), so the replay is exact: without it, two parts that check one child against one shape at each level
+         * of a recursive model would check the child 2^depth times when one leaf fails, since only a clean result is remembered by container and shape.
+         *
+         * @param check the check
+         * @param schema the shape of the check
+         * @return {@code true} if the anomalies of a finished check were replayed into the frame of the check
+         */
+        boolean replays(Check check, Schema schema) {
+            if (check.position() == null) return false;
+            final Result result = finished.get(new Finished(check.value(), schema, check.path()));
+            if (result == null) return false;
+            result.replay(check.frame(), check.position());
+            return true;
+        }
+
+        /**
+         * A finished check: the container and the shape by identity, and the path.
+         */
+        private static final class Finished {
+
+            private final Object container;
+            private final Schema schema;
+            private final Path path;
+
+            Finished(Object container, Schema schema, Path path) {
+                this.container = container;
+                this.schema = schema;
+                this.path = path;
+            }
+
+            @Override
+            public boolean equals(Object other) {
+                return other instanceof Finished that && container == that.container && schema == that.schema && path.equals(that.path);
+            }
+
+            @Override
+            public int hashCode() {
+                return 31 * (31 * System.identityHashCode(container) + System.identityHashCode(schema)) + path.hashCode();
+            }
+        }
+
+        /**
+         * The anomalies of a finished check and their positions, relative to the place of its container.
+         */
+        private static final class Result {
+
+            private final List<Anomaly> anomalies;
+            private final List<Position> positions;
+
+            Result(Frame frame, int from, Position base) {
+                this.anomalies = List.copyOf(frame.anomalies().subList(from, frame.size()));
+                final List<Position> relative = new ArrayList<>(anomalies.size());
+                for (Position position : frame.positions().subList(from, frame.size())) {
+                    relative.add(position.relativeTo(base));
+                }
+                this.positions = relative;
+            }
+
+            void replay(Frame frame, Position base) {
+                for (int index = 0; index < anomalies.size(); index++) {
+                    frame.add(anomalies.get(index), positions.get(index).under(base));
+                }
+            }
         }
     }
 }

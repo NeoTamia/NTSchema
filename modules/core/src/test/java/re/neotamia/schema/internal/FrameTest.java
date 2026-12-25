@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import re.neotamia.schema.Schema;
 import re.neotamia.schema.SchemaDocument;
 import re.neotamia.schema.Schemas;
 import re.neotamia.schema.validate.Anomaly;
@@ -131,6 +132,18 @@ class FrameTest {
     }
 
     @Test
+    void aJoinRemembersACleanContainerOnlyOnceItsPartsPass() {
+        final Schema schema = Schemas.object().open().dependentSchema("a", Schemas.object().open().required("b")).build();
+        final Traversal traversal = new Traversal(SchemaDocument.of(schema), ValidationOptions.defaults());
+        final Map<String, Object> clean = Map.of("a", 1, "b", 2);
+        final Map<String, Object> failing = Map.of("a", 1);
+
+        assertTrue(traversal.remembersClean(clean, clean, schema), "the Join of a clean object remembers it for its shape");
+        assertFalse(traversal.remembersClean(failing, failing, schema), "the own keywords pass, the dependent shape does not: not remembered");
+        assertFalse(traversal.remembersClean(Map.of("b", 1), Map.of(), schema), "another container is not remembered");
+    }
+
+    @Test
     void comparesPositionsLikeTheData() {
         final Frame.Position root = Frame.Position.ROOT;
 
@@ -145,6 +158,14 @@ class FrameTest {
         assertTrue(same.equals(same), "a position equals itself");
         assertNotEquals(root.child(3), (Object) "3");
         assertEquals("[3, 1]", root.child(3).child(1).toString());
+        final Frame.Position base = root.child(2).child(7);
+        final Frame.Position deep = base.child(0).child(4);
+        assertEquals(root.child(0).child(4), deep.relativeTo(base), "the indexes below the base");
+        assertEquals(root, base.relativeTo(base), "a position relative to itself is the value");
+        assertEquals(deep, deep.relativeTo(base).under(base), "placed back under its base");
+        assertEquals(root.child(9).child(0).child(4), deep.relativeTo(base).under(root.child(9)), "or under another one");
+        assertTrue(root.child(1).child(2).compareTo(root.child(1).child(3)) < 0, "the difference closest to the value decides");
+        assertTrue(root.child(2).child(0).compareTo(root.child(1).child(9)) > 0);
         assertEquals("[]", root.toString());
     }
 

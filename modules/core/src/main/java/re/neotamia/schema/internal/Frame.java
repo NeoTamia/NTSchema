@@ -1,7 +1,6 @@
 package re.neotamia.schema.internal;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -152,16 +151,18 @@ final class Frame {
     static final class Position implements Comparable<Position> {
 
         /** The position of the value a {@code Join} combines. */
-        static final Position ROOT = new Position(null, -1, 0);
+        static final Position ROOT = new Position(null, -1, 0, 1);
 
         private final Position parent;
         private final int index;
         private final int depth;
+        private final int hash;
 
-        private Position(Position parent, int index, int depth) {
+        private Position(Position parent, int index, int depth, int hash) {
             this.parent = parent;
             this.index = index;
             this.depth = depth;
+            this.hash = hash;
         }
 
         /**
@@ -171,38 +172,76 @@ final class Frame {
          * @return the position
          */
         Position child(int index) {
-            return new Position(this, index, depth + 1);
+            return new Position(this, index, depth + 1, 31 * hash + index);
         }
 
-        private int[] indexes() {
-            final int[] indexes = new int[depth];
+        /**
+         * This position seen from one of its ancestors, or from itself: the indexes below {@code base}, as a position under {@link #ROOT}.
+         *
+         * @param base an ancestor of this position, or this position
+         * @return the relative position
+         */
+        Position relativeTo(Position base) {
+            final int[] indexes = new int[depth - base.depth];
             Position current = this;
-            for (int level = depth - 1; level >= 0; level--) {
+            for (int level = indexes.length - 1; level >= 0; level--) {
                 indexes[level] = current.index;
                 current = current.parent;
             }
-            return indexes;
+            Position relative = ROOT;
+            for (int child : indexes) {
+                relative = relative.child(child);
+            }
+            return relative;
+        }
+
+        /**
+         * A relative position placed under a base: the inverse of {@link #relativeTo(Position)}.
+         *
+         * @param base the position this relative position starts from
+         * @return the absolute position
+         */
+        Position under(Position base) {
+            return depth == 0 ? base : parent.under(base).child(index);
         }
 
         @Override
         public int compareTo(Position other) {
-            return Arrays.compare(indexes(), other.indexes());
+            Position left = this;
+            Position right = other;
+            // A prefix comes first: when the positions agree down to the shorter one, the shorter is the value, the
+            // longer one of its descendants.
+            final int ifEqual = Integer.compare(depth, other.depth);
+            while (left.depth > right.depth) left = left.parent;
+            while (right.depth > left.depth) right = right.parent;
+            int result = 0;
+            // Upwards, the last difference met is the one closest to the value, which decides.
+            while (left != right) {
+                if (left.index != right.index) result = Integer.compare(left.index, right.index);
+                left = left.parent;
+                right = right.parent;
+            }
+            return result != 0 ? result : ifEqual;
         }
 
         @Override
         public boolean equals(Object other) {
-            if (this == other) return true;
-            return other instanceof Position that && Arrays.equals(indexes(), that.indexes());
+            return other instanceof Position that && hash == that.hash && compareTo(that) == 0;
         }
 
         @Override
         public int hashCode() {
-            return Arrays.hashCode(indexes());
+            return hash;
         }
 
         @Override
         public String toString() {
-            return Arrays.toString(indexes());
+            final StringBuilder text = new StringBuilder("]");
+            for (Position current = this; current.depth > 0; current = current.parent) {
+                text.insert(0, current.index);
+                if (current.depth > 1) text.insert(0, ", ");
+            }
+            return text.insert(0, '[').toString();
         }
     }
 
