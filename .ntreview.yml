@@ -1,0 +1,7 @@
+# NTReview configuration, read from the base branch of each pull request.
+version: 1
+
+# Let the verifier run short Python or TypeScript scripts in a sandbox with no
+# network (for example validating a JSON Schema example with jsonschema).
+# Never for a pull request from a fork.
+execution: true
