@@ -48,6 +48,18 @@ class DependenciesTest {
     }
 
     @Test
+    void namesTheEmptyKeyThatRequiresAnother() {
+        final ValidationReport report = Validator.of(SchemaDocument.of(Schemas.object().open().dependentRequired("", "x").build())).validate(Map.of("", 1));
+
+        assertEquals(1, report.anomalies().size(), report.format());
+        assertEquals("x (required by )", report.anomalies().getFirst().expected(), "the empty key is a key of JSON, and a trigger like any other");
+        assertEquals("Missing key \"x\", required by \"\".", report.anomalies().getFirst().message());
+        assertEquals("Missing key \"x\".",
+                Validator.of(SchemaDocument.of(Schemas.object().open().required("x").build())).validate(Map.of()).anomalies().getFirst().message(),
+                "a key the object requires itself names no trigger");
+    }
+
+    @Test
     void reportsTheMissingKeysOfTheDependenciesInDeclarationOrderAfterRequired() {
         final ObjectSchema schema = Schemas.object().open().required("id").dependentRequired("b", "y", "x").dependentRequired("a", "z").build();
         final ValidationReport report = Validator.of(SchemaDocument.of(schema)).validate(Map.of("a", 1, "b", 2));

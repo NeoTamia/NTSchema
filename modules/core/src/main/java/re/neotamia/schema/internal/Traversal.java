@@ -494,7 +494,7 @@ public final class Traversal {
      */
     private void checkRequired(ObjectSchema schema, Set<String> present, Check check) {
         for (String name : schema.required()) {
-            if (!present.contains(name)) report(check, missingKey(check, name, ""));
+            if (!present.contains(name)) report(check, missingKey(check, name, null));
         }
     }
 
@@ -520,11 +520,15 @@ public final class Traversal {
         return keys;
     }
 
-    /** A {@code missing-key} at the path of the object: {@code expected} is the name, followed by what requires it when another key does. */
+    /**
+     * A {@code missing-key} at the path of the object: {@code expected} is the name, followed by what requires it when another key does.
+     *
+     * @param requiredBy the key whose presence requires the name, the empty key included, or {@code null} when the object requires it itself
+     */
     private Anomaly missingKey(Check check, String name, String requiredBy) {
         final StringBuilder message = new StringBuilder("Missing key ").append(JsonText.quote(name));
         String expected = name;
-        if (!requiredBy.isEmpty()) {
+        if (requiredBy != null) {
             expected = name + " (required by " + requiredBy + ")";
             message.append(", required by ").append(JsonText.quote(requiredBy));
         }
