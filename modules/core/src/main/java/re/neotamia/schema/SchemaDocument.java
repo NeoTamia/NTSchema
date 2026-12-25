@@ -325,41 +325,63 @@ public final class SchemaDocument {
 
         /**
          * Rule 2 of data-model.md: no cycle of in-place edges, that is of shapes evaluated on the same value without descending into it ({@code A = ref(B)},
-         * {@code B = ref(A)}). Such a cycle always crosses a definition, so the walk goes from definition to definition: each one leads to the definitions its
-         * in-place references name ({@link ModelGraph#inPlaceReferences(Schema)}), depth first, in model order. A definition whose walk ended without a cycle
-         * is remembered, so each one is walked once and a chain of n references costs n steps instead of n²/2.
+         * {@code B = ref(A)}, or a dependent shape that leads back to its object). Such a cycle always crosses a definition, so the walk goes from definition
+         * to definition: each one leads to the definitions its in-place references name ({@link ModelGraph#inPlaceReferences(Schema)}), depth first, in model
+         * order. A definition whose walk ended without a cycle is remembered, so each one is walked once and a chain of n references costs n steps instead of
+         * n²/2. A cycle of references alone keeps the message of spec 001; one through another in-place part names the place of each edge.
          */
         private void refuseInPlaceCycles() {
-            final Map<String, List<String>> edges = new HashMap<>();
+            final Map<String, List<ModelGraph.Reference>> edges = new HashMap<>();
             final Set<String> ending = new HashSet<>();
             for (String start : definitions.keySet()) {
                 if (ending.contains(start)) continue;
                 // The names entered from the start, which is not one of them: a cycle is found when a name on the
                 // path comes back, and the message lists the path in the order of the walk.
                 final SequencedSet<String> path = new LinkedHashSet<>();
-                final Deque<Iterator<String>> pending = new ArrayDeque<>();
+                final Deque<Iterator<ModelGraph.Reference>> pending = new ArrayDeque<>();
                 pending.push(targets(start, edges).iterator());
                 while (!pending.isEmpty()) {
-                    final Iterator<String> next = pending.peek();
+                    final Iterator<ModelGraph.Reference> next = pending.peek();
                     if (!next.hasNext()) {
                         pending.pop();
                         if (!path.isEmpty()) ending.add(path.removeLast());
                         continue;
                     }
-                    final String name = next.next();
+                    final String name = next.next().name();
                     // Every reference resolves here: refuseMissingReferences runs first.
                     if (ending.contains(name)) continue;
-                    if (!path.add(name)) {
-                        throw new InvalidSchemaException("definitions." + start, "the references form a cycle without a container: " + path + " -> " + name);
-                    }
+                    if (!path.add(name)) throw cycle(start, path, name, edges);
                     pending.push(targets(name, edges).iterator());
                 }
                 ending.add(start);
             }
         }
 
-        private List<String> targets(String name, Map<String, List<String>> edges) {
+        private List<ModelGraph.Reference> targets(String name, Map<String, List<ModelGraph.Reference>> edges) {
             return edges.computeIfAbsent(name, key -> ModelGraph.inPlaceReferences(definitions.get(key)));
+        }
+
+        /** The refusal of a cycle: the definitions from the name met again to the end of the path, then back to it. */
+        private static InvalidSchemaException cycle(String start, SequencedSet<String> path, String again, Map<String, List<ModelGraph.Reference>> edges) {
+            final List<String> names = List.copyOf(path);
+            final List<String> cycle = names.subList(names.indexOf(again), names.size());
+            final List<String> places = new ArrayList<>();
+            boolean references = true;
+            for (int index = 0; index < cycle.size(); index++) {
+                final String from = cycle.get(index);
+                final String to = cycle.get((index + 1) % cycle.size());
+                for (ModelGraph.Reference edge : edges.get(from)) {
+                    if (!edge.name().equals(to)) continue;
+                    references &= edge.location().isEmpty();
+                    places.add("definitions." + from + (edge.location().isEmpty() ? "" : "." + edge.location()));
+                    break;
+                }
+            }
+            if (references) {
+                return new InvalidSchemaException("definitions." + start, "the references form a cycle without a container: " + path + " -> " + again);
+            }
+            return new InvalidSchemaException("definitions." + start,
+                    "the in-place parts form a cycle that never descends into the value: " + path + " -> " + again + ", through " + String.join(", ", places));
         }
     }
 

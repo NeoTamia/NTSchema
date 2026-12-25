@@ -273,7 +273,8 @@ public final class TreeWriter {
     /**
      * The dependencies of an object, in the form of the dialect (research.md R7). 2020-12 writes {@code dependentRequired} and {@code dependentSchemas}.
      * draft-07 has one {@code dependencies} object: the keys of {@code dependentRequired} in model order, then the keys of {@code dependentSchemas} not written
-     * yet; a key that has both is written once, at its {@code dependentRequired} place, as {@code {"allOf": [{"required": [...]}, <shape>]}}.
+     * yet; a key that has both is written once, at its {@code dependentRequired} place, as {@code {"allOf": [{"required": [...]}, <shape>]}}, or as the shape
+     * alone when it requires no key.
      */
     private static void dependencies(ObjectSchema schema, Context context, Map<String, Object> out) {
         if (context.dialect() == Dialect.DRAFT_2020_12) {
@@ -295,6 +296,11 @@ public final class TreeWriter {
             final Schema dependent = schema.dependentSchemas().get(key);
             if (dependent == null) {
                 written.put(key, new ArrayList<Object>(names));
+                return;
+            }
+            if (names.isEmpty()) {
+                // An empty list requires nothing: the shape alone says the same.
+                written.put(key, tree(dependent, context));
                 return;
             }
             final Map<String, Object> required = new LinkedHashMap<>();

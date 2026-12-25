@@ -30,16 +30,15 @@ import re.neotamia.schema.TupleSchema;
  * <p>
  * Two kinds of edge leave a shape. A <strong>child</strong> is a shape it holds, with the location of the keyword that holds it ({@code properties.host},
  * {@code items[0]}); a child either descends into the value (a property, the items of a list) or is evaluated on the value itself (an <em>in-place</em> part).
- * An <strong>in-place edge</strong> leads to a shape evaluated on the same value: the definition a reference targets, and the in-place children. A cycle of
- * in-place edges would make the validation loop without consuming the value, which the document refuses.
+ * An <strong>in-place edge</strong> leads to a shape evaluated on the same value: the definition a reference targets, and the in-place children;
+ * {@link #inPlaceReferences(Schema)} gives the references a shape reaches through them. A cycle of in-place edges would make the validation loop without
+ * consuming the value, which the document refuses.
  */
 public final class ModelGraph {
 
-    private final SequencedMap<String, Schema> definitions;
     private final List<Node> shapes;
 
-    private ModelGraph(SequencedMap<String, Schema> definitions, List<Node> shapes) {
-        this.definitions = definitions;
+    private ModelGraph(List<Node> shapes) {
         this.shapes = shapes;
     }
 
@@ -63,8 +62,7 @@ public final class ModelGraph {
      */
     public static ModelGraph of(Schema root, SequencedMap<String, Schema> definitions) {
         Objects.requireNonNull(root, "The root must not be null.");
-        final SequencedMap<String, Schema> copied = Collections.unmodifiableSequencedMap(new LinkedHashMap<>(definitions));
-        return new ModelGraph(copied, walk(root, copied));
+        return new ModelGraph(walk(root, new LinkedHashMap<>(definitions)));
     }
 
     /**
@@ -78,48 +76,32 @@ public final class ModelGraph {
     }
 
     /**
-     * The shapes evaluated on the same value as a shape: the definition a reference targets, then its in-place children.
+     * The references a shape leads to without descending into the value: the shape itself when it is a reference, and the references met through its in-place
+     * children, in model order, each reference once by identity. The walk stops at each reference, so it never leaves the shape: the definitions a reference
+     * names are the in-place edges between definitions that the cycle rule of the document follows.
      *
      * @param schema the shape, never {@code null}
-     * @return the shapes, in model order; empty for a reference whose definition does not exist, which the document refuses
+     * @return the references, each with the name it targets and its location in the shape; possibly two of one name
      */
-    public List<Schema> inPlace(Schema schema) {
-        final List<Schema> edges = new ArrayList<>();
-        if (schema instanceof RefSchema ref) {
-            final Schema target = definitions.get(ref.name());
-            if (target != null) edges.add(target);
-        }
-        for (Child child : children(schema)) {
-            if (child.inPlace()) edges.add(child.schema());
-        }
-        return edges;
-    }
-
-    /**
-     * The names of the definitions a shape leads to without descending into the value: the references met through its in-place children, the shape itself
-     * included, in model order, each reference once by identity. The walk stops at each reference, so it never leaves the shape.
-     *
-     * @param schema the shape, never {@code null}
-     * @return the names, possibly repeated when two references name one definition
-     */
-    public static List<String> inPlaceReferences(Schema schema) {
-        final List<String> names = new ArrayList<>();
+    public static List<Reference> inPlaceReferences(Schema schema) {
+        final List<Reference> references = new ArrayList<>();
         final Set<Schema> visited = Collections.newSetFromMap(new IdentityHashMap<>());
-        final Deque<Schema> pending = new ArrayDeque<>();
-        pending.push(schema);
+        final Deque<Node> pending = new ArrayDeque<>();
+        pending.push(new Node("", schema));
         while (!pending.isEmpty()) {
-            final Schema current = pending.pop();
-            if (!visited.add(current)) continue;
-            if (current instanceof RefSchema ref) {
-                names.add(ref.name());
+            final Node current = pending.pop();
+            if (!visited.add(current.schema())) continue;
+            if (current.schema() instanceof RefSchema ref) {
+                references.add(new Reference(ref.name(), current.location()));
                 continue;
             }
-            final List<Child> children = children(current);
+            final List<Child> children = children(current.schema());
             for (int index = children.size() - 1; index >= 0; index--) {
-                if (children.get(index).inPlace()) pending.push(children.get(index).schema());
+                final Child child = children.get(index);
+                if (child.inPlace()) pending.push(new Node(join(current.location(), child.location()), child.schema()));
             }
         }
-        return names;
+        return references;
     }
 
     /**
@@ -204,6 +186,38 @@ public final class ModelGraph {
          */
         public Schema schema() {
             return schema;
+        }
+    }
+
+    /**
+     * A reference reached in place from a shape.
+     */
+    public static final class Reference {
+
+        private final String name;
+        private final String location;
+
+        private Reference(String name, String location) {
+            this.name = name;
+            this.location = location;
+        }
+
+        /**
+         * The name of the definition the reference targets.
+         *
+         * @return the name
+         */
+        public String name() {
+            return name;
+        }
+
+        /**
+         * The location of the reference in the shape it was reached from.
+         *
+         * @return the location, for example {@code dependentSchemas.x}; empty when the shape is the reference itself
+         */
+        public String location() {
+            return location;
         }
     }
 

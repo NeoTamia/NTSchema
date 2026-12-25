@@ -191,6 +191,35 @@ class DependenciesTest {
     }
 
     @Test
+    void refusesAKeyRequiredByADependencyThatAClosedObjectForbids() {
+        final InvalidSchemaException failure = assertThrows(InvalidSchemaException.class,
+                () -> Schemas.object().property("ssl", Schemas.bool()).dependentRequired("ssl", "certificate").build());
+
+        assertEquals("dependentRequired.ssl", failure.location());
+        assertTrue(failure.getMessage().contains("`certificate`"), failure.getMessage());
+        Schemas.object().property("ssl", Schemas.bool()).allowExtra("certificate").dependentRequired("ssl", "certificate").build();
+        Schemas.object().property("ssl", Schemas.bool()).property("certificate", Schemas.string()).dependentRequired("ssl", "certificate").build();
+        Schemas.object().open().dependentRequired("ssl", "certificate").build();
+        Schemas.object().additional(Schemas.string().build()).dependentRequired("ssl", "certificate").build();
+        Schemas.object().dependentRequired("ssl", "certificate").allowExtra("certificate").build();
+    }
+
+    @ParameterizedTest
+    @EnumSource(Dialect.class)
+    void writesAKeyThatRequiresNoKeyButAShapeAsItsShapeInDraft07(Dialect dialect) {
+        final SchemaDocument document = SchemaDocument
+                .of(Schemas.object().open().dependentRequired("a").dependentSchema("a", Schemas.object().open().required("b")).build());
+        final Map<String, Object> tree = SchemaWriter.of(dialect).toTree(document);
+
+        if (dialect == Dialect.DRAFT_07) {
+            assertEquals(Map.of("a", Map.of("type", "object", "required", List.of("b"))), tree.get("dependencies"), "no allOf around an empty required list");
+        } else {
+            assertEquals(Map.of("a", List.of()), tree.get("dependentRequired"));
+            assertEquals(Map.of("a", Map.of("type", "object", "required", List.of("b"))), tree.get("dependentSchemas"));
+        }
+    }
+
+    @Test
     void refusesAKeyListedTwiceInOneDependency() {
         final InvalidSchemaException failure = assertThrows(InvalidSchemaException.class,
                 () -> Schemas.object().open().dependentRequired("ssl", "certificate").dependentRequired("ssl", "key", "certificate").build());
@@ -222,8 +251,17 @@ class DependenciesTest {
                 "a dependent shape is evaluated on the same value: a cycle through it never descends into the value");
 
         assertEquals("definitions.A", failure.location());
-        assertThrows(InvalidSchemaException.class, () -> SchemaDocument.builder().define("A", Schemas.object().open().dependentSchema("x", Schemas.ref("B")))
-                .define("B", Schemas.object().open().dependentSchema("y", Schemas.ref("A"))).root(Schemas.ref("A")).build(), "through two definitions");
+        assertEquals("definitions.A: the in-place parts form a cycle that never descends into the value: [A] -> A, through definitions.A.dependentSchemas.x",
+                failure.getMessage(), "the message names the in-place parts of the cycle");
+        final InvalidSchemaException two = assertThrows(InvalidSchemaException.class, () -> SchemaDocument.builder()
+                .define("A", Schemas.object().open().dependentSchema("x", Schemas.ref("B"))).define("B", Schemas.ref("A")).root(Schemas.ref("A")).build(),
+                "through two definitions, one of them a plain reference");
+        assertEquals("definitions.A: the in-place parts form a cycle that never descends into the value: [B, A] -> B, through definitions.B, "
+                + "definitions.A.dependentSchemas.x", two.getMessage());
+        final InvalidSchemaException references = assertThrows(InvalidSchemaException.class,
+                () -> SchemaDocument.builder().define("A", Schemas.ref("B")).define("B", Schemas.ref("A")).root(Schemas.ref("A")).build());
+        assertEquals("definitions.A: the references form a cycle without a container: [B, A] -> B", references.getMessage(),
+                "a cycle of references alone keeps the message of spec 001");
         SchemaDocument.builder().define("A", Schemas.object().open().property("x", Schemas.ref("A")).dependentSchema("x", Schemas.object().open()))
                 .root(Schemas.ref("A")).build();
     }

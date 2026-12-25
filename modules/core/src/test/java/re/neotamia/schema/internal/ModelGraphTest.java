@@ -106,16 +106,12 @@ class ModelGraphTest {
     }
 
     @Test
-    void exposesTheInPlaceEdgesOfAReference() {
+    void exposesTheReferencesReachedInPlace() {
         final Schema server = Schemas.object().property("host", Schemas.string()).build();
-        final SchemaDocument document = SchemaDocument.builder().define("Server", server).define("Alias", Schemas.ref("Server"))
-                .root(Schemas.list(Schemas.ref("Alias"))).build();
-        final ModelGraph graph = ModelGraph.of(document);
 
-        assertEquals(List.of(server), graph.inPlace(document.definitions().get("Alias")), "a reference is evaluated on the value of its definition");
-        assertEquals(List.of(), graph.inPlace(server), "an object descends into the value: no in-place edge");
-        assertEquals(List.of(), graph.inPlace(document.root()), "nor does a list");
-        assertEquals(List.of(), graph.inPlace(Schemas.ref("Missing").build()), "a reference to nothing has no edge: the document refuses it");
+        assertEquals(List.of("Server @"), references(ModelGraph.inPlaceReferences(Schemas.ref("Server").build())), "a reference is reached in place by itself");
+        assertEquals(List.of(), references(ModelGraph.inPlaceReferences(server)), "an object descends into the value: its references are not in place");
+        assertEquals(List.of(), references(ModelGraph.inPlaceReferences(Schemas.list(Schemas.ref("Server")).build())), "nor are those of a list");
     }
 
     @Test
@@ -124,15 +120,20 @@ class ModelGraphTest {
         final Schema certificate = Schemas.object().open().required("key").build();
         final ObjectSchema object = Schemas.object().open().property("ssl", Schemas.bool()).dependentSchema("certificate", certificate)
                 .dependentSchema("proxy", shared).dependentSchema("port", shared).build();
-        final SchemaDocument document = SchemaDocument.builder().define("Port", Schemas.object().open()).root(object).build();
         final List<ModelGraph.Child> children = ModelGraph.children(object);
 
         assertEquals(List.of("properties.ssl", "dependentSchemas.certificate", "dependentSchemas.proxy", "dependentSchemas.port"),
                 children.stream().map(ModelGraph.Child::location).toList());
         assertEquals(List.of(false, true, true, true), children.stream().map(ModelGraph.Child::inPlace).toList(), "a dependent shape is evaluated in place");
         assertEquals(List.of("dependentSchemas", "certificate"), children.get(1).segments());
-        assertEquals(List.of(certificate, shared, shared), ModelGraph.of(document).inPlace(object), "the in-place edges of the object");
-        assertEquals(List.of("Port"), ModelGraph.inPlaceReferences(object), "a reference reached twice through in-place edges is named once");
+        assertEquals(List.of("Port @dependentSchemas.proxy"), references(ModelGraph.inPlaceReferences(object)),
+                "a reference reached twice through in-place edges is named once, at its first place");
+        final ObjectSchema nested = Schemas.object().open().dependentSchema("a", Schemas.object().open().dependentSchema("b", Schemas.ref("Deep"))).build();
+        assertEquals(List.of("Deep @dependentSchemas.a.dependentSchemas.b"), references(ModelGraph.inPlaceReferences(nested)));
+    }
+
+    private static List<String> references(List<ModelGraph.Reference> references) {
+        return references.stream().map(reference -> reference.name() + " @" + reference.location()).toList();
     }
 
     private static Schema nestedTuple(int depth) {

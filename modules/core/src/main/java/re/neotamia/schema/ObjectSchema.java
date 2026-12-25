@@ -336,7 +336,7 @@ public final class ObjectSchema implements Schema {
          * shape.
          *
          * <p>
-         * {@link #build()} refuses a key listed twice for one key.
+         * {@link #build()} refuses a key listed twice for one key, and, as for {@link #required(String...)}, a required key that a closed object forbids.
          *
          * @param key the key whose presence requires the others, never {@code null}
          * @param names the required keys, none of them {@code null}
@@ -457,6 +457,11 @@ public final class ObjectSchema implements Schema {
             return this;
         }
 
+        /** Tells whether a closed object admits a key: a property or an extra name. */
+        private boolean admits(String name) {
+            return properties.containsKey(name) || extraNames.contains(name);
+        }
+
         @Override
         public ObjectSchema build() {
             throwIfDeferred();
@@ -498,9 +503,19 @@ public final class ObjectSchema implements Schema {
             }
             if (additional instanceof Additional.Closed) {
                 for (String name : required) {
-                    if (!properties.containsKey(name) && !extraNames.contains(name)) {
+                    if (!admits(name)) {
                         throw new InvalidSchemaException("required", "`" + name
                                 + "` is required, but this closed object neither declares it nor allows it as an extra name: every value would be invalid");
+                    }
+                }
+                for (Map.Entry<String, List<String>> dependency : dependentRequired.entrySet()) {
+                    for (String name : dependency.getValue()) {
+                        if (!admits(name)) {
+                            throw new InvalidSchemaException("dependentRequired." + dependency.getKey(),
+                                    "`" + name
+                                            + "` is required, but this closed object neither declares it nor allows it as an extra name: every value holding `"
+                                            + dependency.getKey() + "` would be invalid");
+                        }
                     }
                 }
             }
