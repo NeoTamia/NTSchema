@@ -305,6 +305,14 @@ keyword exists in draft-07).
   under 5 s in the 512 MB of the test JVM), `FrameTest.holdsItsAnomaliesAsAListThatSharesItsSegments`,
   `CompositionTest.keepsOnceTwoIdenticalCompositionAnomaliesOfDistinctShapes`. **Done**: the model of the review takes
   0.6 s at 100,000 levels, and completes in a 256 MB heap.
+- [x] F3 `ValidationReport.format()` and `toString()` were exponential in the nesting: the held anomalies are shared
+  instances, and `format()` wrote them again at every place (117 MB of text at nesting 16, out of memory at 20).
+  **Decision** (the parent thread, for the user): each held instance is written once, where it comes first; a later
+  occurrence among held anomalies is one line, `(same as alternative 1 at $.children[0])`, and a top-level anomaly
+  already written keeps its line, its held lines replaced by that reference. Written in contract report-format, "Line of
+  format()". A report without held anomalies, every report of spec 001 included, formats as before. **Test**:
+  `AnomalyAlternativesTest.formatsAHeldAnomalyOnceAndRefersToItAfterwards` and
+  `formatsATreeOfSharedAlternativesInLinearSpace` (nesting 20 under 50,000 characters).
 
 The memo of the finished checks stays exact (container, shape and path, all by identity but the path) and confined to
 the `Containers` of one validation. With many alternatives, it holds one shared segment per finished container check that

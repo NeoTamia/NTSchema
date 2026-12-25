@@ -4,7 +4,9 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -156,15 +158,24 @@ public final class ValidationReport {
      * and under each header its anomalies, four spaces deeper than the anomaly that holds them, at every depth. A report without such an anomaly formats as in
      * spec 001.
      *
+     * <p>
+     * A held anomaly is often shared: the validator holds one instance at every place it applies. Each instance is written once, where it comes first; a later
+     * occurrence among held anomalies is one line, {@code (same as alternative 1 at $.children[0])}, naming where it was written ({@code key "type" at $}, or
+     * {@code $.x above} for an anomaly of the top level), and a top-level anomaly already written keeps its line, its held lines replaced by that reference.
+     * The text is then linear in the number of distinct anomalies, where writing the shared anomalies again would be exponential in the nesting.
+     *
      * @return the text, empty for an empty report
      */
     public String format() {
         final StringBuilder out = new StringBuilder(anomalies.size() * 64);
-        // The lines still to write, the next on top: an anomaly at its indentation, or a header line.
+        // The lines still to write, the next on top: an anomaly at its indentation, with the place it is held at (null at
+        // the top level), or a header line.
         final Deque<Object[]> pending = new ArrayDeque<>();
         for (int index = anomalies.size() - 1; index >= 0; index--) {
-            pending.push(new Object[]{anomalies.get(index), 0});
+            pending.push(new Object[]{anomalies.get(index), 0, null});
         }
+        // Where each anomaly instance was written first: a later occurrence refers to it instead of writing it again.
+        final Map<Anomaly, String> written = new IdentityHashMap<>();
         while (!pending.isEmpty()) {
             final Object[] line = pending.pop();
             final int indent = (Integer) line[1];
@@ -174,14 +185,26 @@ public final class ValidationReport {
                 continue;
             }
             final Anomaly anomaly = (Anomaly) line[0];
+            final String place = (String) line[2];
+            final String first = written.get(anomaly);
+            if (first != null && place != null) {
+                out.append("(same as ").append(first).append(")\n");
+                continue;
+            }
             out.append(anomaly.severity()).append(' ').append(anomaly.path()).append(" [").append(anomaly.category().code()).append("] ")
                     .append(anomaly.message()).append('\n');
+            if (first != null) {
+                if (!anomaly.alternatives().isEmpty() || anomaly.selection().isPresent())
+                    out.repeat(' ', indent + 2).append("(same as ").append(first).append(")\n");
+                continue;
+            }
+            written.put(anomaly, place != null ? place : anomaly.path() + " above");
             pushHeld(anomaly, indent, pending);
         }
         return out.toString();
     }
 
-    /** Pushes the held lines of an anomaly, in reverse, so that they pop in order. */
+    /** Pushes the held lines of an anomaly, in reverse, so that they pop in order, each anomaly with the place it is held at. */
     private static void pushHeld(Anomaly anomaly, int indent, Deque<Object[]> pending) {
         final List<Object[]> lines = new ArrayList<>();
         final Optional<Anomaly.Selection> selection = anomaly.selection();
@@ -189,11 +212,13 @@ public final class ValidationReport {
             final boolean selected = selection.isPresent() && selection.get().alternative().equals(OptionalInt.of(alternative.index()));
             lines.add(new Object[]{
                     "alternative " + alternative.index() + (selected ? " (selected by " + JsonText.quote(selection.get().key()) + ")" : "") + ":", indent + 2});
-            alternative.anomalies().forEach(held -> lines.add(new Object[]{held, indent + 4}));
+            final String place = "alternative " + alternative.index() + " at " + anomaly.path();
+            alternative.anomalies().forEach(held -> lines.add(new Object[]{held, indent + 4, place}));
         }
         if (selection.isPresent() && !selection.get().anomalies().isEmpty()) {
-            lines.add(new Object[]{"key " + JsonText.quote(selection.get().key()) + ":", indent + 2});
-            selection.get().anomalies().forEach(held -> lines.add(new Object[]{held, indent + 4}));
+            final String key = "key " + JsonText.quote(selection.get().key());
+            lines.add(new Object[]{key + ":", indent + 2});
+            selection.get().anomalies().forEach(held -> lines.add(new Object[]{held, indent + 4, key + " at " + anomaly.path()}));
         }
         for (int index = lines.size() - 1; index >= 0; index--) {
             pending.push(lines.get(index));

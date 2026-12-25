@@ -8,8 +8,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.OptionalInt;
 import org.junit.jupiter.api.Test;
+import re.neotamia.schema.Schemas;
+import re.neotamia.schema.SchemaDocument;
 
 /**
  * The anomalies held by an anomaly (FR-054; data-model.md {@code Anomaly.alternatives}, {@code Anomaly.selection}; report-format "Anomalies held by an
@@ -245,6 +249,71 @@ class AnomalyAlternativesTest {
             nested = Anomaly.builder(Path.root(), Category.NO_ALTERNATIVE_MATCHES).foundValue(42).alternative(0, List.of(nested)).build();
         }
         return nested;
+    }
+
+    @Test
+    void formatsAHeldAnomalyOnceAndRefersToItAfterwards() {
+        final Anomaly shared = noMatch(ICON);
+        final Anomaly typo = Anomaly.builder(Path.root(), Category.UNKNOWN_KEY).expected("no key").found("\"nam\"").message("Unknown key \"nam\".").build();
+        final Anomaly holder = Anomaly.builder(Path.root(), Category.NO_ALTERNATIVE_MATCHES).foundValue(Map.of()).message("No alternative matches: 2 tried.")
+                .alternative(0, List.of(shared, typo)).alternative(1, List.of(shared)).selection(Anomaly.Selection.unselected("type", List.of(typo))).build();
+
+        assertEquals("""
+                ERROR $ [no-alternative-matches] No alternative matches: 2 tried.
+                  alternative 0:
+                    ERROR $.icon [no-alternative-matches] No alternative matches: 2 tried.
+                      alternative 0:
+                        ERROR $.icon [wrong-type] Expected text, found 42.
+                      alternative 1:
+                        ERROR $.icon [wrong-type] Expected object, found 42.
+                    ERROR $ [unknown-key] Unknown key "nam".
+                  alternative 1:
+                    (same as alternative 0 at $)
+                  key "type":
+                    (same as alternative 0 at $)
+                ERROR $.icon [no-alternative-matches] No alternative matches: 2 tried.
+                  (same as alternative 0 at $)
+                ERROR $ [unknown-key] Unknown key "nam".
+                """, ValidationReport.of(List.of(holder, shared, typo)).format(),
+                "a held instance is written once; a later occurrence refers to the first, and a top-level anomaly keeps its line");
+        assertEquals("""
+                ERROR $.icon [no-alternative-matches] No alternative matches: 2 tried.
+                  alternative 0:
+                    ERROR $.icon [wrong-type] Expected text, found 42.
+                  alternative 1:
+                    ERROR $.icon [wrong-type] Expected object, found 42.
+                ERROR $ [several-alternatives-match] Several alternatives match: 0 and 1.
+                  alternative 0:
+                    (same as $.icon above)
+                  alternative 1:
+                """,
+                ValidationReport.of(List.of(shared,
+                        Anomaly.builder(Path.root(), Category.SEVERAL_ALTERNATIVES_MATCH).foundValue(42).message("Several alternatives match: 0 and 1.")
+                                .alternative(0, List.of(shared)).alternative(1, List.of()).build()))
+                        .format(),
+                "an anomaly written at the top level is referred to by its path");
+    }
+
+    @Test
+    void formatsATreeOfSharedAlternativesInLinearSpace() {
+        final SchemaDocument document = SchemaDocument.builder().define("N",
+                Schemas.any().anyOf(Schemas.object().open().property("children", Schemas.list(Schemas.ref("N"))).requiredProperty("name", Schemas.string()),
+                        Schemas.object().open().property("children", Schemas.list(Schemas.ref("N"))).requiredProperty("id", Schemas.integer())))
+                .root(Schemas.ref("N")).build();
+        Object data = new LinkedHashMap<>(Map.of("nam", "typo"));
+        for (int level = 0; level < 20; level++) {
+            final Map<String, Object> node = new LinkedHashMap<>();
+            node.put("name", "n" + level);
+            node.put("children", new ArrayList<>(List.of(data)));
+            data = node;
+        }
+
+        final ValidationReport report = Validator.of(document).validate(data);
+        final String text = report.format();
+
+        assertTrue(text.length() < 50_000, () -> "each anomaly written once, a shared one referred to: " + text.length() + " characters");
+        assertTrue(text.contains("(same as alternative 0 at $)"), text.substring(0, Math.min(2_000, text.length())));
+        assertEquals(text.strip(), report.toString().substring("ValidationReport{".length(), report.toString().length() - 1));
     }
 
     @Test
