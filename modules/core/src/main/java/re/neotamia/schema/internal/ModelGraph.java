@@ -132,20 +132,20 @@ public final class ModelGraph {
         final List<Child> children = new ArrayList<>();
         switch (schema) {
             case ObjectSchema object -> {
-                object.properties().forEach((name, property) -> children.add(new Child("properties." + name, List.of(name), property, false)));
+                object.properties().forEach((name, property) -> children.add(new Child("properties", "properties." + name, List.of(name), property, false)));
                 if (object.additional() instanceof ObjectSchema.Additional.Typed(Schema values)) {
-                    children.add(new Child("additionalProperties", List.of("additionalProperties"), values, false));
+                    children.add(new Child("additionalProperties", "additionalProperties", List.of("additionalProperties"), values, false));
                 }
-                object.dependentSchemas()
-                        .forEach((key, dependent) -> children.add(new Child("dependentSchemas." + key, List.of("dependentSchemas", key), dependent, true)));
+                object.dependentSchemas().forEach((key, dependent) -> children
+                        .add(new Child("dependentSchemas", "dependentSchemas." + key, List.of("dependentSchemas", key), dependent, true)));
             }
-            case ArraySchema array -> children.add(new Child("items", List.of("items"), array.items(), false));
+            case ArraySchema array -> children.add(new Child("items", "items", List.of("items"), array.items(), false));
             case TupleSchema tuple -> {
                 for (int index = 0; index < tuple.items().size(); index++) {
-                    children.add(new Child("items[" + index + "]", List.of("items", Integer.toString(index)), tuple.items().get(index), false));
+                    children.add(new Child("items", "items[" + index + "]", List.of("items", Integer.toString(index)), tuple.items().get(index), false));
                 }
             }
-            case MapSchema dictionary -> children.add(new Child("values", List.of("values"), dictionary.values(), false));
+            case MapSchema dictionary -> children.add(new Child("values", "values", List.of("values"), dictionary.values(), false));
             default -> {
             }
         }
@@ -173,17 +173,6 @@ public final class ModelGraph {
 
     private static String join(String location, String segment) {
         return location.isEmpty() ? segment : location + "." + segment;
-    }
-
-    /**
-     * A shape at a location, for a walk of the model in another order than {@link #shapes()}.
-     *
-     * @param location the location
-     * @param schema the shape
-     * @return the node
-     */
-    static Node node(String location, Schema schema) {
-        return new Node(location, schema);
     }
 
     /**
@@ -223,16 +212,28 @@ public final class ModelGraph {
      */
     public static final class Child {
 
+        private final String keyword;
         private final String location;
         private final List<String> segments;
         private final Schema schema;
         private final boolean inPlace;
 
-        private Child(String location, List<String> segments, Schema schema, boolean inPlace) {
+        private Child(String keyword, String location, List<String> segments, Schema schema, boolean inPlace) {
+            this.keyword = keyword;
             this.location = location;
             this.segments = segments;
             this.schema = schema;
             this.inPlace = inPlace;
+        }
+
+        /**
+         * The keyword of the model that holds the child: {@code properties}, {@code additionalProperties}, {@code items} (of a list or a tuple), {@code values}
+         * (of a dictionary) or {@code dependentSchemas}. The writer may spell it otherwise in a dialect.
+         *
+         * @return the keyword
+         */
+        public String keyword() {
+            return keyword;
         }
 
         /**

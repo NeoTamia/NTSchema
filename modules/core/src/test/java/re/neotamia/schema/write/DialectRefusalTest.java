@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import re.neotamia.schema.ObjectSchema;
 import re.neotamia.schema.Schema;
 import re.neotamia.schema.SchemaDocument;
 import re.neotamia.schema.Schemas;
@@ -82,9 +83,10 @@ class DialectRefusalTest {
 
                         assertEquals(Dialect.DRAFT_07, failure.dialect());
                         assertEquals(
-                                List.of("properties.first.title title: marked", "properties.first the whole shape",
-                                        "properties.second.items.title title: marked", "properties.second.items the whole shape"),
-                                render(failure.refusals()), "every refusal in writing order, a shared instance once, at its first written place");
+                                List.of("properties.first the whole shape", "properties.first.title title: marked", "properties.second.items the whole shape",
+                                        "properties.second.items.title title: marked"),
+                                render(failure.refusals()),
+                                "every refusal in writing order (the shape itself before its keywords), a shared instance once, at its first written place");
                         assertTrue(failure.getMessage().contains("draft-07"), failure.getMessage());
                         for (DialectException.Refusal refusal : failure.refusals()) {
                             assertTrue(failure.getMessage().contains(refusal.construct() + " at " + refusal.location()), failure.getMessage());
@@ -108,6 +110,79 @@ class DialectRefusalTest {
                     assertEquals(List.of("root shape root", "definitions.Item shape item"), render(failure.refusals()),
                             "the root first, then the definitions; the empty location of the root is written root");
                 });
+    }
+
+    /** Refuses the whole of every shape that has a title, in both dialects. */
+    private static List<Map.Entry<String, String>> titled(Schema schema, Dialect dialect) {
+        return schema.metadata().title().isPresent() ? List.of(Map.entry("", "shape " + schema.metadata().title().get())) : List.of();
+    }
+
+    private static List<String> refusals(SchemaDocument document, Dialect dialect) {
+        final List<String> found = new ArrayList<>();
+        DialectChecks.refuse(DialectRefusalTest::titled,
+                () -> found.addAll(render(assertThrows(DialectException.class, () -> SchemaWriter.of(dialect).toJson(document)).refusals())));
+        return found;
+    }
+
+    @Test
+    void reportsASharedInstanceAtItsDefinitionInWritingOrder() {
+        final Schema shared = Schemas.string().title("S").build();
+        final SchemaDocument document = SchemaDocument.builder()
+                .root(Schemas.object().property("a", shared).property("b", Schemas.string().title("B")).property("c", shared)).build();
+
+        assertEquals(List.of("properties.b shape B", "properties.a shape S"), refusals(document, Dialect.DRAFT_07),
+                "the shared instance is written in the definitions, after the root; its location is its first written place");
+    }
+
+    @Test
+    void reportsTheKeywordsOfAShapeAndItsChildrenInKeywordOrder() {
+        final SchemaDocument document = SchemaDocument.builder().root(Schemas.object().property("x", Schemas.string().title("x"))).build();
+        final List<String> found = new ArrayList<>();
+        DialectChecks.refuse(
+                (schema, dialect) -> schema instanceof ObjectSchema
+                        ? List.of(Map.entry("maxProperties", "maxProperties of the root"), Map.entry("", "the root"))
+                        : titled(schema, dialect),
+                () -> found.addAll(render(assertThrows(DialectException.class, () -> SchemaWriter.draft07().toJson(document)).refusals())));
+
+        assertEquals(List.of("root the root", "properties.x shape x", "maxProperties maxProperties of the root"), found,
+                "the shape itself first, then its keywords and children in the order they are written");
+    }
+
+    @Test
+    void reportsTheDependentShapesInTheOrderOfTheirDialect() {
+        final SchemaDocument document = SchemaDocument.builder().root(Schemas.object().open().dependentSchema("a", Schemas.object().open().title("a"))
+                .dependentSchema("b", Schemas.object().open().title("b")).dependentRequired("b", "z")).build();
+
+        assertEquals(List.of("dependentSchemas.b shape b", "dependentSchemas.a shape a"), refusals(document, Dialect.DRAFT_07),
+                "draft-07 writes the keys of dependentRequired first in dependencies");
+        assertEquals(List.of("dependentSchemas.a shape a", "dependentSchemas.b shape b"), refusals(document, Dialect.DRAFT_2020_12));
+    }
+
+    @Test
+    void reportsTheChildrenOfEveryContainerAtTheirWrittenPlace() {
+        final SchemaDocument document = SchemaDocument.builder().define("Named", Schemas.string().title("named"))
+                .root(Schemas.object().additional(Schemas.string().title("ap").build())
+                        .property("t", Schemas.tuple(Schemas.string().title("t0").build(), Schemas.string().title("t1").build()))
+                        .property("m", Schemas.map(Schemas.string().title("m"))).property("l", Schemas.list(Schemas.string().title("l")))
+                        .property("n", Schemas.ref("Named")))
+                .build();
+        final List<String> expected = List.of("properties.t.items[0] shape t0", "properties.t.items[1] shape t1", "properties.m.values shape m",
+                "properties.l.items shape l", "additionalProperties shape ap", "definitions.Named shape named");
+
+        for (Dialect dialect : Dialect.values()) {
+            assertEquals(expected, refusals(document, dialect), dialect.toString());
+        }
+    }
+
+    @Test
+    void writesAShapeOfTwoDefinitionsOnceAndTheRefusalsOnce() {
+        final Schema shared = Schemas.string().title("twice").build();
+        final Schema reference = Schemas.ref("First").build();
+        final SchemaDocument document = SchemaDocument.builder().define("First", shared).define("Second", shared)
+                .root(Schemas.object().property("a", reference).property("b", reference)).build();
+
+        assertEquals(List.of("definitions.First shape twice"), refusals(document, Dialect.DRAFT_07),
+                "the second definition is written as a reference to the first, and a shared reference is walked once");
     }
 
     @Test
