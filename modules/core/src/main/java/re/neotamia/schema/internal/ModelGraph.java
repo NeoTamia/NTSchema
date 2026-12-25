@@ -174,6 +174,17 @@ public final class ModelGraph {
     }
 
     /**
+     * A shape at a location, for a walk of the model in another order than {@link #shapes()}.
+     *
+     * @param location the location
+     * @param schema the shape
+     * @return the node
+     */
+    static Node node(String location, Schema schema) {
+        return new Node(location, schema);
+    }
+
+    /**
      * A shape of the model and the location of its first occurrence.
      */
     public static final class Node {

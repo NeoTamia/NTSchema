@@ -132,13 +132,13 @@ require keys, depend on keys and bound its number of properties (FR-001, FR-002)
   as anomalies arrive, emission positions only under a `Join`); no shape uses it yet. **Done when**:
   `./gradlew :modules:core:test` (FrameTest and the spec 001 suite).
   **Commit (T002 to T005)**: `refactor(core): walk the model once and evaluate parts in frames`.
-- [ ] T006 Write `modules/core/src/test/java/re/neotamia/schema/write/DialectRefusalTest.java` (R7; data-model.md
+- [x] T006 Write `modules/core/src/test/java/re/neotamia/schema/write/DialectRefusalTest.java` (R7; data-model.md
   `DialectException.dialect`, `DialectException.refusals`, `DialectException.Refusal`): every model of `SampleModels` and every golden case
   of spec 001 writes in both dialects without exception; a refusal registered through a package-private hook of
   `DialectCheck` makes `toJson`, `writeJson` and `toTree` throw `DialectException` with `dialect()`, every
   refusal (location, construct) in writing order and a message listing them, and `writeJson` appends nothing to
   its `Appendable`. **Expected red**: does not compile.
-- [ ] T007 Create `modules/core/src/main/java/re/neotamia/schema/write/DialectException.java` (public, final
+- [x] T007 Create `modules/core/src/main/java/re/neotamia/schema/write/DialectException.java` (public, final
   `Refusal`, Javadoc, `serialVersionUID`) and `modules/core/src/main/java/re/neotamia/schema/internal/DialectCheck.java`
   (walk of the document, empty list of refused constructs), called by
   `modules/core/src/main/java/re/neotamia/schema/write/SchemaWriter.java` before anything is written.
