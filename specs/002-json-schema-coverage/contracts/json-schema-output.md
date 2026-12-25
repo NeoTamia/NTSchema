@@ -11,15 +11,15 @@ Rows added to the table of spec 001:
 
 | | draft-07 | 2020-12 |
 |---|---|---|
-| dependencies | `dependencies: {key: [names…], key: {shape}}`, the required-key lists first, then the shapes, each in model order | `dependentRequired: {…}`, `dependentSchemas: {…}` |
+| dependencies | one `dependencies` object: the keys of `dependentRequired` in model order, then the keys of `dependentSchemas` not written yet; a key with both is written once, at its `dependentRequired` place, as `{"allOf": [{"required": [names…]}, {shape}]}` | `dependentRequired: {…}`, `dependentSchemas: {…}` |
 | tuple with a typed rest | `items: [...]`, `additionalItems: {…}` | `prefixItems: [...]`, `items: {…}` |
 | tuple with an open rest | `items: [...]` | `prefixItems: [...]` |
 | tuple without prefix | no `items` list; a typed rest is `items: {…}` | no `prefixItems`; a typed rest is `items: {…}` |
 | anchor | `$id: "#<name>"` | `$anchor: "<name>"` |
 | dynamic anchor | refused (`DialectException`) | `$dynamicAnchor: "<name>"` |
-| dynamic reference | refused | `$dynamicRef: "#<name>"` |
+| dynamic reference | refused | `$dynamicRef: "#<name>"`, or `"<id>#<name>"` to another document |
 | `unevaluatedProperties`, `unevaluatedItems` | refused | as is |
-| `contains` | `contains` alone, when `minContains` is absent or 1 and `maxContains` is absent; refused otherwise | `contains`, `minContains`, `maxContains` |
+| `contains` | `contains` alone, when `minContains` is absent or 1 and `maxContains` is absent; refused otherwise, and a `minContains` or `maxContains` without `contains` is refused too | `contains`, `minContains`, `maxContains`, each written even without the others |
 | a shape with both a document `$id` and an anchor | refused (both are `$id` in draft-07) | `$id` and `$anchor` |
 | `contentSchema` | written as is (an annotation draft-07 does not define) | as is |
 | a `$ref` with siblings | `allOf: [{"$ref": …}]` + siblings, as in spec 001; the siblings now include an anchor and the `$id` of an embedded document | `$ref` + siblings directly |
@@ -51,7 +51,7 @@ Rows added to the table of spec 001:
 | `ArraySchema` (new keywords) | `contains`, `minContains`, `maxContains`, `unevaluatedItems` |
 | `TupleSchema` | tuple form of the dialect (rows above), `minItems` when above 0, `maxItems`, `uniqueItems: true`, the `contains` keywords, `unevaluatedItems` |
 | `MapSchema` (new keyword) | `propertyNames` |
-| any shape | its logic: `allOf`, `anyOf`, `oneOf`, `not`, `if`, `then`, `else`; its anchors; its annotations |
+| any shape | its logic: `allOf`, `anyOf`, `oneOf`, `not`, `if`, `then`, `else` (each written even without the others: `then` without `if` is written, with no effect); its anchors; its annotations |
 
 A member of a union writes no `type` and no metadata of its own. `required` and the required-key lists keep
 their declaration order. A `reject()` written in the place of a schema is `false`: `items: false`,
@@ -87,7 +87,7 @@ between, in the keyword order below. `$schema` is written only at the root of th
 | static anchor of the same document | `#<name>` | `#<name>` |
 | static anchor of another document | `<id>#<name>` | `<absolute id>#<name>` |
 | root of a document | `<id>` | `<absolute id>` |
-| dynamic reference | `#<name>` (`$dynamicRef`) | `#<name>` (`$dynamicRef`) |
+| dynamic reference | `#<name>`, or `<id>#<name>` for another document (`$dynamicRef`) | `#<name>`, or `<absolute id>#<name>` (`$dynamicRef`) |
 
 Draft-07 writes `#/definitions/<name>` instead of `#/$defs/<name>`. A reference written from an embedded
 document to another document needs an absolute `$id` on the root document, which the build checks (R4).

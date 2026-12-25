@@ -30,10 +30,11 @@ Fields every shape has, in addition to `metadata` and `nullable`:
 | `oneOf` | `List<Schema>` | `oneOf` | each call appends |
 | `not` | `Optional<Schema>` | `not` | last call wins |
 | `condition` | `Optional<Schema>` | `if` | last call wins |
-| `then` | `Optional<Schema>` | `then` | only with `condition` |
-| `otherwise` | `Optional<Schema>` | `else` | only with `condition` |
+| `then` | `Optional<Schema>` | `then` | last call wins |
+| `otherwise` | `Optional<Schema>` | `else` | last call wins |
 
-`condition` alone is kept and written; it has no effect on the verdict.
+Each of the three is kept and written even without the others; `condition` alone, and `then` or `otherwise`
+without `condition`, have no effect on the verdict, as JSON Schema states.
 
 ### Metadata (additive fields)
 
@@ -75,8 +76,8 @@ Validation of the new shapes:
 | Shape | New fields | New construction rules |
 |---|---|---|
 | `EnumSchema` | - | values may be any JSON value (containers included); still at least one, no duplicate, no `null` |
-| `ObjectSchema` | `required` (`SequencedSet<String>`), `patternProperties` (`SequencedMap<String, Schema>`), `propertyNames` (`Optional<Schema>`), `dependentRequired` (`SequencedMap<String, SequencedSet<String>>`), `dependentSchemas` (`SequencedMap<String, Schema>`), `minProperties`, `maxProperties` (`OptionalInt`, ≥ 0), `unevaluatedProperties` (`Optional<Schema>`) | a key is not required twice; a required key of a closed object without patterns of keys is a property or an extra name; each pattern compiles (R18) and is not given twice; a dependency key has required keys or a shape, never both, and lists no key twice; min ≤ max |
-| `ArraySchema` | `contains` (`Optional<Schema>`), `minContains`, `maxContains` (`OptionalInt`, ≥ 0), `unevaluatedItems` (`Optional<Schema>`) | `minContains`/`maxContains` only with `contains`; min ≤ max |
+| `ObjectSchema` | `required` (`SequencedSet<String>`), `patternProperties` (`SequencedMap<String, Schema>`), `propertyNames` (`Optional<Schema>`), `dependentRequired` (`SequencedMap<String, SequencedSet<String>>`), `dependentSchemas` (`SequencedMap<String, Schema>`), `minProperties`, `maxProperties` (`OptionalInt`, ≥ 0), `unevaluatedProperties` (`Optional<Schema>`) | a key is not required twice; a required key of a closed object without patterns of keys is a property or an extra name; each pattern compiles (R18) and is not given twice; a dependency key lists no key twice (it may have both required keys and a shape); min ≤ max |
+| `ArraySchema` | `contains` (`Optional<Schema>`), `minContains`, `maxContains` (`OptionalInt`, ≥ 0), `unevaluatedItems` (`Optional<Schema>`) | min ≤ max; `minContains`/`maxContains` without `contains` are kept, written, and have no effect |
 | `TupleSchema` | `rest` (`Rest`: `CLOSED`, `OPEN` or `TYPED(Schema)`), `minItems`, `maxItems` (`OptionalInt`), `unique` (`boolean`), `contains`, `minContains`, `maxContains`, `unevaluatedItems` | `items` may be empty when `rest` is not `CLOSED`; `minItems` defaults to the number of items; a closed tuple has `minItems` ≤ its items and no `maxItems`; min ≤ max; the `contains` rules of `ArraySchema` |
 | `MapSchema` | `propertyNames` (`Optional<Schema>`) | - |
 | `RefSchema` | `target` (`Reference`) | `name` keeps its meaning for a definition reference (see below); no logic |
@@ -99,7 +100,7 @@ What a `RefSchema` points to. A final class with factories (not a record: it has
 | `DEFINITION` | `name`, optional `documentId` | a definition of the current document, or of the document with that `$id` | `#/$defs/<name>`; an embedded document: its `$id`; another document: `<id>#/$defs/<name>` |
 | `ANCHOR` | `name`, optional `documentId` | the static anchor of that name | `#<name>`, or `<id>#<name>` |
 | `DOCUMENT` | `documentId` | the root of that document | `<id>` |
-| `DYNAMIC` | `name` | static first, then the dynamic scope (R11) | `$dynamicRef: "#<name>"` |
+| `DYNAMIC` | `name`, optional `documentId` | the anchor of that name in the current document, or in the document with that `$id`, then the dynamic scope (R11) | `$dynamicRef: "#<name>"`, or `"<id>#<name>"` |
 
 `RefSchema.name()` returns the name for the first, second and fourth kinds and the document `$id` for the
 third. A reference resolves in the document it is written in (R4). A reference written inside an embedded
@@ -185,11 +186,12 @@ Thrown by `toJson`, `writeJson` (before anything is appended) and `toTree`. Exte
 |---|---|
 | Frame | the evaluation of one shape against one value: anomalies with their emission positions, evaluated keys and items, verdict with the default severities (an enum with room for "undecided", spec 003) |
 | Join task | combines the frames of the parts of a shape when they are all complete |
-| Emission position | persistent list of iteration indexes; sorts the anomalies of merged parts in data order |
+| Emission position | persistent list of iteration indexes, recorded only under a `Join`; sorts the anomalies of merged parts in data order |
 | Dynamic scope | persistent list of the documents entered from the root |
 | Prepared facts | per shape, computed at `Validator.of`: has logic, has an unevaluated keyword, holds a dynamic reference, selecting key of each composition, static and dynamic resolutions, compiled patterns |
+| Clean cache | spec 001's cache of containers validated without an anomaly, keyed by container, shape and annotation flag (R12) |
 | ECMA-262 tree | the parse of a pattern, with the code point position of each node (R17) |
-| Unicode tables | generated ranges: default ignorables, case folding (C, S, F), joining types, virama (R16) |
+| Unicode tables | generated from UCD 15.0.0: default ignorables, case folding (C, S, F), Hangul syllable types, joining types, virama (R16), Script_Extensions and the binary properties of ECMA-262 (R18) |
 
 ## Relations
 

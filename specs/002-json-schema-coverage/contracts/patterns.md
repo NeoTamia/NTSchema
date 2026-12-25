@@ -19,8 +19,9 @@ and its index are.
 
 ## Inventory
 
-Edition: ECMA-262 2025, `Pattern[+UnicodeMode, +NamedCaptureGroups]`. Every construct of that grammar
-appears below.
+Edition: pinned to **ECMA-262 2025** (16th edition), `Pattern[+UnicodeMode, +NamedCaptureGroups]`. Every
+construct of that grammar appears below. A JSON Schema pattern carries no flags: the `i`, `m` and `s` below
+can only come from the pattern modifiers `(?ims-ims:…)` of that edition.
 
 ### Kept as is
 
@@ -54,27 +55,26 @@ appears below.
 | `[` `&` in a class | literals | escaped (`\[`, `\&`) |
 | `(?<name>…)` | named group, any IdentifierName (`année`, `$x`, `\u` escapes) | a synthetic Java name; `\k<name>` follows it |
 | duplicate group names in different alternatives | one name, the participating group | one synthetic name per group |
-| `\N`, `\k<name>` | the text of the group, or the empty text when the group has not participated | a marker group at the end of the referenced group, and `(?:\M\N\|(?!\M))` |
+| `\N`, `\k<name>` to a group outside every lookaround | the text of the group, or the empty text when the group has not participated | a marker group at the end of the referenced group, and `(?:\M\N\|(?!\M))` |
+| `\N`, `\k<name>` written outside a negative lookaround that holds the group | always the empty text (the captures of a negative lookaround are undefined once it succeeds) | the empty text |
 | `(?m:…)` | `^`/`$` also at the four line terminators | lookaround assertions on those terminators |
 | `(?s:…)` | `.` is any code point | `[\x{0}-\x{10FFFF}]` |
-| `(?i:…)`, `(?-i:…)` | simple case folding (Unicode `CaseFolding.txt` C + S) | each literal and class expanded to its folding class; `\w`, `\W`, `\b`, `\B` gain U+017F and U+212A |
-| `\p{gc=…}`, `\p{General_Category=…}`, `\p{Lu}` and every value or alias | General_Category | the Java category |
-| `\p{sc=…}`, `\p{Script=…}` and every value or alias | Script | `\p{Is<long name>}` |
-| `\p{Alphabetic}`, `\p{Assigned}`, `\p{ASCII}`, `\p{Any}`, `\p{ASCII_Hex_Digit}`, `\p{Hex_Digit}`, `\p{Ideographic}`, `\p{Join_Control}`, `\p{Lowercase}`, `\p{Noncharacter_Code_Point}`, `\p{Uppercase}`, `\p{White_Space}`, `\p{Emoji}`, `\p{Emoji_Component}`, `\p{Emoji_Modifier}`, `\p{Emoji_Modifier_Base}`, `\p{Emoji_Presentation}`, `\p{Extended_Pictographic}` and their aliases, `\P{…}` of each | binary property | the Java property or an explicit class |
-
-A property kept in the last row is one the differential test of research.md R21 confirms code point by
-code point; a property that fails it moves to the refused table.
+| `(?i:…)`, `(?-i:…)` | simple case folding (Unicode `CaseFolding.txt` C + S) | every literal, class and property set replaced by its case closure (every code point whose folding equals the folding of a member), the closure taken **before** a class is negated; `\w`, `\b`, `\B` gain U+017F and U+212A, and `\W` loses them |
+| `\p{gc=…}`, `\p{General_Category=…}`, `\p{Lu}` and every value or alias | General_Category | the Java category (Unicode 15.0 on JDK 21, checked against `DerivedGeneralCategory.txt`) |
+| `\p{sc=…}`, `\p{Script=…}` and every value or alias | Script | `\p{Is<long name>}` (checked against `Scripts.txt`) |
+| `\p{scx=…}`, `\p{Script_Extensions=…}` and every value or alias | Script_Extensions | an explicit class generated from `ScriptExtensions.txt` and `Scripts.txt` (UCD 15.0.0) |
+| every binary property of the ECMA-262 table (`ASCII`, `ASCII_Hex_Digit`, `Alphabetic`, `Any`, `Assigned`, `Bidi_Control`, `Bidi_Mirrored`, `Case_Ignorable`, `Cased`, `Changes_When_*`, `Dash`, `Default_Ignorable_Code_Point`, `Deprecated`, `Diacritic`, `Emoji*`, `Extended_Pictographic`, `Extender`, `Grapheme_Base`, `Grapheme_Extend`, `Hex_Digit`, `IDS_Binary_Operator`, `IDS_Trinary_Operator`, `ID_Continue`, `ID_Start`, `Ideographic`, `Join_Control`, `Logical_Order_Exception`, `Lowercase`, `Math`, `Noncharacter_Code_Point`, `Pattern_Syntax`, `Pattern_White_Space`, `Quotation_Mark`, `Radical`, `Regional_Indicator`, `Sentence_Terminal`, `Soft_Dotted`, `Terminal_Punctuation`, `Unified_Ideograph`, `Uppercase`, `Variation_Selector`, `White_Space`, `XID_Continue`, `XID_Start`) and their aliases, `\P{…}` of each | binary property | an explicit class generated from the UCD 15.0.0 files that define it (`PropList.txt`, `DerivedCoreProperties.txt`, `DerivedBinaryProperties.txt`, `DerivedNormalizationProps.txt`, `emoji-data.txt`); `Any`, `ASCII` and `Assigned` are fixed sets. No binary property of `java.util.regex` is used: some differ from Unicode (`\p{IsHex_Digit}` matches U+0660) |
 
 ### Refused
 
+Only what `java.util.regex` cannot express at all (FR-031).
+
 | Construct | Reason |
 |---|---|
-| `\p{scx=…}`, `\p{Script_Extensions=…}` | the platform has no Script_Extensions data |
-| every other binary property of the ECMA-262 table (`ID_Start`, `ID_Continue`, `XID_*`, `Dash`, `Math`, `Diacritic`, `Extender`, `Pattern_Syntax`, `Regional_Indicator`, `Cased`, `Case_Ignorable`, `Changes_When_*`, `Default_Ignorable_Code_Point`, `Grapheme_*`, `IDS_*`, `Bidi_Control`, `Bidi_Mirrored`, `Deprecated`, `Logical_Order_Exception`, `Quotation_Mark`, `Radical`, `Sentence_Terminal`, `Soft_Dotted`, `Terminal_Punctuation`, `Unified_Ideograph`, `Variation_Selector`, `Pattern_White_Space`) | no platform property with the same definition |
-| a property escape inside an `i` scope | its case closure cannot be computed from the platform data |
 | a backreference inside an `i` scope | ECMA-262 compares simple case foldings, Java its own case mappings (they differ on U+0130, U+0131) |
 | a lookbehind without an obvious maximum length (`(?<=a+)`) | `java.util.regex` cannot express it |
-| a backreference to a group defined inside a lookbehind, a backreference inside a lookbehind | ECMA-262 matches a lookbehind from right to left; its captures differ from Java's |
+| a backreference to a group inside a lookaround (positive or negative, ahead or behind), unless it is written outside a negative lookaround holding the group (translated above) | `java.util.regex` does not restore the groups set inside a lookaround when it backtracks out of it: `/^(?:(?=(a))b\|a)\1$/u` matches `"a"` in ECMA-262 and not in Java |
+| a backreference inside a lookbehind | ECMA-262 matches a lookbehind from right to left; the text it compares differs from Java's |
 | a backreference to a group nested in a quantifier whose maximum is above 1 | ECMA-262 resets the captures of each iteration; Java keeps the last one |
 | a quantifier count above 2147483647 | beyond the counts of `java.util.regex` |
 

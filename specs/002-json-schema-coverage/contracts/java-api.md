@@ -33,6 +33,7 @@ public final class Schemas {
     public static RefSchema.Builder ref(Reference target);
     public static RefSchema.Builder refAnchor(String anchor);           // = ref(Reference.anchor(anchor))
     public static RefSchema.Builder dynamicRef(String anchor);          // = ref(Reference.dynamic(anchor))
+    public static RefSchema.Builder dynamicRef(String documentId, String anchor);
 }
 
 public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S extends Schema>
@@ -42,6 +43,7 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
     public final B anyOf(Schema... shapes);       public final B anyOf(SchemaBuilder<?, ?>... shapes);
     public final B oneOf(Schema... shapes);       public final B oneOf(SchemaBuilder<?, ?>... shapes);
     public final B not(Schema shape);             public final B not(SchemaBuilder<?, ?> shape);
+    // each of when/then/otherwise is kept without the others, with no effect on the verdict
     public final B when(Schema condition);        public final B when(SchemaBuilder<?, ?> condition);   // `if`
     public final B then(Schema shape);            public final B then(SchemaBuilder<?, ?> shape);
     public final B otherwise(Schema shape);       public final B otherwise(SchemaBuilder<?, ?> shape);   // `else`
@@ -122,7 +124,7 @@ public final class ObjectSchema implements Schema {
         public Builder patternProperty(String pattern, Schema schema);
         public Builder patternProperty(String pattern, SchemaBuilder<?, ?> schema);
         public Builder propertyNames(Schema schema);  public Builder propertyNames(SchemaBuilder<?, ?> schema);
-        public Builder dependentRequired(String key, String... required);
+        public Builder dependentRequired(String key, String... required);   // a key may also have a dependent shape
         public Builder dependentSchema(String key, Schema schema);
         public Builder dependentSchema(String key, SchemaBuilder<?, ?> schema);
         public Builder minProperties(int n);  public Builder maxProperties(int n);
@@ -138,7 +140,7 @@ public final class ArraySchema implements Schema {
     public Optional<Schema> unevaluatedItems();
     public static final class Builder extends SchemaBuilder<Builder, ArraySchema> {
         public Builder contains(Schema schema);  public Builder contains(SchemaBuilder<?, ?> schema);
-        public Builder minContains(int n);  public Builder maxContains(int n);
+        public Builder minContains(int n);  public Builder maxContains(int n);   // kept without contains, no effect
         public Builder unevaluatedItems(Schema schema);  public Builder unevaluatedItems(SchemaBuilder<?, ?> schema);
     }
 }
@@ -192,6 +194,7 @@ public final class Reference {
     public static Reference anchor(String documentId, String name);
     public static Reference document(String documentId);
     public static Reference dynamic(String anchor);
+    public static Reference dynamic(String documentId, String anchor);
     public Kind kind();
     public Optional<String> documentId();
     public Optional<String> name();                                     // empty for DOCUMENT

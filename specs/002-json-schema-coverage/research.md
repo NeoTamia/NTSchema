@@ -61,8 +61,9 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
 - **Decision**:
   - **Logic** (`Logic`, final class, empty by default): `allOf`, `anyOf`, `oneOf` (lists, appended by each
     call, as `examples` is), `not` (one shape, last call wins), `if` / `then` / `else` (builder methods
-    `when`, `then`, `otherwise`, last call wins; `then` or `otherwise` without `when` is refused at build;
-    `when` alone is kept and written, with no effect on the verdict, as JSON Schema states).
+    `when`, `then`, `otherwise`, last call wins). Each of the three is kept and written even without the
+    others: `when` alone, and `then` or `otherwise` without `when`, have no effect on the verdict, as JSON
+    Schema states (the suite tests "ignore then without if" and "ignore else without if").
   - **Anchors**: `anchor(String)` and `dynamicAnchor(String)`, allowed only on the root shape of a document
     and on the shape of a definition (R4).
   - **Annotations** (`Metadata`, additive fields): `readOnly(boolean)`, `writeOnly(boolean)`,
@@ -111,10 +112,11 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
     checks and its `wrong-type` for a container against a scalar enumeration stay as they are.
   - **`ObjectSchema`**: `required(names…)` and `requiredProperty(name, shape)`; `patternProperty(regex,
     shape)`; `propertyNames(shape)`; `dependentRequired(key, names…)`; `dependentSchema(key, shape)`;
-    `minProperties`, `maxProperties`; `unevaluatedProperties(shape)`. A key carries either required keys
-    or a shape as its dependency, never both (the required keys go inside the shape): draft-07 writes both
-    under one `dependencies` key, which can hold one of them only.
+    `minProperties`, `maxProperties`; `unevaluatedProperties(shape)`. A key may carry both required keys and
+    a shape, as 2020-12 allows; draft-07 writes them as one `dependencies` entry (R7).
   - **`ArraySchema`**: `contains(shape)`, `minContains`, `maxContains`, `unevaluatedItems(shape)`.
+    `minContains` and `maxContains` without `contains` are kept and written in 2020-12, with no effect on
+    the verdict (the suite tests "minContains without contains is ignored").
   - **`TupleSchema`**: a rest mode like the additional keys of an object: `closed()` (the default of spec
     001: no item after the prefix, written `items: false`), `open()` (no `items` keyword: further items are
     free and *not evaluated*, which matters to `unevaluatedItems`), `rest(shape)`. It also gains
@@ -148,15 +150,18 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
     in its document, a dynamic anchor name may repeat across documents (that is what it is for).
   - **References** (`RefSchema.target()`, a `Reference`): a definition of the current document
     (`Schemas.ref(name)`, spec 001), a definition of another document by its `$id`, a static anchor of the
-    current or of another document, the root of a document by its `$id`, and a dynamic reference
-    (`Schemas.dynamicRef(name)`). A reference resolves in the **document it is written in**, as a relative
+    current or of another document, the root of a document by its `$id`, and a dynamic reference to an
+    anchor of the current or of another document (`Schemas.dynamicRef(name)`,
+    `Reference.dynamic(documentId, name)`: the suite's `dynamicRef.json` uses `"extended#meta"` and
+    `"inner_scope#thingy"`). A reference resolves in the **document it is written in**, as a relative
     `$ref` does in JSON Schema; a reference to a definition that is an embedded document is written as the
     `$id` of that document.
   - **Written forms**: inside the root document, a definition is `#/$defs/<name>` (spec 001), an embedded
     document is its `$id` as declared (it resolves against the same base as the root), an anchor `#name`.
     A reference that leaves an embedded document is written as an absolute URI resolved against the
     `$id` of the root, which must then be absolute (refused at build otherwise, with the location of the
-    reference). A dynamic reference is `$dynamicRef: "#name"`.
+    reference). A dynamic reference is `$dynamicRef: "#name"`, or `"<id>#name"` for another document
+    (resolved the same way).
   - **Extraction** (001-R9) plans each document on its own: a shared instance is extracted into the
     definitions of the document that holds it, never across documents, so a shape always stays in the
     resource it is written in and its references keep their meaning.
@@ -186,18 +191,18 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
   at the location of the faulty part (FR-009), in addition to spec 001:
   - a required key that a closed object without patterns of keys forbids (neither a property nor an extra
     name); no such check through compositions, patterns of keys or unevaluated properties;
-  - a key required twice, a property pattern given twice, a dependency key with both required keys and a
-    shape;
-  - `minProperties > maxProperties`, `minContains > maxContains`, `minItems > maxItems`, a closed tuple whose
-    `minItems` exceeds its prefix, `minContains` or `maxContains` without `contains`;
-  - `then` or `otherwise` without `when`; logic on a reference; anything on a `VerdictSchema`;
+  - a key required twice, a property pattern given twice, a key listed twice in one dependency;
+  - `minProperties > maxProperties`, `minContains > maxContains` (with or without `contains`),
+    `minItems > maxItems`, a closed tuple whose `minItems` exceeds its prefix;
+  - logic on a reference; anything on a `VerdictSchema`;
   - the union rules of R3, `constant(null)`, a `nullable` constant;
   - an anchor outside the root or a definition, an invalid anchor name, a static anchor name used twice in
     one document, a static and a dynamic anchor of the same name in one document, an embedded document
     without `$id`, two documents with the same resolved `$id`, a reference leaving an embedded document
     without an absolute root `$id`;
   - a reference whose target resolves to nothing, in each document the reference is reachable in (a dynamic
-    reference resolves statically first: to a dynamic or static anchor of its document; a target with no
+    reference resolves statically first: to a dynamic or static anchor of the document it names, its own
+    by default; a target with no
     dynamic anchor makes it a static reference, as 2020-12 states, and is not refused);
   - a pattern of `pattern` or `patternProperties` that R18 refuses;
   - **a cycle of in-place parts**: a path through references, logic members, union members and dependent
@@ -207,6 +212,10 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
     `B = ref(A)`) to `A = allOf(ref B)`, `B = anyOf(ref A)`. A dynamic reference counts as an edge towards
     every dynamic anchor of its name in the whole document tree (a conservative over-approximation).
     `contentSchema` is not an edge: it is never applied.
+- **What is not refused**, because the official suite expects it to be ignored rather than refused: `then` or
+  `otherwise` without `when`, `minContains` or `maxContains` without `contains`, one dependency key with both
+  required keys and a shape. They are kept, written, and have no effect (the first two) or both effects (the
+  third).
 - **Rationale**: the refusals are those FR-009 lists and the consequences of R2 to R4. The in-place cycle is
   the only way the validation could loop without consuming the value (FR-056); refusing it at construction
   is what spec 001 already does for references, and a JSON Schema validator could only stop such a schema
@@ -238,8 +247,10 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
 
 - **Decision**:
   - Translations (both dialects express the construct under other keywords): dependencies
-    (`dependencies` in draft-07, holding the required-key lists first and then the shapes, each group in
-    model order; `dependentRequired` and `dependentSchemas` in 2020-12); tuple and rest (`items` list +
+    (`dependentRequired` and `dependentSchemas` in 2020-12; in draft-07 one `dependencies` object holding
+    the keys of `dependentRequired` in model order, then the keys of `dependentSchemas` not written yet; a
+    key that has both is written once, at its `dependentRequired` place, as the shape
+    `{"allOf": [{"required": [...]}, <its shape>]}`); tuple and rest (`items` list +
     `additionalItems` / `prefixItems` + `items`; an open rest writes no `additionalItems` or `items`);
     definitions (`definitions` / `$defs`, also inside an embedded document); anchors (`$id: "#name"` in
     draft-07 / `$anchor`); the reference with neighbours (wrapped in `allOf` in draft-07, as spec 001
@@ -249,9 +260,14 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
   - **Draft-07 refusals (FR-041)**: writing in draft-07 fails with a `DialectException` listing every
     construct it cannot express, each with its location in the model: `unevaluatedProperties`,
     `unevaluatedItems`, a dynamic reference, a dynamic anchor, a `minContains` other than 1, any
-    `maxContains`, and a shape that carries both a document `$id` and an anchor (draft-07 spells both as
-    `$id`). The check runs before anything is written, so `writeJson` appends nothing and `toTree` returns
-    nothing. A `minContains(1)` is written as the plain `contains` of draft-07, which has the same meaning.
+    `maxContains`, a `minContains` or `maxContains` without `contains` (draft-07 has no keyword to write it,
+    and spec 003 refuses such a keyword in a draft-07 document), and a shape that carries both a document
+    `$id` and an anchor (draft-07 spells both as `$id`). The check runs before anything is written, so
+    `writeJson` appends nothing and `toTree` returns nothing. A `minContains(1)` with `contains` is written as
+    the plain `contains` of draft-07, which has the same meaning.
+  - **The framework comes first**: `DialectCheck` and `DialectException` land in phase 1 with an empty list
+    of refusals, and each later phase adds the refusal of every construct it introduces, in the same PR
+    (R22). No phase can write a construct of its own approximately in draft-07.
   - A format that only 2020-12 defines (`duration`, `uuid`) is written as is in draft-07 (FR-021).
 - **Rationale**: FR-040 and FR-041; one exception type, so that spec 003 (FR-008: writing in 2020-12 a model
   whose draft-07 reference neighbours were ignored) uses the same mechanism for its own refusals. The last
@@ -312,8 +328,10 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
   - **No cascade** (spec 001): after `missing-value`, `wrong-type` or `forbidden-value` of the own shape, the
     value gets nothing else, its logic included (the verdict is already false). A free shape and an untyped
     union have no type, so their logic always runs.
-  - **Order of one validation**: data order, as spec 001. Each emitted anomaly carries the position of its
-    emission in the data (a persistent list of iteration indexes, internal); when a `Join` merges several
+  - **Order of one validation**: data order, as spec 001. An anomaly emitted under a `Join` carries the
+    position of its emission in the data (a persistent list of iteration indexes, internal); outside any
+    `Join` no position is recorded at all, so a model of spec 001 pays nothing for it (SC-006). The position
+    list is started by the `Join` at the value it combines, relative to that value. When a `Join` merges several
     parts that hold anomalies, it sorts them by that position, stably, so that the anomalies of one value
     come before those of its children, the children in data order, and the anomalies at one position in the
     order of the parts (own keywords first, then the parts in keyword order). This is FR-053's "as if they
@@ -369,7 +387,7 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
 - **Decision**: a check carries the **dynamic scope**, a persistent list of the documents entered from the
   root, outermost first (the root document is the first; following a reference into a document, or
   descending into an embedded one, enters it). A dynamic reference to `name`: resolve it statically in the
-  document it is written in (a static or dynamic anchor named `name`); if that target carries the dynamic
+  document it is written in, or in the document it names (a static or dynamic anchor named `name`); if that target carries the dynamic
   anchor `name`, walk the scope from the outermost document and take the first one whose root or
   definitions carry a dynamic anchor `name`; otherwise it is a static reference. The resolutions are
   precomputed per document at `Validator.of`, so a dynamic reference costs a walk of a list of a few
@@ -388,8 +406,11 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
     path gives `cyclic-value` (spec 001). The alternatives multiply the work (an `anyOf` of three nested ten
     times is 3^10 frames at most), never the depth.
   - **Repeated values**: the cache of spec 001 (a container validated against a shape without a single
-    anomaly is not traversed again for that shape) keeps working inside frames, and also keeps the
-    annotations of that clean result, since an unevaluated keyword may need them. A shape whose subtree
+    anomaly is not traversed again for that shape) keeps working inside frames. Its key becomes the
+    container, the shape and the annotation flag of R10: a clean result computed without collecting
+    annotations is never reused where an unevaluated keyword needs them (it would hold no evaluated keys and
+    give spurious `unknown-key` anomalies), while a result computed with annotations keeps them and serves
+    both. A shape whose subtree
     holds a dynamic reference is not cached (its result depends on the scope); a value of a free or untyped
     shape is still checked as a free value (spec 001), so a clean result always means "every value it
     reaches was checked", the property the cache relies on.
@@ -465,31 +486,50 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
   `RELATIVE_JSON_POINTER`, `REGEX`. Every check is a single-pass scanner or a regular expression whose
   groups repeat a bounded number of times (001-R7: no recursion per character), written in `internal`, and
   checks exactly the grammar of [formats.md](contracts/formats.md), which names the RFC section of each.
-  The points the RFC leaves open are decided there and the official test suite arbitrates a divergence with
-  the reference validator (001-R7), the divergence being excluded from SC-002 with its reason:
+  **Strictness wins** (FR-020, SC-004): a format follows its RFC, and where the reference validator is
+  looser than the RFC or differs from it, NTSchema follows the RFC and the case is one of the exceptions of
+  FR-050 (amended accordingly), listed with its RFC rule in the plan. The points the RFC leaves open are
+  decided in formats.md, and the official suite decides when it tests them:
+  - `duration`: the ABNF of RFC 3339 Appendix A, whose elements are chained: `dur-year` is followed only by an
+    optional `dur-month`, itself followed only by an optional `dur-day`; `dur-hour` by an optional
+    `dur-minute`, itself by an optional `dur-second`. So `P1Y2D` and `PT1H2S` are refused (suite 1.041 tests
+    both), weeks stand alone, integers only;
   - `ipv4`: RFC 2673 §3.2 dotted-quad, no leading zero (the suite treats them as octal), ASCII digits only;
-  - `ipv6`: RFC 4291 §2.2 text forms, no zone identifier;
-  - `hostname`: RFC 1123 §2.1 labels, 63 octets per label, 253 in total, plus the A-label rule of RFC 5890
-    §2.3.2.1 (an `xn--` label must decode through RFC 3492 into a valid U-label); a single trailing dot is
-    accepted as the root label of an absolute name (RFC 1034 §3.1) and not counted in the length;
-  - `relative-json-pointer`: the grammar of draft-bhutton-relative-json-pointer-00 (the reference of
-    2020-12, with index manipulation `0+1`) in both dialects. The model has one meaning whatever the dialect
-    (spec 001, FR-011), and draft-handrews-relative-json-pointer-01 (draft-07) is its subset: only the forms
-    with `+`/`-` after the prefix differ, and they are listed as an exclusion of SC-002 against networknt,
-    whose check follows -01;
-  - `regex`: the ECMA-262 syntax of R17 (Unicode mode), independent of what R18 can translate.
+  - `ipv6`: RFC 4291 §2.2 text forms (the nine forms of `IPv6address` of RFC 3986 §3.2.2), no zone identifier;
+  - `hostname`: RFC 1123 §2.1 labels, 63 octets per label, 253 in total, no empty label and therefore no
+    trailing dot (suite 1.041 has `"example."` as invalid), plus the A-label rule of RFC 5890 §2.3.2.1: a
+    label whose prefix is `xn--` in any case (`XN--` included, the suite tests it) must decode through RFC
+    3492 into a valid U-label;
+  - `relative-json-pointer`: the grammar of draft-bhutton-relative-json-pointer-00 (the reference of 2020-12,
+    with index manipulation `0+1`) in both dialects. A grammar per dialect is not cheap: the validator does
+    not receive the dialect, and giving it one would make the meaning of a model depend on the dialect,
+    which spec 001 (FR-011) excludes. draft-handrews-relative-json-pointer-01 (draft-07) is a subset of
+    -00, so the only difference is that the forms with `+`/`-` after the prefix are accepted in draft-07
+    too: it is a named exception of the amended FR-050;
+  - `regex`: the ECMA-262 2025 syntax of R17 (Unicode mode), independent of what R18 can translate.
 - **Format checking off (FR-022)**: `ValidationOptions.Builder.checkFormats(false)` turns off the check of
   every format written as `format`; the local formats of spec 001 stay checked, since they are written as a
   `pattern`, which every validator asserts. Default: on, as in spec 001.
-- **Rationale**: FR-020 to FR-022, zero dependency (FR-061). The reference validator (networknt 3.0.9) checks
-  several formats with a loose regular expression (its `hostname` has no length and no Punycode check, its
-  `relative-json-pointer` follows -01), so it cannot be the arbiter of the formats: the corpora of SC-004
-  are, as 001-R7 decided for the six formats of spec 001.
+- **Known differences of the reference validator** (networknt 3.0.9, read from its `Formats` and
+  `DurationFormat` classes, each matched with `Matcher.matches()`), the starting list of the plan's
+  exceptions, each completed by the corpora:
+  - `duration`: its regular expression does not chain the elements, so it accepts `P1Y2D` and `PT1H2S`
+    (RFC 3339 Appendix A refuses them); its non-strict variant also accepts signs and fractions;
+  - `hostname`: no bound on the total length (RFC 1123 §2.1: 253 octets in text form) and no decoding of
+    `xn--` labels (RFC 5890 §2.3.2.1);
+  - `json-pointer`: refuses `#` in a reference token (`[^/#~]`), which RFC 6901 §3 allows (`unescaped`
+    covers U+0023);
+  - `relative-json-pointer`: the -01 grammar (no index manipulation), and the same refusal of `#` in tokens;
+  - `uri-template`: its literal class accepts the space, `'` and `\`, which RFC 6570 §2.1 excludes.
+- **Rationale**: FR-020 to FR-022, zero dependency (FR-061). The reference validator checks several formats
+  with a loose regular expression, so it cannot be the arbiter of the formats: the corpora of SC-004 are, as
+  001-R7 decided for the six formats of spec 001.
 - **Alternatives**: `java.net.URI` for the URI family (refused: it accepts forms RFC 3986 refuses and refuses
   IRIs); the -01 grammar of relative pointers (refused: a 2020-12 schema would refuse what its dialect
   defines; the superset only differs from draft-07 on forms a draft-07 author has no reason to write);
-  making the check depend on the dialect (refused: the validator does not know the dialect, and spec 001
-  keeps the meaning of a model dialect-free).
+  making the check depend on the dialect (refused above); following the reference validator where it is
+  looser (refused: FR-020 asks for the strictness of the RFC); accepting a trailing dot in `hostname`
+  (refused: the suite refuses it).
 
 ## R16. IDN data: what the platform gives, and the gap
 
@@ -504,12 +544,14 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
     (`Character.UnicodeBlock`), NFC and NFKC (`java.text.Normalizer`), White_Space and
     Noncharacter_Code_Point (the binary properties of `java.util.regex`).
   - **Data the JDK does not give**, embedded as generated range tables in `internal` (code, not a
-    dependency), from the Unicode Character Database 15.0.0: Default_Ignorable_Code_Point (RFC 5892 §2.5),
-    full case folding (`CaseFolding.txt`, statuses C and F, for the "Unstable" category of RFC 5892 §2.2;
-    statuses C and S also serve the `i` modifier of R18), Joining_Type (CONTEXTJ rule of ZERO WIDTH
-    NON-JOINER) and the Virama combining class (CONTEXTJ rules). The exceptions of RFC 5892 §2.6 are a fixed
-    list. A test-scope generator rebuilds the tables from the UCD files copied in the test resources, and a
-    test fails when the committed tables differ from what it generates.
+    dependency), from the Unicode Character Database 15.0.0: Default_Ignorable_Code_Point (IgnorableProperties,
+    RFC 5892 §2.3), full case folding (`CaseFolding.txt`, statuses C and F, for the "Unstable" category of RFC
+    5892 §2.2; statuses C and S also serve the `i` modifier of R18), Hangul_Syllable_Type (the OldHangulJamo
+    category of RFC 5892 §2.9: types L, V and T), Joining_Type (CONTEXTJ rule of ZERO WIDTH NON-JOINER) and the
+    Virama combining class (CONTEXTJ rules). The exceptions of RFC 5892 §2.6 are a fixed list. The same
+    generator also builds the property tables of R18 (Script_Extensions and the binary properties). A
+    test-scope generator rebuilds every table from the UCD files copied in the test resources, and a test
+    fails when the committed tables differ from what it generates.
   - **`java.net.IDN` is not used**: it implements IDNA2003 (RFC 3490, Nameprep over Unicode 3.2), which maps
     case and compatibility characters away, accepts symbols IDNA2008 disallows, removes or maps the
     characters IDNA2008 keeps (`ß`, `ς`, the joiners) and refuses everything assigned after Unicode 3.2.
@@ -530,9 +572,9 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
 
 ## R17. ECMA-262 regular expressions: one parser
 
-- **Decision**: one internal parser of the ECMA-262 `Pattern` grammar in Unicode mode (the `u` flag, the
-  edition current at implementation, 2025: named groups, lookbehind, property escapes, duplicate named groups
-  in different alternatives, pattern modifiers), with its early errors (a backreference to a missing group,
+- **Decision**: one internal parser of the ECMA-262 `Pattern` grammar in Unicode mode (the `u` flag), pinned
+  to **ECMA-262 2025** (16th edition: named groups, lookbehind, property escapes, duplicate named groups in
+  different alternatives, pattern modifiers), with its early errors (a backreference to a missing group,
   `\k` without named groups, `{n,m}` with `n > m`, a class range out of order, a lone `{`, `}` or `]`, an
   invalid escape in Unicode mode, a duplicate group name in one alternative, a quantifier on an assertion).
   It produces a syntax tree with the position of every node (an index in code points). The `regex` format
@@ -571,31 +613,35 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
       the group completes, and `\N` becomes `(?:\M\N|(?!\M))`: the marker set requires the text of the
       group, the marker unset matches empty. A reference to a duplicated name tries each of its groups the
       same way;
-    - **pattern modifiers** `(?ims-ims:…)`: `m` → `^` and `$` become assertions on the four ECMA-262 line
-      terminators; `s` → `.` becomes any code point; `i` → each literal and class is expanded to its
-      simple case folding equivalence class (Unicode `CaseFolding.txt` statuses C and S, embedded by R16),
-      and `\w`/`\W`/`\b`/`\B` gain U+017F and U+212A, as ECMA-262 Canonicalize does in Unicode mode;
+    - **pattern modifiers** `(?ims-ims:…)`, the only way an `i`, `m` or `s` reaches a pattern (a JSON Schema
+      pattern carries no flags): `m` → `^` and `$` become assertions on the four ECMA-262 line terminators;
+      `s` → `.` becomes any code point; `i` → every literal, class and property set is replaced by its case
+      closure under simple case folding (Unicode `CaseFolding.txt` statuses C and S, embedded by R16: the
+      closure of a set adds every code point whose folding equals the folding of a member), the closure
+      being taken **before** a class is negated, as ECMA-262 compares canonicalized characters; `\w` and
+      `\b`/`\B` gain U+017F and U+212A, and `\W` loses them, as the WordCharacters of ECMA-262 do in Unicode
+      mode with `i`;
     - **property escapes** `\p{…}`/`\P{…}`: `General_Category` (`gc`, every value and alias, the bare form
-      `\p{Lu}` included) → the Java category; `Script` (`sc`) → `\p{IsScript}` with the long name; the
-      binary properties with an identical platform definition (`Alphabetic`, `Assigned`, `ASCII`, `Any`,
-      `ASCII_Hex_Digit`, `Hex_Digit`, `Ideographic`, `Join_Control`, `Lowercase`, `Noncharacter_Code_Point`,
-      `Uppercase`, `White_Space`, `Emoji`, `Emoji_Component`, `Emoji_Modifier`, `Emoji_Modifier_Base`,
-      `Emoji_Presentation`, `Extended_Pictographic`) → the Java property or an explicit class. "Identical" is
-      checked, not assumed: the differential test of R21 compares every code point of each property with the
-      ECMA-262 engine, and a property that fails it moves to the refused list below.
+      `\p{Lu}` included) → the Java category; `Script` (`sc`) → `\p{IsScript}` with the long name (both
+      checked against the UCD 15.0 files by R21); `Script_Extensions` (`scx`) and **every binary property of
+      the ECMA-262 table** (`Alphabetic`, `ID_Start`, `Hex_Digit`, `Emoji`, `Math`, …, plus `Any`, `ASCII` and
+      `Assigned`) → an explicit class built from the tables R16 generates from UCD 15.0.0. No binary property
+      of `java.util.regex` is used: some differ from Unicode (Java's `\p{IsHex_Digit}` matches U+0660, which
+      Unicode's Hex_Digit does not);
+    - **backreferences to a group inside a lookaround**: from outside a negative lookaround that holds the
+      group → the empty text (ECMA-262 leaves every capture of a negative lookaround undefined once it
+      succeeds);
   - **Refused** at construction, naming the construct and its position (FR-031), because `java.util.regex`
     cannot express it with the ECMA-262 meaning:
-    - `Script_Extensions` (`scx`): the platform has no Script_Extensions data;
-    - every other binary property of the ECMA-262 table (`ID_Start`, `Dash`, `Math`, …): no identical
-      platform definition (the near ones, such as `Character.isUnicodeIdentifierStart`, differ on a few code
-      points);
-    - a property escape inside an `i` scope: the case closure of a property set is not computable from the
-      platform data;
+    - every other backreference to a group inside a lookaround (positive or negative, ahead or behind, the
+      reference inside or outside it): `java.util.regex` does not restore the groups set inside a lookaround
+      when it backtracks out of it, so a stale capture survives where ECMA-262 has none
+      (`/^(?:(?=(a))b|a)\1$/u` matches `"a"` in ECMA-262 and not in Java, with or without a marker);
     - a backreference inside an `i` scope: ECMA-262 compares the canonicalized text (simple case folding),
       Java compares with its own upper- and lower-case mappings, and the two differ (U+0130, U+0131);
     - a lookbehind Java cannot bound (`(?<=a+)`): Java requires an obvious maximum length;
-    - a capturing group inside a lookbehind that a backreference uses, and a backreference inside a
-      lookbehind: ECMA-262 matches a lookbehind from right to left, so its captures differ from Java's;
+    - a backreference inside a lookbehind: ECMA-262 matches a lookbehind from right to left, so the text it
+      compares differs from Java's;
     - a backreference to a group nested in a quantifier that can repeat (`{n,m}` with `m > 1`, `*`, `+`):
       ECMA-262 resets the captures of a quantified atom at each iteration and Java keeps the last one;
     - a quantifier count above `Integer.MAX_VALUE`.
@@ -603,10 +649,13 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
     after an assertion, `\c` without a letter, the Java-only syntax `\Q`, `\A`, `\z`, possessive quantifiers,
     `(?>…)`, `[a-z&&[^e]]` read as an intersection) is a syntax error of R17, reported the same way.
 - **Rationale**: the clarification of 2026-12-25 and FR-030/FR-031: translate what the platform can express
-  with the ECMA-262 meaning, refuse the rest by name. The marker trick is exact because a Java group never
-  loses a capture, so "marker set" is the same as "the group completed at least once"; the reset of
-  quantified captures is the one case where that differs, and it is refused. The case folding of `i` uses
-  the same embedded table as the IDN check, so no new data enters the library.
+  with the ECMA-262 meaning, refuse the rest by name. Outside lookarounds, Java restores a group's capture
+  when it backtracks out of the group, so "marker set" is the same as "the group completed on the current
+  path"; the two cases where Java keeps a capture ECMA-262 discards (the iterations of a repeated quantifier,
+  and backtracking out of a lookaround) are refused, and a group of a negative lookaround is always undefined
+  outside it. The case folding of `i` and the property tables come from the same generated UCD 15.0.0 data
+  as the IDN check, so no new kind of data enters the library; the refused list holds only what
+  `java.util.regex` cannot express at all, as FR-031 requires.
 - **Alternatives**: an embedded ECMA-262 engine (refused in 001-R8 and again: a dependency or a large engine
   in a core without runtime dependency); refusing modifiers and backreferences as 001-R8 did (refused by the
   clarification: they are expressible).
@@ -659,21 +708,30 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
 - **Decision**:
   - **Reference validator (SC-002)**: networknt `json-schema-validator` 3.0.9 stays the reference in both
     dialects; it implements `unevaluatedProperties`, `unevaluatedItems` and `$dynamicRef` (2020-12), every
-    format name of FR-020, and accepts a pluggable regular expression engine. The test adapter now gives it
-    `GraalJSRegularExpressionFactory`, so its `pattern`, `patternProperties` and `regex` format follow
-    ECMA-262, which removes the pattern exclusions of 001-R8. Its format checks are loose for some formats
-    (R15): there, the format corpora decide and each divergence is a listed exclusion of SC-002, with its
-    reason. dev.harrel `json-schema` stays the documented fallback of 001-R2, behind the
-    `ReferenceValidator` interface, should networknt diverge from the official suite on a keyword.
-  - **ECMA-262 engine (tests only)**: GraalJS (`org.graalvm.js:js-language` and
-    `org.graalvm.truffle:truffle-runtime`, 25.0.1, the version networknt 3.0.9 builds against), run on the
-    JDK 21 toolchain in interpreter mode. Its regular expression engine (TRegex) implements the current
-    ECMA-262 grammar, Unicode mode, lookbehind, named and duplicate groups and modifiers, and passes the
-    RegExp part of test262. One engine serves three oracles: the matches of SC-005 (a pattern and a text
+    format name of FR-020, and accepts a pluggable regular expression engine (`RegularExpressionFactory`).
+    Its own `GraalJSRegularExpressionFactory` is **not** used: it sets the `u` flag only from draft 2019-09
+    on (`unicode = order >= DRAFT_2019_09`), so in draft-07 it would compile `\p{L}`, `\u{…}` and a `.` on an
+    astral character without Unicode mode and break SC-002. The test sources hold their own factory,
+    `UnicodeRegularExpressionFactory`, which compiles every pattern as `new RegExp(p, "u")` through the same
+    polyglot context as the ECMA-262 oracle below, in both dialects, so the `pattern`, `patternProperties`
+    and `regex` format of networknt follow ECMA-262 in Unicode mode, which removes the pattern exclusions of
+    001-R8. Its format checks are looser than their RFC for some formats (R15): there, NTSchema follows the
+    RFC and the case is an exception of the amended FR-050, listed with its RFC rule. dev.harrel
+    `json-schema` stays the documented fallback of 001-R2, behind the `ReferenceValidator` interface, should
+    networknt diverge from the official suite on a keyword.
+  - **ECMA-262 engine (tests only)**: GraalJS 25.0.1, the version networknt 3.0.9 builds against, with the
+    artifacts networknt lists (`org.graalvm.sdk:graal-sdk`, `org.graalvm.js:js-language`,
+    `org.graalvm.truffle:truffle-runtime`), run on the JDK 21 toolchain in interpreter mode. The polyglot
+    context sets `js.ecmascript-version=2025`, so the modifiers and the duplicate group names of ECMA-262
+    2025 are on (R17). Its regular expression engine (TRegex) implements the ECMA-262 grammar, Unicode mode,
+    lookbehind, named and duplicate groups and modifiers, and passes the RegExp part of test262. It is the
+    oracle of the **matching semantics** only: the property values change between Unicode versions, so the
+    membership of every `\p{…}` table, the case folding and the IDN data are checked against the UCD 15.0.0
+    files themselves. One engine serves three oracles: the matches of SC-005 (a pattern and a text
     corpus, compared with the translation of R18 for every accepted pattern, and a refusal by R18 checked to
     name a construct), the `regex` format (`new RegExp(p, "u")` throws exactly when R17 refuses), and the
-    patterns of networknt. The differential corpora only use code points assigned in both the JDK's Unicode
-    version and GraalJS's. Refused: Rhino and Nashorn (incomplete ES2018+ regular expressions: lookbehind,
+    patterns of networknt. The differential corpora only use code points whose properties are the same in
+    UCD 15.0.0 and in the Unicode version of GraalJS. Refused: Rhino and Nashorn (incomplete ES2018+ regular expressions: lookbehind,
     property escapes, named groups), Joni (Oniguruma semantics, ECMAScript syntax only approximated),
     J2V8/Javet (native V8 binaries per platform), an external Node.js process (not reproducible offline).
   - **Format corpora (SC-004)**: per format, the valid and invalid examples of its RFC (copied with the
@@ -712,29 +770,34 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
 
 ## R22. Delivery slicing
 
-- **Decision**: six phases, each one or two PRs, each green on its own (`build`, `performanceTest`, SC-007
-  goldens), each with its Java API, its Kotlin forms and its tests:
-  1. **Frames and US1** (required keys, dependencies, property counts): the frame of R9 introduced under the
-     tests of spec 001 first (a refactoring PR that changes no output and no report), then `required`,
-     dependencies, `minProperties`/`maxProperties`, `missing-key`, the new keyword order, the dependency
-     translations, and the anomaly additions of R13 that do not need logic yet.
-  2. **US2** (logic): the common logic part, `ConstSchema`, the composition categories, held alternatives,
-     key selection, FR-042, the in-place cycle refusal, deduplication and data-order merge, SC-008.
-  3. **US3** (formats): the ECMA-262 parser of R17 (for `regex`), every format, the IDN tables and their
-     generator, `checkFormats`, GraalJS and the networknt regex factory in the test harness.
-  4. **US4** (keys, items, values): patterns of keys, key names, `contains`, tuple rest and bounds, unions and
-     untyped shapes, `VerdictSchema`, enumerations of containers, the annotations of R2.
-  5. **US5** (patterns): the translator of R18 on the parser of phase 3, `LegacyPatterns` and SC-005.
-  6. **US6** (identity): embedded documents, anchors, references by `$id`, dynamic references and scope,
-     annotations and `unevaluated*`, the draft-07 refusals of R7.
-  Phase 4 needs only phase 2; phase 5 needs phase 3; phase 6 needs phases 2 and 4 (`unevaluatedItems` lives on
-  the tuple of phase 4). A last PR refreshes the README, the changelog (`!` of R1) and the quickstart.
-- **Rationale**: the order of the priorities (three P1 stories first), and of the dependencies: the frame is
-  the base of everything, the parser serves both the `regex` format and the patterns. Splitting the frame
-  refactoring from US1 lets the review of the riskiest change of the traversal happen against an unchanged
-  test suite.
-- **Alternatives**: one PR per keyword (refused: forty PRs that each touch the traversal); patterns before
-  formats (refused: US3 is P1 and the parser is shared anyway).
+- **Decision**: eleven PR-sized phases, each green on its own (`build`, `performanceTest`, the goldens and
+  reports of spec 001), each with its Java API, its Kotlin forms, its tests, and the draft-07 refusal of
+  every construct it introduces (R7):
+
+  | Phase | Content | Depends on |
+  |---|---|---|
+  | 1 | US1 (P1) on frames: the frame and `Join` of R9 (exercised from the start by `dependentSchemas`, plus internal tests of the merge and the verdict), `required`, dependencies, property counts, `missing-key`, the keyword order of R6, the dependency translations, `DialectCheck` and `DialectException` with an empty refusal list | - |
+  | 2 | US2 (P1): `Logic` on every shape, `ConstSchema`, composition categories, held alternatives and selection, data-order merge and deduplication, in-place cycle refusal, FR-042 forms, SC-008 | 1 |
+  | 3a | US3 (P1), part 1: the ECMA-262 parser (R17), the `regex` format, the GraalJS harness (`UnicodeRegularExpressionFactory`, oracle context), `checkFormats` | 1 |
+  | 3b | US3, part 2: `duration`, `ipv4`, `ipv6`, `uri-reference`, `iri`, `iri-reference`, `uri-template`, `json-pointer`, `relative-json-pointer`, `hostname` without the A-label decoding, with their corpora | 3a |
+  | 3c | US3, part 3: the UCD generator and the Unicode tables, Punycode, IDNA2008, the A-labels of `hostname`, `idn-hostname`, `idn-email`, the IANA cross-check | 3b |
+  | 4 | US4 (P2): patterns of keys, key names, `contains` and its bounds, tuple rest modes and bounds, `UnionSchema`, `VerdictSchema`, enumerations of containers, the annotations of R2; refusals of `minContains`/`maxContains` in draft-07 | 2 |
+  | 5 | US5 (P2): the translator of R18, the property tables (Script_Extensions, binary properties) added to the generator of 3c, `i` case closure, `LegacyPatterns`, SC-005 | 3a, 3c |
+  | 6a | US6 (P3), part 1: embedded documents, anchors, the static `Reference` kinds; refusal of a shape with both a document `$id` and an anchor in draft-07 | 2 |
+  | 6b | US6, part 2: annotation collection and `unevaluatedProperties`/`unevaluatedItems`; their draft-07 refusals | 2, 4 |
+  | 6c | US6, part 3: dynamic anchors and references, the dynamic scope; their draft-07 refusals | 6a |
+  | 7 | README, changelog (`!` of R1), quickstart run end to end | all |
+
+  Phases 3a to 3c and 5 touch the formats, the patterns and the test harness only, so they can run in
+  parallel with 2, 4 and 6a to 6c.
+- **Rationale**: the order of the priorities (the three P1 stories first) and of the dependencies: the frame
+  is the base of every composition, the parser serves both the `regex` format and the patterns, the UCD
+  generator serves both IDNA and the property escapes. Landing the refusal framework in phase 1 means no
+  phase ever writes one of its constructs approximately in draft-07 (FR-041). Merging the frame into US1
+  gives it a real user from its first PR.
+- **Alternatives**: a frame-only refactoring PR before US1 (refused: code no test of the spec exercises); one
+  PR per keyword (refused: forty PRs that each touch the traversal); patterns before formats (refused: US3
+  is P1 and the parser is shared anyway).
 
 ## R23. Compatibility with spec 003
 
@@ -750,8 +813,10 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
   - **Draft-07 neighbours of `$ref`** (spec 003, FR-008): the writer of spec 002 never writes a sibling beside
     a `$ref` in draft-07 (identity included, R7), so spec 003 can give that form to the ignored neighbours it
     reads, and refuse their 2020-12 writing through the `DialectException` of R7.
-  - **External references** (spec 003, FR-011): `Reference` already names a definition, an anchor or the root
-    of a document by `$id`; spec 003 lets that `$id` be a document of the registry instead of an embedded one.
+  - **External references** (spec 003, FR-011): `Reference` already names a definition, an anchor, a dynamic
+    anchor or the root of a document by `$id` (`"extended#meta"`, `"inner_scope#thingy"` of the suite's
+    `dynamicRef.json` included); spec 003 lets that `$id` be a document of the registry instead of an
+    embedded one.
     Embedding (spec 003, FR-018) is `SchemaDocument.Builder.embed`.
   - **Inline `$id` and anchors** of a third-party document: spec 003 reads them as an embedded document or a
     definition with a reference in their place (R4 shows the verdict is the same).
@@ -759,10 +824,14 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
     verdict of a frame has room for "undecided" (R9).
   - **Preserved annotations and unknown formats** (spec 003, FR-004): `Metadata` grows by addition, so a slot
     for preserved keywords (an unknown `format` name included) can be added there.
-  - **Deliberate refusals** (spec 003, FR-007): the construction refusals of R5 that JSON Schema accepts (a
-    required key forbidden by a closed object, the in-place cycle, the inverted bounds of spec 001 and of
-    R5) are refusals spec 003 has to list; its current list names only two of them. Reported to the parent
-    thread, not changed here.
+  - **Ignored keywords the suite tests** (spec 003, SC-010): `then`/`else` without `if` and
+    `minContains`/`maxContains` without `contains` are kept and written with no effect, and one dependency key
+    may carry both required keys and a shape (R5), so none of those cases needs an exclusion. A draft-07
+    `dependencies` entry written as `{"allOf": [{"required": […]}, shape]}` reads back as a shape and writes
+    the same text.
+  - **Deliberate refusals** (spec 003, FR-007): the construction refusals of specs 001 and 002 that JSON
+    Schema accepts are refusals spec 003 has to list; the parent thread updates that list on the spec 003
+    branch. They are listed in the plan ("Open points").
 - **Rationale**: the brief ("the 002 design does not block spec 003").
 - **Alternatives**: none; this entry is a check, not a choice.
 

@@ -19,6 +19,9 @@ public open class MetaScope {
     public fun not(shape: Schema)
     /** `if` / `then` / `else`: both branches optional, `if` alone is kept and written. */
     public fun condition(test: Schema, then: Schema? = null, otherwise: Schema? = null)
+    /** `then` and `else` without `if`: kept and written, no effect on the verdict. */
+    public var then: Schema?
+    public var otherwise: Schema?
     public var anchor: String?
     public var dynamicAnchor: String?
     public var readOnly: Boolean
@@ -39,6 +42,8 @@ top-level `anyOf(…)` factory, so inside `obj { … }`, which is both a `MetaSc
 ```kotlin
 public class ArrayScope : MetaScope {
     public fun contains(shape: Schema, min: Int? = null, max: Int? = null)
+    public var minContains: Int?               // also settable without contains, with no effect
+    public var maxContains: Int?
     public fun unevaluatedItems(shape: Schema)
 }
 
@@ -50,6 +55,8 @@ public class TupleScope : MetaScope {
     public var maxItems: Int?
     public var unique: Boolean
     public fun contains(shape: Schema, min: Int? = null, max: Int? = null)
+    public var minContains: Int?
+    public var maxContains: Int?
     public fun unevaluatedItems(shape: Schema)
 }
 
@@ -88,7 +95,7 @@ public interface ShapeFactory {
     public fun refAnchor(anchor: String, document: String? = null, meta: MetaScope.() -> Unit = {}): RefSchema
     public fun ref(document: String, name: String, meta: MetaScope.() -> Unit = {}): RefSchema
     public fun refDocument(document: String, meta: MetaScope.() -> Unit = {}): RefSchema
-    public fun dynamicRef(anchor: String, meta: MetaScope.() -> Unit = {}): RefSchema
+    public fun dynamicRef(anchor: String, document: String? = null, meta: MetaScope.() -> Unit = {}): RefSchema
 }
 ```
 

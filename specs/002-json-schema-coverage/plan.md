@@ -36,8 +36,11 @@ The approach, decided in [research.md](research.md):
   the JDK gives plus generated UCD 15.0.0 tables for what it lacks (never `java.net.IDN`, which is IDNA2003);
   one ECMA-262 parser in Unicode mode serving the `regex` format and a translator to `java.util.regex` with
   the ECMA-262 meaning, which replaces the whitelist of spec 001 without changing any pattern it accepted.
-- **Tests** (R21): networknt 3.0.9 stays the reference validator, now with its GraalJS regular expression
-  engine; GraalJS (test only) is also the ECMA-262 oracle of the patterns and of the `regex` format; format
+- **Tests** (R21): networknt 3.0.9 stays the reference validator, now with a test-only regular expression
+  factory that compiles every pattern through GraalJS with the `u` flag, in both dialects (networknt's own
+  factory drops `u` before 2019-09); GraalJS (test only) is also the ECMA-262 oracle of the matching
+  semantics of the patterns and of the `regex` format, the Unicode property values being checked against
+  the UCD 15.0.0 files; format
   corpora from the RFCs and the official suite; curated suite cases checked four ways; no test-only reader
   (spec 003 runs the full suite).
 
@@ -47,11 +50,12 @@ The approach, decided in [research.md](research.md):
 
 **Primary Dependencies**: none at runtime for `core` (unchanged). `kotlin`: `core` + `kotlin-stdlib` as
 `api` (unchanged). Test, core only: JUnit 6.1.3 (BOM), networknt `json-schema-validator` 3.0.9, Jackson 3.1.8
-(both present), and new: GraalJS 25.0.1 (`org.graalvm.js:js-language`, `org.graalvm.truffle:truffle-runtime`,
-the optional dependencies networknt 3.0.9 builds its `GraalJSRegularExpressionFactory` against).
+(both present), and new: GraalJS 25.0.1 (`org.graalvm.sdk:graal-sdk`, `org.graalvm.js:js-language`,
+`org.graalvm.truffle:truffle-runtime`, the optional dependencies networknt 3.0.9 lists for its GraalJS
+support), its polyglot context set to `js.ecmascript-version=2025`.
 
-**Storage**: N/A (library). Test resources gain RFC corpora, more suite excerpts (same pinned tag), UCD
-15.0.0 data files and the IANA IDNA derived property table for Unicode 15.0.0.
+**Storage**: N/A (library). Test resources gain RFC corpora, more suite excerpts (same pinned tag), the UCD
+15.0.0 data files the generator reads, and the IANA IDNA derived property table for Unicode 15.0.0.
 
 **Testing**: JUnit Platform; Java tests in the core, Kotlin tests in the DSL module; goldens, meta-schema
 conformance, verdict parity with networknt in both dialects, differential pattern tests against GraalJS,
@@ -72,7 +76,7 @@ models (FR-056); exact ECMA-262 meaning of patterns (FR-030); every written sche
 meta-schema (SC-001).
 
 **Scale/Scope**: 6 user stories, about 45 keywords across two dialects, 3 new shapes, 7 new
-categories, 13 new formats, the full ECMA-262 pattern grammar; delivered in six phases (R22).
+categories, 13 new formats, the full ECMA-262 pattern grammar; delivered in eleven PR-sized phases (R22).
 
 No `NEEDS CLARIFICATION` remains: every open technical point is decided in [research.md](research.md).
 
@@ -90,7 +94,7 @@ No `NEEDS CLARIFICATION` remains: every open technical point is decided in [rese
 | Java 21 toolchain, conventions in `buildSrc` untouched | Only `gradle/libs.versions.toml` and the module scripts change (GraalJS test dependencies in `modules/core`, ABI validation and nothing else in `modules/kotlin`). | ✅ |
 | Spotless, OpenRewrite `UpgradeToJava21` | Unchanged gates; the generated Unicode table is formatted like any source (or kept as a resource read at class initialisation if its size makes the formatter slow, decided at implementation, both zero-dependency). | ✅ |
 | `final` everywhere, Javadoc/KDoc on every public API | Unchanged rules; `-Xdoclint:all` and `explicitApi()` enforce them. | ✅ |
-| Dependencies in `gradle/libs.versions.toml` | `graaljs = "25.0.1"` and its two libraries added to the catalog. | ✅ |
+| Dependencies in `gradle/libs.versions.toml` | `graaljs = "25.0.1"` and its three libraries added to the catalog. | ✅ |
 | No fat JAR for libraries | Unchanged. | ✅ |
 
 No gap: the Complexity Tracking section stays empty.
@@ -126,7 +130,7 @@ specs/002-json-schema-coverage/
 ### Source Code (repository root)
 
 ```text
-gradle/libs.versions.toml                     # + graaljs 25.0.1 (js-language, truffle-runtime)
+gradle/libs.versions.toml                     # + graaljs 25.0.1 (graal-sdk, js-language, truffle-runtime)
 
 modules/core/
 ├── build.gradle.kts                          # + GraalJS testImplementation; test JVM property for GraalJS warnings
@@ -156,7 +160,8 @@ modules/core/
     │       └── unicode/    UnicodeTables.java (generated), CaseFolding.java (new)
     └── test/
         ├── java/re/neotamia/schema/
-        │   ├── testing/    NetworkntReferenceValidator (GraalJS regex), GraalJs (ECMA-262 oracle),
+        │   ├── testing/    NetworkntReferenceValidator, UnicodeRegularExpressionFactory (networknt
+        │   │               patterns as `new RegExp(p, "u")`), GraalJs (ECMA-262 oracle, ES2025),
         │   │               LegacyPatterns (spec 001 translator, oracle of SC-005), SuiteCase, SuiteCatalog
         │   ├── internal/regex/    EcmaParserTest, EcmaPatternsTest, EcmaDifferentialTest,
         │   │                      LegacyPatternsDifferentialTest
@@ -169,8 +174,11 @@ modules/core/
         └── resources/
             ├── test-suite/{draft7,draft2020-12}/…   # more files, same pinned tag, README table extended
             ├── rfc-corpora/<format>.json             # examples of each RFC section, with the section
-            ├── ucd/15.0.0/…                           # CaseFolding, DerivedCoreProperties (DICP),
-            │                                          # DerivedJoiningType, DerivedCombiningClass, with licence
+            ├── ucd/15.0.0/…                           # CaseFolding, DerivedCoreProperties, PropList,
+            │                                          # DerivedBinaryProperties, DerivedNormalizationProps,
+            │                                          # emoji-data, Scripts, ScriptExtensions,
+            │                                          # DerivedGeneralCategory, HangulSyllableType,
+            │                                          # DerivedJoiningType, DerivedCombiningClass, licence
             ├── iana/idna-tables-15.0.0.csv            # derived property oracle, with its source
             ├── golden/<case>.<dialect>.json           # new cases only; spec 001 goldens untouched
             └── datasets/<case>/{valid,invalid}/*.json
@@ -191,44 +199,76 @@ the published Javadoc like `internal` itself.
 
 ## Delivery phases (input of `/speckit-tasks`)
 
-Each phase is one PR, or two where noted, green on its own (`build`, `performanceTest`, the spec 001 goldens
-and reports), and brings its Java API, its Kotlin forms, its goldens, data sets and suite cases. Order and
-dependencies: [research.md](research.md) R22.
+Eleven phases, the same as [research.md](research.md) R22. Each phase is one PR, green on its own (`build`,
+`performanceTest`, the goldens and reports of spec 001), and brings its Java API, its Kotlin forms, its
+goldens, data sets and suite cases, and the draft-07 refusal of every construct it introduces (FR-041: no
+phase ever writes one of its constructs approximately in draft-07).
 
 | Phase | Stories | Content | Depends on |
 |---|---|---|---|
-| 1a | - | Frames and `Join` introduced in `Traversal` under the unchanged spec 001 suite (no new behaviour); `ModelGraph` replacing the ad hoc walks of `SchemaDocument` and `Traversal`; ABI baseline of the Kotlin module | - |
-| 1b | US1 (P1) | `required`, `requiredProperty`, dependencies, property counts, `missing-key`; keyword order of R6; dependency translations; the refusal of a required key a closed object forbids | 1a |
-| 2 | US2 (P1) | `Logic` on every shape, `ConstSchema`, the composition categories, held alternatives and selection (R13, R14), data-order merge and deduplication, no cascade, in-place cycle refusal, FR-042 forms, `CompositionPerformanceTest` (SC-008) | 1b |
-| 3 | US3 (P1) | ECMA-262 parser (R17) for `regex`; every format of R15; Punycode, IDNA, generated Unicode tables and their generator; `checkFormats`; GraalJS in the test harness and in networknt | 1a |
-| 4 | US4 (P2) | `patternProperties`, `propertyNames`, `contains` and bounds, tuple rest modes and bounds, `UnionSchema`, `VerdictSchema`, enumerations of containers, the annotations of R2 | 2 |
-| 5 | US5 (P2) | translator of R18 on the parser of phase 3, `LegacyPatterns`, SC-005 and the GraalJS differential corpus | 3 |
-| 6 | US6 (P3) | embedded documents, anchors, `Reference` kinds, dynamic references and scope, annotations and `unevaluated*`, the draft-07 refusals of R7 with `DialectException` | 2, 4 |
+| 1 | US1 (P1) | Frames and `Join` in `Traversal` (exercised by `dependentSchemas`, plus internal tests of the merge, the deduplication and the verdict with the default severities); `ModelGraph` replacing the ad hoc walks; `required`, `requiredProperty`, dependencies (one key may hold both kinds), property counts, `missing-key`; keyword order of R6; dependency translations; `DialectCheck` and `DialectException` with an empty refusal list; ABI baseline of the Kotlin module | - |
+| 2 | US2 (P1) | `Logic` on every shape (`then`/`otherwise` kept without `when`), `ConstSchema`, the composition categories, held alternatives and selection (R13, R14), data-order merge, no cascade, in-place cycle refusal, FR-042 forms, `CompositionPerformanceTest` (SC-008) | 1 |
+| 3a | US3 (P1) | ECMA-262 2025 parser (R17), `regex` format, `checkFormats`, GraalJS harness (`UnicodeRegularExpressionFactory` in networknt, ES2025 oracle context) | 1 |
+| 3b | US3 | `duration`, `ipv4`, `ipv6`, `uri-reference`, `iri`, `iri-reference`, `uri-template`, `json-pointer`, `relative-json-pointer`, `hostname` without A-label decoding, their corpora and the FR-050 exception list | 3a |
+| 3c | US3 | UCD generator and Unicode tables, Punycode, IDNA2008, A-labels of `hostname`, `idn-hostname`, `idn-email`, IANA cross-check | 3b |
+| 4 | US4 (P2) | `patternProperties`, `propertyNames`, `contains` and bounds (kept without `contains`), tuple rest modes and bounds, `UnionSchema`, `VerdictSchema`, enumerations of containers, the annotations of R2; draft-07 refusals of `minContains`/`maxContains` | 2 |
+| 5 | US5 (P2) | translator of R18, Script_Extensions and binary property tables added to the generator, `i` case closure, `LegacyPatterns`, SC-005 and the GraalJS differential corpus | 3a, 3c |
+| 6a | US6 (P3) | embedded documents, anchors, static `Reference` kinds; draft-07 refusal of a shape with both a document `$id` and an anchor | 2 |
+| 6b | US6 | annotation collection, `unevaluatedProperties`, `unevaluatedItems`; their draft-07 refusals | 2, 4 |
+| 6c | US6 | dynamic anchors and references (current or another document), dynamic scope; their draft-07 refusals | 6a |
 | 7 | - | README, changelog (`feat(core)!` of R1 recorded), quickstart run end to end | all |
 
-Phases 3 and 5 can run in parallel with 2 and 4 (they touch `Patterns`, `Formats` and the test harness only).
-The `!` commits are the ones of phases 2 (`ConstSchema`), 4 (`UnionSchema`, `VerdictSchema`).
+Phases 3a to 3c and 5 touch `Patterns`, `Formats`, the Unicode tables and the test harness only, so they can
+run in parallel with 2, 4 and 6a to 6c. The `!` commits are the ones of phases 2 (`ConstSchema`) and 4
+(`UnionSchema`, `VerdictSchema`).
+
+## Exceptions of FR-050 (verdict parity with the reference validator)
+
+FR-050, as amended, lets NTSchema's verdict differ from networknt's in three cases only. `ReferenceVerdictTest`
+holds this list, each entry with its RFC rule; the corpora of phases 3a to 3c complete it.
+
+| Case | networknt 3.0.9 | NTSchema, with the rule |
+|---|---|---|
+| `duration`, `uuid` written in draft-07 | ignored (not draft-07 formats) | checked, FR-021 |
+| `duration` | elements not chained: accepts `P1Y2D`, `PT1H2S` (non-strict variant: also signs and fractions) | refused: RFC 3339 Appendix A ABNF |
+| `hostname` | no total length bound; `xn--` labels not decoded | RFC 1123 §2.1 (253 octets); RFC 5890 §2.3.2.1 (an A-label decodes into a valid U-label) |
+| `json-pointer` | refuses `#` in a reference token | accepted: RFC 6901 §3 (`unescaped` includes U+0023) |
+| `relative-json-pointer` | -01 grammar: refuses `0+1`, refuses `#` in tokens | draft-bhutton-relative-json-pointer-00 §3, in both dialects (the draft-07 acceptance of `0+1` is the named exception of the amendment) |
+| `uri-template` | accepts the space, `'` and `\` in literals | refused: RFC 6570 §2.1 `literals` |
 
 ## Open points
 
 - **NTConfig to inform** (outside this repository): the new permits of `Schema` (`!`), the new categories
   (its reports may now hold `missing-key` and composition anomalies), `checkFormats`, and that an object can
   now require keys. To carry into `NTConfig/docs/roadmap.md` (constitution, "Development flow").
-- **Spec 003, list of deliberate refusals** (not edited here): its FR-007 lists two refusals of documents
-  that JSON Schema accepts; the construction refusals of spec 001 and of R5 (inverted bounds of every kind, a
-  required key a closed object forbids, an in-place reference cycle) are in the same situation and belong in
-  that list (R23).
-- **Choices to confirm at review**, decided here because the spec leaves them technical:
-  `relative-json-pointer` follows the 2020-12 grammar in both dialects (R15); `hostname` accepts one trailing
-  dot unless the pinned suite says otherwise, in which case the suite decides and this plan's rule follows
-  it (R15); anchors and `$id` live only on documents and definitions (R4).
-- **To verify when the phase starts**: GraalJS 25.0.1 on the JDK 21 toolchain in interpreter mode (fallback:
-  the newest version networknt accepts that runs on JDK 21); the availability of the IANA derived property
-  table for Unicode 15.0.0 (fallback: the table computed from the UCD files by the RFC 5892 algorithm, checked
-  against the IDN cases of the suite only); the name and stability of the ABI validation of the Kotlin Gradle
-  plugin 2.5 (fallback: a test that compares the public declarations of the module with a committed list).
-- **SC-002 exclusions**: the list starts empty; each entry is a format case where networknt and the corpus
-  disagree, or the index manipulation of `relative-json-pointer`, with its reason.
+- **Spec 003, list of deliberate refusals** (the parent thread updates it on the spec 003 branch): the
+  construction refusals of specs 001 and 002 for schemas that JSON Schema accepts.
+  - Spec 001: a default that does not conform to its shape; `minLength > maxLength`; an empty numeric
+    interval (`minimum > maximum`, `minimum` 5 with `exclusiveMaximum` 5, and the like); `minItems > maxItems`;
+    `minProperties > maxProperties` of a dictionary; an `enum` that is empty or holds two equal values (JSON
+    equality); a cycle of references without a container (`A = ref B`, `B = ref A`); a number written with
+    more than 10,000 digits; a definition name outside `[A-Za-z0-9._-]+`; a document `$id` with a non-empty
+    fragment, refused in draft-07 too.
+  - Spec 002: a required key that a closed object without `patternProperties` forbids (absent from
+    `properties`, `additionalProperties: false`); `minProperties > maxProperties` of an object;
+    `minContains > maxContains`, with or without `contains`; `minItems > maxItems` of a tuple; a closed tuple
+    whose `minItems` exceeds its prefix items; a cycle of in-place parts (references, `allOf`, `anyOf`,
+    `oneOf`, `not`, `if`/`then`/`else`, dependent schemas, type members) that never descends into the value,
+    which extends the cycle rule of spec 001; an anchor name outside `[A-Za-z][-A-Za-z0-9._]*` (2020-12 also
+    allows a leading `_`); a reference from an embedded resource to another resource when the root document
+    has no absolute `$id` (a reader can supply the retrieval URI as that `$id`); the patterns R18 refuses (a
+    backreference to a group inside a lookaround outside the negative-lookaround case, a backreference inside
+    a lookbehind, under an `i` modifier or to a group in a repeated quantifier, a lookbehind without an
+    obvious maximum length, a quantifier count above 2147483647), which spec 003's FR-007 covers already
+    under "a construct the platform cannot express".
+- **Choice to confirm at review**: anchors and `$id` live only on documents and definitions (R4); spec 003
+  reads an inline one as a definition with a reference in its place.
+- **To verify when the phase starts**: GraalJS 25.0.1 on the JDK 21 toolchain in interpreter mode, with
+  `js.ecmascript-version=2025` (fallback: the newest version networknt accepts that runs on JDK 21); the
+  availability of the IANA derived property table for Unicode 15.0.0 (fallback: the table computed from the
+  UCD files by the RFC 5892 algorithm, checked against the IDN cases of the suite only); the name and
+  stability of the ABI validation of the Kotlin Gradle plugin 2.5 (fallback: a test that compares the public
+  declarations of the module with a committed list).
 
 ## Complexity Tracking
 
