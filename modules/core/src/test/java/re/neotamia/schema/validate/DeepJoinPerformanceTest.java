@@ -2,6 +2,7 @@ package re.neotamia.schema.validate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.LinkedHashMap;
@@ -99,6 +100,13 @@ class DeepJoinPerformanceTest {
         assertEquals(Category.NO_ALTERNATIVE_MATCHES, first.category());
         assertEquals(levels, first.alternatives().getFirst().anomalies().size(), "the first alternative holds every level below and the leaf");
         assertEquals("$" + ".next".repeat(levels), first.alternatives().getFirst().anomalies().getLast().path().toString());
+
+        final ValidationReport moved = assertTimeoutPreemptively(Duration.ofSeconds(5),
+                () -> report.prefixed(Path.of("cfg")).withSeverity(Category.WRONG_TYPE, Severity.WARNING), "a report is moved without copying its paths");
+        final Anomaly leaf = moved.anomalies().getFirst().alternatives().getFirst().anomalies().getLast();
+        assertEquals("$.cfg" + ".next".repeat(levels), leaf.path().toString(), "the held anomalies move at every depth");
+        assertEquals(Severity.WARNING, leaf.severity());
+        assertTrue(leaf == moved.anomalies().getLast(), "an instance held at several places is moved once");
     }
 
     /** {@code {"v": "bad", "c": {"v": "bad", "c": …}}} over a number of levels, with {@code v} before {@code c} in the order of the data. */

@@ -322,6 +322,8 @@ final class Frame {
         private final Set<Segment> components;
         /** The digest of the anomalies of the segment, computed once by a table of identities: it depends on their content alone. */
         private Digest digest;
+        /** The segment as a list of anomalies, made once. */
+        private SharedAnomalies view;
 
         private Segment(List<Item> items, Position base, Set<Segment> components) {
             this.items = items;
@@ -354,6 +356,12 @@ final class Frame {
         /** The items of the segment, in order. */
         List<Item> items() {
             return items;
+        }
+
+        /** The anomalies of the segment as a shared list, one instance per segment, so that a walk of held anomalies visits the segment once. */
+        SharedAnomalies view() {
+            if (view == null) view = new SharedAnomalies(items, count);
+            return view;
         }
 
         @Override

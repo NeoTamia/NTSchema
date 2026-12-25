@@ -2,16 +2,19 @@ package re.neotamia.schema.validate;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.AbstractList;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 import re.neotamia.schema.internal.JsonText;
 import re.neotamia.schema.internal.SharedAnomalies;
@@ -181,86 +184,176 @@ public final class Anomaly {
      */
     public Anomaly prefixed(Path base) {
         Objects.requireNonNull(base, "The base path must not be null.");
-        return rebuild(this, anomaly -> anomaly.prefixedAlone(base));
+        return prefixed(List.of(this), base).getFirst();
     }
 
-    private Anomaly prefixedAlone(Path base) {
-        final Cycle moved = cycle == null ? null : new Cycle(cycle.kind(), base.resolve(cycle.target()));
+    /**
+     * Anomalies moved under a base path together, so that an anomaly they share is moved once and the paths they share are moved once.
+     *
+     * @param anomalies the anomalies
+     * @param base the path to prepend
+     * @return the moved anomalies, in the same order
+     */
+    static List<Anomaly> prefixed(List<Anomaly> anomalies, Path base) {
+        final Map<Path, Path> paths = new IdentityHashMap<>();
+        return rebuild(anomalies, anomaly -> anomaly.prefixedAlone(base, paths));
+    }
+
+    private Anomaly prefixedAlone(Path base, Map<Path, Path> paths) {
+        final Cycle moved = cycle == null ? null : new Cycle(cycle.kind(), cycle.target().movedUnder(base, paths));
         final String rendered = moved == null ? found : moved.render();
         final String text = generated ? oneLine(generateMessage(category, expected, rendered)) : message;
-        return new Anomaly(base.resolve(path), category, severity, expected, rendered, text, moved, generated, alternatives, selection);
+        return new Anomaly(path.movedUnder(base, paths), category, severity, expected, rendered, text, moved, generated, alternatives, selection);
     }
 
     /**
-     * A copy of this anomaly where the anomalies of one category, itself and those it holds at every depth, take another severity.
+     * Anomalies where those of one category, themselves and those they hold at every depth, take another severity.
      *
+     * @param anomalies the anomalies
      * @param category the category
      * @param replaced the new severity
-     * @return the copy, or this anomaly when nothing changes
+     * @return the anomalies, each one itself when nothing changes in it
      */
-    Anomaly withSeverity(Category category, Severity replaced) {
-        return rebuild(this, anomaly -> anomaly.category.equals(category) ? anomaly.withSeverity(replaced) : anomaly);
+    static List<Anomaly> withSeverity(List<Anomaly> anomalies, Category category, Severity replaced) {
+        return rebuild(anomalies, anomaly -> anomaly.category.equals(category) ? anomaly.withSeverity(replaced) : anomaly);
     }
 
     /**
-     * Every anomaly this one holds, the alternatives in order, then the anomalies of its selection.
+     * Rebuilds anomalies and every anomaly they hold, the held ones first, with an explicit stack: a report nested a hundred thousand levels deep is moved
+     * without a recursion per level. An anomaly held at several places is rebuilt once, and so is a segment of anomalies the validator shares
+     * ({@link SharedAnomalies}): a rebuilt list of held anomalies is a view of the list it replaces, through the rebuilt anomalies, not a copy.
      *
-     * @return the held anomalies, empty for an anomaly that holds none
-     */
-    List<Anomaly> held() {
-        if (alternatives.isEmpty() && selection == null) return List.of();
-        final List<Anomaly> held = new ArrayList<>();
-        alternatives.forEach(alternative -> held.addAll(alternative.anomalies()));
-        if (selection != null) held.addAll(selection.anomalies());
-        return held;
-    }
-
-    /**
-     * Rebuilds an anomaly and every anomaly it holds, the held ones first, with an explicit stack: a report nested ten thousand levels deep is moved without a
-     * recursion per level. An anomaly held at two places is rebuilt once.
-     *
-     * @param root the anomaly
+     * @param roots the anomalies
      * @param alone what becomes of one anomaly, its held anomalies aside
-     * @return the rebuilt anomaly
+     * @return the rebuilt anomalies, in the same order
      */
-    private static Anomaly rebuild(Anomaly root, UnaryOperator<Anomaly> alone) {
-        if (root.held().isEmpty()) return alone.apply(root);
+    private static List<Anomaly> rebuild(List<Anomaly> roots, UnaryOperator<Anomaly> alone) {
         final Map<Anomaly, Anomaly> rebuilt = new IdentityHashMap<>();
-        final Deque<Anomaly> pending = new ArrayDeque<>();
-        pending.push(root);
-        while (!pending.isEmpty()) {
-            final Anomaly current = pending.peek();
-            if (rebuilt.containsKey(current)) {
-                pending.pop();
-                continue;
-            }
-            boolean ready = true;
-            for (Anomaly held : current.held()) {
-                if (!rebuilt.containsKey(held)) {
-                    pending.push(held);
-                    ready = false;
+        final Map<List<?>, Rebuilt> views = new IdentityHashMap<>();
+        final Set<List<?>> done = Collections.newSetFromMap(new IdentityHashMap<>());
+        final List<Anomaly> out = new ArrayList<>(roots.size());
+        final Deque<Object> pending = new ArrayDeque<>();
+        for (Anomaly root : roots) {
+            pending.push(root);
+            while (!pending.isEmpty()) {
+                final Object current = pending.peek();
+                if (current instanceof List<?> segment) {
+                    if (done.contains(segment) || ready(parts(segment), rebuilt, done, pending)) {
+                        done.add(segment);
+                        pending.pop();
+                    }
+                    continue;
                 }
+                final Anomaly anomaly = (Anomaly) current;
+                if (rebuilt.containsKey(anomaly)) {
+                    pending.pop();
+                    continue;
+                }
+                boolean ready = true;
+                for (Alternative alternative : anomaly.alternatives) {
+                    ready &= ready(parts(alternative.anomalies()), rebuilt, done, pending);
+                }
+                if (anomaly.selection != null) ready &= ready(parts(anomaly.selection.anomalies()), rebuilt, done, pending);
+                if (!ready) continue;
+                pending.pop();
+                rebuilt.put(anomaly, rebuilt(anomaly, alone.apply(anomaly), rebuilt, views));
             }
-            if (!ready) continue;
-            pending.pop();
-            final Anomaly self = alone.apply(current);
-            final List<Alternative> alternatives = new ArrayList<>(current.alternatives.size());
-            for (Alternative alternative : current.alternatives) {
-                alternatives.add(new Alternative(alternative.index(), moved(alternative.anomalies(), rebuilt)));
-            }
-            final Selection selection = current.selection == null
-                    ? null
-                    : new Selection(current.selection.key(), current.selection.alternative, moved(current.selection.anomalies(), rebuilt));
-            rebuilt.put(current, new Anomaly(self.path, self.category, self.severity, self.expected, self.found, self.message, self.cycle, self.generated,
-                    Collections.unmodifiableList(alternatives), selection));
+            out.add(rebuilt.get(root));
         }
-        return rebuilt.get(root);
+        return out;
     }
 
-    private static List<Anomaly> moved(List<Anomaly> anomalies, Map<Anomaly, Anomaly> rebuilt) {
-        final List<Anomaly> moved = new ArrayList<>(anomalies.size());
-        anomalies.forEach(anomaly -> moved.add(rebuilt.get(anomaly)));
-        return Collections.unmodifiableList(moved);
+    /**
+     * The parts of a list of held anomalies: its anomalies, or the anomalies and shared segments of a list that shares segments (one the validator holds, or
+     * one rebuilt from it).
+     */
+    private static List<?> parts(List<?> anomalies) {
+        if (anomalies instanceof SharedAnomalies shared) return shared.parts();
+        return anomalies instanceof Rebuilt view ? view.parts() : anomalies;
+    }
+
+    /** Tells whether every part is rebuilt, and pushes those that are not. */
+    private static boolean ready(List<?> parts, Map<Anomaly, Anomaly> rebuilt, Set<List<?>> done, Deque<Object> pending) {
+        boolean ready = true;
+        for (Object part : parts) {
+            final boolean known = part instanceof List<?> segment ? done.contains(segment) : rebuilt.containsKey(part);
+            if (!known) {
+                pending.push(part);
+                ready = false;
+            }
+        }
+        return ready;
+    }
+
+    /** An anomaly rebuilt alone, given the rebuilt versions of the anomalies it holds. */
+    private static Anomaly rebuilt(Anomaly current, Anomaly self, Map<Anomaly, Anomaly> rebuilt, Map<List<?>, Rebuilt> views) {
+        if (current.alternatives.isEmpty() && current.selection == null) return self;
+        final List<Alternative> alternatives = new ArrayList<>(current.alternatives.size());
+        for (Alternative alternative : current.alternatives) {
+            alternatives.add(new Alternative(alternative.index(), new Rebuilt(alternative.anomalies(), rebuilt, views)));
+        }
+        final Selection selection = current.selection == null
+                ? null
+                : new Selection(current.selection.key(), current.selection.alternative, new Rebuilt(current.selection.anomalies(), rebuilt, views));
+        return new Anomaly(self.path, self.category, self.severity, self.expected, self.found, self.message, self.cycle, self.generated,
+                Collections.unmodifiableList(alternatives), selection);
+    }
+
+    /**
+     * A list of held anomalies seen through their rebuilt versions: immutable, linear to iterate, and sharing the list it replaces. Its parts are those of that
+     * list, rebuilt, its shared segments seen the same way, one view per segment, so that the next rebuild still visits each segment once.
+     */
+    private static final class Rebuilt extends AbstractList<Anomaly> {
+
+        private final List<Anomaly> original;
+        private final Map<Anomaly, Anomaly> rebuilt;
+        private final Map<List<?>, Rebuilt> views;
+
+        Rebuilt(List<Anomaly> original, Map<Anomaly, Anomaly> rebuilt, Map<List<?>, Rebuilt> views) {
+            this.original = original;
+            this.rebuilt = rebuilt;
+            this.views = views;
+        }
+
+        /** The parts of the list: the rebuilt anomalies, and a view of each shared segment of the list it replaces. */
+        @SuppressWarnings("unchecked")
+        List<Object> parts() {
+            final List<?> parts = Anomaly.parts(original);
+            final List<Object> rebuiltParts = new ArrayList<>(parts.size());
+            for (Object part : parts) {
+                rebuiltParts.add(part instanceof List<?> segment
+                        ? views.computeIfAbsent(segment, key -> new Rebuilt((List<Anomaly>) key, rebuilt, views))
+                        : rebuilt.get(part));
+            }
+            return rebuiltParts;
+        }
+
+        @Override
+        public Anomaly get(int index) {
+            return rebuilt.get(original.get(index));
+        }
+
+        @Override
+        public Iterator<Anomaly> iterator() {
+            final Iterator<Anomaly> each = original.iterator();
+            return new Iterator<>() {
+
+                @Override
+                public boolean hasNext() {
+                    return each.hasNext();
+                }
+
+                @Override
+                public Anomaly next() {
+                    return rebuilt.get(each.next());
+                }
+            };
+        }
+
+        @Override
+        public int size() {
+            return original.size();
+        }
     }
 
     /**

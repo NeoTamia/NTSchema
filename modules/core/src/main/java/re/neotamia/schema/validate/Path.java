@@ -1,8 +1,11 @@
 package re.neotamia.schema.validate;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -109,6 +112,32 @@ public final class Path {
 
     private Path append(PathSegment segment) {
         return new Path(segment, this);
+    }
+
+    /**
+     * This path moved under a base path, the paths already moved by the same operation reused: the paths of a report share their prefixes, and so do the moved
+     * ones, so moving every path of a report costs one step per distinct segment instead of one per segment of each path.
+     *
+     * @param base the path to prepend
+     * @param moved the paths already moved under the same base, completed by this call
+     * @return {@code base.resolve(this)}
+     */
+    Path movedUnder(Path base, Map<Path, Path> moved) {
+        final Deque<Path> pending = new ArrayDeque<>();
+        Path current = this;
+        Path known = current == ROOT ? base : moved.get(current);
+        while (known == null) {
+            pending.push(current);
+            current = current.parent;
+            known = current == ROOT ? base : moved.get(current);
+        }
+        Path result = known;
+        while (!pending.isEmpty()) {
+            final Path next = pending.pop();
+            result = result.append(next.segment);
+            moved.put(next, result);
+        }
+        return result;
     }
 
     /**

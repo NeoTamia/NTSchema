@@ -1,6 +1,7 @@
 package re.neotamia.schema.internal;
 
 import java.util.AbstractList;
+import java.util.ArrayList;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Iterator;
@@ -31,6 +32,20 @@ public final class SharedAnomalies extends AbstractList<Anomaly> {
     /** The items the list reads through, for the identity of the anomaly that holds it. */
     List<Frame.Item> items() {
         return items;
+    }
+
+    /**
+     * The parts of the list, for an operation that visits each shared part once: its anomalies and the shared segments it holds, each segment as a list of the
+     * same kind, one instance per segment.
+     *
+     * @return the parts, each an {@link Anomaly} or a {@link SharedAnomalies}, in order
+     */
+    public List<Object> parts() {
+        final List<Object> parts = new ArrayList<>(items.size());
+        for (Frame.Item item : items) {
+            parts.add(item instanceof Frame.Leaf leaf ? leaf.anomaly() : Frame.segmentOf(item).view());
+        }
+        return parts;
     }
 
     @Override

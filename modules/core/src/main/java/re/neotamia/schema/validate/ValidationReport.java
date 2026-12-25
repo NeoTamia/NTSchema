@@ -124,11 +124,7 @@ public final class ValidationReport {
     public ValidationReport prefixed(Path base) {
         Objects.requireNonNull(base, "The base path must not be null.");
         if (anomalies.isEmpty()) return EMPTY;
-        final List<Anomaly> moved = new ArrayList<>(anomalies.size());
-        for (Anomaly anomaly : anomalies) {
-            moved.add(anomaly.prefixed(base));
-        }
-        return new ValidationReport(moved);
+        return new ValidationReport(Anomaly.prefixed(anomalies, base));
     }
 
     /**
@@ -142,11 +138,7 @@ public final class ValidationReport {
         Objects.requireNonNull(category, "The category must not be null.");
         Objects.requireNonNull(severity, "The severity must not be null.");
         if (anomalies.isEmpty()) return EMPTY;
-        final List<Anomaly> resevered = new ArrayList<>(anomalies.size());
-        for (Anomaly anomaly : anomalies) {
-            resevered.add(anomaly.withSeverity(category, severity));
-        }
-        return new ValidationReport(resevered);
+        return new ValidationReport(Anomaly.withSeverity(anomalies, category, severity));
     }
 
     /**
@@ -162,7 +154,9 @@ public final class ValidationReport {
      * A held anomaly is often shared: the validator holds one instance at every place it applies. Each instance is written once, where it comes first; a later
      * occurrence among held anomalies is one line, {@code (same as alternative 1 at $.children[0])}, naming where it was written ({@code key "type" at $}, or
      * {@code $.x above} for an anomaly of the top level), and a top-level anomaly already written keeps its line, its held lines replaced by that reference.
-     * The text is then linear in the number of distinct anomalies, where writing the shared anomalies again would be exponential in the nesting.
+     * The text is then linear in the number of distinct anomalies, where writing the shared anomalies again would be exponential in the nesting. Each line
+     * still writes the full path of its anomaly and four spaces per level of nesting, so a report whose anomalies nest {@code D} levels deep, {@code D} of
+     * them, writes on the order of {@code D²} characters: read {@link #anomalies()} and the held lists, which share their anomalies, for such a report.
      *
      * @return the text, empty for an empty report
      */

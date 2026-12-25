@@ -313,6 +313,13 @@ keyword exists in draft-07).
   format()". A report without held anomalies, every report of spec 001 included, formats as before. **Test**:
   `AnomalyAlternativesTest.formatsAHeldAnomalyOnceAndRefersToItAfterwards` and
   `formatsATreeOfSharedAlternativesInLinearSpace` (nesting 20 under 50,000 characters).
+- [x] F4 (not blocking) `ValidationReport.prefixed` ran out of memory on a report nested 100,000 levels, with one
+  recursing alternative and one bad leaf: each anomaly was moved alone, its path copied segment by segment, and each
+  held list copied flat. A report is now rebuilt at once: each shared segment is visited once, a rebuilt held list is a
+  view of the one it replaces (through the rebuilt anomalies, with its segments as views too), and the paths share their
+  moved prefixes. `withSeverity` goes the same way. **Test**: the 100,000 levels of
+  `DeepJoinPerformanceTest.holdsTheAlternativesOfAHundredThousandFailingCompositionsWithoutCopyingThem`, moved then
+  re-severed under its 5 s.
 
 The memo of the finished checks stays exact (container, shape and path, all by identity but the path) and confined to
 the `Containers` of one validation. With many alternatives, it holds one shared segment per finished container check that
