@@ -636,7 +636,8 @@ refusals added**: none.
 - [ ] T092 [P] [US5] Copy the UCD files and the suite `pattern.json` of the header; write `modules/core/src/test/resources/patterns/corpus.json`
   (every translated row of contract patterns with texts on both sides of each difference: `\s` and U+00A0,
   U+FEFF; `.` and U+0085; `[^]`; `\b` before a combining mark; `$` before a trailing `\n`; backreferences to
-  groups that did not participate; `(?i:…)` with U+0130, U+0131, U+017F, U+212A).
+  groups that did not participate; `(?i:…)` with U+0130, U+0131, U+017F, U+212A, and `\P{Lu}` against
+  `[^\p{Lu}]` on `"A"`; the unbounded lookbehinds `(?<=a+)b`, `(?<=a*)b`, `(?<=a{2,})b`).
 - [ ] T093 [P] [US5] Copy `modules/core/src/main/java/re/neotamia/schema/internal/Patterns.java`, as it is before
   this phase, to `modules/core/src/test/java/re/neotamia/schema/testing/LegacyPatterns.java` (renamed, R19).
 - [ ] T094 [US5] Extend `UnicodeTablesTest` (R18, R21): the Script_Extensions and binary property tables equal
@@ -648,10 +649,12 @@ refusals added**: none.
 - [ ] T096 [US5] Write `modules/core/src/test/java/re/neotamia/schema/internal/regex/EcmaPatternsTest.java` (US5
   sc. 1 to 4; contract patterns "Inventory"): each "kept" and "translated" row with its example
   (`(?<year>\d{4})-\k<year>`, `\p{Script=Greek}+` on Greek and Latin, `\s`, `.`, `[^]`, `[]`, `\cX`, `\v`,
-  `(?i:…)` closure before negation, `\W` losing U+017F and U+212A, a backreference inside its own lookaround,
-  one written outside a negative lookaround as the empty text); each "refused" row refused with its construct and
-  index (`(?<=a+)`, `/^(?:(?=(a))b|a)\1$/`, a backreference under `i`, into a repeated group, inside a
-  lookbehind, `{2147483648}`). **Expected red**: the new constructs are refused by the whitelist.
+  `(?i:…)` with a negated class closed before negation and a complemented escape complemented before closure
+  (`/[^\p{Lu}]/iu` refuses `"A"`, `/\P{Lu}/iu` accepts it), `\W` losing U+017F and U+212A, `(?<=a+)b`,
+  `(?<=a*)b` and `(?<=a{2,})b` kept with the ECMA-262 matches, a backreference written outside a negative
+  lookaround as the empty text); each "refused" row refused with its construct and index (`(?<=(?:ab)+)c`,
+  `/^(?:(?=(a))b|a)\1$/`, a backreference inside its own lookaround `/(?=(?:(a)|b)\1c)..Z/`, a backreference
+  under `i`, into a repeated group, inside a lookbehind, `{2147483648}`). **Expected red**: the new constructs are refused by the whitelist.
 - [ ] T097 [US5] Rewrite the cases of `modules/core/src/test/java/re/neotamia/schema/internal/PatternsTest.java`
   that expected the refusal of a construct now translated (`\1`, `\k<…>`, `\p{L}`, `[]`, `[^]`, `\cX`,
   `(?i:…)`, `\0`) into acceptance cases (R19; refusals, never written outputs or reports, so SC-007 is

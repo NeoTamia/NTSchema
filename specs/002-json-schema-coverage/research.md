@@ -616,10 +616,13 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
       same way;
     - **pattern modifiers** `(?ims-ims:…)`, the only way an `i`, `m` or `s` reaches a pattern (a JSON Schema
       pattern carries no flags): `m` → `^` and `$` become assertions on the four ECMA-262 line terminators;
-      `s` → `.` becomes any code point; `i` → every literal, class and property set is replaced by its case
+      `s` → `.` becomes any code point; `i` → every literal, escape and class is replaced by its case
       closure under simple case folding (Unicode `CaseFolding.txt` statuses C and S, embedded by R16: the
-      closure of a set adds every code point whose folding equals the folding of a member), the closure
-      being taken **before** a class is negated, as ECMA-262 compares canonicalized characters; `\w` and
+      closure of a set adds every code point whose folding equals the folding of a member), as ECMA-262
+      compares canonicalized characters. An escape that denotes a complement (`\P{…}`, `\S`, `\D`, `\W`) is
+      complemented first and closed after (`/\P{Lu}/iu` matches `"A"`); a negated class `[^…]` is closed
+      first and complemented after (`/[^\p{Lu}]/iu` does not match `"A"`), both checked on V8 and on JDK 21;
+      `\w` and
       `\b`/`\B` gain U+017F and U+212A, and `\W` loses them, as the WordCharacters of ECMA-262 do in Unicode
       mode with `i`;
     - **property escapes** `\p{…}`/`\P{…}`: `General_Category` (`gc`, every value and alias, the bare form
@@ -636,11 +639,17 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
     cannot express it with the ECMA-262 meaning:
     - every other backreference to a group inside a lookaround (positive or negative, ahead or behind, the
       reference inside or outside it): `java.util.regex` does not restore the groups set inside a lookaround
-      when it backtracks out of it, so a stale capture survives where ECMA-262 has none
-      (`/^(?:(?=(a))b|a)\1$/u` matches `"a"` in ECMA-262 and not in Java, with or without a marker);
+      when it backtracks out of it, nor from one `find()` start position to the next, so a stale capture
+      survives where ECMA-262 has none (`/^(?:(?=(a))b|a)\1$/u` matches `"a"` in ECMA-262 and not in Java,
+      with or without a marker; `/(?=(?:(a)|b)\1c)..Z/u` matches `"aacXbcZ"` at index 4 in ECMA-262 while its
+      translation `(?=(?:(a())|b)(?:\2\1|(?!\2))c)..Z` finds nothing on JDK 21, so a reference inside the
+      same lookaround is refused too);
     - a backreference inside an `i` scope: ECMA-262 compares the canonicalized text (simple case folding),
       Java compares with its own upper- and lower-case mappings, and the two differ (U+0130, U+0131);
-    - a lookbehind Java cannot bound (`(?<=a+)`): Java requires an obvious maximum length;
+    - a lookbehind whose translation `Pattern.compile` refuses, such as `(?<=(?:ab)+)c` (JDK 21: "Look-behind
+      group does not have an obvious maximum length"). Every other lookbehind is kept, as 001-R8 kept "a
+      lookbehind if `java.util.regex` compiles it": JDK 21 compiles and matches `(?<=a+)b`, `(?<=a*)b` and
+      `(?<=a{2,})b`, so refusing them would break FR-031 and SC-005;
     - a backreference inside a lookbehind: ECMA-262 matches a lookbehind from right to left, so the text it
       compares differs from Java's;
     - a backreference to a group nested in a quantifier that can repeat (`{n,m}` with `m > 1`, `*`, `+`):

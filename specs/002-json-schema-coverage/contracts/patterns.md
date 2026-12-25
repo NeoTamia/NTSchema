@@ -32,6 +32,7 @@ can only come from the pattern modifiers `(?ims-ims:…)` of that edition.
 | `^` | start of input (no multiline outside a modifier) |
 | `(…)`, `(?:…)` | |
 | `(?=…)`, `(?!…)` | atomic in both engines |
+| `(?<=…)`, `(?<!…)` | kept when `Pattern.compile` accepts the translation: JDK 21 compiles and matches `(?<=a+)b`, `(?<=a*)b`, `(?<=a{2,})b`, as spec 001 R8 accepted them |
 | `*`, `+`, `?`, `{n}`, `{n,}`, `{n,m}` and their lazy forms | `{n,m}` with `n > m` is a syntax error |
 | `\d`, `\D`, `\w`, `\W` | ASCII in Unicode mode without `i`, as Java by default |
 | `\t`, `\n`, `\f`, `\r`, `\xHH`, `\uHHHH` (outside a surrogate pair) | |
@@ -59,7 +60,7 @@ can only come from the pattern modifiers `(?ims-ims:…)` of that edition.
 | `\N`, `\k<name>` written outside a negative lookaround that holds the group | always the empty text (the captures of a negative lookaround are undefined once it succeeds) | the empty text |
 | `(?m:…)` | `^`/`$` also at the four line terminators | lookaround assertions on those terminators |
 | `(?s:…)` | `.` is any code point | `[\x{0}-\x{10FFFF}]` |
-| `(?i:…)`, `(?-i:…)` | simple case folding (Unicode `CaseFolding.txt` C + S) | every literal, class and property set replaced by its case closure (every code point whose folding equals the folding of a member), the closure taken **before** a class is negated; `\w`, `\b`, `\B` gain U+017F and U+212A, and `\W` loses them |
+| `(?i:…)`, `(?-i:…)` | simple case folding (Unicode `CaseFolding.txt` C + S) | every literal, escape and class replaced by its case closure (every code point whose folding equals the folding of a member). An escape that denotes a complement (`\P{…}`, `\S`, `\D`, `\W`) is complemented **first** and closed after: `/\P{Lu}/iu` matches `"A"`, since `a` is not `Lu` and folds like `A`. A negated class `[^…]` is closed **first** and complemented after: `/[^\p{Lu}]/iu` does not match `"A"`. `\w`, `\b`, `\B` gain U+017F and U+212A, and `\W` loses them |
 | `\p{gc=…}`, `\p{General_Category=…}`, `\p{Lu}` and every value or alias | General_Category | the Java category (Unicode 15.0 on JDK 21, checked against `DerivedGeneralCategory.txt`) |
 | `\p{sc=…}`, `\p{Script=…}` and every value or alias | Script | `\p{Is<long name>}` (checked against `Scripts.txt`) |
 | `\p{scx=…}`, `\p{Script_Extensions=…}` and every value or alias | Script_Extensions | an explicit class generated from `ScriptExtensions.txt` and `Scripts.txt` (UCD 15.0.0) |
@@ -72,8 +73,8 @@ Only what `java.util.regex` cannot express at all (FR-031).
 | Construct | Reason |
 |---|---|
 | a backreference inside an `i` scope | ECMA-262 compares simple case foldings, Java its own case mappings (they differ on U+0130, U+0131) |
-| a lookbehind without an obvious maximum length (`(?<=a+)`) | `java.util.regex` cannot express it |
-| a backreference written outside a lookaround (positive or negative, ahead or behind) to a group inside it, unless the lookaround is negative (translated above); a backreference written inside the same lookaround as its group, such as `(?=(a)\1)`, is translated like any other, since Java backtracks normally inside the lookaround | `java.util.regex` does not restore the groups set inside a lookaround when it backtracks out of it: `/^(?:(?=(a))b\|a)\1$/u` matches `"a"` in ECMA-262 and not in Java |
+| a lookbehind whose translation `Pattern.compile` refuses, such as `(?<=(?:ab)+)c` ("Look-behind group does not have an obvious maximum length" on JDK 21) | `java.util.regex` cannot express it; nothing else about a lookbehind is refused |
+| every backreference to a group inside a lookaround (positive or negative, ahead or behind), wherever it is written, inside the same lookaround included, except one written outside a negative lookaround that holds the group (translated above) | `java.util.regex` keeps a capture set inside a lookaround when it backtracks out of it and from one `find()` start position to the next: `/^(?:(?=(a))b\|a)\1$/u` matches `"a"` in ECMA-262 and not in Java, and `/(?=(?:(a)\|b)\1c)..Z/u` matches `"aacXbcZ"` at index 4 in ECMA-262 while its translation `(?=(?:(a())\|b)(?:\2\1\|(?!\2))c)..Z` finds nothing on JDK 21 |
 | a backreference inside a lookbehind | ECMA-262 matches a lookbehind from right to left; the text it compares differs from Java's |
 | a backreference to a group nested in a quantifier whose maximum is above 1 | ECMA-262 resets the captures of each iteration; Java keeps the last one |
 | a quantifier count above 2147483647 | beyond the counts of `java.util.regex` |
