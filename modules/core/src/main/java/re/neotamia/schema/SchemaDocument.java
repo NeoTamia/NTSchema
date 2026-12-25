@@ -34,8 +34,8 @@ import re.neotamia.schema.validate.ValidationReport;
  *
  * <ol>
  * <li>a reference to a definition that does not exist;
- * <li>a cycle of references that crosses no container ({@code A = ref(B)} and {@code B = ref(A)}), which would make the validation loop without consuming any
- * data;
+ * <li>a cycle of in-place parts, references and dependent shapes, that never descends into the value ({@code A = ref(B)} and {@code B = ref(A)}, or
+ * {@code A = object().dependentSchema("x", ref(A))}), which would make the validation loop without consuming any data;
  * <li>a default value that does not conform to its shape, checked with the default severities: a warning is tolerated (a whole decimal given for an integer),
  * an error is refused.
  * </ol>

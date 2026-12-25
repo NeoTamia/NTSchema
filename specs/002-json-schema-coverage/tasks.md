@@ -158,14 +158,18 @@ require keys, depend on keys and bound its number of properties (FR-001, FR-002)
 
 ### User Story 1
 
-- [ ] T010 [P] [US1] Write by hand the golden files of this phase
+- [x] T010 [P] [US1] Write by hand the golden files of this phase
   (`modules/core/src/test/resources/golden/{required-keys,dependencies,property-counts,keyword-order-object}.{draft-07,2020-12}.json`)
   from contract json-schema-output "Dialects", "Shape mapping" and "Keyword order": `required` at its place
   after `additionalProperties`; `dependencies` in draft-07 holding the `dependentRequired` keys then the others,
   and a key with both kinds written once as `{"allOf": [{"required": […]}, {…}]}`; `dependentRequired` and
   `dependentSchemas` in 2020-12; `minProperties`, `maxProperties`. And the data sets
   `modules/core/src/test/resources/datasets/{required-keys,dependencies,property-counts}/{valid,invalid}/*.json`.
-- [ ] T011 [US1] Write `modules/core/src/test/java/re/neotamia/schema/RequiredKeysTest.java` (US1 sc. 1, 2;
+  **Done, with a move from T019**: the new goldens and data sets would fail the lists of `MetaSchemaConformanceTest`
+  (one golden per case), `SchemaWriterTest.hasACaseForEveryGoldenFile` and `ReferenceVerdictTest` (the cases with
+  a data set) at once, so their extension to the cases of this phase (`fixtures/CoverageModels`) lands with T010 to
+  T018, in the same commit; T019 keeps the suite cases.
+- [x] T011 [US1] Write `modules/core/src/test/java/re/neotamia/schema/RequiredKeysTest.java` (US1 sc. 1, 2;
   edge cases on `required`; data-model.md `ObjectSchema.required`; report-format `missing-key`):
   `{"host": "a"}` gives one `missing-key` at `$`, expected `port`, found `object (1 entry)`; no required key:
   `{}` passes as in spec 001; a present `null` gives `missing-value`, never `missing-key`; missing keys in the
@@ -174,35 +178,41 @@ require keys, depend on keys and bound its number of properties (FR-001, FR-002)
   when that object is the member of a union of types (deliberate, spec FR-009), at
   build, with its location; an extra name or an open object accepts it; writing compared with the golden
   files. **Expected red**: does not compile.
-- [ ] T012 [US1] Implement: `ObjectSchema.required`, `required(String...)`, `requiredProperty(...)` in
+- [x] T012 [US1] Implement: `ObjectSchema.required`, `required(String...)`, `requiredProperty(...)` in
   `modules/core/src/main/java/re/neotamia/schema/ObjectSchema.java` (data-model.md `ObjectSchema.required`,
   equality and `toBuilder()` included); `Category.MISSING_KEY` in
   `modules/core/src/main/java/re/neotamia/schema/validate/Category.java`; the check in `Traversal` (in the
   own-keyword order of report-format "Order of one validation"); `required` in
   `modules/core/src/main/java/re/neotamia/schema/internal/TreeWriter.java`. **Done when**:
   `./gradlew :modules:core:test --tests '*RequiredKeys*'`.
-- [ ] T013 [US1] Write `modules/core/src/test/java/re/neotamia/schema/DependenciesTest.java` (US1 sc. 3, 4, 6;
+- [x] T013 [US1] Write `modules/core/src/test/java/re/neotamia/schema/DependenciesTest.java` (US1 sc. 3, 4, 6;
   data-model.md `ObjectSchema.dependentRequired`, `ObjectSchema.dependentSchemas`): `ssl` without
   `certificate` gives `missing-key` expected `certificate (required by ssl)`; a dependent shape broken by the
   value reports its anomalies at their paths (through a frame and a `Join`, merged in data order); a key with
   both kinds applies both; a key listed twice in one dependency is refused; a key a
   dependency requires that a closed object forbids is refused, like a required one; the translations of contract
   json-schema-output (golden files of T010), both dialects. **Expected red**: does not compile.
-- [ ] T014 [US1] Implement `dependentRequired`, `dependentSchema` and their accessors in `ObjectSchema`, the
+- [x] T014 [US1] Implement `dependentRequired`, `dependentSchema` and their accessors in `ObjectSchema`, the
   dependent shape as an in-place part evaluated in its own frame (`Traversal`), its edge in `ModelGraph`, and the
   two translations in `TreeWriter`. **Done when**: `./gradlew :modules:core:test --tests '*Dependencies*'`.
-- [ ] T015 [US1] Write `modules/core/src/test/java/re/neotamia/schema/PropertyCountsTest.java` (US1 sc. 5;
+  **Decisions**: (1) a second `dependentSchema` for one key is refused at build (`dependentSchemas.<key>`), as a
+  property declared twice is, rather than replacing the first; (2) a dependent shape is an in-place edge of
+  `ModelGraph`, and the cycle rule of `SchemaDocument.Builder` already walks every in-place edge: without it,
+  `A = object().dependentSchema("x", ref(A))` would make the validation of `{"x": 1}` loop in this phase. T037 and
+  T038 (phase 2) add the logic edges and the full test of the in-place cycles; (3) the written-name segments of
+  an extracted dependent shape are `dependentSchemas.<key>`.
+- [x] T015 [US1] Write `modules/core/src/test/java/re/neotamia/schema/PropertyCountsTest.java` (US1 sc. 5;
   data-model.md `ObjectSchema.minProperties`, `ObjectSchema.maxProperties`): out of bounds gives `invalid-size`
   (`size >= n`, found `object (N entries)`), `minProperties > maxProperties` is refused. **Expected red**: does
   not compile.
-- [ ] T016 [US1] Implement `minProperties`/`maxProperties` on `ObjectSchema`, their check and their writing.
+- [x] T016 [US1] Implement `minProperties`/`maxProperties` on `ObjectSchema`, their check and their writing.
   **Done when**: `./gradlew :modules:core:test --tests '*PropertyCounts*'`.
-- [ ] T017 [US1] Write `modules/core/src/test/java/re/neotamia/schema/write/KeywordOrderTest.java` (R6, FR-042):
+- [x] T017 [US1] Write `modules/core/src/test/java/re/neotamia/schema/write/KeywordOrderTest.java` (R6, FR-042):
   the internal keyword order of `TreeWriter` equals the list of contract json-schema-output "Keyword order";
   every written object of the golden files of this spec follows it; `keyword-order-object` golden files; every
   golden of spec 001 is still produced byte for byte. **Expected red**: does not compile (the order list is not
   exposed).
-- [ ] T018 [US1] Replace the ad hoc order of `TreeWriter` by one order table (package-private, the full list of
+- [x] T018 [US1] Replace the ad hoc order of `TreeWriter` by one order table (package-private, the full list of
   the contract) used by every shape. **Done when**: `./gradlew :modules:core:test --tests '*KeywordOrder*' --tests '*Writer*' --tests '*Dialect*'`.
   **Commit (T010 to T018)**: `feat(core): require keys and declare dependencies between keys`.
 - [ ] T019 [US1] Extend `modules/core/src/test/java/re/neotamia/schema/validate/ReferenceVerdictTest.java` with

@@ -29,14 +29,14 @@ import re.neotamia.schema.SchemaDocument;
  * <li>one same <strong>instance</strong> of a shape other than a {@code RefSchema}, met at least twice, is extracted; two equal but distinct instances stay
  * inline. The count is by identity, and the children of an instance met again are not walked again: the instance is written once, in the extracted definition;
  * <li>the shape of a named definition is never extracted: it is written inline, under its name, and every other occurrence of that instance is a reference to
- * it. An anonymous occurrence of it does not descend either — the path under it is not written — so its children are named through the definition;
+ * it. An anonymous occurrence of it does not descend either (the path under it is not written), so its children are named through the definition;
  * <li>the name of an extracted definition is the path of its first written occurrence, its segments joined by {@code .}, and the vocabulary of a segment is:
  * the name of a property, {@code items} for the items of a list, {@code items.N} for the N-th item of a tuple, {@code values} for the values of a dictionary,
  * {@code additionalProperties} for the typed keys of an object, and the name of the definition the path starts in, as a prefix. A path that crosses an
  * extracted shape is written inside its definition, so it starts again from the final name of that definition, suffix included;
- * <li>a segment keeps the characters of {@code [A-Za-z0-9._-]} and turns the others into {@code _}; an empty segment is {@code _}, and the empty path — an
- * extracted root — is {@code root};
- * <li>a name already taken — by a named definition or by an earlier extraction — takes the suffix {@code -2}, {@code -3}…;
+ * <li>a segment keeps the characters of {@code [A-Za-z0-9._-]} and turns the others into {@code _}; an empty segment is {@code _}, and the empty path (an
+ * extracted root) is {@code root};
+ * <li>a name already taken, by a named definition or by an earlier extraction, takes the suffix {@code -2}, {@code -3}…;
  * <li>an instance that is the shape of several named definitions is written under the first of them, and the others are a reference to it.
  * </ol>
  *
@@ -90,7 +90,7 @@ final class DefinitionPlanner {
     }
 
     /**
-     * The path a shape is written at: the segments of its step, after the final name of its parent when the parent is a definition — named or extracted — and
+     * The path a shape is written at: the segments of its step, after the final name of its parent when the parent is a definition (named or extracted) and
      * after the written path of the parent otherwise.
      */
     private static List<String> writtenPath(Step step, Map<Schema, String> names, Map<Schema, List<String>> paths) {

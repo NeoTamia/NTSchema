@@ -8,6 +8,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -390,31 +391,113 @@ public final class Traversal {
             report(check, cyclic(path, "object", first));
             return;
         }
-        final int before = check.frame().size();
+        final Set<String> present = hasKeyRules(schema) ? textKeys(map) : Set.of();
+        final List<Schema> parts = new ArrayList<>();
+        schema.dependentSchemas().forEach((key, dependent) -> {
+            if (present.contains(key)) parts.add(dependent);
+        });
+        // The own keywords of the object go into a frame of their own when a dependent shape applies, so that the Join
+        // merges them with the dependent shapes in data order; otherwise they report straight into the frame of the check.
+        final Check own = parts.isEmpty() ? check : join(check, schema, parts, tasks);
+        final int before = own.frame().size();
+        checkSize(own, map.size(), schema.minProperties(), schema.maxProperties());
+        checkRequired(schema, present, own);
+        checkDependentRequired(schema, present, own);
         final List<Task> children = new ArrayList<>();
         final List<String> declared = admittedKeys(schema);
         final Map<String, Boolean> texts = texts(map);
         int index = 0;
         for (Map.Entry<?, ?> entry : map.entrySet()) {
             final int at = index++;
-            if (!admits(check, at, entry.getKey(), texts, children)) continue;
+            if (!admits(own, at, entry.getKey(), texts, children)) continue;
             final String name = (String) entry.getKey();
             final Schema property = schema.properties().get(name);
             if (property != null) {
-                children.add(check.child(property, entry.getValue(), path.key(name), at));
+                children.add(own.child(property, entry.getValue(), path.key(name), at));
                 continue;
             }
             if (schema.additional() instanceof ObjectSchema.Additional.Typed typed) {
-                children.add(check.child(typed.schema(), entry.getValue(), path.key(name), at));
+                children.add(own.child(typed.schema(), entry.getValue(), path.key(name), at));
             } else if (schema.additional() instanceof ObjectSchema.Additional.Closed && !schema.extraNames().contains(name)) {
-                children.add(check.emit(unknownKey(path.key(name), name, declared), at));
+                children.add(own.emit(unknownKey(path.key(name), name, declared), at));
             } else {
-                children.add(check.child(ANY, entry.getValue(), path.key(name), at));
+                children.add(own.child(ANY, entry.getValue(), path.key(name), at));
             }
         }
-        tasks.push(new Exit(value, schema, check.frame(), before));
+        // Under a Join, the container is clean only once its parts pass too: the Join decides, not the exit.
+        tasks.push(new Exit(value, own == check ? schema : null, own.frame(), before));
         pushReverse(tasks, children);
         containers.enter(value, path);
+    }
+
+    /**
+     * Evaluates the parts of a shape on the value of a check, each in a frame of its own (research.md R9): a {@code Join} under the checks of the parts merges
+     * them into the frame of the check once they are all complete, the own keywords of the shape first. The own keywords are traversed before the parts, so a
+     * container is never on the current path twice for the same value. The positions start at the place of the value in the frame of the check, or at the value
+     * itself when that frame records none.
+     *
+     * @return the check of the own keywords of the shape, into the first frame of the Join
+     */
+    private static Check join(Check check, Schema schema, List<Schema> parts, Deque<Task> tasks) {
+        final Position start = check.position() == null ? Position.ROOT : check.position();
+        final List<Frame> frames = new ArrayList<>(parts.size() + 1);
+        for (int index = 0; index <= parts.size(); index++) {
+            frames.add(new Frame(true));
+        }
+        tasks.push(new Join(check.value(), schema, check.frame(), List.copyOf(frames)));
+        for (int index = parts.size() - 1; index >= 0; index--) {
+            tasks.push(new Check(parts.get(index), check.value(), check.path(), frames.get(index + 1), start));
+        }
+        return new Check(schema, check.value(), check.path(), frames.getFirst(), start);
+    }
+
+    /** Tells whether an object has a keyword that depends on which keys are present. */
+    private static boolean hasKeyRules(ObjectSchema schema) {
+        return !schema.required().isEmpty() || !schema.dependentRequired().isEmpty() || !schema.dependentSchemas().isEmpty();
+    }
+
+    /**
+     * The required keys of an object: one {@code missing-key} per absent key, in the order of {@code required}. A key is present when the map holds it as a
+     * text key, whatever its value: a present {@code null} is the {@code missing-value} of its property, never a missing key.
+     */
+    private void checkRequired(ObjectSchema schema, Set<String> present, Check check) {
+        for (String name : schema.required()) {
+            if (!present.contains(name)) report(check, missingKey(check, name, ""));
+        }
+    }
+
+    /** The keys required by the presence of another: for each dependency in declaration order whose key is present, one {@code missing-key} per absent key. */
+    private void checkDependentRequired(ObjectSchema schema, Set<String> present, Check check) {
+        schema.dependentRequired().forEach((key, names) -> {
+            if (!present.contains(key)) return;
+            for (String name : names) {
+                if (!present.contains(name)) report(check, missingKey(check, name, key));
+            }
+        });
+    }
+
+    /**
+     * The text keys of a map. The lookup of the map itself is not used: an {@link IdentityHashMap} would not find a key equal to a required name but held by
+     * another instance.
+     */
+    private static Set<String> textKeys(Map<?, ?> map) {
+        final Set<String> keys = new HashSet<>();
+        for (Object key : map.keySet()) {
+            if (key instanceof String name) keys.add(name);
+        }
+        return keys;
+    }
+
+    /** A {@code missing-key} at the path of the object: {@code expected} is the name, followed by what requires it when another key does. */
+    private Anomaly missingKey(Check check, String name, String requiredBy) {
+        final StringBuilder message = new StringBuilder("Missing key ").append(JsonText.quote(name));
+        String expected = name;
+        if (!requiredBy.isEmpty()) {
+            expected = name + " (required by " + requiredBy + ")";
+            message.append(", required by ").append(JsonText.quote(requiredBy));
+        }
+        return Anomaly.builder(check.path(), Category.MISSING_KEY).severity(options.severityOf(Category.MISSING_KEY)).expected(expected)
+                .foundValue(check.value()).message(message.append('.').toString()).build();
     }
 
     private void checkArray(ArraySchema schema, Check check, Deque<Task> tasks, Containers containers) {

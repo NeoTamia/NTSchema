@@ -4,6 +4,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import re.neotamia.schema.ReadmeExampleTest;
+import re.neotamia.schema.SchemaDocument;
+import re.neotamia.schema.fixtures.CoverageModels;
 import re.neotamia.schema.fixtures.SampleModels;
 import re.neotamia.schema.testing.NetworkntReferenceValidator;
 import re.neotamia.schema.testing.ReferenceValidator;
@@ -14,8 +16,10 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.SequencedMap;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -48,7 +52,9 @@ class MetaSchemaConformanceTest {
         for (Path golden : goldens) {
             cases.add(Arguments.of("golden/" + golden.getFileName(), read(golden)));
         }
-        SampleModels.all().forEach((name, document) -> {
+        final SequencedMap<String, SchemaDocument> models = new LinkedHashMap<>(SampleModels.all());
+        models.putAll(CoverageModels.all());
+        models.forEach((name, document) -> {
             cases.add(Arguments.of("model/" + name, SchemaWriter.draft07().toJson(document)));
             cases.add(Arguments.of("model/" + name + " (2020-12)", SchemaWriter.of(Dialect.DRAFT_2020_12).toJson(document)));
         });
@@ -57,15 +63,16 @@ class MetaSchemaConformanceTest {
         assertEquals(expected, baseNames(goldens, DRAFT_07_SUFFIX), "one draft-07 golden per case");
         assertEquals(expected, baseNames(goldens, DRAFT_2020_12_SUFFIX), "one 2020-12 golden per case");
         assertEquals(2 * expected.size(), goldens.size(), "every golden file names a case of one of the two dialects");
-        assertEquals(2 * SampleModels.all().size(), cases.size() - goldens.size(), "each model is written in both dialects");
+        assertEquals(2 * models.size(), cases.size() - goldens.size(), "each model is written in both dialects");
         return cases.stream();
     }
 
-    /** The cases that have a golden in both dialects: those of the writer, those of the definitions and the README example. */
+    /** The cases that have a golden in both dialects: those of the writer, those of the definitions, the README example and the cases of spec 002. */
     private static Set<String> goldenCases() {
         final Set<String> names = new LinkedHashSet<>(SchemaWriterTest.GOLDEN_CASES);
         names.addAll(DefinitionsTest.CASES);
         names.add(ReadmeExampleTest.GOLDEN_CASE);
+        names.addAll(CoverageModels.all().keySet());
         return names;
     }
 

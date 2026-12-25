@@ -136,6 +136,8 @@ public final class ModelGraph {
                 if (object.additional() instanceof ObjectSchema.Additional.Typed(Schema values)) {
                     children.add(new Child("additionalProperties", List.of("additionalProperties"), values, false));
                 }
+                object.dependentSchemas()
+                        .forEach((key, dependent) -> children.add(new Child("dependentSchemas." + key, List.of("dependentSchemas", key), dependent, true)));
             }
             case ArraySchema array -> children.add(new Child("items", List.of("items"), array.items(), false));
             case TupleSchema tuple -> {

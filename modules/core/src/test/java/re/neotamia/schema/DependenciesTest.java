@@ -1,0 +1,221 @@
+package re.neotamia.schema;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import re.neotamia.schema.fixtures.CoverageModels;
+import re.neotamia.schema.testing.Golden;
+import re.neotamia.schema.validate.Anomaly;
+import re.neotamia.schema.validate.Category;
+import re.neotamia.schema.validate.ValidationReport;
+import re.neotamia.schema.validate.Validator;
+import re.neotamia.schema.write.Dialect;
+import re.neotamia.schema.write.SchemaWriter;
+
+/**
+ * Dependencies between keys (US1 scenarios 3, 4 and 6, FR-002; data-model.md {@code ObjectSchema.dependentRequired}, {@code ObjectSchema.dependentSchemas}):
+ * the keys a key requires, and the shape of the whole object a key requires, evaluated in its own frame and merged in data order (research.md R9).
+ */
+class DependenciesTest {
+
+    @Test
+    void reportsAKeyRequiredByAnother() {
+        final ObjectSchema schema = Schemas.object().property("ssl", Schemas.bool()).property("certificate", Schemas.string())
+                .dependentRequired("ssl", "certificate").build();
+        final ValidationReport report = Validator.of(SchemaDocument.of(schema)).validate(Map.of("ssl", true));
+
+        assertEquals(1, report.anomalies().size(), report.format());
+        final Anomaly anomaly = report.anomalies().getFirst();
+        assertEquals(Category.MISSING_KEY, anomaly.category());
+        assertEquals("$", anomaly.path().toString());
+        assertEquals("certificate (required by ssl)", anomaly.expected());
+        assertEquals("object (1 entry)", anomaly.found());
+        assertEquals("Missing key \"certificate\", required by \"ssl\".", anomaly.message());
+        assertTrue(Validator.of(SchemaDocument.of(schema)).validate(Map.of("certificate", "c")).isSuccess(), "no trigger, no requirement");
+        assertTrue(Validator.of(SchemaDocument.of(schema)).validate(Map.of()).isSuccess());
+    }
+
+    @Test
+    void reportsTheMissingKeysOfTheDependenciesInDeclarationOrderAfterRequired() {
+        final ObjectSchema schema = Schemas.object().open().required("id").dependentRequired("b", "y", "x").dependentRequired("a", "z").build();
+        final ValidationReport report = Validator.of(SchemaDocument.of(schema)).validate(Map.of("a", 1, "b", 2));
+
+        assertEquals(List.of("$ missing-key id", "$ missing-key y (required by b)", "$ missing-key x (required by b)", "$ missing-key z (required by a)"),
+                renderExpected(report));
+    }
+
+    @Test
+    void reportsTheAnomaliesOfADependentShapeAtTheirPaths() {
+        final ObjectSchema schema = Schemas.object().property("port", Schemas.integer()).property("proxy", Schemas.string())
+                .dependentSchema("proxy", Schemas.object().open().property("port", Schemas.integer().minimum(1024)).required("port")).build();
+        final Validator validator = Validator.of(SchemaDocument.of(schema));
+
+        assertEquals(List.of("$.port out-of-range"), render(validator.validate(Map.of("proxy", "p", "port", 80))));
+        assertEquals(List.of("$ missing-key"), render(validator.validate(Map.of("proxy", "p"))));
+        assertTrue(validator.validate(Map.of("port", 80)).isSuccess(), "the shape applies only when its key is present");
+    }
+
+    @Test
+    void mergesTheOwnKeywordsAndTheDependentShapesInDataOrderWithoutDuplicates() {
+        final ObjectSchema schema = Schemas.object().property("a", Schemas.integer()).property("b", Schemas.string()).dependentRequired("a", "c")
+                .allowExtra("c")
+                .dependentSchema("a",
+                        Schemas.object().open().property("a", Schemas.integer().minimum(10)).property("b", Schemas.string().minLength(3)).required("d"))
+                .build();
+        final Map<String, Object> value = new LinkedHashMap<>();
+        value.put("a", 5);
+        value.put("b", 1);
+        final ValidationReport report = Validator.of(SchemaDocument.of(schema)).validate(value);
+
+        assertEquals(List.of("$ missing-key c (required by a)", "$ missing-key d", "$.a out-of-range >= 10", "$.b wrong-type text"), renderExpected(report),
+                "the value before its children, own keywords before the part at one place, and the wrong-type both shapes give at $.b once");
+    }
+
+    @Test
+    void appliesBothKindsOfOneKey() {
+        final ObjectSchema schema = Schemas.object().open().dependentRequired("proxy", "port")
+                .dependentSchema("proxy", Schemas.object().open().property("proxy", Schemas.string().minLength(2))).build();
+
+        assertEquals(List.of("$ missing-key", "$.proxy invalid-length"), render(Validator.of(SchemaDocument.of(schema)).validate(Map.of("proxy", "p"))));
+    }
+
+    @Test
+    void evaluatesNestedDependentShapesInDataOrder() {
+        final ObjectSchema inner = Schemas.object().open().property("b", Schemas.integer())
+                .dependentSchema("b", Schemas.object().open().property("a", Schemas.string().minLength(2))).build();
+        final ObjectSchema schema = Schemas.object().open().property("a", Schemas.string()).dependentSchema("a", inner).build();
+        final Map<String, Object> value = new LinkedHashMap<>();
+        value.put("a", "x");
+        value.put("b", "y");
+        final ValidationReport report = Validator.of(SchemaDocument.of(Schemas.list(schema).build())).validate(List.of(value));
+
+        assertEquals(List.of("$[0].a invalid-length", "$[0].b wrong-type"), render(report),
+                "the anomaly of the nested part at $.a comes before the one of its object at $.b: the data order, whatever the depth of the part");
+        final Map<String, Object> reversed = new LinkedHashMap<>();
+        reversed.put("b", "y");
+        reversed.put("a", "x");
+        assertEquals(List.of("$[0].b wrong-type", "$[0].a invalid-length"),
+                render(Validator.of(SchemaDocument.of(Schemas.list(schema).build())).validate(List.of(reversed))),
+                "the order of the data, not the order of the model");
+    }
+
+    @Test
+    void reportsEachOccurrenceOfASharedContainerWhoseDependentShapeFails() {
+        final ObjectSchema schema = Schemas.object().open().dependentSchema("a", Schemas.object().open().required("b")).build();
+        final Map<String, Object> shared = Map.of("a", 1);
+        final Validator validator = Validator.of(SchemaDocument.of(Schemas.list(schema).build()));
+
+        assertEquals(List.of("$[0] missing-key", "$[1] missing-key"), render(validator.validate(List.of(shared, shared))),
+                "a container is remembered clean only once its parts pass");
+        final Map<String, Object> clean = Map.of("a", 1, "b", 2);
+        assertTrue(validator.validate(List.of(clean, clean, clean)).isSuccess());
+    }
+
+    @Test
+    void reachesADependentShapeThroughAReference() {
+        final SchemaDocument document = SchemaDocument.builder().define("Port", Schemas.object().open().property("port", Schemas.integer().minimum(1024)))
+                .root(Schemas.object().open().dependentSchema("proxy", Schemas.ref("Port"))).build();
+
+        assertEquals(List.of("$.port out-of-range"), render(Validator.of(document).validate(Map.of("proxy", "p", "port", 80))));
+    }
+
+    @Test
+    void evaluatesNothingOfAValueThatIsNotAnObject() {
+        final ObjectSchema schema = Schemas.object().open().dependentSchema("a", Schemas.object().open().required("b")).build();
+
+        assertEquals(List.of("$ wrong-type"), render(Validator.of(SchemaDocument.of(schema)).validate("text")), "no cascade after wrong-type");
+    }
+
+    @Test
+    void refusesAKeyListedTwiceInOneDependency() {
+        final InvalidSchemaException failure = assertThrows(InvalidSchemaException.class,
+                () -> Schemas.object().open().dependentRequired("ssl", "certificate").dependentRequired("ssl", "key", "certificate").build());
+
+        assertEquals("dependentRequired.ssl", failure.location());
+        assertTrue(failure.getMessage().contains("`certificate`"), failure.getMessage());
+    }
+
+    @Test
+    void refusesTwoDependentShapesForOneKey() {
+        final InvalidSchemaException failure = assertThrows(InvalidSchemaException.class, () -> Schemas.object().open()
+                .dependentSchema("ssl", Schemas.object().open()).dependentSchema("ssl", Schemas.object().open().required("x")).build());
+
+        assertEquals("dependentSchemas.ssl", failure.location());
+    }
+
+    @Test
+    void locatesTheErrorOfADependentShapeBuiltNow() {
+        final InvalidSchemaException failure = assertThrows(InvalidSchemaException.class,
+                () -> Schemas.object().open().dependentSchema("ssl", Schemas.object().required("x")).build());
+
+        assertEquals("dependentSchemas.ssl.required", failure.location());
+    }
+
+    @Test
+    void refusesACycleThroughADependentShape() {
+        final InvalidSchemaException failure = assertThrows(InvalidSchemaException.class,
+                () -> SchemaDocument.builder().define("A", Schemas.object().open().dependentSchema("x", Schemas.ref("A"))).root(Schemas.ref("A")).build(),
+                "a dependent shape is evaluated on the same value: a cycle through it never descends into the value");
+
+        assertEquals("definitions.A", failure.location());
+        assertThrows(InvalidSchemaException.class, () -> SchemaDocument.builder().define("A", Schemas.object().open().dependentSchema("x", Schemas.ref("B")))
+                .define("B", Schemas.object().open().dependentSchema("y", Schemas.ref("A"))).root(Schemas.ref("A")).build(), "through two definitions");
+        SchemaDocument.builder().define("A", Schemas.object().open().property("x", Schemas.ref("A")).dependentSchema("x", Schemas.object().open()))
+                .root(Schemas.ref("A")).build();
+    }
+
+    @Test
+    void keepsTheDependenciesInTheModel() {
+        final ObjectSchema schema = Schemas.object().open().dependentRequired("ssl", "certificate", "key").dependentRequired("empty")
+                .dependentSchema("proxy", Schemas.object().open().required("port")).build();
+
+        assertEquals(List.of("ssl", "empty"), List.copyOf(schema.dependentRequired().keySet()));
+        assertEquals(List.of("certificate", "key"), List.copyOf(schema.dependentRequired().get("ssl")));
+        assertEquals(List.of(), List.copyOf(schema.dependentRequired().get("empty")), "a key may require nothing, as the suite tests");
+        assertEquals(List.of("proxy"), List.copyOf(schema.dependentSchemas().keySet()));
+        assertEquals(schema, schema.toBuilder().build());
+        assertEquals(schema.hashCode(), schema.toBuilder().build().hashCode());
+        assertNotEquals(schema, Schemas.object().open().dependentRequired("ssl", "key", "certificate").dependentRequired("empty")
+                .dependentSchema("proxy", Schemas.object().open().required("port")).build(), "the order of the required keys is written");
+        assertNotEquals(schema, Schemas.object().open().dependentRequired("ssl", "certificate", "key").dependentRequired("empty").build());
+        assertTrue(schema.toString().contains("dependentRequired={ssl=[certificate, key], empty=[]}"), schema.toString());
+        assertTrue(schema.toString().contains("dependentSchemas=[proxy]"), schema.toString());
+        assertThrows(UnsupportedOperationException.class, () -> schema.dependentRequired().get("ssl").add("x"));
+        assertThrows(UnsupportedOperationException.class, () -> schema.dependentSchemas().clear());
+        assertThrows(NullPointerException.class, () -> Schemas.object().dependentRequired(null, "a"));
+        assertThrows(NullPointerException.class, () -> Schemas.object().dependentRequired("a", (String[]) null));
+        assertThrows(NullPointerException.class, () -> Schemas.object().dependentRequired("a", "b", null));
+        assertThrows(NullPointerException.class, () -> Schemas.object().dependentSchema(null, Schemas.object().build()));
+        assertThrows(NullPointerException.class, () -> Schemas.object().dependentSchema("a", (Schema) null));
+        assertThrows(NullPointerException.class, () -> Schemas.object().dependentSchema("a", (SchemaBuilder<?, ?>) null));
+    }
+
+    @ParameterizedTest
+    @EnumSource(Dialect.class)
+    void writesTheTranslationOfItsDialect(Dialect dialect) {
+        final String suffix = dialect == Dialect.DRAFT_07 ? "draft-07" : "2020-12";
+
+        Golden.assertMatches(SchemaWriter.of(dialect).toJson(CoverageModels.dependencies()), "dependencies." + suffix + ".json");
+    }
+
+    private static List<String> render(ValidationReport report) {
+        final List<String> rendered = new ArrayList<>();
+        report.anomalies().forEach(anomaly -> rendered.add(anomaly.path() + " " + anomaly.category().code()));
+        return rendered;
+    }
+
+    private static List<String> renderExpected(ValidationReport report) {
+        final List<String> rendered = new ArrayList<>();
+        report.anomalies().forEach(anomaly -> rendered.add(anomaly.path() + " " + anomaly.category().code() + " " + anomaly.expected()));
+        return rendered;
+    }
+}
