@@ -285,11 +285,17 @@ compared) are dropped then. Measured on 100,000 values each checked by a `oneOf`
 data went from 534 MB to 262 MB, and 200,000 conforming values validate in a 128 MB heap, against 96 MB for an object of
 spec 001 on the same data.
 
-- [ ] T022 [P] [US2] Write the golden files and data sets of this phase
+- [x] T022 [P] [US2] Write the golden files and data sets of this phase
   (`modules/core/src/test/resources/golden/{composition,conditional,not,const,key-selection,reference-forms}.{draft-07,2020-12}.json`,
   `modules/core/src/test/resources/datasets/{composition,conditional,key-selection,recursive-logic}/{valid,invalid}/*.json`)
   from contract json-schema-output ("Shape mapping", "Compositions in the shape of a reference form",
   "Example").
+  **Done, spread over the tasks that produce them** (as T010 in phase 1: a golden or a data set without its model fails
+  `MetaSchemaConformanceTest`, `SchemaWriterTest.hasACaseForEveryGoldenFile` and `ReferenceVerdictTest` at once):
+  `composition`, `conditional`, `not` with T025; `const` with T027; the data sets `composition`, `conditional`,
+  `recursive-logic` with T032; `key-selection` (golden and data sets) with T034; `reference-forms` with T036. Added to the
+  list: the golden `recursive-logic`, since its data sets need a model of `CoverageModels`, which has one golden per case.
+  The data sets of `key-selection` are lists, the root of the example of the contract.
 - [x] T023 [P] [US2] Copy the US2 suite excerpts listed in the header, with the README rows.
 - [x] T024 [US2] Write `modules/core/src/test/java/re/neotamia/schema/LogicModelTest.java` (R2; data-model.md
   `Schema.logic`, `Logic.allOf`, `Logic.anyOf`, `Logic.oneOf`, `Logic.not`, `Logic.condition`, `Logic.then`, `Logic.otherwise`):
@@ -440,7 +446,12 @@ spec 001 on the same data.
   ref("Message")) }` compiles as well. The seven goldens of this phase are built
   with the DSL and with the Java API (`DslEquivalenceTest`). **Commits**: T039 and T040 have their own
   (`test(core): …`), this one is `feat(kotlin): compose shapes in the DSL`.
-- [ ] T042 Gate of phase 2. **Done when**: the gate passes.
+- [x] T042 Gate of phase 2. **Done when**: the gate passes.
+  **Done** (on `main` at 38b3721, after phase 1 was merged): `./gradlew clean build performanceTest` exits with 0: 1,814
+  core tests, 38 Kotlin tests and 12 performance tests (SC-006 medians 4 to 7 ms against 100 ms, SC-008 medians 30 to
+  35 ms against 300 ms, the two cases of 10,000 nested Joins of `DeepJoinPerformanceTest` under 2 s); `git diff
+  origin/main -- modules/core/src/test/resources/golden/` only adds the 14 goldens of this phase; the runtime classpath
+  of the core shows `No dependencies`. JaCoCo covers every changed line (750) and branch (634) of `src/main`.
 
 **Checkpoint**: the two P1 stories of logic and required keys delivered; reports hold alternatives.
 

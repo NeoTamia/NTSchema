@@ -85,6 +85,7 @@ class ReferenceFormsTest {
                 "a nullable reference is not bare");
         assertEquals(2, allOfs(Schemas.any().allOf(Schemas.ref("Optional"), Schemas.any().not(Schemas.nul()).anyOf(Schemas.any())), dialect),
                 "nor a free shape with more logic than not");
+        assertEquals(2, allOfs(Schemas.any().allOf(Schemas.ref("Optional"), Schemas.any().anyOf(Schemas.nul())), dialect), "nor a free shape without not");
         assertEquals(2, allOfs(Schemas.any().allOf(Schemas.ref("Optional"), Schemas.any().not(Schemas.nul()).oneOf(Schemas.any())), dialect));
         assertEquals(2, allOfs(Schemas.any().allOf(Schemas.ref("Optional"), Schemas.any().not(Schemas.nul()).when(Schemas.any())), dialect));
         assertEquals(2, allOfs(Schemas.any().allOf(Schemas.ref("Optional"), Schemas.any().not(Schemas.nul()).then(Schemas.any())), dialect));

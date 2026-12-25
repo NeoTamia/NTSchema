@@ -389,6 +389,12 @@ class FrameTest {
                 Anomaly.builder(Path.root(), Category.WRONG_TYPE).expected("text").foundCycle("list", Path.root()).build())) {
             assertNotEquals(keys.of(anomaly), keys.of(different), different::toString);
         }
+        final Anomaly fresh = anomaly(Path.root().key("f"), Category.WRONG_TYPE, Severity.ERROR, "text");
+        final Anomaly twice = Anomaly.builder(Path.root(), Category.NO_ALTERNATIVE_MATCHES).foundValue(1).alternative(0, List.of(fresh, fresh)).build();
+        assertTrue(keys.of(twice) != null, "an anomaly held twice is keyed once");
+        final Anomaly unselected = Anomaly.builder(Path.root(), Category.NO_ALTERNATIVE_MATCHES).foundValue(1)
+                .selection(Anomaly.Selection.unselected("type", List.of(fresh))).build();
+        assertNotEquals(keys.of(twice), keys.of(unselected), "a selection without alternative has a shape of its own");
         keys.clear();
         keys.clear();
         assertTrue(keys.of(same) != null, "a cleared table keys again");
