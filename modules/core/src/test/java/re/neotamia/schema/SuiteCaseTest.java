@@ -27,7 +27,7 @@ import re.neotamia.schema.write.SchemaWriter;
  * The data and the expected verdicts are read from the copied files by the description of the case, never retyped; the model of each case is built by hand,
  * since spec 002 builds no reader. A case is registered once the model of the phase expresses its schema.
  */
-class SuiteCaseTest {
+public class SuiteCaseTest {
 
     private static final ReferenceValidator NETWORKNT = new NetworkntReferenceValidator();
 
@@ -97,6 +97,15 @@ class SuiteCaseTest {
                         Schemas.object().open().required("foo\"bar")))));
         cases.add(SuiteCase.of("draft2020-12/dependentSchemas.json", "dependent subschema incompatible with root", incompatibleWithRoot()));
         return cases;
+    }
+
+    /**
+     * The registered cases, for the tests of other packages that run on them (SC-003, {@code AlternativeReportTest}).
+     *
+     * @return the cases, in the order of the files
+     */
+    public static List<SuiteCase> registered() {
+        return cases();
     }
 
     private static SchemaDocument incompatibleWithRoot() {

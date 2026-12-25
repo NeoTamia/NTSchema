@@ -320,7 +320,7 @@ keyword exists in draft-07).
   **Done**: `prefixed`, `ValidationReport.withSeverity` and `format()` walk the held anomalies with an explicit stack, so
   a report nested 10,000 levels deep is moved without a recursion per level (the indentation of `format()` grows with
   the depth, so its text does too). The identity of an anomaly in the merge of the frames includes what it holds.
-- [ ] T030 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/CompositionTest.java` (US2 sc. 1 to
+- [x] T030 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/CompositionTest.java` (US2 sc. 1 to
   6 and 9; FR-051 to FR-053, FR-056; report-format "Order of one validation", "Identical anomalies",
   "Not reported"): `42` against text-or-object gives one `no-alternative-matches` holding each alternative;
   two matches of `oneOf` give `several-alternatives-match` holding both; `allOf` broken twice reports both at
@@ -331,16 +331,24 @@ keyword exists in draft-07).
   severities, FR-052); no cascade after `wrong-type`; the anomalies of the matching alternatives of a successful
   `anyOf` are reported; recursive logic through references over 50 levels terminates with full paths.
   **Expected red**: the logic is written but not validated (assertions fail).
-- [ ] T031 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/AlternativeReportTest.java`
+- [x] T031 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/AlternativeReportTest.java`
   (SC-003): for every `no-alternative-matches` and `several-alternatives-match` produced by the data sets of
   T022 and by the suite cases of this phase, outside FR-057, each held alternative equals
   `Validator.of(document of that alternative).validate(value).prefixed(path of the value)`; the test also fails
   when a data set expected to produce a composition anomaly produces none. **Expected red**: no composition
   anomaly is produced yet.
-- [ ] T032 [US2] Implement the evaluation of the logic in `Traversal` with frames and `Join` (R9): own keywords
+- [x] T032 [US2] Implement the evaluation of the logic in `Traversal` with frames and `Join` (R9): own keywords
   first, then the parts in keyword order, verdict with the default severities, what is reported and what is
   held, no cascade, data-order merge and deduplication. **Done when**:
   `./gradlew :modules:core:test --tests '*Composition*' --tests '*AlternativeReport*'` and the spec 001 suite.
+  **Done, with moves**: the data sets `composition`, `conditional` and `recursive-logic` of T022 land here, with the
+  model and the golden `recursive-logic` (an addition to the list of T022: `ReferenceVerdictTest` reads the data sets of
+  `CoverageModels`, which `MetaSchemaConformanceTest` gives one golden per case), and the extension of
+  `ReferenceVerdictTest` of T040 to them and to the new categories. The dependent shapes of phase 1 now go through the
+  same evaluation as the logic, last among the parts. A value refused by its own type (`missing-value`, `wrong-type`,
+  `cyclic-value`) gets nothing else. A composition of one alternative says `any of 1 alternative`. **Commits**: the
+  group T030 to T038 is split: T030 to T032 here, the clean-cache guard (C2) next, then T033 and T034, then T035 and
+  T036 (T037 and T038 are in T025).
 - [ ] T033 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/KeySelectionTest.java` (US2 sc. 7,
   8; FR-057; SC-011; R14; report-format "Key selection"): ten actions fixing `type` to their constant; `volum`
   typo holds only the `sound` alternative (`missing-key` `volume`, `unknown-key` `volum`) with

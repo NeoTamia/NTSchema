@@ -34,7 +34,21 @@ public final class CoverageModels {
         cases.put("conditional", conditional());
         cases.put("not", not());
         cases.put("const", constant());
+        cases.put("recursive-logic", recursiveLogic());
         return Collections.unmodifiableSequencedMap(cases);
+    }
+
+    /**
+     * Logic through recursive references (US2 scenario 9): a tree is a non-empty text or a branch, a branch an object whose {@code left} subtree is required
+     * and whose {@code right} one is optional.
+     *
+     * @return the document
+     */
+    public static SchemaDocument recursiveLogic() {
+        return SchemaDocument.builder().define("Tree", Schemas.any().anyOf(Schemas.ref("Leaf"), Schemas.ref("Branch")))
+                .define("Leaf", Schemas.string().minLength(1)).define("Branch", Schemas.object().property("left", Schemas.ref("Tree"))
+                        .property("right", Schemas.ref("Tree")).allOf(Schemas.object().open().required("left")))
+                .root(Schemas.ref("Tree")).build();
     }
 
     /**

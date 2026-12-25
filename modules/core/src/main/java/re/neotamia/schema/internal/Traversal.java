@@ -25,6 +25,7 @@ import re.neotamia.schema.BooleanSchema;
 import re.neotamia.schema.ConstSchema;
 import re.neotamia.schema.EnumSchema;
 import re.neotamia.schema.IntegerSchema;
+import re.neotamia.schema.Logic;
 import re.neotamia.schema.MapSchema;
 import re.neotamia.schema.NullSchema;
 import re.neotamia.schema.NumberSchema;
@@ -162,26 +163,27 @@ public final class Traversal {
             switch (task) {
                 case Exit exit -> containers.leave(exit);
                 case Emit emit -> emit.frame().add(emit.anomaly(), emit.position());
-                case Join join -> join(join, containers);
+                case Join join -> join(join.composite(), containers);
+                case Parts parts -> parts(parts.composite(), tasks);
+                case Branch branch -> branch(branch.composite(), tasks);
                 case null, default -> check((Check) task, tasks, containers);
             }
         }
         return report;
     }
 
-    /**
-     * Combines the frames of the parts of a shape once they are all complete: they are merged into the frame of the check, in data order and without the
-     * duplicates (FR-053), and the result is remembered as for any finished check of a container (see {@link Containers}). Only an object has parts in this
-     * phase, so the value of a Join is always a container.
-     */
-    private static void join(Join join, Containers containers) {
-        join.target().merge(join.parts(), join.start(), containers.keys());
-        containers.finish(join.value(), join.schema(), join.check(), join.anomalies());
-    }
-
     private void check(Check check, Deque<Task> tasks, Containers containers) {
         final Schema schema = check.schema();
         final Object value = check.value();
+        if (!check.bare()) {
+            final List<Schema> dependents = schema instanceof ObjectSchema object && !object.dependentSchemas().isEmpty() && value instanceof Map<?, ?> map
+                    ? dependentParts(object, textKeys(map))
+                    : List.of();
+            if (!schema.logic().isEmpty() || !dependents.isEmpty()) {
+                compose(check, dependents, tasks, containers);
+                return;
+            }
+        }
         if (schema instanceof AnySchema) {
             if (value != null) checkGeneric(check, tasks, containers);
             return;
@@ -421,18 +423,15 @@ public final class Traversal {
             report(check, anomaly(path, Category.WRONG_TYPE, "object", value));
             return;
         }
-        if (containers.isClean(value, schema)) return;
+        if (!check.bare() && containers.isClean(value, schema)) return;
         final Path first = containers.first(value);
         if (first != null) {
             report(check, cyclic(path, "object", first));
             return;
         }
-        if (containers.replays(check, schema)) return;
+        if (!check.bare() && containers.replays(check, schema)) return;
         final Set<String> present = hasKeyRules(schema) ? textKeys(map) : Set.of();
-        final List<Schema> parts = schema.dependentSchemas().isEmpty() ? List.of() : dependentParts(schema, present);
-        // The own keywords of the object go into a frame of their own when a dependent shape applies, so that the Join
-        // merges them with the dependent shapes in data order; otherwise they report straight into the frame of the check.
-        final Check own = parts.isEmpty() ? check : join(check, schema, parts, tasks);
+        final Check own = check;
         final int before = own.frame().mark();
         checkSize(own, map.size(), schema.minProperties(), schema.maxProperties());
         checkRequired(schema, present, own);
@@ -458,31 +457,153 @@ public final class Traversal {
                 children.add(own.child(ANY, entry.getValue(), path.key(name), at));
             }
         }
-        // Under a Join, the container is clean only once its parts pass too: the Join decides, not the exit.
-        tasks.push(new Exit(value, own == check ? schema : null, own, before));
+        // The own keywords of a shape with parts: the container is clean only once its parts pass too, which the Join decides.
+        tasks.push(new Exit(value, check.bare() ? null : schema, own, before));
         pushReverse(tasks, children);
         containers.enter(value, path);
     }
 
     /**
-     * Evaluates the parts of a shape on the value of a check, each in a frame of its own (research.md R9): a {@code Join} under the checks of the parts merges
-     * them into the frame of the check once they are all complete, the own keywords of the shape first. The own keywords are traversed before the parts, so a
-     * container is never on the current path twice for the same value. The positions start at the place of the value in the frame of the check, or at the value
-     * itself when that frame records none.
-     *
-     * @return the check of the own keywords of the shape, into the first frame of the Join
+     * Evaluates a shape with parts on the value of a check (research.md R9): its own keywords, then each part in a frame of its own, the {@code Join} under
+     * them combining the frames once they are all complete. The own keywords are checked at once, into the first frame, so a container is never on the current
+     * path twice for the same value, and so that a {@code missing-value}, a {@code wrong-type} or a {@code cyclic-value} of the value itself is known before
+     * any part is pushed: the value then gets nothing else, its logic included (no cascade). A container whose check is remembered is not checked again.
      */
-    private static Check join(Check check, Schema schema, List<Schema> parts, Deque<Task> tasks) {
+    private void compose(Check check, List<Schema> dependents, Deque<Task> tasks, Containers containers) {
+        final Schema schema = check.schema();
+        final Object value = check.value();
+        if (isContainer(value) && (containers.isClean(value, schema) || containers.replays(check, schema))) return;
         final Position start = check.position() == null ? Position.ROOT : check.position();
-        final List<Frame> frames = new ArrayList<>(parts.size() + 1);
-        for (int index = 0; index <= parts.size(); index++) {
-            frames.add(new Frame(true));
+        final Composite composite = new Composite(check, start, dependents);
+        tasks.push(new Join(composite));
+        tasks.push(new Parts(composite));
+        check(new Check(schema, value, check.path(), composite.own, start, true), tasks, containers);
+        composite.stopped = stops(composite.own, check.path());
+    }
+
+    /** Tells whether the own keywords of a shape refused the value itself: then its parts are not evaluated. */
+    private static boolean stops(Frame own, Path path) {
+        if (own.size() == 0) return false;
+        for (Anomaly anomaly : own.anomalies()) {
+            final Category category = anomaly.category();
+            final boolean refused = category.equals(Category.MISSING_VALUE) || category.equals(Category.WRONG_TYPE) || category.equals(Category.CYCLIC_VALUE);
+            if (refused && anomaly.path().equals(path)) return true;
         }
-        tasks.push(new Join(schema, check, check.frame().mark(), start, List.copyOf(frames)));
-        for (int index = parts.size() - 1; index >= 0; index--) {
-            tasks.push(new Check(parts.get(index), check.value(), check.path(), frames.get(index + 1), start));
+        return false;
+    }
+
+    private static boolean isContainer(Object value) {
+        return value instanceof Map<?, ?> || value instanceof List<?>;
+    }
+
+    /**
+     * Pushes the checks of the parts of a shape once its own keywords are complete, each into its frame, in the order of the report: the members of
+     * {@code allOf}, the alternatives of {@code anyOf} then of {@code oneOf}, the shape of {@code not}, the condition followed by the task that picks its
+     * branch, and the dependent shapes. Nothing is pushed when the own keywords refused the value itself.
+     */
+    private static void parts(Composite composite, Deque<Task> tasks) {
+        if (composite.stopped) return;
+        final List<Task> parts = new ArrayList<>();
+        final Logic logic = composite.schema().logic();
+        for (int index = 0; index < logic.allOf().size(); index++) {
+            parts.add(composite.part(logic.allOf().get(index), composite.allOf[index]));
         }
-        return new Check(schema, check.value(), check.path(), frames.getFirst(), start);
+        for (int index = 0; index < logic.anyOf().size(); index++) {
+            parts.add(composite.part(logic.anyOf().get(index), composite.anyOf[index]));
+        }
+        for (int index = 0; index < logic.oneOf().size(); index++) {
+            parts.add(composite.part(logic.oneOf().get(index), composite.oneOf[index]));
+        }
+        logic.not().ifPresent(shape -> parts.add(composite.part(shape, composite.not)));
+        if (composite.condition != null) {
+            parts.add(composite.part(logic.condition().orElseThrow(), composite.condition));
+            parts.add(new Branch(composite));
+        }
+        for (int index = 0; index < composite.dependents.size(); index++) {
+            parts.add(composite.part(composite.dependents.get(index), composite.dependentFrames[index]));
+        }
+        pushReverse(tasks, parts);
+    }
+
+    /** Pushes the check of the branch of the condition that applies, once the condition is complete: {@code then} when it passes, {@code else} otherwise. */
+    private static void branch(Composite composite, Deque<Task> tasks) {
+        final Logic logic = composite.schema().logic();
+        final Optional<Schema> branch = composite.condition.verdict() == Frame.Verdict.PASS ? logic.then() : logic.otherwise();
+        branch.ifPresent(shape -> {
+            composite.branch = new Frame(true);
+            tasks.push(composite.part(shape, composite.branch));
+        });
+    }
+
+    /**
+     * Combines the frames of a shape with parts once they are all complete (FR-051 to FR-053): the own keywords, the members of {@code allOf}, the result of
+     * {@code anyOf} and of {@code oneOf}, the {@code forbidden-shape} of {@code not}, the branch of the condition and the dependent shapes are merged into the
+     * frame of the check, in data order and without the duplicates. The matching alternatives of a composition that succeeds are reported; a composition that
+     * fails gives one anomaly at the value, holding the anomalies of its alternatives. The result of a container is remembered as for any finished check.
+     */
+    private void join(Composite composite, Containers containers) {
+        final List<Frame> parts = new ArrayList<>();
+        parts.add(composite.own);
+        if (!composite.stopped) {
+            Collections.addAll(parts, composite.allOf);
+            alternatives(composite, composite.anyOf, false, parts);
+            alternatives(composite, composite.oneOf, true, parts);
+            if (composite.not != null && composite.not.verdict() == Frame.Verdict.PASS) {
+                parts.add(
+                        composite.leaf(Anomaly.builder(composite.check.path(), Category.FORBIDDEN_SHAPE).severity(options.severityOf(Category.FORBIDDEN_SHAPE))
+                                .expected("no match for the forbidden shape").foundValue(composite.value()).build()));
+            }
+            if (composite.branch != null) parts.add(composite.branch);
+            Collections.addAll(parts, composite.dependentFrames);
+        }
+        final Check check = composite.check;
+        check.frame().merge(parts, composite.start, containers.keys());
+        containers.finish(check.value(), check.schema(), check, composite.mark);
+    }
+
+    /**
+     * The result of {@code anyOf} or {@code oneOf}: the frames of the matching alternatives, in index order, when the composition succeeds; otherwise one
+     * {@code no-alternative-matches} holding every alternative, or one {@code several-alternatives-match} holding the matching ones. A match is decided with
+     * the default severities (FR-052).
+     */
+    private void alternatives(Composite composite, Frame[] frames, boolean exactlyOne, List<Frame> parts) {
+        if (frames.length == 0) return;
+        final List<Integer> matching = new ArrayList<>();
+        for (int index = 0; index < frames.length; index++) {
+            if (frames[index].verdict() == Frame.Verdict.PASS) matching.add(index);
+        }
+        final String expected = (exactlyOne ? "exactly one of " : "any of ") + frames.length + (frames.length == 1 ? " alternative" : " alternatives");
+        if (!matching.isEmpty() && (!exactlyOne || matching.size() == 1)) {
+            for (int index : matching) {
+                parts.add(frames[index]);
+            }
+            return;
+        }
+        final Anomaly.Builder anomaly;
+        if (matching.isEmpty()) {
+            anomaly = Anomaly.builder(composite.check.path(), Category.NO_ALTERNATIVE_MATCHES).severity(options.severityOf(Category.NO_ALTERNATIVE_MATCHES))
+                    .message("No alternative matches: " + frames.length + " tried.");
+            for (int index = 0; index < frames.length; index++) {
+                anomaly.alternative(index, frames[index].anomalies());
+            }
+        } else {
+            anomaly = Anomaly.builder(composite.check.path(), Category.SEVERAL_ALTERNATIVES_MATCH)
+                    .severity(options.severityOf(Category.SEVERAL_ALTERNATIVES_MATCH)).message("Several alternatives match: " + indexes(matching) + ".");
+            for (int index : matching) {
+                anomaly.alternative(index, frames[index].anomalies());
+            }
+        }
+        parts.add(composite.leaf(anomaly.expected(expected).foundValue(composite.value()).build()));
+    }
+
+    /** {@code 0 and 1}, {@code 0, 1 and 2}: the indexes of the matching alternatives. */
+    private static String indexes(List<Integer> matching) {
+        final StringBuilder text = new StringBuilder();
+        for (int index = 0; index < matching.size(); index++) {
+            if (index > 0) text.append(index == matching.size() - 1 ? " and " : ", ");
+            text.append(matching.get(index));
+        }
+        return text.toString();
     }
 
     /** The dependent shapes whose key is present, in declaration order. */
@@ -494,9 +615,9 @@ public final class Traversal {
         return parts;
     }
 
-    /** Tells whether an object has a keyword that depends on which keys are present. */
+    /** Tells whether an object has an own keyword that depends on which keys are present. */
     private static boolean hasKeyRules(ObjectSchema schema) {
-        return !schema.required().isEmpty() || !schema.dependentRequired().isEmpty() || !schema.dependentSchemas().isEmpty();
+        return !schema.required().isEmpty() || !schema.dependentRequired().isEmpty();
     }
 
     /**
@@ -555,13 +676,13 @@ public final class Traversal {
             report(check, anomaly(path, Category.WRONG_TYPE, kind, value));
             return;
         }
-        if (containers.isClean(value, schema)) return;
+        if (!check.bare() && containers.isClean(value, schema)) return;
         final Path first = containers.first(value);
         if (first != null) {
             report(check, cyclic(path, "list", first));
             return;
         }
-        if (containers.replays(check, schema)) return;
+        if (!check.bare() && containers.replays(check, schema)) return;
         final int before = check.frame().mark();
         checkSize(check, list.size(), schema.minItems(), schema.maxItems());
         if (schema.unique()) checkDuplicates(list, check);
@@ -570,7 +691,7 @@ public final class Traversal {
         for (Object item : list) {
             children.add(check.child(schema.items(), item, path.index(index), index++));
         }
-        tasks.push(new Exit(value, schema, check, before));
+        tasks.push(new Exit(value, check.bare() ? null : schema, check, before));
         pushReverse(tasks, children);
         containers.enter(value, path);
     }
@@ -583,13 +704,13 @@ public final class Traversal {
             report(check, anomaly(path, Category.WRONG_TYPE, items(shapes.size()), value));
             return;
         }
-        if (containers.isClean(value, schema)) return;
+        if (!check.bare() && containers.isClean(value, schema)) return;
         final Path first = containers.first(value);
         if (first != null) {
             report(check, cyclic(path, "list", first));
             return;
         }
-        if (containers.replays(check, schema)) return;
+        if (!check.bare() && containers.replays(check, schema)) return;
         final int before = check.frame().mark();
         if (list.size() != shapes.size()) {
             report(check, sized(path, "size == " + shapes.size(), Anomaly.render(value)));
@@ -599,7 +720,7 @@ public final class Traversal {
         for (int index = 0; index < shapes.size() && items.hasNext(); index++) {
             children.add(check.child(shapes.get(index), items.next(), path.index(index), index));
         }
-        tasks.push(new Exit(value, schema, check, before));
+        tasks.push(new Exit(value, check.bare() ? null : schema, check, before));
         pushReverse(tasks, children);
         containers.enter(value, path);
     }
@@ -611,13 +732,13 @@ public final class Traversal {
             report(check, anomaly(path, Category.WRONG_TYPE, "object", value));
             return;
         }
-        if (containers.isClean(value, schema)) return;
+        if (!check.bare() && containers.isClean(value, schema)) return;
         final Path first = containers.first(value);
         if (first != null) {
             report(check, cyclic(path, "object", first));
             return;
         }
-        if (containers.replays(check, schema)) return;
+        if (!check.bare() && containers.replays(check, schema)) return;
         final int before = check.frame().mark();
         checkSize(check, map.size(), schema.minEntries(), schema.maxEntries());
         final List<Task> children = new ArrayList<>();
@@ -629,7 +750,7 @@ public final class Traversal {
                 children.add(check.child(schema.values(), entry.getValue(), path.key((String) entry.getKey()), at));
             }
         }
-        tasks.push(new Exit(value, schema, check, before));
+        tasks.push(new Exit(value, check.bare() ? null : schema, check, before));
         pushReverse(tasks, children);
         containers.enter(value, path);
     }
@@ -870,8 +991,11 @@ public final class Traversal {
         return compiled;
     }
 
-    /** One unit of work of the traversal: a check of a value, an anomaly to emit in its turn, an exit, or the join of the parts of a shape. */
-    private sealed interface Task permits Check, Emit, Exit, Join {
+    /**
+     * One unit of work of the traversal: a check of a value, an anomaly to emit in its turn, an exit, and for a shape with parts the push of its parts, the
+     * pick of the branch of its condition and the join of their frames.
+     */
+    private sealed interface Task permits Check, Emit, Exit, Parts, Branch, Join {
     }
 
     /**
@@ -882,8 +1006,14 @@ public final class Traversal {
      * @param path the path of the value
      * @param frame the frame that receives the anomalies of the check
      * @param position the place of the value under the {@code Join} the frame belongs to, {@code null} when the frame records no position
+     * @param bare {@code true} for the own keywords of a shape with parts, checked without its parts and remembered by its {@code Join} only
      */
-    private record Check(Schema schema, Object value, Path path, Frame frame, Position position) implements Task {
+    private record Check(Schema schema, Object value, Path path, Frame frame, Position position, boolean bare) implements Task {
+
+        /** A check of a whole shape. */
+        Check(Schema schema, Object value, Path path, Frame frame, Position position) {
+            this(schema, value, path, frame, position, false);
+        }
 
         /** The check of the same value against another shape, into the same frame: a reference and its target. */
         Check with(Schema other) {
@@ -923,25 +1053,92 @@ public final class Traversal {
     }
 
     /**
-     * The end of the evaluation of the parts of a shape on one value: their frames are complete, and are merged into the frame of the check.
-     *
-     * @param schema the shape whose parts are joined
-     * @param check the check of the value, whose frame receives the merge
-     * @param anomalies the mark of that frame when the parts started
-     * @param start the position of the value, which every position of the parts is at or below
-     * @param parts the frames of the own keywords of the shape, then of each part, in keyword order
+     * The evaluation of a shape with parts on one value: the check, the frame of its own keywords and the frame of each part.
      */
-    private record Join(Schema schema, Check check, int anomalies, Position start, List<Frame> parts) implements Task {
+    private static final class Composite {
 
-        /** The value whose parts are joined. */
+        private final Check check;
+        private final int mark;
+        private final Position start;
+        private final Frame own = new Frame(true);
+        private final Frame[] allOf;
+        private final Frame[] anyOf;
+        private final Frame[] oneOf;
+        private final Frame not;
+        /** The frame of the condition, when a branch may apply: a condition alone, or a branch alone, has no effect. */
+        private final Frame condition;
+        private final List<Schema> dependents;
+        private final Frame[] dependentFrames;
+        /** The frame of the branch that applies, once the condition is complete. */
+        private Frame branch;
+        /** Whether the own keywords refused the value itself, so that no part is evaluated. */
+        private boolean stopped;
+
+        Composite(Check check, Position start, List<Schema> dependents) {
+            this.check = check;
+            this.mark = check.frame().mark();
+            this.start = start;
+            final Logic logic = check.schema().logic();
+            this.allOf = frames(logic.allOf().size());
+            this.anyOf = frames(logic.anyOf().size());
+            this.oneOf = frames(logic.oneOf().size());
+            this.not = logic.not().isPresent() ? new Frame(true) : null;
+            this.condition = logic.condition().isPresent() && (logic.then().isPresent() || logic.otherwise().isPresent()) ? new Frame(true) : null;
+            this.dependents = dependents;
+            this.dependentFrames = frames(dependents.size());
+        }
+
+        private static Frame[] frames(int count) {
+            final Frame[] frames = new Frame[count];
+            for (int index = 0; index < count; index++) {
+                frames[index] = new Frame(true);
+            }
+            return frames;
+        }
+
+        Schema schema() {
+            return check.schema();
+        }
+
         Object value() {
             return check.value();
         }
 
-        /** The frame of the check of the value, which receives the merge. */
-        Frame target() {
-            return check.frame();
+        /** The check of a part on the value, into its frame. */
+        Check part(Schema shape, Frame frame) {
+            return new Check(shape, check.value(), check.path(), frame, start);
         }
+
+        /** A frame holding one anomaly at the value: the anomaly of a composition, merged with the other parts. */
+        Frame leaf(Anomaly anomaly) {
+            final Frame frame = new Frame(true);
+            frame.add(anomaly, start);
+            return frame;
+        }
+    }
+
+    /**
+     * The push of the parts of a shape, once its own keywords are complete.
+     *
+     * @param composite the evaluation of the shape
+     */
+    private record Parts(Composite composite) implements Task {
+    }
+
+    /**
+     * The pick of the branch of the condition of a shape, once the condition is complete.
+     *
+     * @param composite the evaluation of the shape
+     */
+    private record Branch(Composite composite) implements Task {
+    }
+
+    /**
+     * The end of the evaluation of the parts of a shape on one value: their frames are complete, and are merged into the frame of the check.
+     *
+     * @param composite the evaluation of the shape
+     */
+    private record Join(Composite composite) implements Task {
     }
 
     /**
@@ -991,8 +1188,9 @@ public final class Traversal {
         }
 
         /**
-         * Remembers the finished check of a container: clean for its shape when it added no anomaly to its frame; otherwise, in a frame under a {@code Join},
-         * its anomalies, folded into one segment of the frame, for that container, shape and path. The segment is shared by every replay: nothing is copied.
+         * Remembers the finished check of a container, and of nothing else: clean for its shape when it added no anomaly to its frame; otherwise, in a frame
+         * under a {@code Join}, its anomalies, folded into one segment of the frame, for that container, shape and path. The segment is shared by every replay:
+         * nothing is copied.
          *
          * @param container the container
          * @param schema the shape it was checked against
