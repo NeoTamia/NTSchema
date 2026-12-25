@@ -32,5 +32,5 @@
 ## Notes
 
 - The scope decisions (required keys, order with spec 003, dialects, report of alternatives, pattern syntax) were answered on 2026-12-25 and are recorded in the Clarifications section, so no marker was needed.
-- JSON Schema keywords and RFC names are the domain of the library, as in spec 001; no language, library or class is named.
+- JSON Schema keywords, RFC names and the Kotlin API are the domain of the library, as in spec 001: the users of the library are developers, and the Kotlin API is one of its deliverables. No implementation library or class is named.
 - Category codes, keyword order and the form of the alternatives in the report are left to the contracts of the plan.

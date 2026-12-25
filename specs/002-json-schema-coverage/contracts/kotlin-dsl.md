@@ -130,7 +130,9 @@ val doc = schemaDocument {
         requiredProperty("type", constant("message"))
         requiredProperty("text", string())
     })
-    root(list(any { oneOf(ref("Sound"), ref("Message")) }))
+    val sound = ref("Sound")
+    val message = ref("Message")
+    root(list(any { oneOf(sound, message) }))
 }
 check(doc.toJson(Dialect.DRAFT_2020_12) == SchemaWriter.of(Dialect.DRAFT_2020_12).toJson(javaDoc)) // SC-009
 ```

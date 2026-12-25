@@ -233,7 +233,7 @@ holds this list, each entry with its RFC rule; the corpora of phases 3a to 3c co
 
 | Case | networknt 3.0.9 | NTSchema, with the rule |
 |---|---|---|
-| `duration`, `uuid` written in draft-07 | ignored (not draft-07 formats) | checked, FR-021 |
+| `duration` written in draft-07 | ignored (not a draft-07 format) | checked, FR-021 |
 | `duration` | elements not chained: accepts `P1Y2D`, `PT1H2S` (non-strict variant: also signs and fractions) | refused: RFC 3339 Appendix A ABNF |
 | `hostname` | no total length bound; `xn--` labels not decoded | RFC 1123 §2.1 (253 octets); RFC 5890 §2.3.2.1 (an A-label decodes into a valid U-label) |
 | `json-pointer` | refuses `#` in a reference token | accepted: RFC 6901 §3 (`unescaped` includes U+0023) |

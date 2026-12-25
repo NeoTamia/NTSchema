@@ -66,7 +66,7 @@ A developer validates a generic tree-shaped value (dictionaries, lists, texts, n
 5. **Given** a text property in the date format and the value `"2026-13-01"`, **When** it is validated, **Then** the report contains an "invalid format" anomaly stating the expected format.
 6. **Given** the decimal value `25565.0` for an integer property, **When** it is validated, **Then** the report contains a **warning** (and not an error) "integer expected, decimal found", and the report stays globally successful if it is the only anomaly.
 7. **Given** a key containing a dot or a bracket (e.g. `a.b`), **When** an anomaly is reported under that key, **Then** the displayed path distinguishes it unambiguously from a nesting: `$['a.b'].port` (top-level key named `a.b`), and not `$.a.b.port` (keys `a`, then `b`, then `port`).
-8. **Given** a property absent from a value, **When** it is validated, **Then** no anomaly is produced; only a value **present and null** for a property that does not accept absence produces the "missing value" anomaly.
+8. **Given** a property absent from a value, **When** it is validated, **Then** no anomaly is produced unless the property is declared required (spec 002, FR-001); only a value **present and null** for a property that does not accept absence produces the "missing value" anomaly.
 
 ---
 
