@@ -242,7 +242,7 @@ Output rules: [json-schema-output.md](json-schema-output.md).
 public final class Validator {
     public static Validator of(SchemaDocument document);
     public static Validator of(SchemaDocument document, ValidationOptions options);
-    /** Never throws an exception because of data. */
+    /** Never throws an exception because of data, as long as it is not modified during the call. */
     public ValidationReport validate(@Nullable Object data);
 }
 
