@@ -321,7 +321,8 @@ keyword exists in draft-07).
   `DeepJoinPerformanceTest.holdsTheAlternativesOfAHundredThousandFailingCompositionsWithoutCopyingThem`, moved then
   re-severed under its 5 s.
 - [x] F5 (not blocking, documented) `format()` of a report whose anomalies nest D levels deep, with one recursing
-  alternative, writes on the order of D² characters (22 MB at 1,000 levels): each line writes the full path of its
+  alternative, writes on the order of D² characters (22 MB at 1,000 levels), and up to D³ when every level restates
+  the recursion, one reference line per anomaly already written (80 MB at 320 levels, measured by the Fable review): each line writes the full path of its
   anomaly and four spaces per level, which only another line format would avoid. Written in contract report-format
   ("Line of format()") and in the Javadoc of `format()`: it is a diagnostic, and a consumer of such a report reads
   `anomalies()` and the held lists, which share their anomalies.

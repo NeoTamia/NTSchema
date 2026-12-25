@@ -143,7 +143,9 @@ indentation of the anomaly, naming where the instance was written: `(same as alt
 that was already written keeps its own line, followed by that reference in place of its held lines. The text is
 then linear in the number of distinct anomalies, where writing the shared anomalies again would be exponential in
 the nesting. Each line still writes the full path of its anomaly and four spaces per level of nesting, so a report
-whose anomalies nest D levels deep, D of them, writes on the order of D² characters: `format()` is a diagnostic,
+whose anomalies nest D levels deep, D of them, writes on the order of D² characters, and up to D³ when every level
+restates the recursion, since each reference to an anomaly already written takes a line of its own (80 MB at 320
+levels): `format()` is a diagnostic,
 and a consumer of a deeply nested report reads `anomalies()` and the held lists, which share their anomalies. A tree node that is one of two objects, both holding its children, with an invalid child:
 
 ```text

@@ -156,7 +156,8 @@ public final class ValidationReport {
      * {@code $.x above} for an anomaly of the top level), and a top-level anomaly already written keeps its line, its held lines replaced by that reference.
      * The text is then linear in the number of distinct anomalies, where writing the shared anomalies again would be exponential in the nesting. Each line
      * still writes the full path of its anomaly and four spaces per level of nesting, so a report whose anomalies nest {@code D} levels deep, {@code D} of
-     * them, writes on the order of {@code D²} characters: read {@link #anomalies()} and the held lists, which share their anomalies, for such a report.
+     * them, writes on the order of {@code D²} characters, and up to {@code D³} when every level restates the recursion, since each reference to an anomaly
+     * already written takes a line: read {@link #anomalies()} and the held lists, which share their anomalies, for such a report.
      *
      * @return the text, empty for an empty report
      */
