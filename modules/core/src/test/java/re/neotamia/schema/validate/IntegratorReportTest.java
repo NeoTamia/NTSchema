@@ -56,6 +56,27 @@ class IntegratorReportTest {
     }
 
     @Test
+    void anIntegratorCategoryMayHoldAlternatives() {
+        final Category choice = Category.of("test:choice", Severity.ERROR);
+        final Anomaly held = Anomaly.builder(Path.of("mode"), PRECISION).foundValue(1.5).message("Too precise.").build();
+        final Anomaly anomaly = Anomaly.builder(Path.of("mode"), choice).foundValue(1.5).message("No reading of the value fits.").alternative(0, List.of(held))
+                .alternative(2, List.of()).build();
+
+        final ValidationReport report = ValidationReport.merge(ValidationReport.of(List.of(anomaly))).prefixed(Path.of("doc"));
+
+        assertEquals("""
+                ERROR $.doc.mode [test:choice] No reading of the value fits.
+                  alternative 0:
+                    WARNING $.doc.mode [test:custom] Too precise.
+                  alternative 2:
+                """, report.format(), "held, moved and formatted as a core composition anomaly");
+        assertFalse(report.isSuccess());
+        assertEquals(Severity.ERROR,
+                report.withSeverity(PRECISION, Severity.ERROR).anomalies().getFirst().alternatives().getFirst().anomalies().getFirst().severity(),
+                "the strict mode of an integrator reaches the held anomalies");
+    }
+
+    @Test
     void aReportOfIntegratorWarningsIsASuccess() {
         final ValidationReport mine = ValidationReport
                 .of(List.of(Anomaly.builder(Path.root(), PRECISION).foundValue("the value of the adapter").message("The adapter replaced the value.").build()));

@@ -31,6 +31,7 @@ public final class ObjectSchema implements Schema {
 
     private final Metadata metadata;
     private final boolean nullable;
+    private final Logic logic;
     private final SequencedMap<String, Schema> properties;
     private final Additional additional;
     private final SequencedSet<String> extraNames;
@@ -43,6 +44,7 @@ public final class ObjectSchema implements Schema {
     private ObjectSchema(Builder builder) {
         this.metadata = builder.buildMetadata();
         this.nullable = builder.isNullable();
+        this.logic = builder.buildLogic();
         this.properties = Collections.unmodifiableSequencedMap(new LinkedHashMap<>(builder.properties));
         this.additional = builder.additional;
         this.extraNames = Collections.unmodifiableSequencedSet(new LinkedHashSet<>(builder.extraNames));
@@ -63,6 +65,11 @@ public final class ObjectSchema implements Schema {
     @Override
     public boolean nullable() {
         return nullable;
+    }
+
+    @Override
+    public Logic logic() {
+        return logic;
     }
 
     /**
@@ -169,22 +176,22 @@ public final class ObjectSchema implements Schema {
         if (this == other) return true;
         if (!(other instanceof ObjectSchema that)) return false;
         // In declaration order: the writer keeps it, so the same properties in another order are another schema.
-        return nullable == that.nullable && metadata.equals(that.metadata) && Ordered.equals(properties, that.properties) && additional.equals(that.additional)
-                && Ordered.equals(extraNames, that.extraNames) && Ordered.equals(required, that.required)
+        return nullable == that.nullable && metadata.equals(that.metadata) && logic.equals(that.logic) && Ordered.equals(properties, that.properties)
+                && additional.equals(that.additional) && Ordered.equals(extraNames, that.extraNames) && Ordered.equals(required, that.required)
                 && Ordered.equalsNested(dependentRequired, that.dependentRequired) && Ordered.equals(dependentSchemas, that.dependentSchemas)
                 && minProperties.equals(that.minProperties) && maxProperties.equals(that.maxProperties);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(metadata, nullable, Ordered.hash(properties), additional, Ordered.hash(extraNames), Ordered.hash(required),
+        return Objects.hash(metadata, logic, nullable, Ordered.hash(properties), additional, Ordered.hash(extraNames), Ordered.hash(required),
                 Ordered.hashNested(dependentRequired), Ordered.hash(dependentSchemas), minProperties, maxProperties);
     }
 
     @Override
     public String toString() {
-        return "ObjectSchema{metadata=" + metadata + ", nullable=" + nullable + ", properties=" + properties.keySet() + ", additional=" + additional
-                + ", extraNames=" + extraNames + ", required=" + required + ", dependentRequired=" + dependentRequired + ", dependentSchemas="
+        return "ObjectSchema{metadata=" + metadata + ", nullable=" + nullable + ", logic=" + logic + ", properties=" + properties.keySet() + ", additional="
+                + additional + ", extraNames=" + extraNames + ", required=" + required + ", dependentRequired=" + dependentRequired + ", dependentSchemas="
                 + dependentSchemas.keySet() + ", minProperties=" + minProperties + ", maxProperties=" + maxProperties + '}';
     }
 

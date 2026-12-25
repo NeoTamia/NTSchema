@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": "v2"
+    },
+    "origin": {
+      "const": {
+        "x": 1,
+        "y": [
+          2,
+          "b"
+        ]
+      }
+    },
+    "enabled": {
+      "const": true
+    },
+    "ratio": {
+      "const": 1
+    }
+  },
+  "additionalProperties": false
+}

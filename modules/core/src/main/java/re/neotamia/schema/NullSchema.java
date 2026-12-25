@@ -9,10 +9,12 @@ public final class NullSchema implements Schema {
 
     private final Metadata metadata;
     private final boolean nullable;
+    private final Logic logic;
 
     private NullSchema(Builder builder) {
         this.metadata = builder.buildMetadata();
         this.nullable = builder.isNullable();
+        this.logic = builder.buildLogic();
     }
 
     @Override
@@ -23,6 +25,11 @@ public final class NullSchema implements Schema {
     @Override
     public boolean nullable() {
         return true;
+    }
+
+    @Override
+    public Logic logic() {
+        return logic;
     }
 
     /**
@@ -40,17 +47,17 @@ public final class NullSchema implements Schema {
     public boolean equals(Object other) {
         if (this == other) return true;
         if (!(other instanceof NullSchema that)) return false;
-        return metadata.equals(that.metadata);
+        return metadata.equals(that.metadata) && logic.equals(that.logic);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(metadata);
+        return Objects.hash(metadata, logic);
     }
 
     @Override
     public String toString() {
-        return "NullSchema{metadata=" + metadata + ", nullable=" + nullable + '}';
+        return "NullSchema{metadata=" + metadata + ", nullable=" + nullable + ", logic=" + logic + '}';
     }
 
     /**

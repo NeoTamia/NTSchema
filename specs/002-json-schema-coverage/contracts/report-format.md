@@ -71,8 +71,10 @@ constants (research.md R14), and the value is an object:
 | is `null`, and no alternative accepts `null` for the key | `alternatives`: none; `selection`: the key, no index, one `missing-value` at the path of the key, expected every value of every alternative in alternative order |
 | selects no alternative (any other value) | `alternatives`: none; `selection`: the key, no index, one `not-in-enum` at the path of the key, expected every value of every alternative in alternative order |
 
-A `null` key that an alternative accepts (its `EnumSchema` is `nullable`) is a value of that alternative and
-selects it. The anomaly is always given when the value fails, at the path of the value; the verdict is the one
+A `null` key that an alternative accepts (its `EnumSchema` is `nullable`, or a reference of the chain that leads
+to its constant or enumeration is `nullable`) is a value of that alternative and selects it. A map that holds the
+text of the key under two keys (an `IdentityHashMap` of two distinct `String` instances) is selected by the first
+of them in its iteration order, the entry spec 001 validates. The anomaly is always given when the value fails, at the path of the value; the verdict is the one
 of the plain rule, and `several-alternatives-match` cannot occur for an object value. A value that is not an
 object gets the plain report of FR-051, `several-alternatives-match` included (`null` when two alternatives
 accept it).
@@ -132,6 +134,32 @@ ERROR $.actions[1] [no-alternative-matches] No alternative matches: "type" selec
 ```
 
 A report without an anomaly that holds alternatives formats exactly as in spec 001.
+
+The validator holds one instance of an anomaly at every place it applies (the check of a child shared by two
+alternatives, a composition below a composition), so a held anomaly is often shared. `format()` writes each
+instance once, where it comes first in the text. A later occurrence among held anomalies is one line, at the
+indentation of the anomaly, naming where the instance was written: `(same as alternative 1 at $.children[0])`,
+`(same as key "type" at $)`, or `(same as $.x above)` for an anomaly written at the top level. A top-level anomaly
+that was already written keeps its own line, followed by that reference in place of its held lines. The text is
+then linear in the number of distinct anomalies, where writing the shared anomalies again would be exponential in
+the nesting. Each line still writes the full path of its anomaly and four spaces per level of nesting, so a report
+whose anomalies nest D levels deep, D of them, writes on the order of D² characters, and up to D³ when every level
+restates the recursion, since each reference to an anomaly already written takes a line of its own (80 MB at 320
+levels): `format()` is a diagnostic,
+and a consumer of a deeply nested report reads `anomalies()` and the held lists, which share their anomalies. A tree node that is one of two objects, both holding its children, with an invalid child:
+
+```text
+ERROR $ [no-alternative-matches] No alternative matches: 2 tried.
+  alternative 0:
+    ERROR $.children[0] [no-alternative-matches] No alternative matches: 2 tried.
+      alternative 0:
+        ERROR $.children[0] [missing-key] Missing key "name".
+      alternative 1:
+        ERROR $.children[0] [missing-key] Missing key "id".
+  alternative 1:
+    ERROR $ [missing-key] Missing key "id".
+    (same as alternative 0 at $)
+```
 
 ## Integrators
 

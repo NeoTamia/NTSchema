@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "nullable": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Optional"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "excluded": {
+      "description": "Never null",
+      "allOf": [
+        {
+          "$ref": "#/$defs/Optional"
+        },
+        {
+          "not": {
+            "type": "null"
+          }
+        }
+      ]
+    },
+    "neighbours": {
+      "title": "Strict",
+      "allOf": [
+        {
+          "$ref": "#/$defs/Strict"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "Optional": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "Strict": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

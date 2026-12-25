@@ -4,12 +4,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import org.junit.jupiter.api.Test;
 import re.neotamia.schema.Schema;
 import re.neotamia.schema.SchemaDocument;
@@ -143,6 +146,20 @@ class FrameTest {
         assertTrue(traversal.remembersClean(clean, clean, schema), "the Join of a clean object remembers it for its shape");
         assertFalse(traversal.remembersClean(failing, failing, schema), "the own keywords pass, the dependent shape does not: not remembered");
         assertFalse(traversal.remembersClean(Map.of("b", 1), Map.of(), schema), "another container is not remembered");
+    }
+
+    @Test
+    void remembersOnlyAContainerAsClean() {
+        final Schema text = Schemas.string().allOf(Schemas.string().minLength(1)).build();
+        final Traversal traversal = new Traversal(SchemaDocument.of(text), ValidationOptions.defaults());
+        final String value = "abc";
+
+        assertTrue(traversal.validate(value).isSuccess());
+        assertFalse(traversal.remembersClean(value, value, text), "a Join of a scalar remembers nothing: only a container is met again by identity");
+        final Schema list = Schemas.list(Schemas.string()).allOf(Schemas.list(Schemas.any())).build();
+        final List<Object> items = List.of("a");
+        assertTrue(new Traversal(SchemaDocument.of(list), ValidationOptions.defaults()).remembersClean(items, items, list),
+                "the Join of a clean list remembers it");
     }
 
     @Test
@@ -344,15 +361,121 @@ class FrameTest {
     }
 
     @Test
+    void coversTheSegmentsAMergeOpenedAtItsBase() {
+        final Frame.Position base = Frame.Position.ROOT;
+        final Frame first = new Frame(true);
+        first.add(anomaly(Path.root(), Category.WRONG_TYPE, Severity.ERROR, "text"), base.child(0));
+        final Frame.Segment left = first.fold(0, base);
+        final Frame second = new Frame(true);
+        second.add(anomaly(Path.root(), Category.NOT_IN_ENUM, Severity.ERROR, "one of: 1"), base.child(0));
+        final Frame.Segment right = second.fold(0, base);
+        final Frame partLeft = new Frame(true);
+        partLeft.replay(left, base);
+        final Frame partRight = new Frame(true);
+        partRight.replay(right, base);
+        final Frame merged = new Frame(true);
+        merged.merge(List.of(partLeft, partRight));
+        final Frame.Segment both = merged.fold(0, base);
+
+        assertTrue(both.covers(left), "a segment opened at the base of the merge");
+        assertTrue(both.covers(right));
+        assertTrue(both.covers(both), "a segment covers itself");
+        assertFalse(left.covers(right), "two folded checks cover nothing but themselves");
+        final Frame elsewhere = new Frame(true);
+        elsewhere.add(anomaly(Path.root(), Category.WRONG_TYPE, Severity.ERROR, "text"), base.child(1).child(0));
+        assertFalse(both.covers(elsewhere.fold(0, base.child(1))), "nor a segment at another base");
+
+        final Frame again = new Frame(true);
+        again.replay(right, base);
+        final Frame twice = new Frame(false);
+        twice.merge(List.of(merged, again));
+        assertEquals(List.of("$ wrong-type", "$ not-in-enum"), render(twice.anomalies()), "a covered segment met again adds nothing");
+    }
+
+    @Test
+    void holdsItsAnomaliesAsAListThatSharesItsSegments() {
+        final Frame.Position child = Frame.Position.ROOT.child(0);
+        final Frame inner = new Frame(true);
+        inner.add(anomaly(Path.root().key("a"), Category.WRONG_TYPE, Severity.ERROR, "text"), child);
+        inner.add(anomaly(Path.root().key("a").index(0), Category.WRONG_TYPE, Severity.ERROR, "text"), child.child(0));
+        final Frame.Segment segment = inner.fold(0, child);
+        final Frame frame = new Frame(true);
+        frame.add(anomaly(Path.root(), Category.INVALID_SIZE, Severity.ERROR, "size >= 3"), Frame.Position.ROOT);
+        frame.replay(segment, child);
+        frame.replay(segment, Frame.Position.ROOT.child(1));
+        frame.add(anomaly(Path.root().key("z"), Category.WRONG_TYPE, Severity.ERROR, "text"), Frame.Position.ROOT.child(2));
+
+        final List<Anomaly> held = frame.held();
+
+        assertEquals(frame.anomalies(), held, "the same anomalies, in the same order");
+        assertEquals(6, held.size());
+        assertEquals("$.a[0]", held.get(4).path().toString(), "read through a moved segment");
+        assertEquals("$.z", held.get(5).path().toString());
+        assertEquals("$", held.getFirst().path().toString());
+        assertThrows(IndexOutOfBoundsException.class, () -> held.get(6));
+        assertThrows(IndexOutOfBoundsException.class, () -> held.get(-1));
+        final Iterator<Anomaly> each = held.iterator();
+        for (int index = 0; index < 6; index++) each.next();
+        assertFalse(each.hasNext());
+        assertThrows(NoSuchElementException.class, each::next);
+        assertThrows(UnsupportedOperationException.class, () -> held.add(held.getFirst()), "immutable");
+        assertTrue(held instanceof SharedAnomalies);
+        assertEquals(List.of(), new Frame(true).held(), "a frame without anomaly holds none");
+        final Frame flat = new Frame(false);
+        flat.add(anomaly(Path.root(), Category.WRONG_TYPE, Severity.ERROR, "text"), null);
+        assertEquals(flat.anomalies(), flat.held(), "a frame outside a Join holds its plain list");
+    }
+
+    @Test
+    void keysTheHeldListsOfAnAnomalyThroughTheirSegments() {
+        final Frame.Position child = Frame.Position.ROOT.child(0);
+        final Frame inner = new Frame(true);
+        inner.add(anomaly(Path.root().key("a"), Category.WRONG_TYPE, Severity.ERROR, "text"), child);
+        final Frame.Segment segment = inner.fold(0, child);
+        final Frame frame = new Frame(true);
+        frame.replay(segment, child);
+        final Frame other = new Frame(true);
+        other.replay(segment, child);
+        final Anomaly shared = Anomaly.builder(Path.root(), Category.NO_ALTERNATIVE_MATCHES).foundValue(1).alternative(0, frame.held())
+                .alternative(1, frame.held()).build();
+        final Anomaly same = Anomaly.builder(Path.root(), Category.NO_ALTERNATIVE_MATCHES).foundValue(1).alternative(0, other.held())
+                .alternative(1, other.held()).build();
+        final Anomaly flat = Anomaly.builder(Path.root(), Category.NO_ALTERNATIVE_MATCHES).foundValue(1).alternative(0, frame.anomalies())
+                .alternative(1, frame.anomalies()).build();
+        final Frame.Keys keys = new Frame.Keys();
+
+        assertTrue(keys.of(shared) == keys.of(same), "two lists over one segment hold the same anomalies");
+        assertTrue(keys.of(shared) == keys.of(flat), "and so does a flat copy: the digest does not see the segments");
+
+        final Frame.Key key = keys.of(shared);
+        final Frame.Key forged = new Frame.Key(keys, shared, List.of(0, 1, 1, 1), List.of(1L, 0L, 1L, 0L), List.of(List.of(), List.of()));
+        final Frame.Key twin = new Frame.Key(keys, shared, List.of(0, 1, 1, 1), List.of(1L, 0L, 1L, 0L), List.of(List.of(), List.of()));
+        final Frame.Key held = new Frame.Key(keys, shared, List.of(0, 1, 1, 1), List.of(1L, 0L, 1L, 0L), List.of(frame.held(), frame.held()));
+        assertEquals(forged, twin, "equal fields and equal held anomalies");
+        assertNotEquals(forged, held, "equal fields and digests, other held anomalies: compared one by one");
+        assertNotEquals(key, forged);
+    }
+
+    @Test
     void keysAnAnomalyByWhatMakesItIdentical() {
         final Frame.Keys keys = new Frame.Keys();
         final Anomaly anomaly = anomaly(Path.root(), Category.WRONG_TYPE, Severity.ERROR, "text");
         final Anomaly same = anomaly(Path.root(), Category.WRONG_TYPE, Severity.ERROR, "text");
+        final Anomaly held = Anomaly.builder(Path.root(), Category.NO_ALTERNATIVE_MATCHES).foundValue(1).alternative(0, List.of(anomaly, anomaly)).build();
+        final Anomaly heldSame = Anomaly.builder(Path.root(), Category.NO_ALTERNATIVE_MATCHES).foundValue(1).alternative(0, List.of(same, same)).build();
+        final Anomaly heldOther = Anomaly.builder(Path.root(), Category.NO_ALTERNATIVE_MATCHES).foundValue(1)
+                .alternative(0, List.of(same, anomaly(Path.root(), Category.WRONG_TYPE, Severity.ERROR, "integer"))).build();
+        final Anomaly selected = Anomaly.builder(Path.root(), Category.NO_ALTERNATIVE_MATCHES).foundValue(1).alternative(0, List.of(same, same))
+                .selection(Anomaly.Selection.selected("type", 0)).build();
 
         assertTrue(keys.of(anomaly) == keys.of(anomaly), "computed once per instance");
         assertTrue(keys.of(anomaly) == keys.of(same), "two equal anomalies have one key");
-        assertEquals(keys.of(anomaly).hashCode(), keys.of(same).hashCode());
+        assertTrue(keys.of(held) == keys.of(heldSame), "and so do two equal held anomalies");
+        assertNotEquals(keys.of(held), keys.of(heldOther), "another held anomaly is another key");
+        assertNotEquals(keys.of(held), keys.of(selected), "and so is a selection");
+        assertNotEquals(keys.of(held), keys.of(anomaly));
         assertNotEquals(keys.of(anomaly), (Object) "key");
+        assertEquals(keys.of(anomaly).hashCode(), keys.of(same).hashCode());
         final Anomaly aa = Anomaly.builder(Path.root(), Category.WRONG_TYPE).expected("Aa").found("1").message("M.").build();
         final Anomaly bb = Anomaly.builder(Path.root(), Category.WRONG_TYPE).expected("BB").found("1").message("M.").build();
         assertEquals(keys.of(aa).hashCode(), keys.of(bb).hashCode(), "\"Aa\" and \"BB\" share a hash");
@@ -365,6 +488,15 @@ class FrameTest {
                 Anomaly.builder(Path.root(), Category.WRONG_TYPE).expected("text").foundCycle("list", Path.root()).build())) {
             assertNotEquals(keys.of(anomaly), keys.of(different), different::toString);
         }
+        final Anomaly fresh = anomaly(Path.root().key("f"), Category.WRONG_TYPE, Severity.ERROR, "text");
+        final Anomaly twice = Anomaly.builder(Path.root(), Category.NO_ALTERNATIVE_MATCHES).foundValue(1).alternative(0, List.of(fresh, fresh)).build();
+        assertTrue(keys.of(twice) != null, "an anomaly held twice is keyed once");
+        final Anomaly unselected = Anomaly.builder(Path.root(), Category.NO_ALTERNATIVE_MATCHES).foundValue(1)
+                .selection(Anomaly.Selection.unselected("type", List.of(fresh))).build();
+        assertNotEquals(keys.of(twice), keys.of(unselected), "a selection without alternative has a shape of its own");
+        keys.clear();
+        keys.clear();
+        assertTrue(keys.of(same) != null, "a cleared table keys again");
     }
 
     @Test
@@ -395,6 +527,10 @@ class FrameTest {
         assertFalse(root.child(1).isWithin(root.child(1).child(2)), "an ancestor is not within its descendant");
         assertFalse(root.child(2).child(0).isWithin(root.child(1)), "nor a sibling's child");
         assertEquals("[]", root.toString());
+        assertTrue(root.child(1).child(2).isWithin(root.child(1)), "a descendant is within its ancestor");
+        assertTrue(root.child(1).isWithin(Frame.Position.ROOT.child(1)), "a position is within an equal one");
+        assertFalse(root.child(1).isWithin(root.child(1).child(2)), "an ancestor is not within its descendant");
+        assertFalse(root.child(2).child(0).isWithin(root.child(1)), "nor a sibling's child");
     }
 
     @Test

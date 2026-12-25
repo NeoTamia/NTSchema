@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "role": {
+      "type": "string",
+      "not": {
+        "enum": [
+          "admin"
+        ]
+      }
+    },
+    "tag": {
+      "not": {
+        "type": "boolean"
+      }
+    },
+    "port": {
+      "type": "integer",
+      "not": {
+        "type": "integer",
+        "maximum": 1023
+      }
+    }
+  },
+  "additionalProperties": false
+}

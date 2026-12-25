@@ -32,6 +32,16 @@ public final class RefSchema implements Schema {
     }
 
     /**
+     * A reference carries no logic: a reference with an assertion beside it is {@code allOf(ref, shape)} on another shape (research.md R2).
+     *
+     * @return {@link Logic#empty()}
+     */
+    @Override
+    public Logic logic() {
+        return Logic.empty();
+    }
+
+    /**
      * The name of the definition this shape refers to.
      *
      * @return the name
@@ -82,6 +92,10 @@ public final class RefSchema implements Schema {
         @Override
         public RefSchema build() {
             throwIfDeferred();
+            final String logic = buildLogic().firstKeyword();
+            if (logic != null) {
+                throw new InvalidSchemaException(logic, "a reference carries no logic: write allOf(ref, shape) on another shape");
+            }
             if (!SchemaDocument.isValidDefinitionName(name)) {
                 throw new InvalidSchemaException("name", "the name of a definition is `[A-Za-z0-9._-]+`, found `" + name + "`");
             }

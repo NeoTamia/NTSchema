@@ -1,0 +1,67 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "allOf": [
+    {
+      "$ref": "#/definitions/Tree"
+    },
+    {
+      "not": {
+        "type": "null"
+      }
+    }
+  ],
+  "definitions": {
+    "Tree": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/Leaf"
+        },
+        {
+          "$ref": "#/definitions/Branch"
+        }
+      ]
+    },
+    "Leaf": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Branch": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Tree"
+            },
+            {
+              "not": {
+                "type": "null"
+              }
+            }
+          ]
+        },
+        "right": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Tree"
+            },
+            {
+              "not": {
+                "type": "null"
+              }
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "type": "object",
+          "required": [
+            "left"
+          ]
+        }
+      ]
+    }
+  }
+}
