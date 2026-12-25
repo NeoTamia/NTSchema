@@ -3,6 +3,7 @@ package re.neotamia.schema.kotlin
 import re.neotamia.schema.AnySchema
 import re.neotamia.schema.ArraySchema
 import re.neotamia.schema.BooleanSchema
+import re.neotamia.schema.ConstSchema
 import re.neotamia.schema.EnumSchema
 import re.neotamia.schema.IntegerSchema
 import re.neotamia.schema.MapSchema
@@ -20,14 +21,18 @@ import java.math.BigDecimal
 import java.math.BigInteger
 
 /**
- * The metadata and the accepted null value of a shape, written in the trailing block of every factory.
+ * The metadata, the accepted null value and the logic of a shape, written in the trailing block of every factory.
  *
  * Assigning [default], `null` included, declares a default value, and [noDefault] withdraws it; leaving the
  * properties untouched declares nothing. The scope only records what the block wrote: it applies it to the builder of the core
  * afterwards, so the DSL never adds a rule of its own (constitution II).
+ *
+ * The scope is also a [ShapeFactory], so the shapes of the logic are built in the block itself, as in
+ * `any { oneOf(ref("Sound"), ref("Message")) }`: under [SchemaDsl], the factories of an enclosing scope cannot be
+ * called implicitly. A factory result that is not handed to a member of the scope is discarded.
  */
 @SchemaDsl
-public open class MetaScope internal constructor() {
+public open class MetaScope internal constructor() : ShapeFactory {
     /** The `title` of the shape. */
     public var title: String? = null
 
@@ -77,6 +82,79 @@ public open class MetaScope internal constructor() {
 
     private val extensions: MutableMap<String, Any?> = LinkedHashMap()
 
+    private val allOfShapes: MutableList<Schema> = ArrayList()
+
+    private val anyOfShapes: MutableList<Schema> = ArrayList()
+
+    private val oneOfShapes: MutableList<Schema> = ArrayList()
+
+    private var notShape: Schema? = null
+
+    private var conditionShape: Schema? = null
+
+    /**
+     * The `then` of the shape: it applies when the value matches the [condition]. Without a condition it is
+     * kept and written, with no effect on the verdict.
+     */
+    public var then: Schema? = null
+
+    /**
+     * The `else` of the shape: it applies when the value does not match the [condition]. Without a condition it
+     * is kept and written, with no effect on the verdict.
+     */
+    public var otherwise: Schema? = null
+
+    /**
+     * Adds shapes the value must all match, written `allOf`; each call appends.
+     *
+     * @param shapes the shapes
+     */
+    public fun allOf(vararg shapes: Schema) {
+        allOfShapes += shapes
+    }
+
+    /**
+     * Adds alternatives of which the value must match at least one, written `anyOf`; each call appends.
+     *
+     * @param shapes the alternatives
+     */
+    public fun anyOf(vararg shapes: Schema) {
+        anyOfShapes += shapes
+    }
+
+    /**
+     * Adds alternatives of which the value must match exactly one, written `oneOf`; each call appends.
+     *
+     * @param shapes the alternatives
+     */
+    public fun oneOf(vararg shapes: Schema) {
+        oneOfShapes += shapes
+    }
+
+    /**
+     * Sets the shape the value must not match, written `not`; the last call wins.
+     *
+     * @param shape the forbidden shape
+     */
+    public fun not(shape: Schema) {
+        notShape = shape
+    }
+
+    /**
+     * Sets the condition `if`, and the branches given with it: `then` applies when the value matches the
+     * condition, `else` when it does not. A branch left out keeps the value of [then] or [otherwise]; a
+     * condition alone is kept and written, with no effect on the verdict. The last call wins.
+     *
+     * @param test the shape of the condition, written `if`
+     * @param then the shape that applies when the value matches the condition
+     * @param otherwise the shape that applies when it does not, written `else`
+     */
+    public fun condition(test: Schema, then: Schema? = null, otherwise: Schema? = null) {
+        conditionShape = test
+        then?.let { this.then = it }
+        otherwise?.let { this.otherwise = it }
+    }
+
     /**
      * Adds an extension keyword, copied after the standard keywords in addition order.
      *
@@ -103,6 +181,13 @@ public open class MetaScope internal constructor() {
         }
         if (nullable) builder.nullable(true)
         extensions.forEach { (keyword, value) -> builder.extension(keyword, value) }
+        if (allOfShapes.isNotEmpty()) builder.allOf(*allOfShapes.toTypedArray())
+        if (anyOfShapes.isNotEmpty()) builder.anyOf(*anyOfShapes.toTypedArray())
+        if (oneOfShapes.isNotEmpty()) builder.oneOf(*oneOfShapes.toTypedArray())
+        notShape?.let { builder.not(it) }
+        conditionShape?.let { builder.`when`(it) }
+        then?.let { builder.then(it) }
+        otherwise?.let { builder.otherwise(it) }
     }
 }
 
@@ -382,6 +467,16 @@ public interface ShapeFactory {
      * @return the shape
      */
     public fun any(meta: MetaScope.() -> Unit = {}): AnySchema = built(Schemas.any(), meta)
+
+    /**
+     * A constant, written `const`: one JSON value, containers included, matched under the JSON equality (`1`
+     * equals `1.0`).
+     *
+     * @param value the value, a value of the generic model; `null` is refused by the core, [nul] says it
+     * @param meta the metadata of the shape
+     * @return the shape
+     */
+    public fun constant(value: Any, meta: MetaScope.() -> Unit = {}): ConstSchema = built(Schemas.constant(value), meta)
 
     /**
      * A reference to a named definition of the document.

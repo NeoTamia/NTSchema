@@ -429,11 +429,16 @@ spec 001 on the same data.
   references by URI (phase 6a), and a JSON pointer to any place, a remote reference or a definition name outside
   `[A-Za-z0-9._-]` (spec 003). `{"const": null}` is registered as `nul()`. `SuiteCaseTest.registered()` is public, for
   `AlternativeReportTest`.
-- [ ] T041 [US2] Kotlin: cases of T022 in `DslEquivalenceTest.kt`, then `allOf`, `anyOf`, `oneOf`, `not`,
+- [x] T041 [US2] Kotlin: cases of T022 in `DslEquivalenceTest.kt`, then `allOf`, `anyOf`, `oneOf`, `not`,
   `condition(test, then, otherwise)`, `then`, `otherwise` on `MetaScope` and `constant(...)` on `ShapeFactory`
   in `Builders.kt` (contract kotlin-dsl "Common part", "New factories"). **Expected red**: does not compile.
   **Done when**: `./gradlew :modules:kotlin:check`.
   **Commit (T039 to T041)**: `feat(kotlin): compose shapes in the DSL`.
+  **Done, with a deviation from contract kotlin-dsl**: `MetaScope` is also a `ShapeFactory`. Under `@SchemaDsl` the
+  factories of an enclosing scope cannot be called implicitly, so the example of the contract itself,
+  `any { oneOf(ref("Sound"), ref("Message")) }`, does not compile otherwise. The seven goldens of this phase are built
+  with the DSL and with the Java API (`DslEquivalenceTest`). **Commits**: T039 and T040 have their own
+  (`test(core): …`), this one is `feat(kotlin): compose shapes in the DSL`.
 - [ ] T042 Gate of phase 2. **Done when**: the gate passes.
 
 **Checkpoint**: the two P1 stories of logic and required keys delivered; reports hold alternatives.
