@@ -140,7 +140,7 @@ public final class DialectCheck {
             for (Rule rule : rules) {
                 for (Refused refused : rule.refusals(step.schema(), dialect)) {
                     final DialectException.Refusal refusal = DialectException.Refusal.of(locate(step.location(), refused.keyword()), refused.construct());
-                    final int rank = refused.keyword().isEmpty() ? -1 : rank(keywordOf(refused.keyword()));
+                    final int rank = refused.keyword().isEmpty() ? -1 : rank(refused.keyword());
                     ranked.add(new Ranked(rank, -1, new Step(null, null, null, refusal)));
                 }
             }
@@ -180,16 +180,6 @@ public final class DialectCheck {
     private static int rank(String keyword) {
         final int rank = TreeWriter.KEYWORD_ORDER.indexOf(keyword);
         return rank >= 0 ? rank : TreeWriter.KEYWORD_ORDER.indexOf(TreeWriter.EXTENSIONS);
-    }
-
-    /** The keyword of a relative location: {@code minContains} for {@code minContains}, {@code properties} for {@code properties.x}. */
-    private static String keywordOf(String location) {
-        int end = location.length();
-        final int dot = location.indexOf('.');
-        if (dot >= 0) end = dot;
-        final int bracket = location.indexOf('[');
-        if (bracket >= 0 && bracket < end) end = bracket;
-        return location.substring(0, end);
     }
 
     private static String join(String location, String segment) {
@@ -242,7 +232,8 @@ public final class DialectCheck {
     /**
      * A construct a rule refuses.
      *
-     * @param keyword the keyword it sits at, relative to its shape, for example {@code unevaluatedProperties}; empty for the shape itself
+     * @param keyword the keyword it sits at, one keyword of its shape, for example {@code unevaluatedProperties}; empty for the shape itself, an unknown
+     *            keyword at the place of the extensions
      * @param construct the construct as written in JSON Schema, for example {@code minContains: 2}
      */
     record Refused(String keyword, String construct) {

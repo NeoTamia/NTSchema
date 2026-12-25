@@ -904,11 +904,6 @@ public final class Traversal {
      * @param anomalies the number of anomalies of the frame when the container was entered
      */
     private record Exit(Object container, Schema schema, Check check, int anomalies) implements Task {
-
-        /** The frame of the check of the container. */
-        Frame frame() {
-            return check.frame();
-        }
     }
 
     /**
@@ -947,7 +942,8 @@ public final class Traversal {
 
         private final Map<Object, Path> path = new IdentityHashMap<>();
         private final Map<Object, Set<Schema>> clean = new IdentityHashMap<>();
-        private final Map<Finished, Result> finished = new HashMap<>();
+        /** The finished checks under a {@code Join} that added anomalies: by container, then shape, both by identity, then path. */
+        private final Map<Object, Map<Schema, Map<Path, Result>>> finished = new IdentityHashMap<>();
 
         /** The path of a container on the current path, or {@code null}. */
         Path first(Object container) {
@@ -984,7 +980,8 @@ public final class Traversal {
             if (frame.size() == from) {
                 clean.computeIfAbsent(container, key -> Collections.newSetFromMap(new IdentityHashMap<>())).add(schema);
             } else if (frame.records()) {
-                finished.put(new Finished(container, schema, check.path()), new Result(frame, from, check.position()));
+                finished.computeIfAbsent(container, key -> new IdentityHashMap<>()).computeIfAbsent(schema, key -> new HashMap<>()).put(check.path(),
+                        new Result(frame, from, check.position()));
             }
         }
 
@@ -999,36 +996,10 @@ public final class Traversal {
          */
         boolean replays(Check check, Schema schema) {
             if (check.position() == null) return false;
-            final Result result = finished.get(new Finished(check.value(), schema, check.path()));
+            final Result result = finished.getOrDefault(check.value(), Map.of()).getOrDefault(schema, Map.of()).get(check.path());
             if (result == null) return false;
             result.replay(check.frame(), check.position());
             return true;
-        }
-
-        /**
-         * A finished check: the container and the shape by identity, and the path.
-         */
-        private static final class Finished {
-
-            private final Object container;
-            private final Schema schema;
-            private final Path path;
-
-            Finished(Object container, Schema schema, Path path) {
-                this.container = container;
-                this.schema = schema;
-                this.path = path;
-            }
-
-            @Override
-            public boolean equals(Object other) {
-                return other instanceof Finished that && container == that.container && schema == that.schema && path.equals(that.path);
-            }
-
-            @Override
-            public int hashCode() {
-                return 31 * (31 * System.identityHashCode(container) + System.identityHashCode(schema)) + path.hashCode();
-            }
         }
 
         /**

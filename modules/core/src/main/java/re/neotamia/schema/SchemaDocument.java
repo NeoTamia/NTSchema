@@ -370,12 +370,10 @@ public final class SchemaDocument {
             for (int index = 0; index < cycle.size(); index++) {
                 final String from = cycle.get(index);
                 final String to = cycle.get((index + 1) % cycle.size());
-                for (ModelGraph.Reference edge : edges.get(from)) {
-                    if (!edge.name().equals(to)) continue;
-                    references &= edge.location().isEmpty();
-                    places.add("definitions." + from + (edge.location().isEmpty() ? "" : "." + edge.location()));
-                    break;
-                }
+                // The first reference of the definition to the next one: the walk followed it.
+                final ModelGraph.Reference edge = edges.get(from).stream().filter(reference -> reference.name().equals(to)).findFirst().orElseThrow();
+                references &= edge.location().isEmpty();
+                places.add("definitions." + from + (edge.location().isEmpty() ? "" : "." + edge.location()));
             }
             if (references) {
                 return new InvalidSchemaException("definitions." + start, "the references form a cycle without a container: " + path + " -> " + again);

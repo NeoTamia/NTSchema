@@ -140,11 +140,11 @@ class DialectRefusalTest {
         final List<String> found = new ArrayList<>();
         DialectChecks.refuse(
                 (schema, dialect) -> schema instanceof ObjectSchema
-                        ? List.of(Map.entry("maxProperties", "maxProperties of the root"), Map.entry("", "the root"))
+                        ? List.of(Map.entry("x-vendor", "an extension"), Map.entry("maxProperties", "maxProperties of the root"), Map.entry("", "the root"))
                         : titled(schema, dialect),
                 () -> found.addAll(render(assertThrows(DialectException.class, () -> SchemaWriter.draft07().toJson(document)).refusals())));
 
-        assertEquals(List.of("root the root", "properties.x shape x", "maxProperties maxProperties of the root"), found,
+        assertEquals(List.of("root the root", "properties.x shape x", "maxProperties maxProperties of the root", "x-vendor an extension"), found,
                 "the shape itself first, then its keywords and children in the order they are written");
     }
 

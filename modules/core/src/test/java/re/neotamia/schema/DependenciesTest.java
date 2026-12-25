@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -163,6 +164,25 @@ class DependenciesTest {
     }
 
     @Test
+    void replaysTheFinishedCheckOfEveryKindOfContainer() {
+        final Schema list = Schemas.list(Schemas.integer()).build();
+        final Schema tuple = Schemas.tuple(Schemas.integer().build()).build();
+        final Schema map = Schemas.map(Schemas.integer()).build();
+        final ObjectSchema shared = Schemas.object().open().property("l", list).property("t", tuple).property("m", map).build();
+        final ObjectSchema schema = Schemas.object().open().property("l", list).property("t", tuple).property("m", map).dependentSchema("l", shared).build();
+        final Map<String, Object> value = new LinkedHashMap<>();
+        value.put("l", List.of("x"));
+        value.put("t", List.of("y"));
+        value.put("m", Map.of("k", "z"));
+        value.put("g", Map.of("k", List.of(LocalDate.EPOCH)));
+        value.put("h", List.of(LocalDate.EPOCH));
+
+        assertEquals(List.of("$.l[0] wrong-type", "$.t[0] wrong-type", "$.m.k wrong-type", "$.g.k[0] wrong-type", "$.h[0] wrong-type"),
+                render(Validator.of(SchemaDocument.of(schema)).validate(value)),
+                "each container is checked by the object, then replayed for its dependent shape: once each, in data order");
+    }
+
+    @Test
     void reportsACycleOfTheDataThroughADependentShapeOnce() {
         final SchemaDocument document = SchemaDocument.builder()
                 .define("A",
@@ -258,6 +278,11 @@ class DependenciesTest {
                 "through two definitions, one of them a plain reference");
         assertEquals("definitions.A: the in-place parts form a cycle that never descends into the value: [B, A] -> B, through definitions.B, "
                 + "definitions.A.dependentSchemas.x", two.getMessage());
+        final InvalidSchemaException second = assertThrows(InvalidSchemaException.class,
+                () -> SchemaDocument.builder().define("C", Schemas.string())
+                        .define("A", Schemas.object().open().dependentSchema("p", Schemas.ref("C")).dependentSchema("q", Schemas.ref("A")))
+                        .root(Schemas.ref("A")).build());
+        assertTrue(second.getMessage().endsWith("[A] -> A, through definitions.A.dependentSchemas.q"), "the edge the cycle follows: " + second.getMessage());
         final InvalidSchemaException references = assertThrows(InvalidSchemaException.class,
                 () -> SchemaDocument.builder().define("A", Schemas.ref("B")).define("B", Schemas.ref("A")).root(Schemas.ref("A")).build());
         assertEquals("definitions.A: the references form a cycle without a container: [B, A] -> B", references.getMessage(),
