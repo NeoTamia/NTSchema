@@ -111,6 +111,31 @@ class KeySelectionTest {
     }
 
     @Test
+    void selectsTheAlternativeWhoseNullableReferenceAcceptsANullKey() {
+        final SchemaDocument document = SchemaDocument.builder().define("A", Schemas.constant("a")).define("B", Schemas.constant("b"))
+                .root(Schemas.any().oneOf(Schemas.object().requiredProperty("type", Schemas.ref("A").nullable(true)).requiredProperty("x", Schemas.integer()),
+                        Schemas.object().requiredProperty("type", Schemas.ref("B")).requiredProperty("y", Schemas.integer())))
+                .build();
+
+        assertTrue(Validator.of(document).validate(map("type", null, "x", 1)).isSuccess(), "the nullable reference of alternative 0 accepts null");
+        final Anomaly selected = Validator.of(document).validate(map("type", null)).anomalies().getFirst();
+        assertEquals(OptionalInt.of(0), selected.selection().orElseThrow().alternative(), "null is a value of alternative 0, which it selects");
+        assertEquals("one of: \"a\", null, \"b\"",
+                Validator.of(document).validate(map("type", "c")).anomalies().getFirst().selection().orElseThrow().anomalies().getFirst().expected());
+        for (Dialect dialect : Dialect.values()) {
+            final String written = SchemaWriter.of(dialect).toJson(document);
+            assertTrue(NETWORKNT.validate(written, "{\"type\": null, \"x\": 1}").isEmpty(), dialect::toString);
+        }
+
+        final SchemaDocument twice = SchemaDocument.builder().define("A", Schemas.constant("a")).define("B", Schemas.constant("b"))
+                .root(Schemas.any().oneOf(Schemas.object().requiredProperty("type", Schemas.ref("A").nullable(true)),
+                        Schemas.object().requiredProperty("type", Schemas.ref("B").nullable(true))))
+                .build();
+        assertEquals(Category.SEVERAL_ALTERNATIVES_MATCH, Validator.of(twice).validate(map("type", null)).anomalies().getFirst().category(),
+                "two alternatives accept null for the key: no selection, and both match");
+    }
+
+    @Test
     void givesThePlainReportToANullValue() {
         final SchemaDocument document = SchemaDocument.of(Schemas.any().oneOf(Schemas.object().nullable(true).requiredProperty("type", Schemas.constant("a")),
                 Schemas.object().nullable(true).requiredProperty("type", Schemas.constant("b"))).build());

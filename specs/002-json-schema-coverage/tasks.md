@@ -286,6 +286,15 @@ keyword exists in draft-07).
   **Done**: 8,000 levels took 8.0 s and take 0.23 s; 100,000 levels take 0.79 s, and the smallest heap that completes
   grows linearly (64, 128 and 256 MB at 25,000, 50,000 and 100,000 levels, the data and the report included).
 
+**From the pre-merge review of phase 2** (tests first, each in its own commit):
+
+- [x] F1 A nullable reference on the selecting key (FR-057): the selector followed the references of the shape of the
+  key without their `nullable`, so `ref("T").nullable(true)` with `T = constant("a")` fixed only `"a"`, and
+  `{"type": null}` got `no-alternative-matches` although its alternative accepts it. A nullable reference of the chain
+  now makes `null` a value of its alternative; two alternatives that accept `null` give no selector, as two that fix one
+  value. **Test**: `KeySelectionTest.selectsTheAlternativeWhoseNullableReferenceAcceptsANullKey` (verdict of networknt in
+  both dialects).
+
 The memo of the finished checks stays exact (container, shape and path, all by identity but the path) and confined to
 the `Containers` of one validation. With many alternatives, it holds one shared segment per finished container check that
 had anomalies, failing alternatives included, until the end of the validation: memory is linear in the anomalies the

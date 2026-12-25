@@ -100,7 +100,7 @@ final class Prepared {
         final List<Object> all = new ArrayList<>();
         for (ObjectSchema object : objects) {
             if (!object.required().contains(key) || !object.properties().containsKey(key)) return null;
-            final List<Object> fixed = fixed(resolve(object.properties().get(key)));
+            final List<Object> fixed = fixed(object.properties().get(key));
             if (fixed == null) return null;
             for (Object value : fixed) {
                 for (Object other : all) {
@@ -113,12 +113,27 @@ final class Prepared {
         return new Selector(key, values, all);
     }
 
-    /** The values a shape fixes: the one of a constant, those of an enumeration and its {@code null}; {@code null} for any other shape. */
-    private static List<Object> fixed(Schema schema) {
-        if (schema instanceof ConstSchema constant) return List.of(constant.value());
-        if (!(schema instanceof EnumSchema enumeration)) return null;
-        final List<Object> values = new ArrayList<>(enumeration.values());
-        if (enumeration.nullable()) values.add(null);
+    /**
+     * The values the shape of a key fixes, through its references: the one of a constant, those of an enumeration, and {@code null} when the enumeration or a
+     * reference of the chain accepts it ({@code ref("T").nullable(true)} accepts {@code null} whatever {@code T} is); {@code null} for any other shape.
+     */
+    private List<Object> fixed(Schema shape) {
+        boolean acceptsNull = false;
+        Schema schema = shape;
+        while (schema instanceof RefSchema ref) {
+            acceptsNull |= ref.nullable();
+            schema = document.resolve(ref);
+        }
+        final List<Object> values = new ArrayList<>();
+        if (schema instanceof ConstSchema constant) {
+            values.add(constant.value());
+        } else if (schema instanceof EnumSchema enumeration) {
+            values.addAll(enumeration.values());
+            acceptsNull |= enumeration.nullable();
+        } else {
+            return null;
+        }
+        if (acceptsNull) values.add(null);
         return values;
     }
 
