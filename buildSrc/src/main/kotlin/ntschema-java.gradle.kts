@@ -76,9 +76,16 @@ spotless {
         forbidWildcardImports()
         cleanthat()
         formatAnnotations()
+<<<<<<< dest
         shortenFullyQualifiedTypes()
         eclipse().configFile(rootProject.file("config/eclipse-formatter.xml"))
         tableTestFormatter()
+=======
+        // Nothing here decides the width or the wrapping: `config/eclipse-formatter.xml` carries the
+        // values of `.editorconfig` Eclipse does not read by itself, and formats the Javadoc too, so
+        // the check is the only writer of a comment.
+        eclipse().configFile(rootProject.file("config/eclipse-formatter.xml"))
+>>>>>>> template
     }
 
     kotlin {
@@ -96,8 +103,13 @@ spotless {
 }
 
 // The modernisation no formatter and no inspection can decide alone: `rewriteDryRun` writes what
+<<<<<<< dest
 // `UpgradeToJava21` would rewrite — a cast replaced by a pattern variable, `get(0)` by `getFirst()`,
 // an `instanceof` chain by a `switch` — and `check` fails while that patch is not applied.
+=======
+// `UpgradeToJava21` would rewrite -- a cast replaced by a pattern variable, `get(0)` by `getFirst()`,
+// an `instanceof` chain by a `switch` -- and `check` fails while that patch is not applied.
+>>>>>>> template
 // `rewriteRun` applies it, before `spotlessApply` for the layout. `CommonStaticAnalysis` stays out on
 // purpose: its `NeedBraces` puts a brace around every one-line `if` the formatter keeps on one line.
 //
@@ -124,6 +136,12 @@ tasks.named("check") {
 }
 
 // The OpenRewrite task reads the project while it runs, which the configuration cache cannot replay.
+<<<<<<< dest
+=======
+// The engine also needs a JDK its parser knows: 25 works, the 21 of the toolchain fails on
+// `NoClassDefFoundError: com/sun/tools/javac/file/JavacFileManager` and a 27 on
+// `Unable to construct Java25Parser`, so the build runs on the JDK that launches the daemon.
+>>>>>>> template
 tasks.named("rewriteDryRun") {
     notCompatibleWithConfigurationCache("The OpenRewrite plugin reads the project at execution time")
 }
