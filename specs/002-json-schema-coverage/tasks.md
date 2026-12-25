@@ -144,9 +144,9 @@ require keys, depend on keys and bound its number of properties (FR-001, FR-002)
   `modules/core/src/main/java/re/neotamia/schema/write/SchemaWriter.java` before anything is written.
   **Done when**: `./gradlew :modules:core:test --tests '*DialectRefusal*' --tests '*Writer*'`.
   **Commit**: `feat(write): refuse a dialect before writing anything`.
-- [ ] T008 [P] Copy the US1 suite excerpts listed in the header of this phase (paths of the tag under
+- [x] T008 [P] Copy the US1 suite excerpts listed in the header of this phase (paths of the tag under
   `tests/<dialect>/`), with the README rows.
-- [ ] T009 Create the curated suite harness: `modules/core/src/test/java/re/neotamia/schema/testing/SuiteCatalog.java`
+- [x] T009 Create the curated suite harness: `modules/core/src/test/java/re/neotamia/schema/testing/SuiteCatalog.java`
   (reads a copied suite file, finds a case by its description, returns its schema and its tests),
   `modules/core/src/test/java/re/neotamia/schema/testing/SuiteCase.java` (file, case description, dialect,
   model built in Java) and `modules/core/src/test/java/re/neotamia/schema/SuiteCaseTest.java`, which checks
