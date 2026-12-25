@@ -233,11 +233,14 @@ public final class SchemaWriter {
 }
 
 public final class DialectException extends IllegalArgumentException {
+    public DialectException(Dialect dialect, List<Refusal> refusals);   // at least one refusal; spec 003 throws it too
     public Dialect dialect();
-    public List<Refusal> refusals();                                    // at least one
+    public List<Refusal> refusals();                                    // at least one, in the order of the writing
     public static final class Refusal {
-        public String location();                                       // "definitions.Item.unevaluatedProperties"
+        public static Refusal of(String location, String construct);
+        public String location();                                       // "definitions.Item.unevaluatedProperties"; "root" for the root shape
         public String construct();                                      // "unevaluatedProperties", "minContains: 2"
+        // equals/hashCode by location and construct; serializable, like the exception
     }
 }
 ```
