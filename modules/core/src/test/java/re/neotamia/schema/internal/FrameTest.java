@@ -148,18 +148,32 @@ class FrameTest {
         final Frame.Position old = Frame.Position.ROOT.child(1);
         final Frame source = new Frame(true);
         source.add(anomaly(Path.root().key("before"), Category.WRONG_TYPE, Severity.ERROR, "text"), Frame.Position.ROOT);
+        final int mark = source.mark();
         source.add(anomaly(Path.root().key("a"), Category.WRONG_TYPE, Severity.ERROR, "text"), old);
         source.add(anomaly(Path.root().key("a").index(0), Category.WRONG_TYPE, Severity.ERROR, "text"), old.child(0));
+        final Frame.Segment check = source.fold(mark, old);
+        assertEquals(2, source.mark(), "the range of the finished check is one item of its frame");
+        assertEquals(3, source.size(), "which still holds every anomaly");
+        assertTrue(check == source.fold(1, old), "a range already folded is not folded again");
 
         final Frame same = new Frame(true);
-        same.replay(source, 1, 3, old, Frame.Position.ROOT.child(1));
+        same.replay(check, Frame.Position.ROOT.child(1));
         assertEquals(List.of("$.a wrong-type", "$.a[0] wrong-type"), render(same.anomalies()), "the range of the finished check only");
         assertTrue(same.positions().get(1) == source.positions().get(2), "an equal base reuses the recorded positions");
+        assertEquals(Frame.Verdict.FAIL, same.verdict(), "and carries its verdict");
 
         final Frame moved = new Frame(true);
-        moved.replay(source, 1, 3, old, Frame.Position.ROOT.child(5).child(2));
+        moved.replay(check, Frame.Position.ROOT.child(5).child(2));
         assertEquals(List.of(Frame.Position.ROOT.child(5).child(2), Frame.Position.ROOT.child(5).child(2).child(0)), moved.positions(),
                 "another base moves them under it");
+        final Frame outer = new Frame(true);
+        outer.add(anomaly(Path.root(), Category.INVALID_SIZE, Severity.ERROR, "size >= 3"), Frame.Position.ROOT.child(5));
+        outer.replay(check, Frame.Position.ROOT.child(5).child(2));
+        final Frame.Segment wrapping = outer.fold(0, Frame.Position.ROOT.child(5));
+        final Frame twice = new Frame(true);
+        twice.replay(wrapping, Frame.Position.ROOT.child(7));
+        assertEquals(List.of(Frame.Position.ROOT.child(7), Frame.Position.ROOT.child(7).child(2), Frame.Position.ROOT.child(7).child(2).child(0)),
+                twice.positions(), "a moved segment inside a moved one moves under both");
 
         Frame.Position deep = Frame.Position.ROOT;
         for (int level = 0; level < 100_000; level++) {
@@ -167,6 +181,50 @@ class FrameTest {
         }
         assertEquals(100_001, deep.rebase(Frame.Position.ROOT, Frame.Position.ROOT.child(3)).toString().split(",").length,
                 "a rebase is iterative: no recursion per level");
+    }
+
+    @Test
+    void sharesASegmentInsteadOfCopyingIt() {
+        final Frame.Position child = Frame.Position.ROOT.child(0);
+        final Frame inner = new Frame(true);
+        inner.add(anomaly(Path.root().key("a"), Category.WRONG_TYPE, Severity.ERROR, "text"), child);
+        inner.add(anomaly(Path.root().key("a").index(1), Category.WRONG_TYPE, Severity.ERROR, "text"), child.child(1));
+        final Frame.Segment check = inner.fold(0, child);
+        final Frame own = new Frame(true);
+        own.replay(check, child);
+        own.add(anomaly(Path.root().key("b"), Category.WRONG_TYPE, Severity.ERROR, "integer"), Frame.Position.ROOT.child(1));
+        final Frame part = new Frame(true);
+        part.replay(check, child);
+        part.add(anomaly(Path.root().key("b"), Category.OUT_OF_RANGE, Severity.ERROR, ">= 1"), Frame.Position.ROOT.child(1));
+
+        final Frame target = new Frame(true);
+        target.merge(List.of(own, part));
+        assertEquals(List.of("$.a wrong-type", "$.a[1] wrong-type", "$.b wrong-type", "$.b out-of-range"), render(target.anomalies()),
+                "two references to one segment at one place are one");
+
+        final Frame interleaved = new Frame(true);
+        interleaved.add(anomaly(Path.root().key("a"), Category.NOT_IN_ENUM, Severity.ERROR, "one of: 1"), child);
+        interleaved.add(anomaly(Path.root().key("a").index(0), Category.NOT_IN_ENUM, Severity.ERROR, "one of: 1"), child.child(0));
+        interleaved.add(anomaly(Path.root().key("a").index(1), Category.WRONG_TYPE, Severity.ERROR, "text"), child.child(1));
+        final Frame opened = new Frame(false);
+        opened.merge(List.of(own, interleaved));
+        assertEquals(List.of("$.a wrong-type", "$.a not-in-enum", "$.a[0] not-in-enum", "$.a[1] wrong-type", "$.b wrong-type"), render(opened.anomalies()),
+                "a segment another part has an anomaly in is opened, and its copies dropped");
+
+        final Frame before = new Frame(true);
+        before.add(anomaly(Path.root().key("a"), Category.WRONG_TYPE, Severity.ERROR, "text"), child);
+        final Frame after = new Frame(false);
+        after.merge(List.of(before, part));
+        assertEquals(List.of("$.a wrong-type", "$.a[1] wrong-type", "$.b out-of-range"), render(after.anomalies()),
+                "a segment after an anomaly kept at its position is opened, so a copy of that anomaly inside it is dropped");
+
+        final Frame unordered = new Frame(true);
+        unordered.replay(check, child);
+        unordered.add(anomaly(Path.root().key("a").index(0), Category.NOT_IN_ENUM, Severity.ERROR, "one of: 1"), child.child(0));
+        final Frame sorted = new Frame(false);
+        sorted.merge(List.of(unordered, new Frame(true)));
+        assertEquals(List.of("$.a wrong-type", "$.a[0] not-in-enum", "$.a[1] wrong-type"), render(sorted.anomalies()),
+                "an anomaly inside the range of a segment before it is sorted into it");
     }
 
     @Test

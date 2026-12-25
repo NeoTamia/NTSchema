@@ -239,6 +239,16 @@ require keys, depend on keys and bound its number of properties (FR-001, FR-002)
 
 **Checkpoint**: required keys and dependencies written and validated in both dialects; spec 001 unchanged.
 
+**Fixed in phase 1 after its Fable review** (found as `OutOfMemoryError` at 8,000 levels with a dependent shape at every level, and a quadratic time with two anomalies):
+
+- [x] C1 The quadratic merge on adversarial data: with a `Join` and an anomaly at every level, each level sorted and
+  merged again every anomaly below it, and the replay copied that range again (6.3 s at 10,000 levels, 28 s at
+  20,000). The frames now hold the anomalies of a finished check or of a merge as one shared segment, the merge
+  takes the runs of the parts in turn (k-way, no sort) and keeps one of two references to one segment at one place
+  without opening it. **Test**: `validate/DeepJoinPerformanceTest` (tag `performance`, 10,000 levels under 2 s) and
+  `FrameTest.sharesASegmentInsteadOfCopyingIt`. **Done**: the scratch model of the review takes 0.18 s at 10,000
+  levels, 0.24 s at 20,000 and 0.55 s at 100,000 (whole JVM run).
+
 ---
 
 ## Phase 2 (PR `feat/002-2`): User Story 2 - Logic and composition (Priority: P1)

@@ -174,7 +174,7 @@ public final class Traversal {
      * phase, so the value of a Join is always a container.
      */
     private static void join(Join join, Containers containers) {
-        join.target().merge(join.parts());
+        join.target().merge(join.parts(), join.start(), containers.keys());
         containers.finish(join.value(), join.schema(), join.check(), join.anomalies());
     }
 
@@ -221,7 +221,7 @@ public final class Traversal {
         final Object value = check.value();
         final Path path = check.path();
         if (JsonValues.isScalar(value) || containers.isClean(value, ANY)) return;
-        final int before = check.frame().size();
+        final int before = check.frame().mark();
         final List<Task> children = new ArrayList<>();
         if (value instanceof Map<?, ?> map) {
             final Path first = containers.first(value);
@@ -422,7 +422,7 @@ public final class Traversal {
         // The own keywords of the object go into a frame of their own when a dependent shape applies, so that the Join
         // merges them with the dependent shapes in data order; otherwise they report straight into the frame of the check.
         final Check own = parts.isEmpty() ? check : join(check, schema, parts, tasks);
-        final int before = own.frame().size();
+        final int before = own.frame().mark();
         checkSize(own, map.size(), schema.minProperties(), schema.maxProperties());
         checkRequired(schema, present, own);
         checkDependentRequired(schema, present, own);
@@ -467,7 +467,7 @@ public final class Traversal {
         for (int index = 0; index <= parts.size(); index++) {
             frames.add(new Frame(true));
         }
-        tasks.push(new Join(schema, check, check.frame().size(), List.copyOf(frames)));
+        tasks.push(new Join(schema, check, check.frame().mark(), start, List.copyOf(frames)));
         for (int index = parts.size() - 1; index >= 0; index--) {
             tasks.push(new Check(parts.get(index), check.value(), check.path(), frames.get(index + 1), start));
         }
@@ -547,7 +547,7 @@ public final class Traversal {
             return;
         }
         if (containers.replays(check, schema)) return;
-        final int before = check.frame().size();
+        final int before = check.frame().mark();
         checkSize(check, list.size(), schema.minItems(), schema.maxItems());
         if (schema.unique()) checkDuplicates(list, check);
         final List<Task> children = new ArrayList<>(list.size());
@@ -575,7 +575,7 @@ public final class Traversal {
             return;
         }
         if (containers.replays(check, schema)) return;
-        final int before = check.frame().size();
+        final int before = check.frame().mark();
         if (list.size() != shapes.size()) {
             report(check, sized(path, "size == " + shapes.size(), Anomaly.render(value)));
         }
@@ -603,7 +603,7 @@ public final class Traversal {
             return;
         }
         if (containers.replays(check, schema)) return;
-        final int before = check.frame().size();
+        final int before = check.frame().mark();
         checkSize(check, map.size(), schema.minEntries(), schema.maxEntries());
         final List<Task> children = new ArrayList<>();
         final Map<String, Boolean> texts = texts(map);
@@ -901,7 +901,7 @@ public final class Traversal {
      * @param container the container
      * @param schema the shape the container was checked against, {@code null} when its {@code Join} decides whether it is clean
      * @param check the check of the container
-     * @param anomalies the number of anomalies of the frame when the container was entered
+     * @param anomalies the mark of the frame when the container was entered
      */
     private record Exit(Object container, Schema schema, Check check, int anomalies) implements Task {
     }
@@ -911,10 +911,11 @@ public final class Traversal {
      *
      * @param schema the shape whose parts are joined
      * @param check the check of the value, whose frame receives the merge
-     * @param anomalies the number of anomalies of that frame when the parts started
+     * @param anomalies the mark of that frame when the parts started
+     * @param start the position of the value, which every position of the parts is at or below
      * @param parts the frames of the own keywords of the shape, then of each part, in keyword order
      */
-    private record Join(Schema schema, Check check, int anomalies, List<Frame> parts) implements Task {
+    private record Join(Schema schema, Check check, int anomalies, Position start, List<Frame> parts) implements Task {
 
         /** The value whose parts are joined. */
         Object value() {
@@ -943,7 +944,14 @@ public final class Traversal {
         private final Map<Object, Path> path = new IdentityHashMap<>();
         private final Map<Object, Set<Schema>> clean = new IdentityHashMap<>();
         /** The finished checks under a {@code Join} that added anomalies: by container, then shape, both by identity, then path. */
-        private final Map<Object, Map<Schema, Map<Path, Result>>> finished = new IdentityHashMap<>();
+        private final Map<Object, Map<Schema, Map<Path, Frame.Segment>>> finished = new IdentityHashMap<>();
+        /** The identities of the anomalies the merges of this validation compared. */
+        private final Frame.Keys keys = new Frame.Keys();
+
+        /** The identities of the anomalies of this validation, for the merges of its {@code Join} tasks. */
+        Frame.Keys keys() {
+            return keys;
+        }
 
         /** The path of a container on the current path, or {@code null}. */
         Path first(Object container) {
@@ -968,20 +976,20 @@ public final class Traversal {
 
         /**
          * Remembers the finished check of a container: clean for its shape when it added no anomaly to its frame; otherwise, in a frame under a {@code Join},
-         * its anomalies and their positions relative to the container, for that container, shape and path.
+         * its anomalies, folded into one segment of the frame, for that container, shape and path. The segment is shared by every replay: nothing is copied.
          *
          * @param container the container
          * @param schema the shape it was checked against
-         * @param check the check, whose frame received its anomalies after the first {@code from}
-         * @param from the number of anomalies of the frame when the check started
+         * @param check the check, whose frame received its anomalies after the mark {@code from}
+         * @param from the mark of the frame when the check started
          */
         void finish(Object container, Schema schema, Check check, int from) {
             final Frame frame = check.frame();
-            if (frame.size() == from) {
+            if (frame.mark() == from) {
                 clean.computeIfAbsent(container, key -> Collections.newSetFromMap(new IdentityHashMap<>())).add(schema);
             } else if (frame.records()) {
                 finished.computeIfAbsent(container, key -> new IdentityHashMap<>()).computeIfAbsent(schema, key -> new HashMap<>()).put(check.path(),
-                        new Result(frame, from, check.position()));
+                        frame.fold(from, check.position()));
             }
         }
 
@@ -996,33 +1004,10 @@ public final class Traversal {
          */
         boolean replays(Check check, Schema schema) {
             if (check.position() == null) return false;
-            final Result result = finished.getOrDefault(check.value(), Map.of()).getOrDefault(schema, Map.of()).get(check.path());
+            final Frame.Segment result = finished.getOrDefault(check.value(), Map.of()).getOrDefault(schema, Map.of()).get(check.path());
             if (result == null) return false;
-            result.replay(check.frame(), check.position());
+            check.frame().replay(result, check.position());
             return true;
-        }
-
-        /**
-         * Where the anomalies of a finished check are: its frame, which only grows, the range of the check in it and the position of its value. Constant in
-         * size, whatever the depth of the anomalies: nothing is copied until a replay.
-         */
-        private static final class Result {
-
-            private final Frame frame;
-            private final int from;
-            private final int to;
-            private final Position base;
-
-            Result(Frame frame, int from, Position base) {
-                this.frame = frame;
-                this.from = from;
-                this.to = frame.size();
-                this.base = base;
-            }
-
-            void replay(Frame target, Position at) {
-                target.replay(frame, from, to, base, at);
-            }
         }
     }
 }

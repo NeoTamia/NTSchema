@@ -1,16 +1,18 @@
 package re.neotamia.schema.internal;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import re.neotamia.schema.validate.Anomaly;
-import re.neotamia.schema.validate.Category;
-import re.neotamia.schema.validate.Path;
 import re.neotamia.schema.validate.Severity;
 
 /**
@@ -18,8 +20,8 @@ import re.neotamia.schema.validate.Severity;
  *
  * <p>
  * Not an API. A shape without parts reports straight into the frame of its caller, so a model of spec 001 only ever fills the root frame of a validation. A
- * shape with parts evaluates its own keywords and each part in a frame of its own, under a {@code Join} task of the traversal that {@linkplain #merge(List)
- * merges} them when they are all complete.
+ * shape with parts evaluates its own keywords and each part in a frame of its own, under a {@code Join} task of the traversal that
+ * {@linkplain #merge(List, Position) merges} them when they are all complete.
  *
  * <p>
  * The <strong>verdict</strong> is decided with the default severities (FR-052): a frame fails as soon as it receives an anomaly whose category has
@@ -29,12 +31,22 @@ import re.neotamia.schema.validate.Severity;
  * <p>
  * A frame under a {@code Join} <strong>records</strong> the {@link Position} of each anomaly, the place of its emission in the data, which the merge sorts by.
  * Outside any {@code Join} no position is recorded at all, so a model of spec 001 pays nothing for it (SC-006).
+ *
+ * <p>
+ * A recording frame holds <em>items</em>: an anomaly with its position, or a {@link Segment}, the anomalies of a finished check or of a merge, shared by
+ * reference. A segment is immutable and covers the positions of one value and its descendants, so a merge moves it as one item when no other part has an
+ * anomaly in that range, and keeps one of two references to one segment at one place without looking inside: a {@code Join} at every level of the data, whose
+ * parts check the same child, costs a constant amount of work per level instead of the number of anomalies below it. Only a range two parts really share is
+ * opened, and only as deep as they differ.
  */
 final class Frame {
 
     private final boolean records;
+    /** The anomalies of a frame that records no position. */
     private List<Anomaly> anomalies;
-    private List<Position> positions;
+    /** The items of a recording frame, in the order of the data. */
+    private List<Item> items;
+    private int count;
     private boolean failed;
 
     /**
@@ -53,13 +65,25 @@ final class Frame {
      * @param position the place of its emission, ignored unless the frame records positions
      */
     void add(Anomaly anomaly, Position position) {
-        if (anomalies == null) {
-            anomalies = new ArrayList<>();
-            if (records) positions = new ArrayList<>();
+        if (records) {
+            append(new Leaf(anomaly, Objects.requireNonNull(position, "A recording frame needs the position of each anomaly.")));
+            return;
         }
+        if (anomalies == null) anomalies = new ArrayList<>();
         anomalies.add(anomaly);
-        if (records) positions.add(Objects.requireNonNull(position, "A recording frame needs the position of each anomaly."));
-        if (anomaly.category().defaultSeverity() == Severity.ERROR) failed = true;
+        count++;
+        if (fails(anomaly)) failed = true;
+    }
+
+    private void append(Item item) {
+        if (items == null) items = new ArrayList<>();
+        items.add(item);
+        count += item.count();
+        if (item.failed()) failed = true;
+    }
+
+    private static boolean fails(Anomaly anomaly) {
+        return anomaly.category().defaultSeverity() == Severity.ERROR;
     }
 
     /**
@@ -67,39 +91,75 @@ final class Frame {
      * that the anomalies of a value come before those of its children, the children in data order and, at one position, the parts in the order of the list; an
      * anomaly identical to one already merged at the same position is kept once, at its first occurrence.
      *
+     * <p>
+     * The frames of the traversal are already in data order, so the merge takes their items in turn instead of sorting them; a frame that is not (built by
+     * hand) is sorted first. A recording frame receives the result as one {@link Segment}.
+     *
      * @param parts the frames of the parts, each one recording positions, in the order of the parts
+     * @param base the position of the value whose parts are merged: every position of the parts is this one or below it
+     * @param keys the identities of the anomalies already compared during the validation
      */
-    void merge(List<Frame> parts) {
-        final List<Entry> entries = new ArrayList<>();
-        for (Frame part : parts) {
-            for (int index = 0; index < part.size(); index++) {
-                entries.add(new Entry(part.anomalies.get(index), part.positions.get(index)));
+    void merge(List<Frame> parts, Position base, Keys keys) {
+        final List<Item> merged = Merge.of(parts, keys);
+        if (merged.isEmpty()) return;
+        if (!records) {
+            for (Item item : merged) {
+                item.forEachAnomaly(this::add);
             }
+            return;
         }
-        entries.sort(Comparator.comparing(Entry::position));
-        final Set<Identity> seen = new HashSet<>();
-        for (Entry entry : entries) {
-            if (seen.add(Identity.of(entry))) add(entry.anomaly(), entry.position());
+        if (merged.size() == 1 && merged.getFirst() instanceof Segment segment && segment.base().equals(base)) {
+            append(segment);
+            return;
         }
+        append(Segment.of(merged, base));
     }
 
     /**
-     * Receives again the anomalies a finished check left in another frame, the range {@code [from, to)} of that frame: the replay of the check at the same
-     * place in the data. The positions are reused as they are when the base is the one they were recorded under, the usual case of one path inside one
-     * {@code Join}, and moved under the new base otherwise.
+     * {@link #merge(List, Position, Keys)} for the tests: at the root position, with a table of identities of its own.
      *
-     * @param source the frame that received the anomalies of the check, recording positions
-     * @param from the first anomaly of the check in that frame
-     * @param to the end of the range
-     * @param recorded the position of the value of the check when it was recorded
+     * @param parts the frames of the parts
+     */
+    void merge(List<Frame> parts) {
+        merge(parts, Position.ROOT, new Keys());
+    }
+
+    /**
+     * The number of items of the frame, to delimit the range of one check. It is not the number of anomalies of a recording frame: a segment is one item.
+     *
+     * @return the number of items
+     */
+    int mark() {
+        if (!records) return count;
+        return items == null ? 0 : items.size();
+    }
+
+    /**
+     * Replaces the items received since a mark by one segment, the anomalies of a finished check: kept for its replay, which then shares the segment instead of
+     * copying the anomalies.
+     *
+     * @param from the mark when the check started, below the current one
+     * @param base the position of the value of the check
+     * @return the segment, now the last item of the frame
+     */
+    Segment fold(int from, Position base) {
+        final List<Item> range = items.subList(from, items.size());
+        if (range.size() == 1 && range.getFirst() instanceof Segment only && only.base().equals(base)) return only;
+        final Segment segment = Segment.of(new ArrayList<>(range), base);
+        range.clear();
+        items.add(segment);
+        return segment;
+    }
+
+    /**
+     * Receives the anomalies of a finished check again, at the same place in the data: the replay of the check. The segment is shared, and moved under another
+     * position only when the value of the check is now at another place than when it was recorded.
+     *
+     * @param segment the anomalies of the finished check
      * @param base the position of the value of the check now
      */
-    void replay(Frame source, int from, int to, Position recorded, Position base) {
-        final boolean same = recorded.equals(base);
-        for (int index = from; index < to; index++) {
-            final Position position = source.positions.get(index);
-            add(source.anomalies.get(index), same ? position : position.rebase(recorded, base));
-        }
+    void replay(Segment segment, Position base) {
+        append(segment.base().equals(base) ? segment : new Moved(segment, base));
     }
 
     /**
@@ -112,12 +172,19 @@ final class Frame {
     }
 
     /**
-     * The anomalies received, in their order of arrival.
+     * The anomalies received, in their order of arrival, segments opened in place.
      *
-     * @return an unmodifiable view
+     * @return an unmodifiable list
      */
     List<Anomaly> anomalies() {
-        return anomalies == null ? List.of() : Collections.unmodifiableList(anomalies);
+        if (!records) return anomalies == null ? List.of() : Collections.unmodifiableList(anomalies);
+        final List<Anomaly> flat = new ArrayList<>(count);
+        if (items != null) {
+            for (Item item : items) {
+                item.forEachAnomaly((anomaly, position) -> flat.add(anomaly));
+            }
+        }
+        return Collections.unmodifiableList(flat);
     }
 
     /**
@@ -126,7 +193,7 @@ final class Frame {
      * @return the number
      */
     int size() {
-        return anomalies == null ? 0 : anomalies.size();
+        return count;
     }
 
     /**
@@ -139,12 +206,22 @@ final class Frame {
     }
 
     /**
-     * The positions of the anomalies, one per anomaly in the same order, for the tests and for the {@code Join} above this frame.
+     * The positions of the anomalies, one per anomaly in the same order, for the tests.
      *
-     * @return an unmodifiable view; empty when the frame does not record positions
+     * @return an unmodifiable list; empty when the frame does not record positions
      */
     List<Position> positions() {
-        return positions == null ? List.of() : Collections.unmodifiableList(positions);
+        if (items == null) return List.of();
+        final List<Position> flat = new ArrayList<>(count);
+        for (Item item : items) {
+            item.forEachAnomaly((anomaly, position) -> flat.add(position));
+        }
+        return Collections.unmodifiableList(flat);
+    }
+
+    /** The items of a recording frame, for the merge. */
+    private List<Item> items() {
+        return items == null ? List.of() : items;
     }
 
     /**
@@ -157,6 +234,525 @@ final class Frame {
 
         /** At least one anomaly of a category that is an error by default. */
         FAIL
+    }
+
+    /**
+     * What receives the anomalies of an item, one by one, with their positions.
+     */
+    @FunctionalInterface
+    interface Receiver {
+
+        /**
+         * Receives one anomaly.
+         *
+         * @param anomaly the anomaly
+         * @param position its position
+         */
+        void receive(Anomaly anomaly, Position position);
+    }
+
+    /**
+     * One item of a recording frame: an anomaly at its position, or a segment of them.
+     */
+    private sealed interface Item permits Leaf, Segment, Moved {
+
+        /** The first position of the item: the one of the anomaly, or the one of the value a segment covers. */
+        Position start();
+
+        /** The number of anomalies of the item. */
+        int count();
+
+        /** Tells whether the item holds an anomaly of a category that is an error by default. */
+        boolean failed();
+
+        /** Gives the anomalies of the item in order, with their positions; iterative, whatever the nesting of the segments. */
+        void forEachAnomaly(Receiver receiver);
+    }
+
+    /**
+     * An anomaly and its position.
+     *
+     * @param anomaly the anomaly
+     * @param position the position
+     */
+    private record Leaf(Anomaly anomaly, Position position) implements Item {
+
+        @Override
+        public Position start() {
+            return position;
+        }
+
+        @Override
+        public int count() {
+            return 1;
+        }
+
+        @Override
+        public boolean failed() {
+            return fails(anomaly);
+        }
+
+        @Override
+        public void forEachAnomaly(Receiver receiver) {
+            receiver.receive(anomaly, position);
+        }
+    }
+
+    /**
+     * The anomalies of a finished check or of a merge: immutable items in data order, without two identical anomalies at one position, all at the position of
+     * one value or below it. Shared by reference by every frame that receives the check again.
+     */
+    static final class Segment implements Item {
+
+        private final List<Item> items;
+        private final Position base;
+        private final int count;
+        private final boolean failed;
+
+        private Segment(List<Item> items, Position base) {
+            this.items = items;
+            this.base = base;
+            int total = 0;
+            boolean fails = false;
+            for (Item item : items) {
+                total += item.count();
+                fails |= item.failed();
+            }
+            this.count = total;
+            this.failed = fails;
+        }
+
+        static Segment of(List<Item> items, Position base) {
+            return new Segment(Collections.unmodifiableList(items), base);
+        }
+
+        /** The position of the value the segment covers. */
+        Position base() {
+            return base;
+        }
+
+        @Override
+        public Position start() {
+            return base;
+        }
+
+        @Override
+        public int count() {
+            return count;
+        }
+
+        @Override
+        public boolean failed() {
+            return failed;
+        }
+
+        @Override
+        public void forEachAnomaly(Receiver receiver) {
+            walk(this, null, receiver);
+        }
+    }
+
+    /**
+     * A segment received at another position than the one it was recorded at: its positions are moved under the new base when they are read.
+     *
+     * @param segment the segment
+     * @param base the position of its value here
+     */
+    private record Moved(Segment segment, Position base) implements Item {
+
+        @Override
+        public Position start() {
+            return base;
+        }
+
+        @Override
+        public int count() {
+            return segment.count();
+        }
+
+        @Override
+        public boolean failed() {
+            return segment.failed();
+        }
+
+        @Override
+        public void forEachAnomaly(Receiver receiver) {
+            walk(segment, new Shift(segment.base(), base), receiver);
+        }
+    }
+
+    /**
+     * A move of positions from one base to another, composed when a moved segment holds another one.
+     *
+     * @param from the base the positions were recorded under
+     * @param to the base they are read under
+     */
+    private record Shift(Position from, Position to) {
+
+        Position apply(Position position) {
+            return position.rebase(from, to);
+        }
+    }
+
+    /** Gives the anomalies of a segment in order, opening the segments it holds with an explicit stack. */
+    private static void walk(Segment root, Shift shift, Receiver receiver) {
+        final Deque<Source> pending = new ArrayDeque<>();
+        pending.push(new Source(root, shift));
+        while (!pending.isEmpty()) {
+            final Source source = pending.peek();
+            if (!source.hasNext()) {
+                pending.pop();
+                continue;
+            }
+            final Item item = source.next();
+            switch (item) {
+                case Leaf leaf -> receiver.receive(leaf.anomaly(), leaf.position());
+                case Segment segment -> pending.push(new Source(segment, null));
+                case Moved moved -> pending.push(new Source(moved.segment(), new Shift(moved.segment().base(), moved.base())));
+            }
+        }
+    }
+
+    /**
+     * The items of a segment read in order, their positions moved by a shift when there is one: a segment held inside a moved one is moved too.
+     */
+    private static final class Source {
+
+        private final Segment segment;
+        private final Shift shift;
+        private int next;
+
+        Source(Segment segment, Shift shift) {
+            this.segment = segment;
+            this.shift = shift;
+        }
+
+        boolean hasNext() {
+            return next < segment.items.size();
+        }
+
+        Item next() {
+            final Item item = segment.items.get(next++);
+            if (shift == null) return item;
+            return switch (item) {
+                case Leaf leaf -> new Leaf(leaf.anomaly(), shift.apply(leaf.position()));
+                case Segment inner -> new Moved(inner, shift.apply(inner.base()));
+                case Moved moved -> new Moved(moved.segment(), shift.apply(moved.base()));
+            };
+        }
+    }
+
+    /**
+     * The merge of the items of several parts: a k-way merge of their runs, in data order, ties going to the earlier part (research.md R9).
+     *
+     * <p>
+     * At each step the item with the smallest start is taken. A segment is moved as a whole when no other part has an item in its range; a second reference to
+     * the same segment at the same place is dropped, since it holds the same anomalies; a segment another part has an item in is opened, and its items take its
+     * place in its part. An anomaly is kept unless an identical one was already kept at the same position.
+     */
+    private static final class Merge {
+
+        private final List<Cursor> cursors;
+        private final Keys keys;
+        private final List<Item> out = new ArrayList<>();
+        private final Set<Shared> shared = new HashSet<>();
+        private final Set<Keys.Placed> kept = new HashSet<>();
+        /** The position of the last anomaly kept: a segment at that position may hold a copy of it, and is opened. */
+        private Position lastKept;
+
+        private Merge(List<Cursor> cursors, Keys keys) {
+            this.cursors = cursors;
+            this.keys = keys;
+        }
+
+        static List<Item> of(List<Frame> parts, Keys keys) {
+            final List<Cursor> cursors = new ArrayList<>(parts.size());
+            for (Frame part : parts) {
+                if (part.mark() > 0) cursors.add(new Cursor(sorted(part.items())));
+            }
+            if (cursors.isEmpty()) return List.of();
+            if (cursors.size() == 1) return cursors.getFirst().rest();
+            final Merge merge = new Merge(cursors, keys);
+            merge.run();
+            return merge.out;
+        }
+
+        private void run() {
+            while (true) {
+                Cursor first = null;
+                for (Cursor cursor : cursors) {
+                    if (cursor.head() == null) continue;
+                    if (first == null || cursor.head().start().compareTo(first.head().start()) < 0) first = cursor;
+                }
+                if (first == null) return;
+                final Item head = first.head();
+                if (head instanceof Leaf leaf) {
+                    first.advance();
+                    if (kept.add(new Keys.Placed(leaf.position(), keys.of(leaf.anomaly())))) {
+                        out.add(leaf);
+                        lastKept = leaf.position();
+                    }
+                    continue;
+                }
+                if (opens(first, head)) {
+                    first.open();
+                    continue;
+                }
+                first.advance();
+                if (shared.add(Shared.of(head))) out.add(head);
+            }
+        }
+
+        /**
+         * Tells whether a segment has to be opened: an anomaly was kept at its position, or another part has an item in its range that is not the same segment
+         * at the same place. Such a twin is dropped from its part on the way, since the segment holds the same anomalies. The positions kept before the segment
+         * are at most its own, so only the last one can be in its range.
+         */
+        private boolean opens(Cursor owner, Item segment) {
+            final Position base = segment.start();
+            if (base.equals(lastKept)) return true;
+            final Shared self = Shared.of(segment);
+            for (Cursor cursor : cursors) {
+                if (cursor == owner) continue;
+                while (cursor.head() != null && cursor.head().start().isWithin(base)) {
+                    final Item other = cursor.head();
+                    if (other instanceof Leaf || !Shared.of(other).equals(self)) return true;
+                    cursor.advance();
+                }
+            }
+            return false;
+        }
+
+        /**
+         * The items of a frame in data order: as they are when they already are, which is the case of every frame of the traversal, else its anomalies sorted
+         * stably by position.
+         */
+        private static List<Item> sorted(List<Item> items) {
+            Item previous = null;
+            boolean ordered = true;
+            for (Item item : items) {
+                if (previous != null
+                        && (item.start().compareTo(previous.start()) < 0 || !(previous instanceof Leaf) && item.start().isWithin(previous.start()))) {
+                    ordered = false;
+                    break;
+                }
+                previous = item;
+            }
+            if (ordered) return items;
+            final List<Leaf> leaves = new ArrayList<>();
+            for (Item item : items) {
+                item.forEachAnomaly((anomaly, position) -> leaves.add(new Leaf(anomaly, position)));
+            }
+            leaves.sort(Comparator.comparing(Leaf::position));
+            return new ArrayList<>(leaves);
+        }
+    }
+
+    /**
+     * The items of one part during a merge: a stack of the segments opened in it, the next item on top.
+     */
+    private static final class Cursor {
+
+        private final Deque<Source> stack = new ArrayDeque<>();
+        private Item head;
+
+        Cursor(List<Item> items) {
+            stack.push(new Source(Segment.of(items, Position.ROOT), null));
+            advance();
+        }
+
+        Item head() {
+            return head;
+        }
+
+        /** Moves to the next item of the part. */
+        void advance() {
+            head = null;
+            while (!stack.isEmpty()) {
+                final Source top = stack.peek();
+                if (top.hasNext()) {
+                    head = top.next();
+                    return;
+                }
+                stack.pop();
+            }
+        }
+
+        /** Replaces the segment at the head by its items. */
+        void open() {
+            final Item segment = head;
+            switch (segment) {
+                case Segment plain -> stack.push(new Source(plain, null));
+                case Moved moved -> stack.push(new Source(moved.segment(), new Shift(moved.segment().base(), moved.base())));
+                case Leaf ignored -> throw new IllegalStateException("A leaf is never opened.");
+            }
+            advance();
+        }
+
+        /** The head and every item after it, for a part merged alone. */
+        List<Item> rest() {
+            final List<Item> rest = new ArrayList<>();
+            while (head != null) {
+                rest.add(head);
+                advance();
+            }
+            return rest;
+        }
+    }
+
+    /**
+     * A segment at a place: two references to one segment at one place hold the same anomalies.
+     *
+     * @param segment the segment, by identity
+     * @param base the place
+     */
+    private record Shared(Identity segment, Position base) {
+
+        static Shared of(Item item) {
+            return switch (item) {
+                case Segment segment -> new Shared(new Identity(segment), segment.base());
+                case Moved moved -> new Shared(new Identity(moved.segment()), moved.base());
+                case Leaf ignored -> throw new IllegalStateException("A leaf is not shared.");
+            };
+        }
+    }
+
+    /**
+     * An object compared by identity, in a record compared by value.
+     *
+     * @param object the object
+     */
+    private record Identity(Object object) {
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Identity that && object == that.object;
+        }
+
+        @Override
+        public int hashCode() {
+            return System.identityHashCode(object);
+        }
+    }
+
+    /**
+     * The identities of the anomalies of one validation: what makes two anomalies identical (the same path, category, severity, expectation, found value,
+     * message, cycle target and held anomalies), as one canonical key per identity. The keys are interned: two equal held anomalies have one key, so the key of
+     * an anomaly that holds others compares their keys by reference, without walking the nesting again.
+     *
+     * <p>
+     * Confined to the thread of its validation, like the frames.
+     */
+    static final class Keys {
+
+        private final Map<Anomaly, Key> byAnomaly = new IdentityHashMap<>();
+        private final Map<Key, Key> interned = new HashMap<>();
+
+        /**
+         * The key of an anomaly, computed once per instance. The held anomalies are keyed first, with an explicit stack: a report nested ten thousand times
+         * deep has no recursion here.
+         *
+         * @param anomaly the anomaly
+         * @return its canonical key
+         */
+        Key of(Anomaly anomaly) {
+            final Key known = byAnomaly.get(anomaly);
+            if (known != null) return known;
+            final Deque<Anomaly> pending = new ArrayDeque<>();
+            pending.push(anomaly);
+            while (!pending.isEmpty()) {
+                final Anomaly current = pending.peek();
+                if (byAnomaly.containsKey(current)) {
+                    pending.pop();
+                    continue;
+                }
+                final List<Anomaly> held = Held.of(current);
+                boolean ready = true;
+                for (Anomaly inner : held) {
+                    if (!byAnomaly.containsKey(inner)) {
+                        pending.push(inner);
+                        ready = false;
+                    }
+                }
+                if (!ready) continue;
+                pending.pop();
+                final List<Key> inner = new ArrayList<>(held.size());
+                for (Anomaly each : held) {
+                    inner.add(byAnomaly.get(each));
+                }
+                final Key key = new Key(current, Held.shape(current), inner);
+                byAnomaly.put(current, interned.computeIfAbsent(key, k -> k));
+            }
+            return byAnomaly.get(anomaly);
+        }
+
+        /**
+         * An anomaly identity at a place in the data.
+         *
+         * @param position the place
+         * @param key the identity
+         */
+        record Placed(Position position, Key key) {
+        }
+    }
+
+    /**
+     * The identity of an anomaly: its fields, the shape of what it holds (the indexes of its alternatives, the key and index of its selection) and the
+     * canonical keys of the anomalies it holds, compared by reference.
+     */
+    static final class Key {
+
+        private final Anomaly anomaly;
+        private final List<Object> shape;
+        private final List<Key> held;
+        private final int hash;
+
+        Key(Anomaly anomaly, List<Object> shape, List<Key> held) {
+            this.anomaly = anomaly;
+            this.shape = shape;
+            this.held = held;
+            int code = Objects.hash(anomaly.path(), anomaly.category(), anomaly.severity(), anomaly.expected(), anomaly.found(), anomaly.message(),
+                    anomaly.cycleTarget(), shape);
+            for (Key key : held) {
+                code = 31 * code + System.identityHashCode(key);
+            }
+            this.hash = code;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof Key that) || hash != that.hash || held.size() != that.held.size()) return false;
+            for (int index = 0; index < held.size(); index++) {
+                if (held.get(index) != that.held.get(index)) return false;
+            }
+            final Anomaly left = anomaly;
+            final Anomaly right = that.anomaly;
+            return left.path().equals(right.path()) && left.category().equals(right.category()) && left.severity() == right.severity()
+                    && left.expected().equals(right.expected()) && left.found().equals(right.found()) && left.message().equals(right.message())
+                    && left.cycleTarget().equals(right.cycleTarget()) && shape.equals(that.shape);
+        }
+
+        @Override
+        public int hashCode() {
+            return hash;
+        }
+    }
+
+    /**
+     * The anomalies an anomaly holds, for its identity. None in this phase: the held alternatives of a composition come with the composition anomalies.
+     */
+    private static final class Held {
+
+        private Held() {}
+
+        static List<Anomaly> of(Anomaly anomaly) {
+            return List.of();
+        }
+
+        static List<Object> shape(Anomaly anomaly) {
+            return List.of();
+        }
     }
 
     /**
@@ -192,6 +788,19 @@ final class Frame {
          */
         Position child(int index) {
             return new Position(this, index, depth + 1, 31 * hash + index);
+        }
+
+        /**
+         * Tells whether this position is the one of a value or of one of its descendants.
+         *
+         * @param ancestor the position of the value
+         * @return {@code true} if this position is {@code ancestor} or below it; the walk is as long as the distance between them
+         */
+        boolean isWithin(Position ancestor) {
+            if (depth < ancestor.depth) return false;
+            Position current = this;
+            while (current.depth > ancestor.depth) current = current.parent;
+            return current == ancestor || current.equals(ancestor);
         }
 
         /**
@@ -253,37 +862,6 @@ final class Frame {
                 if (current.depth > 1) text.insert(0, ", ");
             }
             return text.insert(0, '[').toString();
-        }
-    }
-
-    /**
-     * An anomaly and its position, during a merge.
-     *
-     * @param anomaly the anomaly
-     * @param position the position
-     */
-    private record Entry(Anomaly anomaly, Position position) {
-    }
-
-    /**
-     * What makes two anomalies identical: the same position, path, category, severity, expectation, found value, message and cycle target.
-     *
-     * @param position the position
-     * @param path the path
-     * @param category the category
-     * @param severity the severity
-     * @param expected the expectation
-     * @param found the found value
-     * @param message the message
-     * @param cycleTarget the target of a cycle, if any
-     */
-    private record Identity(Position position, Path path, Category category, Severity severity, String expected, String found, String message,
-            Optional<Path> cycleTarget) {
-
-        static Identity of(Entry entry) {
-            final Anomaly anomaly = entry.anomaly();
-            return new Identity(entry.position(), anomaly.path(), anomaly.category(), anomaly.severity(), anomaly.expected(), anomaly.found(),
-                    anomaly.message(), anomaly.cycleTarget());
         }
     }
 }
