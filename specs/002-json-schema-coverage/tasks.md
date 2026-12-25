@@ -279,7 +279,11 @@ keyword exists in draft-07).
 The memo of the finished checks stays exact (container, shape and path, all by identity but the path) and confined to
 the `Containers` of one validation. With many alternatives, it holds one shared segment per finished container check that
 had anomalies, failing alternatives included, until the end of the validation: memory is linear in the anomalies the
-validation computes (measured with `CompositionPerformanceTest`, T039).
+validation computes, and only until the outermost `Join` ends: a replay needs a recording frame, which exists only under a
+`Join`, and outside any `Join` each path is checked once, so the finished checks (and the identities of the anomalies
+compared) are dropped then. Measured on 100,000 values each checked by a `oneOf` of three objects: the peak heap over the
+data went from 534 MB to 262 MB, and 200,000 conforming values validate in a 128 MB heap, against 96 MB for an object of
+spec 001 on the same data.
 
 - [ ] T022 [P] [US2] Write the golden files and data sets of this phase
   (`modules/core/src/test/resources/golden/{composition,conditional,not,const,key-selection,reference-forms}.{draft-07,2020-12}.json`,
@@ -405,11 +409,15 @@ validation computes (measured with `CompositionPerformanceTest`, T039).
   **Done when**: `./gradlew :modules:core:test --tests '*InPlaceCycle*' --tests '*SchemaDocument*'`.
   **Commit (T030 to T038)**: `feat(core): validate compositions and report their alternatives`.
   **Done in T025** (see there): nothing was left to extend.
-- [ ] T039 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/CompositionPerformanceTest.java`
+- [x] T039 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/CompositionPerformanceTest.java`
   (tag `performance`, SC-008, R12): 10,000 values each checked by a `oneOf` of three objects, conforming data and
   data where every value fails, median of 5 calls after warm-up below 300 ms each, protocol of
   `ValidationPerformance` of spec 001; the two SC-006 classes of spec 001 unchanged. **Done when**:
   `./gradlew :modules:core:performanceTest` (fix the frame allocation if it fails, never the threshold).
+  **Done**: medians about 30 ms (conforming) and 36 ms (every value fails) against 300 ms; SC-006 unchanged (3 to 5 ms).
+  The alternatives fix no key, so every one is evaluated: the selection of FR-057 is not the path measured. The memory of
+  many alternatives was checked here: see C2 above and the commit `perf(core): forget the finished checks when the
+  outermost Join ends`.
 - [ ] T040 [US2] Verdicts and conformance (SC-001, SC-002): data sets of T022 in `ReferenceVerdictTest`, both
   dialects; new golden files in `MetaSchemaConformanceTest`; suite cases of T023 in `SuiteCaseTest`. **Done when**:
   `./gradlew :modules:core:test --tests '*ReferenceVerdict*' --tests '*MetaSchema*' --tests '*SuiteCase*'`.
