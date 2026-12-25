@@ -309,7 +309,9 @@ public final class TreeWriter {
             both.put("allOf", List.of(required, tree(dependent, context)));
             written.put(key, both);
         });
-        schema.dependentSchemas().forEach((key, dependent) -> written.putIfAbsent(key, tree(dependent, context)));
+        // computeIfAbsent, not putIfAbsent: the shape of a key written above must not be written a second time for nothing, which
+        // would double the work at each level of a chain of dependent shapes.
+        schema.dependentSchemas().forEach((key, dependent) -> written.computeIfAbsent(key, ignored -> tree(dependent, context)));
         out.put("dependencies", written);
     }
 

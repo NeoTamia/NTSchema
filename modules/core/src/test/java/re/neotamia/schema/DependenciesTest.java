@@ -205,6 +205,35 @@ class DependenciesTest {
                 "each container is checked by the object, then replayed for its dependent shape: once each, in data order");
     }
 
+    @ParameterizedTest
+    @EnumSource(Dialect.class)
+    void writesAChainOfDependentShapesInLinearTime(Dialect dialect) {
+        // Each shape is used once, so none is extracted; writing the shape of a key that has both kinds twice would make
+        // a chain of forty levels cost 2^40 writes in draft-07.
+        Schema next = Schemas.object().open().build();
+        for (int level = 0; level < 40; level++) {
+            next = Schemas.object().open().dependentRequired("k", "z").dependentSchema("k", next).build();
+        }
+        final SchemaDocument document = SchemaDocument.of(next);
+
+        final String written = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> SchemaWriter.of(dialect).toJson(document));
+        assertEquals(40, written.split(dialect == Dialect.DRAFT_07 ? "\"dependencies\"" : "\"dependentSchemas\"", -1).length - 1, "one dependency per level");
+    }
+
+    @Test
+    void mergesTheFramesOfManyDependentShapesInLinearTime() {
+        final ObjectSchema.Builder builder = Schemas.object().open();
+        final Map<String, Object> value = new LinkedHashMap<>();
+        for (int index = 0; index < 5_000; index++) {
+            builder.dependentSchema("k" + index, Schemas.string());
+            value.put("k" + index, index);
+        }
+        final SchemaDocument document = SchemaDocument.of(builder.build());
+
+        final ValidationReport report = assertTimeoutPreemptively(Duration.ofSeconds(2), () -> Validator.of(document).validate(value));
+        assertEquals(List.of("$ wrong-type"), render(report), "five thousand parts refuse the object in one way: once");
+    }
+
     @Test
     void reportsACycleOfTheDataThroughADependentShapeOnce() {
         final SchemaDocument document = SchemaDocument.builder()
