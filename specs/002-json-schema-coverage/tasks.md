@@ -98,22 +98,22 @@ require keys, depend on keys and bound its number of properties (FR-001, FR-002)
 
 ### Setup and foundations
 
-- [ ] T001 Create branch `feat/002-1` from `spec/002-json-schema-coverage` and record the baseline:
+- [x] T001 Create branch `feat/002-1` from `spec/002-json-schema-coverage` and record the baseline:
   `./gradlew build` exits with code 0 on the untouched tree, and
   `ls modules/core/src/test/resources/golden/ | wc -l` shows `26` (the golden files of spec 001, the guard of
   SC-007). **Done when**: both are observed.
-- [ ] T002 Write `modules/core/src/test/java/re/neotamia/schema/internal/ModelGraphTest.java`: the walk of
+- [x] T002 Write `modules/core/src/test/java/re/neotamia/schema/internal/ModelGraphTest.java`: the walk of
   every shape of a document gives the same shapes, in the same order and with the same locations as the
   current walk of `SchemaDocument` (`definitions.<name>.…`, `properties.x`, `items`, `items[0]`, `values`,
   `additionalProperties`), each instance once by identity, on `SampleModels` and on a tuple of a shape and
   itself nested forty times; it also exposes the children of a shape and the in-place edges (references only,
   for now). **Expected red**: does not compile (`ModelGraph` absent).
-- [ ] T003 Create `modules/core/src/main/java/re/neotamia/schema/internal/ModelGraph.java` (iterative walk,
+- [x] T003 Create `modules/core/src/main/java/re/neotamia/schema/internal/ModelGraph.java` (iterative walk,
   locations, children, in-place edges) and use it in `SchemaDocument.Builder` (rules 1 to 3 of spec 001) and in
   `Traversal.compilePatterns`; `DefinitionPlanner` keeps its own walk of written paths but takes the children
   from `ModelGraph`. **Done when**: `./gradlew :modules:core:test` (the whole spec 001 suite unchanged, and
   `ModelGraphTest`).
-- [ ] T004 Write `modules/core/src/test/java/re/neotamia/schema/internal/FrameTest.java` (R9), through the
+- [x] T004 Write `modules/core/src/test/java/re/neotamia/schema/internal/FrameTest.java` (R9), through the
   package-private API of the frame:
   - verdict with the default severities: an anomaly of a category whose default is `WARNING` never fails a
     frame, even when the options make it `ERROR`; one whose default is `ERROR` fails it even when the options
@@ -127,26 +127,26 @@ require keys, depend on keys and bound its number of properties (FR-001, FR-002)
   - the verdict is an enum with `PASS` and `FAIL` (room for spec 003's "undecided").
 
   **Expected red**: does not compile (`Frame` absent).
-- [ ] T005 Create `modules/core/src/main/java/re/neotamia/schema/internal/Frame.java` and the `Join` task in
+- [x] T005 Create `modules/core/src/main/java/re/neotamia/schema/internal/Frame.java` and the `Join` task in
   `modules/core/src/main/java/re/neotamia/schema/internal/Traversal.java` (lazy anomaly list, verdict flag kept
   as anomalies arrive, emission positions only under a `Join`); no shape uses it yet. **Done when**:
   `./gradlew :modules:core:test` (FrameTest and the spec 001 suite).
   **Commit (T002 to T005)**: `refactor(core): walk the model once and evaluate parts in frames`.
-- [ ] T006 Write `modules/core/src/test/java/re/neotamia/schema/write/DialectRefusalTest.java` (R7; data-model.md
+- [x] T006 Write `modules/core/src/test/java/re/neotamia/schema/write/DialectRefusalTest.java` (R7; data-model.md
   `DialectException.dialect`, `DialectException.refusals`, `DialectException.Refusal`): every model of `SampleModels` and every golden case
   of spec 001 writes in both dialects without exception; a refusal registered through a package-private hook of
   `DialectCheck` makes `toJson`, `writeJson` and `toTree` throw `DialectException` with `dialect()`, every
   refusal (location, construct) in writing order and a message listing them, and `writeJson` appends nothing to
   its `Appendable`. **Expected red**: does not compile.
-- [ ] T007 Create `modules/core/src/main/java/re/neotamia/schema/write/DialectException.java` (public, final
+- [x] T007 Create `modules/core/src/main/java/re/neotamia/schema/write/DialectException.java` (public, final
   `Refusal`, Javadoc, `serialVersionUID`) and `modules/core/src/main/java/re/neotamia/schema/internal/DialectCheck.java`
   (walk of the document, empty list of refused constructs), called by
   `modules/core/src/main/java/re/neotamia/schema/write/SchemaWriter.java` before anything is written.
   **Done when**: `./gradlew :modules:core:test --tests '*DialectRefusal*' --tests '*Writer*'`.
   **Commit**: `feat(write): refuse a dialect before writing anything`.
-- [ ] T008 [P] Copy the US1 suite excerpts listed in the header of this phase (paths of the tag under
+- [x] T008 [P] Copy the US1 suite excerpts listed in the header of this phase (paths of the tag under
   `tests/<dialect>/`), with the README rows.
-- [ ] T009 Create the curated suite harness: `modules/core/src/test/java/re/neotamia/schema/testing/SuiteCatalog.java`
+- [x] T009 Create the curated suite harness: `modules/core/src/test/java/re/neotamia/schema/testing/SuiteCatalog.java`
   (reads a copied suite file, finds a case by its description, returns its schema and its tests),
   `modules/core/src/test/java/re/neotamia/schema/testing/SuiteCase.java` (file, case description, dialect,
   model built in Java) and `modules/core/src/test/java/re/neotamia/schema/SuiteCaseTest.java`, which checks
@@ -158,14 +158,18 @@ require keys, depend on keys and bound its number of properties (FR-001, FR-002)
 
 ### User Story 1
 
-- [ ] T010 [P] [US1] Write by hand the golden files of this phase
+- [x] T010 [P] [US1] Write by hand the golden files of this phase
   (`modules/core/src/test/resources/golden/{required-keys,dependencies,property-counts,keyword-order-object}.{draft-07,2020-12}.json`)
   from contract json-schema-output "Dialects", "Shape mapping" and "Keyword order": `required` at its place
   after `additionalProperties`; `dependencies` in draft-07 holding the `dependentRequired` keys then the others,
   and a key with both kinds written once as `{"allOf": [{"required": […]}, {…}]}`; `dependentRequired` and
   `dependentSchemas` in 2020-12; `minProperties`, `maxProperties`. And the data sets
   `modules/core/src/test/resources/datasets/{required-keys,dependencies,property-counts}/{valid,invalid}/*.json`.
-- [ ] T011 [US1] Write `modules/core/src/test/java/re/neotamia/schema/RequiredKeysTest.java` (US1 sc. 1, 2;
+  **Done, with a move from T019**: the new goldens and data sets would fail the lists of `MetaSchemaConformanceTest`
+  (one golden per case), `SchemaWriterTest.hasACaseForEveryGoldenFile` and `ReferenceVerdictTest` (the cases with
+  a data set) at once, so their extension to the cases of this phase (`fixtures/CoverageModels`) lands with T010 to
+  T018, in the same commit; T019 keeps the suite cases.
+- [x] T011 [US1] Write `modules/core/src/test/java/re/neotamia/schema/RequiredKeysTest.java` (US1 sc. 1, 2;
   edge cases on `required`; data-model.md `ObjectSchema.required`; report-format `missing-key`):
   `{"host": "a"}` gives one `missing-key` at `$`, expected `port`, found `object (1 entry)`; no required key:
   `{}` passes as in spec 001; a present `null` gives `missing-value`, never `missing-key`; missing keys in the
@@ -174,51 +178,76 @@ require keys, depend on keys and bound its number of properties (FR-001, FR-002)
   when that object is the member of a union of types (deliberate, spec FR-009), at
   build, with its location; an extra name or an open object accepts it; writing compared with the golden
   files. **Expected red**: does not compile.
-- [ ] T012 [US1] Implement: `ObjectSchema.required`, `required(String...)`, `requiredProperty(...)` in
+- [x] T012 [US1] Implement: `ObjectSchema.required`, `required(String...)`, `requiredProperty(...)` in
   `modules/core/src/main/java/re/neotamia/schema/ObjectSchema.java` (data-model.md `ObjectSchema.required`,
   equality and `toBuilder()` included); `Category.MISSING_KEY` in
   `modules/core/src/main/java/re/neotamia/schema/validate/Category.java`; the check in `Traversal` (in the
   own-keyword order of report-format "Order of one validation"); `required` in
   `modules/core/src/main/java/re/neotamia/schema/internal/TreeWriter.java`. **Done when**:
   `./gradlew :modules:core:test --tests '*RequiredKeys*'`.
-- [ ] T013 [US1] Write `modules/core/src/test/java/re/neotamia/schema/DependenciesTest.java` (US1 sc. 3, 4, 6;
+- [x] T013 [US1] Write `modules/core/src/test/java/re/neotamia/schema/DependenciesTest.java` (US1 sc. 3, 4, 6;
   data-model.md `ObjectSchema.dependentRequired`, `ObjectSchema.dependentSchemas`): `ssl` without
   `certificate` gives `missing-key` expected `certificate (required by ssl)`; a dependent shape broken by the
   value reports its anomalies at their paths (through a frame and a `Join`, merged in data order); a key with
   both kinds applies both; a key listed twice in one dependency is refused; a key a
   dependency requires that a closed object forbids is refused, like a required one; the translations of contract
   json-schema-output (golden files of T010), both dialects. **Expected red**: does not compile.
-- [ ] T014 [US1] Implement `dependentRequired`, `dependentSchema` and their accessors in `ObjectSchema`, the
+- [x] T014 [US1] Implement `dependentRequired`, `dependentSchema` and their accessors in `ObjectSchema`, the
   dependent shape as an in-place part evaluated in its own frame (`Traversal`), its edge in `ModelGraph`, and the
   two translations in `TreeWriter`. **Done when**: `./gradlew :modules:core:test --tests '*Dependencies*'`.
-- [ ] T015 [US1] Write `modules/core/src/test/java/re/neotamia/schema/PropertyCountsTest.java` (US1 sc. 5;
+  **Decisions**: (1) a second `dependentSchema` for one key is refused at build (`dependentSchemas.<key>`), as a
+  property declared twice is, rather than replacing the first; (2) a dependent shape is an in-place edge of
+  `ModelGraph`, and the cycle rule of `SchemaDocument.Builder` already walks every in-place edge: without it,
+  `A = object().dependentSchema("x", ref(A))` would make the validation of `{"x": 1}` loop in this phase. T037 and
+  T038 (phase 2) add the logic edges and the full test of the in-place cycles; (3) the written-name segments of
+  an extracted dependent shape are `dependentSchemas.<key>`.
+- [x] T015 [US1] Write `modules/core/src/test/java/re/neotamia/schema/PropertyCountsTest.java` (US1 sc. 5;
   data-model.md `ObjectSchema.minProperties`, `ObjectSchema.maxProperties`): out of bounds gives `invalid-size`
   (`size >= n`, found `object (N entries)`), `minProperties > maxProperties` is refused. **Expected red**: does
   not compile.
-- [ ] T016 [US1] Implement `minProperties`/`maxProperties` on `ObjectSchema`, their check and their writing.
+- [x] T016 [US1] Implement `minProperties`/`maxProperties` on `ObjectSchema`, their check and their writing.
   **Done when**: `./gradlew :modules:core:test --tests '*PropertyCounts*'`.
-- [ ] T017 [US1] Write `modules/core/src/test/java/re/neotamia/schema/write/KeywordOrderTest.java` (R6, FR-042):
+- [x] T017 [US1] Write `modules/core/src/test/java/re/neotamia/schema/write/KeywordOrderTest.java` (R6, FR-042):
   the internal keyword order of `TreeWriter` equals the list of contract json-schema-output "Keyword order";
   every written object of the golden files of this spec follows it; `keyword-order-object` golden files; every
   golden of spec 001 is still produced byte for byte. **Expected red**: does not compile (the order list is not
   exposed).
-- [ ] T018 [US1] Replace the ad hoc order of `TreeWriter` by one order table (package-private, the full list of
+- [x] T018 [US1] Replace the ad hoc order of `TreeWriter` by one order table (package-private, the full list of
   the contract) used by every shape. **Done when**: `./gradlew :modules:core:test --tests '*KeywordOrder*' --tests '*Writer*' --tests '*Dialect*'`.
   **Commit (T010 to T018)**: `feat(core): require keys and declare dependencies between keys`.
-- [ ] T019 [US1] Extend `modules/core/src/test/java/re/neotamia/schema/validate/ReferenceVerdictTest.java` with
+- [x] T019 [US1] Extend `modules/core/src/test/java/re/neotamia/schema/validate/ReferenceVerdictTest.java` with
   the data sets of T010, both dialects (SC-002), and `modules/core/src/test/java/re/neotamia/schema/write/MetaSchemaConformanceTest.java`
   with the new golden files if it lists them (SC-001); register in `SuiteCaseTest` the cases of the excerpts of
   T008 that the model of this phase expresses. **Done when**:
   `./gradlew :modules:core:test --tests '*ReferenceVerdict*' --tests '*MetaSchema*' --tests '*SuiteCase*'`.
-- [ ] T020 [US1] Kotlin (FR-060, SC-009, contract kotlin-dsl "Typed scopes"): add to
+  **Done**: the lists of `ReferenceVerdictTest` and `MetaSchemaConformanceTest` moved to T010 (see there); 20
+  cases registered in `SuiteCaseTest`, those whose tests are all objects (an open object stands for a schema
+  without type). The 15 others are listed in `SuiteCaseTest.DEFERRED` with the phase that expresses them (a
+  shape without type or the `false` schema, phase 4), and a test fails when a case of a copied file is neither
+  registered nor deferred.
+- [x] T020 [US1] Kotlin (FR-060, SC-009, contract kotlin-dsl "Typed scopes"): add to
   `modules/kotlin/src/test/kotlin/re/neotamia/schema/kotlin/DslEquivalenceTest.kt` the cases of T010, then add
   `required`, `requiredProperty`, `dependentRequired`, `dependentSchema`, `minProperties`, `maxProperties` to
   `ObjectScope` in `modules/kotlin/src/main/kotlin/re/neotamia/schema/kotlin/Builders.kt`, with KDoc. **Expected
   red**: the test does not compile. **Done when**: `./gradlew :modules:kotlin:check`.
   **Commit (T019, T020)**: `feat(kotlin): require keys and declare dependencies in the DSL`.
-- [ ] T021 Gate of phase 1 (conventions). **Done when**: the gate passes.
+- [x] T021 Gate of phase 1 (conventions). **Done when**: the gate passes.
+  **Done**: `./gradlew build` exits with 0 (733 core and 35 Kotlin tests, 7 performance tests; SC-006 medians
+  about 4 to 5 ms against 100 ms); `git diff b353c76 -- modules/core/src/test/resources/golden/` only adds the 8
+  goldens of this phase; the runtime classpath of the core shows `No dependencies`; JaCoCo covers every changed
+  line and branch of `src/main`.
 
 **Checkpoint**: required keys and dependencies written and validated in both dialects; spec 001 unchanged.
+
+**Fixed in phase 1 after its Fable review** (found as `OutOfMemoryError` at 8,000 levels with a dependent shape at every level, and a quadratic time with two anomalies):
+
+- [x] C1 The quadratic merge on adversarial data: with a `Join` and an anomaly at every level, each level sorted and
+  merged again every anomaly below it, and the replay copied that range again (6.3 s at 10,000 levels, 28 s at
+  20,000). The frames now hold the anomalies of a finished check or of a merge as one shared segment, the merge
+  takes the runs of the parts in turn (k-way, no sort) and keeps one of two references to one segment at one place
+  without opening it. **Test**: `validate/DeepJoinPerformanceTest` (tag `performance`, 10,000 levels under 2 s) and
+  `FrameTest.sharesASegmentInsteadOfCopyingIt`. **Done**: the scratch model of the review takes 0.18 s at 10,000
+  levels, 0.24 s at 20,000 and 0.55 s at 100,000 (whole JVM run).
 
 ---
 

@@ -21,6 +21,8 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,12 +32,13 @@ import java.util.SequencedMap;
  * The traversal of a model that produces the generic tree of a JSON Schema document.
  *
  * <p>
- * Not an API. Every schema object is an ordered {@link LinkedHashMap}: the keywords appear in the order of {@code contracts/json-schema-output.md}, the
- * properties in the order of the model, and the values in the order they had when the model was built, which is what makes the output deterministic (FR-014).
+ * Not an API. Every schema object is an ordered {@link LinkedHashMap}: the keywords appear in the order of {@link #KEYWORD_ORDER}, the one table of
+ * {@code specs/002-json-schema-coverage/contracts/json-schema-output.md}, whatever the order a shape writes them in; the properties in the order of the model,
+ * and the values in the order they had when the model was built, which is what makes the output deterministic (FR-014).
  *
  * <p>
- * The dialect changes the written keywords only — the declaration, the keyword of the definitions, the reference, the form of a tuple, the deprecation and the
- * neighbours of a {@code $ref} — never the constraints expressed (FR-011).
+ * The dialect changes the written keywords only (the declaration, the keyword of the definitions, the reference, the form of a tuple, the deprecation and the
+ * neighbours of a {@code $ref}), never the constraints expressed (FR-011).
  *
  * <p>
  * The definitions are written from the plan of {@link DefinitionPlanner}: a shape that the plan names is written as a reference everywhere but in the
@@ -43,7 +46,55 @@ import java.util.SequencedMap;
  */
 public final class TreeWriter {
 
+    /** The place of the extensions in {@link #KEYWORD_ORDER}: an unknown keyword is an extension, kept in its order of addition. */
+    static final String EXTENSIONS = "<extensions>";
+
+    /**
+     * The order of the keywords of a written schema object: the list of contract json-schema-output "Keyword order" (research.md R6), which keeps every keyword
+     * of spec 001 in its relative place. Two keywords of one slot of the contract ({@code dependencies | dependentRequired}, {@code definitions |
+     * $defs}) belong to two dialects and never meet in one object.
+     */
+    static final List<String> KEYWORD_ORDER = List.of("$schema", "$id", "$anchor", "$dynamicAnchor", "$ref", "$dynamicRef", "$comment", "title", "description",
+            "markdownDescription", "deprecated", "deprecationMessage", "readOnly", "writeOnly", "type", "const", "enum", "format", "pattern", "minLength",
+            "maxLength", "contentEncoding", "contentMediaType", "contentSchema", "minimum", "exclusiveMinimum", "maximum", "exclusiveMaximum", "multipleOf",
+            "properties", "patternProperties", "additionalProperties", "propertyNames", "required", "dependencies", "dependentRequired", "dependentSchemas",
+            "minProperties", "maxProperties", "unevaluatedProperties", "prefixItems", "items", "additionalItems", "contains", "minContains", "maxContains",
+            "minItems", "maxItems", "uniqueItems", "unevaluatedItems", "allOf", "anyOf", "oneOf", "not", "if", "then", "else", "default", "examples",
+            EXTENSIONS, "definitions", "$defs");
+
+    private static final Map<String, Integer> RANKS = ranks();
+
     private TreeWriter() {}
+
+    /**
+     * The order of the keywords of a written schema object, for the test of the contract.
+     *
+     * @return the keywords, {@code <extensions>} standing for the extensions
+     */
+    public static List<String> keywordOrder() {
+        return KEYWORD_ORDER;
+    }
+
+    private static Map<String, Integer> ranks() {
+        final Map<String, Integer> ranks = new HashMap<>();
+        for (int index = 0; index < KEYWORD_ORDER.size(); index++) {
+            ranks.put(KEYWORD_ORDER.get(index), index);
+        }
+        return ranks;
+    }
+
+    /**
+     * The keywords of a schema object in the order of {@link #KEYWORD_ORDER}, whatever the order the shape wrote them in: a stable sort, so the extensions keep
+     * their order of addition.
+     */
+    private static Map<String, Object> ordered(Map<String, Object> written) {
+        final List<Map.Entry<String, Object>> entries = new ArrayList<>(written.entrySet());
+        final int extensions = RANKS.get(EXTENSIONS);
+        entries.sort(Comparator.comparingInt(entry -> RANKS.getOrDefault(entry.getKey(), extensions)));
+        final Map<String, Object> ordered = new LinkedHashMap<>();
+        entries.forEach(entry -> ordered.put(entry.getKey(), entry.getValue()));
+        return ordered;
+    }
 
     /**
      * Writes a document as a generic tree.
@@ -64,7 +115,7 @@ public final class TreeWriter {
             definitions.forEach((name, schema) -> written.put(name, tree(schema, context, name)));
             root.put(definitionsKeyword(dialect), written);
         }
-        @SuppressWarnings("unchecked") final Map<String, Object> frozen = (Map<String, Object>) freeze(root);
+        @SuppressWarnings("unchecked") final Map<String, Object> frozen = (Map<String, Object>) freeze(ordered(root));
         return frozen;
     }
 
@@ -75,7 +126,7 @@ public final class TreeWriter {
     private static Object tree(Schema schema, Context context, String ownName) {
         final Map<String, Object> out = new LinkedHashMap<>();
         shape(schema, context, out, false, ownName);
-        return out;
+        return ordered(out);
     }
 
     /**
@@ -211,6 +262,57 @@ public final class TreeWriter {
         } else if (schema.additional() instanceof ObjectSchema.Additional.Typed(Schema schema1)) {
             out.put("additionalProperties", tree(schema1, context));
         }
+        if (!schema.required().isEmpty()) {
+            out.put("required", new ArrayList<Object>(schema.required()));
+        }
+        dependencies(schema, context, out);
+        schema.minProperties().ifPresent(count -> out.put("minProperties", (long) count));
+        schema.maxProperties().ifPresent(count -> out.put("maxProperties", (long) count));
+    }
+
+    /**
+     * The dependencies of an object, in the form of the dialect (research.md R7). 2020-12 writes {@code dependentRequired} and {@code dependentSchemas}.
+     * draft-07 has one {@code dependencies} object: the keys of {@code dependentRequired} in model order, then the keys of {@code dependentSchemas} not written
+     * yet; a key that has both is written once, at its {@code dependentRequired} place, as {@code {"allOf": [{"required": [...]}, <shape>]}}, or as the shape
+     * alone when it requires no key.
+     */
+    private static void dependencies(ObjectSchema schema, Context context, Map<String, Object> out) {
+        if (context.dialect() == Dialect.DRAFT_2020_12) {
+            if (!schema.dependentRequired().isEmpty()) {
+                final Map<String, Object> written = new LinkedHashMap<>();
+                schema.dependentRequired().forEach((key, names) -> written.put(key, new ArrayList<Object>(names)));
+                out.put("dependentRequired", written);
+            }
+            if (!schema.dependentSchemas().isEmpty()) {
+                final Map<String, Object> written = new LinkedHashMap<>();
+                schema.dependentSchemas().forEach((key, dependent) -> written.put(key, tree(dependent, context)));
+                out.put("dependentSchemas", written);
+            }
+            return;
+        }
+        if (schema.dependentRequired().isEmpty() && schema.dependentSchemas().isEmpty()) return;
+        final Map<String, Object> written = new LinkedHashMap<>();
+        schema.dependentRequired().forEach((key, names) -> {
+            final Schema dependent = schema.dependentSchemas().get(key);
+            if (dependent == null) {
+                written.put(key, new ArrayList<Object>(names));
+                return;
+            }
+            if (names.isEmpty()) {
+                // An empty list requires nothing: the shape alone says the same.
+                written.put(key, tree(dependent, context));
+                return;
+            }
+            final Map<String, Object> required = new LinkedHashMap<>();
+            required.put("required", new ArrayList<Object>(names));
+            final Map<String, Object> both = new LinkedHashMap<>();
+            both.put("allOf", List.of(required, tree(dependent, context)));
+            written.put(key, both);
+        });
+        // computeIfAbsent, not putIfAbsent: the shape of a key written above must not be written a second time for nothing, which
+        // would double the work at each level of a chain of dependent shapes.
+        schema.dependentSchemas().forEach((key, dependent) -> written.computeIfAbsent(key, ignored -> tree(dependent, context)));
+        out.put("dependencies", written);
     }
 
     private static void array(ArraySchema schema, Context context, Map<String, Object> out) {
@@ -270,7 +372,7 @@ public final class TreeWriter {
             return;
         }
         // draft-07 ignores every sibling of a `$ref`, so the reference is written inside `allOf` as soon as it
-        // has a neighbour — and at the root, where `$schema` and the definitions are always there. 2020-12
+        // has a neighbour, and at the root, where `$schema` and the definitions are always there. 2020-12
         // allows the neighbours beside the `$ref`, which then comes first, in the order of the contract.
         if (dialect == Dialect.DRAFT_2020_12) {
             out.put("$ref", reference);

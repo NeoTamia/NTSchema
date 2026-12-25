@@ -153,7 +153,11 @@ class DslEquivalenceTest {
             Case("definitions-extracted", dslDefinitionsExtracted(), javaDefinitionsExtracted()),
             Case("extraction-scope", dslExtractionScope(), javaExtractionScope()),
             Case("extraction-segments", dslExtractionSegments(), javaExtractionSegments()),
-            Case("recursive", dslRecursive(), javaRecursive())
+            Case("recursive", dslRecursive(), javaRecursive()),
+            Case("required-keys", dslRequiredKeys(), javaRequiredKeys()),
+            Case("dependencies", dslDependencies(), javaDependencies()),
+            Case("property-counts", dslPropertyCounts(), javaPropertyCounts()),
+            Case("keyword-order-object", dslKeywordOrderObject(), javaKeywordOrderObject())
         )
 
     // ---------------------------------------------------------------- example
@@ -767,5 +771,186 @@ class DslEquivalenceTest {
                 }
             )
             root(ref("Node"))
+        }
+
+    // --------------------------------------------------------- required-keys
+
+    private fun javaRequiredKeys(): SchemaDocument =
+        SchemaDocument
+            .builder()
+            .root(
+                Schemas
+                    .`object`()
+                    .property("host", Schemas.string().minLength(1))
+                    .property("port", Schemas.integer().range(1, 65535))
+                    .required("host", "port")
+                    .requiredProperty("id", Schemas.string())
+                    .property("options", Schemas.`object`().open().required("mode"))
+                    .property("meta", Schemas.`object`().allowExtra("\$schema").required("\$schema"))
+                    .allowExtra("\$schema")
+            ).build()
+
+    private fun dslRequiredKeys(): SchemaDocument =
+        schemaDocument {
+            root(
+                obj {
+                    property("host", string(minLength = 1))
+                    property("port", integer(min = 1, max = 65535))
+                    required("host", "port")
+                    requiredProperty("id", string())
+                    property(
+                        "options",
+                        obj {
+                            open()
+                            required("mode")
+                        }
+                    )
+                    property(
+                        "meta",
+                        obj {
+                            allowExtra("\$schema")
+                            required("\$schema")
+                        }
+                    )
+                    allowExtra("\$schema")
+                }
+            )
+        }
+
+    // ---------------------------------------------------------- dependencies
+
+    private fun javaDependencies(): SchemaDocument =
+        SchemaDocument
+            .builder()
+            .root(
+                Schemas
+                    .`object`()
+                    .property("ssl", Schemas.bool())
+                    .property("certificate", Schemas.string())
+                    .property("key", Schemas.string())
+                    .property("port", Schemas.integer())
+                    .property("proxy", Schemas.string())
+                    .dependentRequired("ssl", "certificate", "key")
+                    .dependentSchema("certificate", Schemas.`object`().open().property("key", Schemas.string().minLength(16)))
+                    .dependentRequired("proxy", "port")
+                    .dependentSchema("proxy", Schemas.`object`().open().property("port", Schemas.integer().minimum(1024)))
+            ).build()
+
+    private fun dslDependencies(): SchemaDocument =
+        schemaDocument {
+            root(
+                obj {
+                    property("ssl", bool())
+                    property("certificate", string())
+                    property("key", string())
+                    property("port", integer())
+                    property("proxy", string())
+                    dependentRequired("ssl", "certificate", "key")
+                    dependentSchema(
+                        "certificate",
+                        obj {
+                            open()
+                            property("key", string(minLength = 16))
+                        }
+                    )
+                    dependentRequired("proxy", "port")
+                    dependentSchema(
+                        "proxy",
+                        obj {
+                            open()
+                            property("port", integer(min = 1024))
+                        }
+                    )
+                }
+            )
+        }
+
+    // ------------------------------------------------------- property-counts
+
+    private fun javaPropertyCounts(): SchemaDocument =
+        SchemaDocument
+            .builder()
+            .root(
+                Schemas
+                    .`object`()
+                    .property(
+                        "tags",
+                        Schemas
+                            .`object`()
+                            .open()
+                            .minProperties(1)
+                            .maxProperties(3)
+                    ).property("empty", Schemas.`object`().open().maxProperties(0))
+            ).build()
+
+    private fun dslPropertyCounts(): SchemaDocument =
+        schemaDocument {
+            root(
+                obj {
+                    property(
+                        "tags",
+                        obj {
+                            open()
+                            minProperties = 1
+                            maxProperties = 3
+                        }
+                    )
+                    property(
+                        "empty",
+                        obj {
+                            open()
+                            maxProperties = 0
+                        }
+                    )
+                }
+            )
+        }
+
+    // -------------------------------------------------- keyword-order-object
+
+    private fun javaKeywordOrderObject(): SchemaDocument =
+        SchemaDocument
+            .builder()
+            .root(
+                Schemas
+                    .`object`()
+                    .extension("x-order", 1)
+                    .maxProperties(5)
+                    .examples(linkedMapOf("a" to "y", "b" to 2L, "c" to 3L))
+                    .defaultValue(linkedMapOf("a" to "x", "b" to 1L, "c" to 2L))
+                    .dependentSchema("b", Schemas.`object`().open().required("c"))
+                    .dependentRequired("a", "b")
+                    .minProperties(1)
+                    .required("a")
+                    .additional(Schemas.integer().build())
+                    .property("a", Schemas.string())
+                    .description("Every keyword of an object of phase 1")
+                    .title("Order")
+            ).build()
+
+    private fun dslKeywordOrderObject(): SchemaDocument =
+        schemaDocument {
+            root(
+                obj {
+                    extension("x-order", 1)
+                    maxProperties = 5
+                    examples = listOf(linkedMapOf("a" to "y", "b" to 2L, "c" to 3L))
+                    default = linkedMapOf("a" to "x", "b" to 1L, "c" to 2L)
+                    dependentSchema(
+                        "b",
+                        obj {
+                            open()
+                            required("c")
+                        }
+                    )
+                    dependentRequired("a", "b")
+                    minProperties = 1
+                    required("a")
+                    additional(integer())
+                    property("a", string())
+                    description = "Every keyword of an object of phase 1"
+                    title = "Order"
+                }
+            )
         }
 }

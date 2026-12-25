@@ -22,7 +22,7 @@ import java.math.BigInteger
 /**
  * The metadata and the accepted null value of a shape, written in the trailing block of every factory.
  *
- * Assigning [default] — `null` included — declares a default value, and [noDefault] withdraws it; leaving the
+ * Assigning [default], `null` included, declares a default value, and [noDefault] withdraws it; leaving the
  * properties untouched declares nothing. The scope only records what the block wrote: it applies it to the builder of the core
  * afterwards, so the DSL never adds a rule of its own (constitution II).
  */
@@ -123,8 +123,8 @@ public open class MetaScope internal constructor() {
  * sealed: the contract publishes it as an interface, and an integrator may implement it.
  *
  * A factory returns the built shape, so the shape is built there, before its place in the document is known:
- * an inconsistency of the shape itself — an inverted bound, a pattern ECMAScript refuses, a property declared
- * twice — is located by its own keywords (`minLength`, `properties`), not by its path
+ * an inconsistency of the shape itself (an inverted bound, a pattern ECMAScript refuses, a property declared
+ * twice) is located by its own keywords (`minLength`, `properties`), not by its path
  * (`definitions.Server.properties.port.minLength`). Everything the document checks itself works on the built
  * shapes and keeps the location of the contract, for example `definitions.Server.properties.port` or
  * `properties.servers.items`; the Java API prefixes the first kind because it receives the builder of the
@@ -394,13 +394,15 @@ public interface ShapeFactory {
 }
 
 /**
- * An object shape being written: its properties, its additional properties and its metadata.
+ * An object shape being written: its properties, its additional properties, its required keys, its dependencies,
+ * its bounds and its metadata.
  *
- * Only [property], [additional] and the metadata change the object: the factories the scope inherits from
+ * Only the members of the scope change the object: the factories the scope inherits from
  * [ShapeFactory] return a shape without declaring it, so a factory result that is not handed to [property] or
  * [additional] is silently discarded.
  *
- * Every call is handed to the builder of the core as it happens, so the core stays the one that decides: two
+ * Every call is handed to the builder of the core as it happens, and the properties [minProperties] and
+ * [maxProperties], like the metadata, when the object is built, so the core stays the one that decides: two
  * properties of the same name are refused at `build()`, for the reason the Java API gives (constitution II).
  * The object is built by [ShapeFactory.obj], before its place in the document is known, so the duplicate is
  * located by the keyword of the object alone, `properties`, like any other inconsistency of a shape itself:
@@ -452,11 +454,61 @@ public class ObjectScope internal constructor() :
         }
 
         /**
-         * Applies the metadata and the accepted null value, then builds the object shape.
+         * Requires keys: the absence of each one is a `missing-key` anomaly at the path of the object. Each call
+         * appends, in order; the core refuses a key required twice, and a key a closed object forbids.
+         *
+         * @param names the required keys
+         */
+        public fun required(vararg names: String) {
+            builder.required(*names)
+        }
+
+        /**
+         * Declares a property and requires its key, as [property] then [required].
+         *
+         * @param name the name of the property, never declared twice
+         * @param schema the shape of its value
+         */
+        public fun requiredProperty(name: String, schema: Schema) {
+            builder.requiredProperty(name, schema)
+        }
+
+        /**
+         * Requires keys when a key is present, written `dependentRequired` in 2020-12 and inside `dependencies` in
+         * draft-07. Each call appends to the keys of its key.
+         *
+         * @param key the key whose presence requires the others
+         * @param required the required keys
+         */
+        public fun dependentRequired(key: String, vararg required: String) {
+            builder.dependentRequired(key, *required)
+        }
+
+        /**
+         * Requires a shape of the whole object when a key is present, written `dependentSchemas` in 2020-12 and
+         * inside `dependencies` in draft-07. A key may also require keys through [dependentRequired].
+         *
+         * @param key the key whose presence requires the shape
+         * @param schema the shape the object must then match too
+         */
+        public fun dependentSchema(key: String, schema: Schema) {
+            builder.dependentSchema(key, schema)
+        }
+
+        /** The smallest accepted number of entries, `minProperties`; `null` sets none. */
+        public var minProperties: Int? = null
+
+        /** The greatest accepted number of entries, `maxProperties`; `null` sets none. */
+        public var maxProperties: Int? = null
+
+        /**
+         * Applies the bounds, the metadata and the accepted null value, then builds the object shape.
          *
          * @return the shape
          */
         internal fun build(): ObjectSchema {
+            minProperties?.let { builder.minProperties(it) }
+            maxProperties?.let { builder.maxProperties(it) }
             applyTo(builder)
             return builder.build()
         }

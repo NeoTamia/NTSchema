@@ -7,15 +7,15 @@ import java.util.regex.Pattern;
  * The category of an anomaly: a stable text code and the default severity attached to it.
  *
  * <p>
- * The set is open (FR-023). The core provides the thirteen constants below, whose codes have no namespace and are {@code [a-z0-9-]+};
- * {@link #of(String, Severity)} declares an integrator category, whose code carries a mandatory namespace and is {@code [a-z0-9-]+:[a-z0-9-]+}, for example
+ * The set is open (FR-023). The core provides the constants below, whose codes have no namespace and are {@code [a-z0-9-]+}; {@link #of(String, Severity)}
+ * declares an integrator category, whose code carries a mandatory namespace and is {@code [a-z0-9-]+:[a-z0-9-]+}, for example
  * {@code Category.of("ntconfig:precision-loss", Severity.WARNING)}. Adding a category to the core is therefore never a break of the contract, and the core
  * never uses a namespace.
  *
  * <p>
  * Two categories are equal when they carry the same code, whatever the severity they were declared with: the code identifies the anomaly, the severity is a
  * policy that the {@link ValidationOptions} can replace. The table of the codes is the one of
- * {@code specs/001-schema-model-validation/contracts/report-format.md}.
+ * {@code specs/001-schema-model-validation/contracts/report-format.md}, extended by {@code specs/002-json-schema-coverage/contracts/report-format.md}.
  */
 public final class Category {
 
@@ -59,6 +59,9 @@ public final class Category {
 
     /** A container that contains itself, and that is therefore not traversed a second time. */
     public static final Category CYCLIC_VALUE = new Category("cyclic-value", Severity.ERROR);
+
+    /** A required key absent from an object, or a key that the presence of another one requires (spec 002). */
+    public static final Category MISSING_KEY = new Category("missing-key", Severity.ERROR);
 
     private final String code;
     private final Severity defaultSeverity;

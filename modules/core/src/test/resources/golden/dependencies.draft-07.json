@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "ssl": {
+      "type": "boolean"
+    },
+    "certificate": {
+      "type": "string"
+    },
+    "key": {
+      "type": "string"
+    },
+    "port": {
+      "type": "integer"
+    },
+    "proxy": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "dependencies": {
+    "ssl": [
+      "certificate",
+      "key"
+    ],
+    "proxy": {
+      "allOf": [
+        {
+          "required": [
+            "port"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "port": {
+              "type": "integer",
+              "minimum": 1024
+            }
+          }
+        }
+      ]
+    },
+    "certificate": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 16
+        }
+      }
+    }
+  }
+}

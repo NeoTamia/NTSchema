@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "tags": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 3
+    },
+    "empty": {
+      "type": "object",
+      "maxProperties": 0
+    }
+  },
+  "additionalProperties": false
+}

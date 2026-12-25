@@ -1,0 +1,7 @@
+{
+  "ssl": true,
+  "certificate": "c",
+  "key": "0123456789abcdef",
+  "port": 2000,
+  "proxy": "p"
+}

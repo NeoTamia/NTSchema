@@ -36,6 +36,13 @@ throws a `DialectException` listing every such construct with its location in th
 writing, before anything is written (`writeJson` appends nothing). Nothing is dropped or approximated. The
 same model is written in 2020-12.
 
+The order of the writing is the one of the text: the root first, then the definitions in their written order
+(the named ones, then the extracted ones); inside a shape, a refusal of the shape itself first, then its
+keywords and the shapes they hold in the keyword order below, the shapes of one keyword in the order the dialect
+writes them (in draft-07, the dependent shapes of the keys of `dependentRequired` first). A shape extracted as a
+definition is reported at its definition, located at its first written occurrence, the place its generated name
+comes from; a shape met twice is reported once.
+
 ## Shape mapping
 
 Rows added to the table of spec 001:

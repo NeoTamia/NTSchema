@@ -9,9 +9,11 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.SequencedMap;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -19,6 +21,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import re.neotamia.schema.SchemaDocument;
+import re.neotamia.schema.fixtures.CoverageModels;
 import re.neotamia.schema.fixtures.SampleModels;
 import re.neotamia.schema.testing.JsonFixtures;
 import re.neotamia.schema.testing.NetworkntReferenceValidator;
@@ -51,13 +54,13 @@ import re.neotamia.schema.write.SchemaWriter;
  * <h2>Exclusions</h2>
  *
  * <p>
- * A case is excluded from the comparison with networknt — never from the verdict of this library — when the two libraries disagree on a point the contracts
+ * A case is excluded from the comparison with networknt (never from the verdict of this library) when the two libraries disagree on a point the contracts
  * settle in favour of this one. Each entry of {@link #EXCLUSIONS} carries its reason and its gap of {@code tasks.md}; {@link #theExclusionsAreStillNeeded()}
  * fails once an exclusion no longer matches a dataset.
  *
  * <p>
  * The list is <strong>empty</strong>: every file of every data set agrees, including the two cases the research expected to be delicate. Gap E6 ({@code uuid}
- * is not a draft-07 format) does not materialise — networknt asserts {@code format: "uuid"} in draft-07 like this library, so the file is compared. The local
+ * is not a draft-07 format) does not materialise: networknt asserts {@code format: "uuid"} in draft-07 like this library, so the file is compared. The local
  * formats are written as a {@code pattern}, so an invalid local date-time is an {@code invalid-format} here and a pattern failure there: the verdicts agree,
  * which is what SC-002 measures.
  */
@@ -67,8 +70,8 @@ class ReferenceVerdictTest {
      * The datasets excluded from the comparison with networknt in both dialects, by {@code <case>/<folder>/<file>}, with the reason.
      *
      * <p>
-     * Empty: no datum diverges. The table exists so that a divergence met later — by a change of the datasets or of networknt — is documented here with its
-     * gap, instead of being worked around silently.
+     * Empty: no datum diverges. The table exists so that a divergence met later (by a change of the datasets or of networknt) is documented here with its gap,
+     * instead of being worked around silently.
      */
     private static final Map<String, String> EXCLUSIONS = Map.of();
 
@@ -77,7 +80,7 @@ class ReferenceVerdictTest {
     private static final Set<String> CORE_CODES = Set.of(Category.MISSING_VALUE.code(), Category.UNKNOWN_KEY.code(), Category.WRONG_TYPE.code(),
             Category.OUT_OF_RANGE.code(), Category.NOT_MULTIPLE_OF.code(), Category.INVALID_FORMAT.code(), Category.PATTERN_MISMATCH.code(),
             Category.INVALID_LENGTH.code(), Category.INVALID_SIZE.code(), Category.DUPLICATE.code(), Category.NOT_IN_ENUM.code(),
-            Category.DECIMAL_FOR_INTEGER.code(), Category.CYCLIC_VALUE.code());
+            Category.DECIMAL_FOR_INTEGER.code(), Category.CYCLIC_VALUE.code(), Category.MISSING_KEY.code());
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("datasets")
@@ -102,7 +105,7 @@ class ReferenceVerdictTest {
     @Test
     void everyCaseOfTheFixturesWithADatasetIsCompared() {
         assertEquals(Set.of("example", "all-shapes", "numbers", "formats", "local-formats", "ref-neighbors", "definitions-extracted", "extraction-segments",
-                "recursive"), casesWithDatasets(), "the cases the comparison covers");
+                "recursive", "required-keys", "dependencies", "property-counts"), casesWithDatasets(), "the cases the comparison covers");
     }
 
     @Test
@@ -145,13 +148,15 @@ class ReferenceVerdictTest {
         for (Object[] dataset : arguments()) {
             cases.add(Arguments.of(dataset[0], dataset[1], dataset[2], dataset[3]));
         }
-        assertTrue(cases.size() >= 39, "every dataset file is compared");
+        assertTrue(cases.size() >= 56, "every dataset file is compared");
         return cases.stream();
     }
 
     private static List<Object[]> arguments() {
         final List<Object[]> cases = new ArrayList<>();
-        SampleModels.all().forEach((name, document) -> {
+        final SequencedMap<String, SchemaDocument> models = new LinkedHashMap<>(SampleModels.all());
+        models.putAll(CoverageModels.all());
+        models.forEach((name, document) -> {
             for (String folder : List.of("valid", "invalid")) {
                 for (Path file : files(Path.of(datasetDirectory().toString(), name, folder))) {
                     final String dataset = name + "/" + folder + "/" + file.getFileName();

@@ -55,6 +55,16 @@ public final class JsonFixtures {
     }
 
     /**
+     * Reads a JSON text as a generic value.
+     *
+     * @param json the text of any JSON value
+     * @return the value: a {@link Map} in the order of the text, a {@link List}, a text, a boolean, a number or {@code null}
+     */
+    public static Object parse(String json) {
+        return asValue(MAPPER.readTree(json));
+    }
+
+    /**
      * Reads a JSON file of the test resources as a text, without interpreting it.
      *
      * @param resource path of the resource, relative to the root of the test resources

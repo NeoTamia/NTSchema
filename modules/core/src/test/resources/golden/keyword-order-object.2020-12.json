@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Order",
+  "description": "Every keyword of an object of phase 1",
+  "type": "object",
+  "properties": {
+    "a": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": {
+    "type": "integer"
+  },
+  "required": [
+    "a"
+  ],
+  "dependentRequired": {
+    "a": [
+      "b"
+    ]
+  },
+  "dependentSchemas": {
+    "b": {
+      "type": "object",
+      "required": [
+        "c"
+      ]
+    }
+  },
+  "minProperties": 1,
+  "maxProperties": 5,
+  "default": {
+    "a": "x",
+    "b": 1,
+    "c": 2
+  },
+  "examples": [
+    {
+      "a": "y",
+      "b": 2,
+      "c": 3
+    }
+  ],
+  "x-order": 1
+}
