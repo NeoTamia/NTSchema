@@ -1,5 +1,6 @@
 package re.neotamia.schema.internal;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import re.neotamia.schema.InvalidSchemaException;
 
@@ -7,6 +8,7 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -238,6 +240,23 @@ class JsonValuesTest {
         assertTrue(assertTimeoutPreemptively(Duration.ofSeconds(5), () -> JsonValues.equalsJson(lists, listCopies)),
                 "2^64 paths, one comparison of each pair of lists");
         assertTrue(assertTimeoutPreemptively(Duration.ofSeconds(5), () -> JsonValues.equalsJson(maps, mapCopies)), "and of each pair of objects");
+    }
+
+    @Test
+    @Tag("performance")
+    void checksTheKeysOfAPairOfMapsOnceWhateverTheTimesItIsMet() {
+        final int size = 50_000;
+        final Map<String, Object> map = new HashMap<>();
+        final Map<String, Object> copy = new HashMap<>();
+        for (int index = 0; index < size; index++) {
+            map.put("key " + index, index);
+            copy.put("key " + index, (long) index);
+        }
+        final List<Object> first = Collections.nCopies(size, map);
+        final List<Object> second = Collections.nCopies(size, copy);
+
+        assertTrue(assertTimeoutPreemptively(Duration.ofSeconds(5), () -> JsonValues.equalsJson(first, second)),
+                "50,000 times the same pair of maps of 50,000 keys: the keys are read on the first comparison of the pair only");
     }
 
     @Test

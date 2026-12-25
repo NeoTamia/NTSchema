@@ -315,8 +315,10 @@ public final class JsonValues {
     }
 
     private static boolean equalsMap(Map<?, ?> first, Map<?, ?> second, boolean orderedKeys, Map<Object, Set<Object>> compared, Deque<Object[]> pending) {
-        if (first.size() != second.size() || !hasTextKeys(first) || !hasTextKeys(second)) return false;
+        if (first.size() != second.size()) return false;
+        // A pair met again has had its keys read already: a non-text key would have ended the whole comparison.
         if (!isFirstComparison(compared, first, second)) return true;
+        if (!hasTextKeys(first) || !hasTextKeys(second)) return false;
         if (orderedKeys) {
             final Iterator<? extends Map.Entry<?, ?>> others = second.entrySet().iterator();
             for (Map.Entry<?, ?> entry : first.entrySet()) {
