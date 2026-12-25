@@ -270,19 +270,24 @@ keyword exists in draft-07).
   from contract json-schema-output ("Shape mapping", "Compositions in the shape of a reference form",
   "Example").
 - [x] T023 [P] [US2] Copy the US2 suite excerpts listed in the header, with the README rows.
-- [ ] T024 [US2] Write `modules/core/src/test/java/re/neotamia/schema/LogicModelTest.java` (R2; data-model.md
+- [x] T024 [US2] Write `modules/core/src/test/java/re/neotamia/schema/LogicModelTest.java` (R2; data-model.md
   `Schema.logic`, `Logic.allOf`, `Logic.anyOf`, `Logic.oneOf`, `Logic.not`, `Logic.condition`, `Logic.then`, `Logic.otherwise`):
   `allOf`/`anyOf`/`oneOf` append, `not`/`when`/`then`/`otherwise` keep the last value; `then` or `otherwise`
   without `when` are kept; logic on a `RefSchema` is refused at build; builder overloads prefix locations
   (`allOf[1].minLength`); equality and `toBuilder()` keep the logic; `Logic.empty()` on every spec 001 model.
   **Expected red**: does not compile.
-- [ ] T025 [US2] Create `modules/core/src/main/java/re/neotamia/schema/Logic.java`, add `logic()` to
+- [x] T025 [US2] Create `modules/core/src/main/java/re/neotamia/schema/Logic.java`, add `logic()` to
   `modules/core/src/main/java/re/neotamia/schema/Schema.java` and the final methods to
   `modules/core/src/main/java/re/neotamia/schema/SchemaBuilder.java`, carried by every shape (equality,
   `toBuilder()`), the logic members as in-place edges in `ModelGraph`, and their writing in `TreeWriter`
   (`allOf`, `anyOf`, `oneOf`, `not`, `if`, `then`, `else`, each written even without the others).
   **Done when**: `./gradlew :modules:core:test --tests '*LogicModel*' --tests '*Writer*'`.
   **Commit (T024, T025)**: `feat(core): give every shape the logic keywords`.
+  **Done, with T037 and T038 moved here**: the logic members are in-place edges of `ModelGraph`, and the cycle rule
+  of `SchemaDocument.Builder` already walks every in-place edge (phase 1, T014 decision 2), so the cycles through the
+  logic are refused as soon as the edges exist; `InPlaceCycleTest` is written with `LogicModelTest`, before `Logic`. The
+  goldens `composition`, `conditional` and `not` of T022 and their models (`fixtures/CoverageModels`) land here, with
+  the writing they test; their data sets land with T032, which validates them.
 - [ ] T026 [US2] Write `modules/core/src/test/java/re/neotamia/schema/ConstSchemaTest.java` (data-model.md
   `ConstSchema.value`; US4 sc. 6 shares it): `constant("v2")` with `"v3"` gives `not-in-enum` expected `"v2"`;
   `1` equals `1.0`; an object constant compares by JSON equality; `constant(null)` and a `nullable` constant are
@@ -352,14 +357,15 @@ keyword exists in draft-07).
   **Expected red**: the natural writing differs for the target that accepts `null`.
 - [ ] T036 [US2] Implement the recognition of the three forms in `TreeWriter`. **Done when**:
   `./gradlew :modules:core:test --tests '*ReferenceForms*'`.
-- [ ] T037 [US2] Write `modules/core/src/test/java/re/neotamia/schema/InPlaceCycleTest.java` (R5, FR-056,
+- [x] T037 [US2] Write `modules/core/src/test/java/re/neotamia/schema/InPlaceCycleTest.java` (R5, FR-056,
   data-model.md `SchemaDocument` rule 2): `A = allOf(ref B)`, `B = anyOf(ref A)` refused with the location and
   the cycle; a cycle through `not`, `if`, `then`, `else` and dependent shapes refused; a recursion through
   `properties` or `items` accepted; spec 001's `A = ref B`, `B = ref A` still refused with its message.
   **Expected red**: the first document builds.
-- [ ] T038 [US2] Extend the cycle check of `SchemaDocument.Builder` to every in-place edge of `ModelGraph`.
+- [x] T038 [US2] Extend the cycle check of `SchemaDocument.Builder` to every in-place edge of `ModelGraph`.
   **Done when**: `./gradlew :modules:core:test --tests '*InPlaceCycle*' --tests '*SchemaDocument*'`.
   **Commit (T030 to T038)**: `feat(core): validate compositions and report their alternatives`.
+  **Done in T025** (see there): nothing was left to extend.
 - [ ] T039 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/CompositionPerformanceTest.java`
   (tag `performance`, SC-008, R12): 10,000 values each checked by a `oneOf` of three objects, conforming data and
   data where every value fails, median of 5 calls after warm-up below 300 ms each, protocol of

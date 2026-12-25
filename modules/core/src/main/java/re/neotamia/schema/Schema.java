@@ -24,4 +24,11 @@ public sealed interface Schema permits StringSchema, IntegerSchema, NumberSchema
      * @return {@code true} when {@code null} is accepted; always {@code true} for a null shape and a free shape
      */
     boolean nullable();
+
+    /**
+     * The logic of the shape: {@code allOf}, {@code anyOf}, {@code oneOf}, {@code not}, {@code if}, {@code then} and {@code else}.
+     *
+     * @return the logic, never {@code null}; {@link Logic#empty()} for a shape without logic, and always for a reference, which carries none
+     */
+    Logic logic();
 }

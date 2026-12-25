@@ -10,6 +10,7 @@ public final class MapSchema implements Schema {
 
     private final Metadata metadata;
     private final boolean nullable;
+    private final Logic logic;
     private final Schema values;
     private final OptionalInt minEntries;
     private final OptionalInt maxEntries;
@@ -17,6 +18,7 @@ public final class MapSchema implements Schema {
     private MapSchema(Builder builder) {
         this.metadata = builder.buildMetadata();
         this.nullable = builder.isNullable();
+        this.logic = builder.buildLogic();
         this.values = builder.values;
         this.minEntries = builder.minEntries;
         this.maxEntries = builder.maxEntries;
@@ -30,6 +32,11 @@ public final class MapSchema implements Schema {
     @Override
     public boolean nullable() {
         return nullable;
+    }
+
+    @Override
+    public Logic logic() {
+        return logic;
     }
 
     /**
@@ -80,19 +87,19 @@ public final class MapSchema implements Schema {
     public boolean equals(Object other) {
         if (this == other) return true;
         if (!(other instanceof MapSchema that)) return false;
-        return nullable == that.nullable && metadata.equals(that.metadata) && values.equals(that.values) && minEntries.equals(that.minEntries)
-                && maxEntries.equals(that.maxEntries);
+        return nullable == that.nullable && metadata.equals(that.metadata) && logic.equals(that.logic) && values.equals(that.values)
+                && minEntries.equals(that.minEntries) && maxEntries.equals(that.maxEntries);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(metadata, nullable, values, minEntries, maxEntries);
+        return Objects.hash(metadata, logic, nullable, values, minEntries, maxEntries);
     }
 
     @Override
     public String toString() {
-        return "MapSchema{metadata=" + metadata + ", nullable=" + nullable + ", values=" + values + ", minEntries=" + minEntries + ", maxEntries=" + maxEntries
-                + '}';
+        return "MapSchema{metadata=" + metadata + ", nullable=" + nullable + ", logic=" + logic + ", values=" + values + ", minEntries=" + minEntries
+                + ", maxEntries=" + maxEntries + '}';
     }
 
     /**

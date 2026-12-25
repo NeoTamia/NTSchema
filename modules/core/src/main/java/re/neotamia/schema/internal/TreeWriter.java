@@ -5,6 +5,7 @@ import re.neotamia.schema.ArraySchema;
 import re.neotamia.schema.BooleanSchema;
 import re.neotamia.schema.EnumSchema;
 import re.neotamia.schema.IntegerSchema;
+import re.neotamia.schema.Logic;
 import re.neotamia.schema.MapSchema;
 import re.neotamia.schema.Metadata;
 import re.neotamia.schema.NullSchema;
@@ -172,7 +173,30 @@ public final class TreeWriter {
     private static void wrapped(Schema schema, Context context, Map<String, Object> out, Runnable keywords) {
         head(out, schema.metadata(), context.dialect());
         keywords.run();
+        logic(schema.logic(), context, out);
         tail(out, schema.metadata());
+    }
+
+    /**
+     * The logic of a shape: {@code allOf}, {@code anyOf}, {@code oneOf}, {@code not}, {@code if}, {@code then} and {@code else}, each written even without the
+     * others. A reference carries no logic, so the {@code allOf} and {@code anyOf} its own forms write never meet these.
+     */
+    private static void logic(Logic logic, Context context, Map<String, Object> out) {
+        if (logic.isEmpty()) return;
+        list("allOf", logic.allOf(), context, out);
+        list("anyOf", logic.anyOf(), context, out);
+        list("oneOf", logic.oneOf(), context, out);
+        logic.not().ifPresent(shape -> out.put("not", tree(shape, context)));
+        logic.condition().ifPresent(shape -> out.put("if", tree(shape, context)));
+        logic.then().ifPresent(shape -> out.put("then", tree(shape, context)));
+        logic.otherwise().ifPresent(shape -> out.put("else", tree(shape, context)));
+    }
+
+    private static void list(String keyword, List<Schema> shapes, Context context, Map<String, Object> out) {
+        if (shapes.isEmpty()) return;
+        final List<Object> written = new ArrayList<>(shapes.size());
+        shapes.forEach(shape -> written.add(tree(shape, context)));
+        out.put(keyword, written);
     }
 
     private static void head(Map<String, Object> out, Metadata metadata, Dialect dialect) {

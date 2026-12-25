@@ -29,7 +29,52 @@ public final class CoverageModels {
         cases.put("dependencies", dependencies());
         cases.put("property-counts", propertyCounts());
         cases.put("keyword-order-object", keywordOrderObject());
+        cases.put("composition", composition());
+        cases.put("conditional", conditional());
+        cases.put("not", not());
         return Collections.unmodifiableSequencedMap(cases);
+    }
+
+    /**
+     * The compositions (US2 scenarios 1 to 3): a text or an object ({@code anyOf}), one of two texts that overlap ({@code oneOf}), an object whose own property
+     * and two {@code allOf} members describe its keys, and an integer that carries its logic beside its own bounds.
+     *
+     * @return the document
+     */
+    public static SchemaDocument composition() {
+        return SchemaDocument.builder().root(Schemas.object()
+                .property("icon", Schemas.any().anyOf(Schemas.string(), Schemas.object().requiredProperty("name", Schemas.string())))
+                .property("id", Schemas.any().oneOf(Schemas.string().maxLength(4), Schemas.string().pattern("^[a-z]+$")))
+                .property("limits",
+                        Schemas.object().open().property("min", Schemas.integer()).allOf(Schemas.object().open().property("min", Schemas.integer().minimum(0)),
+                                Schemas.object().open().property("max", Schemas.integer().maximum(100))))
+                .property("port", Schemas.integer().minimum(1).allOf(Schemas.integer().maximum(65535)))).build();
+    }
+
+    /**
+     * The condition (US2 scenario 5): when {@code type} is {@code "sound"}, {@code volume} is required, otherwise {@code item} is; a {@code then} without
+     * {@code if} and an {@code if} alone, kept and written, with no effect on the verdict.
+     *
+     * @return the document
+     */
+    public static SchemaDocument conditional() {
+        return SchemaDocument.builder()
+                .root(Schemas.object().property("type", Schemas.string()).property("volume", Schemas.number()).property("item", Schemas.string())
+                        .property("legacy", Schemas.string().then(Schemas.string().minLength(3)))
+                        .property("note", Schemas.string().when(Schemas.string().maxLength(2)))
+                        .when(Schemas.object().open().property("type", Schemas.enumOf("sound")).required("type"))
+                        .then(Schemas.object().open().required("volume")).otherwise(Schemas.object().open().required("item")))
+                .build();
+    }
+
+    /**
+     * The forbidden shapes (US2 scenario 4): a text that is not {@code "admin"}, a free value that is not a boolean, an integer that is not a well-known port.
+     *
+     * @return the document
+     */
+    public static SchemaDocument not() {
+        return SchemaDocument.builder().root(Schemas.object().property("role", Schemas.string().not(Schemas.enumOf("admin")))
+                .property("tag", Schemas.any().not(Schemas.bool())).property("port", Schemas.integer().not(Schemas.integer().maximum(1023)))).build();
     }
 
     /**

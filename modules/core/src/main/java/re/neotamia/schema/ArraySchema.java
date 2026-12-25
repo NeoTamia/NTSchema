@@ -13,6 +13,7 @@ public final class ArraySchema implements Schema {
 
     private final Metadata metadata;
     private final boolean nullable;
+    private final Logic logic;
     private final Schema items;
     private final boolean unique;
     private final OptionalInt minItems;
@@ -21,6 +22,7 @@ public final class ArraySchema implements Schema {
     private ArraySchema(Builder builder) {
         this.metadata = builder.buildMetadata();
         this.nullable = builder.isNullable();
+        this.logic = builder.buildLogic();
         this.items = builder.items;
         this.unique = builder.unique;
         this.minItems = builder.minItems;
@@ -35,6 +37,11 @@ public final class ArraySchema implements Schema {
     @Override
     public boolean nullable() {
         return nullable;
+    }
+
+    @Override
+    public Logic logic() {
+        return logic;
     }
 
     /**
@@ -95,19 +102,19 @@ public final class ArraySchema implements Schema {
     public boolean equals(Object other) {
         if (this == other) return true;
         if (!(other instanceof ArraySchema that)) return false;
-        return nullable == that.nullable && unique == that.unique && metadata.equals(that.metadata) && items.equals(that.items)
+        return nullable == that.nullable && unique == that.unique && metadata.equals(that.metadata) && logic.equals(that.logic) && items.equals(that.items)
                 && minItems.equals(that.minItems) && maxItems.equals(that.maxItems);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(metadata, nullable, items, unique, minItems, maxItems);
+        return Objects.hash(metadata, logic, nullable, items, unique, minItems, maxItems);
     }
 
     @Override
     public String toString() {
-        return "ArraySchema{metadata=" + metadata + ", nullable=" + nullable + ", items=" + items + ", unique=" + unique + ", minItems=" + minItems
-                + ", maxItems=" + maxItems + '}';
+        return "ArraySchema{metadata=" + metadata + ", nullable=" + nullable + ", logic=" + logic + ", items=" + items + ", unique=" + unique + ", minItems="
+                + minItems + ", maxItems=" + maxItems + '}';
     }
 
     /**

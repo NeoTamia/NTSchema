@@ -12,6 +12,7 @@ import java.util.Objects;
 import java.util.SequencedMap;
 import java.util.Set;
 import re.neotamia.schema.ArraySchema;
+import re.neotamia.schema.Logic;
 import re.neotamia.schema.MapSchema;
 import re.neotamia.schema.ObjectSchema;
 import re.neotamia.schema.RefSchema;
@@ -131,7 +132,25 @@ public final class ModelGraph {
             default -> {
             }
         }
+        logic(schema.logic(), children);
         return children;
+    }
+
+    /** The parts of the logic of a shape, after its other children, in keyword order: each one is evaluated on the value itself. */
+    private static void logic(Logic logic, List<Child> children) {
+        list("allOf", logic.allOf(), children);
+        list("anyOf", logic.anyOf(), children);
+        list("oneOf", logic.oneOf(), children);
+        logic.not().ifPresent(shape -> children.add(new Child("not", "not", List.of("not"), shape, true)));
+        logic.condition().ifPresent(shape -> children.add(new Child("if", "if", List.of("if"), shape, true)));
+        logic.then().ifPresent(shape -> children.add(new Child("then", "then", List.of("then"), shape, true)));
+        logic.otherwise().ifPresent(shape -> children.add(new Child("else", "else", List.of("else"), shape, true)));
+    }
+
+    private static void list(String keyword, List<Schema> shapes, List<Child> children) {
+        for (int index = 0; index < shapes.size(); index++) {
+            children.add(new Child(keyword, keyword + "[" + index + "]", List.of(keyword, Integer.toString(index)), shapes.get(index), true));
+        }
     }
 
     private static List<Node> walk(Schema root, SequencedMap<String, Schema> definitions) {
@@ -242,7 +261,8 @@ public final class ModelGraph {
 
         /**
          * The keyword of the model that holds the child: {@code properties}, {@code additionalProperties}, {@code items} (of a list or a tuple), {@code values}
-         * (of a dictionary) or {@code dependentSchemas}. The writer may spell it otherwise in a dialect.
+         * (of a dictionary), {@code dependentSchemas}, or a keyword of the logic ({@code allOf}, {@code anyOf}, {@code oneOf}, {@code not}, {@code if},
+         * {@code then}, {@code else}). The writer may spell it otherwise in a dialect.
          *
          * @return the keyword
          */

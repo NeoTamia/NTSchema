@@ -12,7 +12,7 @@ import java.util.SequencedMap;
 import java.util.Set;
 
 /**
- * The common base of the builders: the metadata, the {@code nullable} flag and the self-typed return.
+ * The common base of the builders: the metadata, the {@code nullable} flag, the logic and the self-typed return.
  *
  * <p>
  * A builder is mutable and not thread-safe; the shape it builds is immutable. The values given to a builder are deep-copied when the shape is built, so that
@@ -59,6 +59,17 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
     private final SequencedMap<String, Object> extensions = new LinkedHashMap<>();
     private boolean nullable;
     private final SequencedMap<String, Inconsistency> deferred = new LinkedHashMap<>();
+    private final List<Schema> allOf = new ArrayList<>();
+    private final List<Schema> anyOf = new ArrayList<>();
+    private final List<Schema> oneOf = new ArrayList<>();
+    /** The number of shapes given to each list, valid or not: the index of the next one, which locates its error. */
+    private int allOfGiven;
+    private int anyOfGiven;
+    private int oneOfGiven;
+    private Schema not;
+    private Schema condition;
+    private Schema then;
+    private Schema otherwise;
 
     /**
      * Creates a builder without any value: the factories of {@link Schemas} are the entry point.
@@ -173,6 +184,218 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
     public final B extension(String keyword, Object value) {
         extensions.put(Objects.requireNonNull(keyword, "The keyword must not be null."), value);
         return self();
+    }
+
+    /**
+     * Adds shapes the value must all match, written {@code allOf}: each one is evaluated on the value, alone, and its anomalies are reported at their paths, as
+     * if they were the anomalies of one shape (FR-053). Each call appends.
+     *
+     * @param shapes the shapes, none of them {@code null}
+     * @return this builder
+     */
+    public final B allOf(Schema... shapes) {
+        allOfGiven = append(allOf, shapes, allOfGiven);
+        return self();
+    }
+
+    /**
+     * Adds shapes the value must all match, built now; an error of one is located under {@code allOf[<index>].}.
+     *
+     * @param shapes the builders of the shapes, none of them {@code null}
+     * @return this builder
+     */
+    public final B allOf(SchemaBuilder<?, ?>... shapes) {
+        allOfGiven = append(allOf, shapes, allOfGiven, "allOf");
+        return self();
+    }
+
+    /**
+     * Adds alternatives of which the value must match at least one, written {@code anyOf}. Each call appends.
+     *
+     * @param shapes the shapes, none of them {@code null}
+     * @return this builder
+     */
+    public final B anyOf(Schema... shapes) {
+        anyOfGiven = append(anyOf, shapes, anyOfGiven);
+        return self();
+    }
+
+    /**
+     * Adds alternatives of which the value must match at least one, built now; an error of one is located under {@code anyOf[<index>].}.
+     *
+     * @param shapes the builders of the shapes, none of them {@code null}
+     * @return this builder
+     */
+    public final B anyOf(SchemaBuilder<?, ?>... shapes) {
+        anyOfGiven = append(anyOf, shapes, anyOfGiven, "anyOf");
+        return self();
+    }
+
+    /**
+     * Adds alternatives of which the value must match exactly one, written {@code oneOf}. Each call appends.
+     *
+     * @param shapes the shapes, none of them {@code null}
+     * @return this builder
+     */
+    public final B oneOf(Schema... shapes) {
+        oneOfGiven = append(oneOf, shapes, oneOfGiven);
+        return self();
+    }
+
+    /**
+     * Adds alternatives of which the value must match exactly one, built now; an error of one is located under {@code oneOf[<index>].}.
+     *
+     * @param shapes the builders of the shapes, none of them {@code null}
+     * @return this builder
+     */
+    public final B oneOf(SchemaBuilder<?, ?>... shapes) {
+        oneOfGiven = append(oneOf, shapes, oneOfGiven, "oneOf");
+        return self();
+    }
+
+    /**
+     * Sets the shape the value must not match, written {@code not}: a value that matches it is a {@code forbidden-shape} anomaly. The last call wins.
+     *
+     * @param shape the shape, never {@code null}
+     * @return this builder
+     */
+    public final B not(Schema shape) {
+        this.not = Objects.requireNonNull(shape, "The shape of not must not be null.");
+        clearDeferred("not");
+        return self();
+    }
+
+    /**
+     * Sets the shape the value must not match, built now; an error is located under {@code not.}.
+     *
+     * @param shape the builder of the shape, never {@code null}
+     * @return this builder
+     */
+    public final B not(SchemaBuilder<?, ?> shape) {
+        final Schema built = nested(shape, "not");
+        if (built != null) not(built);
+        return self();
+    }
+
+    /**
+     * Sets the condition, written {@code if}: when the value matches it, the shape of {@link #then(Schema)} applies, otherwise the one of
+     * {@link #otherwise(Schema)}. The condition itself is never reported. Alone, it has no effect on the verdict. The last call wins.
+     *
+     * @param condition the shape of the condition, never {@code null}
+     * @return this builder
+     */
+    public final B when(Schema condition) {
+        this.condition = Objects.requireNonNull(condition, "The condition must not be null.");
+        clearDeferred("if");
+        return self();
+    }
+
+    /**
+     * Sets the condition, built now; an error is located under {@code if.}.
+     *
+     * @param condition the builder of the shape of the condition, never {@code null}
+     * @return this builder
+     */
+    public final B when(SchemaBuilder<?, ?> condition) {
+        final Schema built = nested(condition, "if");
+        if (built != null) when(built);
+        return self();
+    }
+
+    /**
+     * Sets the shape that applies when the value matches the condition, written {@code then}; its anomalies are reported at their paths. Without a condition it
+     * is kept and written, and has no effect on the verdict. The last call wins.
+     *
+     * @param shape the shape, never {@code null}
+     * @return this builder
+     */
+    public final B then(Schema shape) {
+        this.then = Objects.requireNonNull(shape, "The shape of then must not be null.");
+        clearDeferred("then");
+        return self();
+    }
+
+    /**
+     * Sets the shape that applies when the value matches the condition, built now; an error is located under {@code then.}.
+     *
+     * @param shape the builder of the shape, never {@code null}
+     * @return this builder
+     */
+    public final B then(SchemaBuilder<?, ?> shape) {
+        final Schema built = nested(shape, "then");
+        if (built != null) then(built);
+        return self();
+    }
+
+    /**
+     * Sets the shape that applies when the value does not match the condition, written {@code else}; its anomalies are reported at their paths. Without a
+     * condition it is kept and written, and has no effect on the verdict. The last call wins.
+     *
+     * @param shape the shape, never {@code null}
+     * @return this builder
+     */
+    public final B otherwise(Schema shape) {
+        this.otherwise = Objects.requireNonNull(shape, "The shape of otherwise must not be null.");
+        clearDeferred("else");
+        return self();
+    }
+
+    /**
+     * Sets the shape that applies when the value does not match the condition, built now; an error is located under {@code else.}.
+     *
+     * @param shape the builder of the shape, never {@code null}
+     * @return this builder
+     */
+    public final B otherwise(SchemaBuilder<?, ?> shape) {
+        final Schema built = nested(shape, "else");
+        if (built != null) otherwise(built);
+        return self();
+    }
+
+    /** Appends shapes to a list of the logic, and returns the number of shapes given to it. */
+    private static int append(List<Schema> list, Schema[] shapes, int given) {
+        Objects.requireNonNull(shapes, "The shapes must not be null.");
+        for (Schema shape : shapes) {
+            Objects.requireNonNull(shape, "A shape of the logic must not be null.");
+        }
+        Collections.addAll(list, shapes);
+        return given + shapes.length;
+    }
+
+    /** Builds shapes and appends them to a list of the logic; the error of one is deferred under its keyword and index. */
+    private int append(List<Schema> list, SchemaBuilder<?, ?>[] shapes, int given, String keyword) {
+        Objects.requireNonNull(shapes, "The shapes must not be null.");
+        int index = given;
+        for (SchemaBuilder<?, ?> shape : shapes) {
+            final Schema built = nested(shape, keyword + "[" + index + "]");
+            if (built != null) list.add(built);
+            index++;
+        }
+        return index;
+    }
+
+    /**
+     * Builds a shape of the logic, or defers its error under its keyword, so that the place this shape holds in the model prefixes the location too.
+     *
+     * @return the shape, or {@code null} when its error was deferred
+     */
+    private Schema nested(SchemaBuilder<?, ?> shape, String keyword) {
+        Objects.requireNonNull(shape, "A shape of the logic must not be null.");
+        try {
+            return shape.build();
+        } catch (InvalidSchemaException e) {
+            defer(keyword, keyword + "." + e.location(), e.reason());
+            return null;
+        }
+    }
+
+    /**
+     * Builds the logic of the shape.
+     *
+     * @return the immutable logic, {@link Logic#empty()} when the builder was given none
+     */
+    final Logic buildLogic() {
+        return Logic.of(allOf, anyOf, oneOf, not, condition, then, otherwise);
     }
 
     /**
@@ -297,5 +520,16 @@ public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S exte
         this.deprecationMessage = source.deprecationMessage().orElse(null);
         this.extensions.putAll(source.extensions());
         this.nullable = schema.nullable();
+        final Logic logic = schema.logic();
+        this.allOf.addAll(logic.allOf());
+        this.anyOf.addAll(logic.anyOf());
+        this.oneOf.addAll(logic.oneOf());
+        this.allOfGiven = allOf.size();
+        this.anyOfGiven = anyOf.size();
+        this.oneOfGiven = oneOf.size();
+        this.not = logic.not().orElse(null);
+        this.condition = logic.condition().orElse(null);
+        this.then = logic.then().orElse(null);
+        this.otherwise = logic.otherwise().orElse(null);
     }
 }
