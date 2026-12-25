@@ -87,7 +87,7 @@ public final class JsonValues {
      * Tells whether a value belongs to the generic model, deeply.
      *
      * @param value the value, {@code null} included
-     * @return {@code false} for a value outside the model, a non-text key or a cyclic structure
+     * @return {@code false} for a value outside the model, a non-text key, one text under two keys or a cyclic structure
      */
     public static boolean isInModel(Object value) {
         final Set<Object> path = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -103,7 +103,7 @@ public final class JsonValues {
             if (current == null || current instanceof String || current instanceof Boolean) continue;
             if (isIntegerNumber(current) || isDecimalNumber(current)) continue;
             if (current instanceof Map<?, ?> map) {
-                if (!path.add(current)) return false;
+                if (!path.add(current) || repeatsText(map)) return false;
                 pending.push(new Object[]{current, Boolean.TRUE});
                 for (Map.Entry<?, ?> entry : map.entrySet()) {
                     if (!(entry.getKey() instanceof String)) return false;

@@ -74,6 +74,10 @@ class JsonValuesTest {
         final Map<Object, Object> nonTextKey = new LinkedHashMap<>();
         nonTextKey.put(1, "a");
         assertFalse(JsonValues.isInModel(nonTextKey), "a key that is not a text");
+        final Map<String, Object> twice = new IdentityHashMap<>();
+        twice.put(new String("a"), 1);
+        twice.put(new String("a"), 1);
+        assertFalse(JsonValues.isInModel(List.of(twice)), "one text under two keys");
 
         final Map<Object, Object> cyclicMap = new LinkedHashMap<>();
         cyclicMap.put("self", cyclicMap);

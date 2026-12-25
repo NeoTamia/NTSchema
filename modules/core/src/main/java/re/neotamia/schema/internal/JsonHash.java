@@ -25,7 +25,8 @@ import java.util.Set;
  * <li>a number of the model hashes its value modulo a random prime of 31 bits, which is the same for every type and every scale of one value ({@code 1},
  * {@code 1.0} and {@code BigDecimal("1.00")}), and is computed without ever expanding an exponent;</li>
  * <li>a list chains the hashes of its items in order, and an object sums the hashes of its entries, whatever their order;</li>
- * <li>a value outside the model and a map with a key that is not a text are equal only to themselves, and hash by their identity.</li>
+ * <li>a value outside the model, a map with a key that is not a text and a map holding one text under two keys are equal only to themselves, and hash by their
+ * identity.</li>
  * </ul>
  *
  * <p>
@@ -288,13 +289,10 @@ final class JsonHash {
         return value instanceof Map<?, ?> || value instanceof List<?>;
     }
 
-    /** A list, or a map whose keys are all texts: a map with another key is outside the model and equal to no other map. */
+    /**
+     * A list, or a map whose keys are distinct texts: a map with another key, or with one text under two keys, is outside the model and equal to no other map.
+     */
     private static boolean hasTextKeys(Object container) {
-        if (container instanceof Map<?, ?> map) {
-            for (Object key : map.keySet()) {
-                if (!(key instanceof String)) return false;
-            }
-        }
-        return true;
+        return !(container instanceof Map<?, ?> map) || JsonValues.hasTextKeys(map) && !JsonValues.repeatsText(map);
     }
 }

@@ -453,6 +453,23 @@ class ValidatorContainersTest {
     }
 
     @Test
+    @Tag("performance")
+    void hashesTheMapsHoldingOneTextTwiceByTheirIdentity() {
+        final SchemaDocument document = SchemaDocument.of(Schemas.set(Schemas.any()).build());
+        final List<Object> data = new ArrayList<>(20_000);
+        for (int index = 0; index < 20_000; index++) {
+            final Map<String, Object> twice = new IdentityHashMap<>();
+            twice.put(new String("a"), 1);
+            twice.put(new String("a"), 1);
+            data.add(List.of(twice));
+        }
+
+        final ValidationReport report = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validate(document, data),
+                "20,000 lists of distinct maps of the same content, none equal to another: they must not share a bucket");
+        assertEquals(20_000, report.anomalies().size(), "one unique-key anomaly per map, no duplicate");
+    }
+
+    @Test
     void validatesEachItemAgainstTheDefinitionOfAReference() {
         final SchemaDocument document = SchemaDocument.builder()
                 .define("Server", Schemas.object().property("host", Schemas.string().minLength(1)).property("port", Schemas.integer().range(1, 65535)))

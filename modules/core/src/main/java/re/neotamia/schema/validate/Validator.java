@@ -20,7 +20,9 @@ import re.neotamia.schema.internal.Traversal;
  *
  * <p>
  * A key of the validated {@code Map} that is not a {@code String} is reported as {@code wrong-type} at the path of the dictionary or of the object that holds
- * it, because a path segment is a key or an index and has no form for a non-text key.
+ * it, because a path segment is a key or an index and has no form for a non-text key. A map holding one text under two keys, which only a map comparing its
+ * keys by identity can, is reported the same way, once per text: the first entry of the text is validated, and the others, whose path would be the same, are
+ * not.
  */
 public final class Validator {
 
