@@ -358,6 +358,38 @@ class FrameTest {
     }
 
     @Test
+    void coversTheSegmentsAMergeOpenedAtItsBase() {
+        final Frame.Position base = Frame.Position.ROOT;
+        final Frame first = new Frame(true);
+        first.add(anomaly(Path.root(), Category.WRONG_TYPE, Severity.ERROR, "text"), base.child(0));
+        final Frame.Segment left = first.fold(0, base);
+        final Frame second = new Frame(true);
+        second.add(anomaly(Path.root(), Category.NOT_IN_ENUM, Severity.ERROR, "one of: 1"), base.child(0));
+        final Frame.Segment right = second.fold(0, base);
+        final Frame partLeft = new Frame(true);
+        partLeft.replay(left, base);
+        final Frame partRight = new Frame(true);
+        partRight.replay(right, base);
+        final Frame merged = new Frame(true);
+        merged.merge(List.of(partLeft, partRight));
+        final Frame.Segment both = merged.fold(0, base);
+
+        assertTrue(both.covers(left), "a segment opened at the base of the merge");
+        assertTrue(both.covers(right));
+        assertTrue(both.covers(both), "a segment covers itself");
+        assertFalse(left.covers(right), "two folded checks cover nothing but themselves");
+        final Frame elsewhere = new Frame(true);
+        elsewhere.add(anomaly(Path.root(), Category.WRONG_TYPE, Severity.ERROR, "text"), base.child(1).child(0));
+        assertFalse(both.covers(elsewhere.fold(0, base.child(1))), "nor a segment at another base");
+
+        final Frame again = new Frame(true);
+        again.replay(right, base);
+        final Frame twice = new Frame(false);
+        twice.merge(List.of(merged, again));
+        assertEquals(List.of("$ wrong-type", "$ not-in-enum"), render(twice.anomalies()), "a covered segment met again adds nothing");
+    }
+
+    @Test
     void keysAnAnomalyByWhatMakesItIdentical() {
         final Frame.Keys keys = new Frame.Keys();
         final Anomaly anomaly = anomaly(Path.root(), Category.WRONG_TYPE, Severity.ERROR, "text");

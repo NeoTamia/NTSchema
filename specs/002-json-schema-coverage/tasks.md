@@ -276,6 +276,16 @@ keyword exists in draft-07).
   `FrameTest.remembersOnlyAContainerAsClean`, red on T032 (a text validated against a shape with `allOf` was remembered
   as clean by identity).
 
+- [x] C3 The memory of overlapping recursions (a review of phase 1, deferred to this phase): when two distinct
+  recursive shapes check the same nested objects with an anomaly at every level, the merge of a level opened the two
+  overlapping checks below it, and kept their anomalies as a flat run, so each finished segment retained a copy of
+  every anomaly below it: quadratic in time and in the anomalies retained until the end of the validation. A merge now
+  folds the items of each range it opens into one segment that remembers the segments opened at its base; the merge of
+  the level above finds the other check inside it and keeps it whole. **Test**:
+  `DeepJoinPerformanceTest.mergesTwoDistinctRecursionsOverTenThousandLevelsInLinearTime` (10,000 levels under 2 s).
+  **Done**: 8,000 levels took 8.0 s and take 0.23 s; 100,000 levels take 0.79 s, and the smallest heap that completes
+  grows linearly (64, 128 and 256 MB at 25,000, 50,000 and 100,000 levels, the data and the report included).
+
 The memo of the finished checks stays exact (container, shape and path, all by identity but the path) and confined to
 the `Containers` of one validation. With many alternatives, it holds one shared segment per finished container check that
 had anomalies, failing alternatives included, until the end of the validation: memory is linear in the anomalies the

@@ -41,6 +41,33 @@ class DeepJoinPerformanceTest {
         assertEquals("$" + ".c".repeat(LEVELS) + ".v", report.anomalies().getLast().path().toString());
     }
 
+    /**
+     * Two distinct recursive shapes check the same nested objects, each with its own anomaly at every level: {@code N} recurses through {@code c} and applies
+     * {@code M} to each level through its dependent shape, and {@code M} recurses on its own. The Join of a level opens the check of {@code M} below it, which
+     * overlaps the one of {@code N}; a merge that kept only a flat result would give each level a copy of every anomaly below it, quadratic in time and in the
+     * anomalies retained until the end of the validation (a review of phase 1). The result of a merge remembers the checks it was merged from, so the next
+     * level finds the check of {@code M} inside it and keeps it whole.
+     */
+    @Test
+    void mergesTwoDistinctRecursionsOverTenThousandLevelsInLinearTime() {
+        final SchemaDocument document = SchemaDocument.builder()
+                .define("N", Schemas.object().open().property("v", Schemas.integer()).property("c", Schemas.ref("N")).dependentSchema("c", Schemas.ref("M")))
+                .define("M", Schemas.object().open().property("v", Schemas.string().maxLength(1)).property("c", Schemas.ref("M"))).root(Schemas.ref("N"))
+                .build();
+        final Object data = nested(LEVELS);
+        final Validator validator = Validator.of(document);
+        validator.validate(nested(100));
+
+        final ValidationReport report = assertTimeoutPreemptively(Duration.ofSeconds(2), () -> validator.validate(data),
+                "two overlapping recursions stay linear in the depth");
+
+        assertEquals(2 * (LEVELS + 1), report.anomalies().size(), "the wrong-type of N and the invalid-length of M at every level");
+        assertEquals(List.of("$.v wrong-type", "$.v invalid-length", "$.c.v wrong-type", "$.c.v invalid-length"),
+                report.anomalies().subList(0, 4).stream().map(anomaly -> anomaly.path() + " " + anomaly.category().code()).toList(),
+                "the own part before the dependent shape, level by level");
+        assertEquals("$" + ".c".repeat(LEVELS) + ".v", report.anomalies().getLast().path().toString());
+    }
+
     /** {@code {"v": "bad", "c": {"v": "bad", "c": …}}} over a number of levels, with {@code v} before {@code c} in the order of the data. */
     private static Object nested(int levels) {
         Map<String, Object> current = Map.of("v", "bad");

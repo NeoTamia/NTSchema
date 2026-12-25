@@ -305,10 +305,13 @@ final class Frame {
         private final Position base;
         private final int count;
         private final boolean failed;
+        /** The segments recorded at this base whose anomalies are all in this one: those a merge opened at its base to build it. */
+        private final Set<Segment> components;
 
-        private Segment(List<Item> items, Position base) {
+        private Segment(List<Item> items, Position base, Set<Segment> components) {
             this.items = items;
             this.base = base;
+            this.components = components;
             int total = 0;
             boolean fails = false;
             for (Item item : items) {
@@ -320,7 +323,12 @@ final class Frame {
         }
 
         static Segment of(List<Item> items, Position base) {
-            return new Segment(Collections.unmodifiableList(items), base);
+            return new Segment(Collections.unmodifiableList(items), base, Set.of());
+        }
+
+        /** Tells whether every anomaly of another segment recorded at the same base is in this one, at the same place. */
+        boolean covers(Segment other) {
+            return other == this || other.base.equals(base) && components.contains(other);
         }
 
         /** The position of the value the segment covers. */
@@ -460,6 +468,11 @@ final class Frame {
         private final Set<Keys.Placed> kept = new HashSet<>();
         /** The position of the last anomaly kept: a segment at that position may hold a copy of it, and is opened. */
         private Position lastKept;
+        /**
+         * The ranges of the segments opened and not left yet, the innermost on top. When the merge leaves one, its items become one segment that remembers the
+         * segments opened at its base, so that the merge of the next level keeps it whole instead of opening it again.
+         */
+        private final Deque<Range> ranges = new ArrayDeque<>();
 
         private Merge(List<Cursor> cursors, Keys keys) {
             this.cursors.addAll(cursors);
@@ -483,6 +496,7 @@ final class Frame {
                 // The head closest to the start of the data, ties to the earlier part.
                 final Cursor first = cursors.poll();
                 final Item head = first.head();
+                leave(head.start());
                 if (head instanceof Leaf leaf) {
                     first.advance();
                     if (kept.add(new Keys.Placed(leaf.position(), keys.of(leaf.anomaly())))) {
@@ -490,6 +504,7 @@ final class Frame {
                         lastKept = leaf.position();
                     }
                 } else if (opens(head)) {
+                    enter(head);
                     first.open();
                 } else {
                     // No other part has an item in its range: the segment holds the only anomalies there.
@@ -498,6 +513,31 @@ final class Frame {
                 }
                 requeue(first);
             }
+            leave(null);
+        }
+
+        /** Enters the range of a segment being opened: a new range, or the current one when it is at the same base. */
+        private void enter(Item segment) {
+            final Range current = ranges.peek();
+            final Range range = current != null && current.base().equals(segment.start()) ? current : new Range(segment.start(), out.size(), identities());
+            if (range != current) ranges.push(range);
+            // Only a segment recorded at this base stands for what the range gathers at its place.
+            if (segmentOf(segment).base().equals(segment.start())) range.sources().add(segmentOf(segment));
+        }
+
+        /** Leaves the ranges the next position is not in, every range at the end: the items of each become one segment. */
+        private void leave(Position next) {
+            while (!ranges.isEmpty() && (next == null || !next.isWithin(ranges.peek().base()))) {
+                final Range range = ranges.pop();
+                final List<Item> items = out.subList(range.mark(), out.size());
+                final Segment segment = new Segment(Collections.unmodifiableList(new ArrayList<>(items)), range.base(), range.sources());
+                items.clear();
+                out.add(segment);
+            }
+        }
+
+        private static Set<Segment> identities() {
+            return Collections.newSetFromMap(new IdentityHashMap<>());
         }
 
         /** Puts back a cursor whose head moved, unless it has no item left. */
@@ -506,9 +546,10 @@ final class Frame {
         }
 
         /**
-         * Tells whether a segment has to be opened: an anomaly was kept at its position, or another part has an item in its range that is not the same segment
-         * at the same place. Such a twin is dropped from its part on the way, since the segment holds the same anomalies. The positions kept before the segment
-         * are at most its own, so only the last one can be in its range.
+         * Tells whether a segment has to be opened: an anomaly was kept at its position, or another part has an item in its range that is neither the same
+         * segment at the same place nor a segment it covers (one opened at its base by the merge that built it). Such a covered segment is dropped from its
+         * part on the way, since the segment holds all its anomalies, and is the earlier part at their place. The positions kept before the segment are at most
+         * its own, so only the last one can be in its range.
          *
          * <p>
          * The positions in the range of a segment follow one another in data order, from its own one: the items of the other parts in that range are the front
@@ -519,7 +560,7 @@ final class Frame {
             if (base.equals(lastKept)) return true;
             while (!cursors.isEmpty() && cursors.peek().head().start().isWithin(base)) {
                 final Item other = cursors.peek().head();
-                if (other instanceof Leaf || segmentOf(other) != segmentOf(segment) || !other.start().equals(base)) return true;
+                if (other instanceof Leaf || !other.start().equals(base) || !segmentOf(segment).covers(segmentOf(other))) return true;
                 final Cursor twin = cursors.poll();
                 twin.advance();
                 requeue(twin);
@@ -555,6 +596,16 @@ final class Frame {
             leaves.sort(Comparator.comparing(Leaf::position));
             return new ArrayList<>(leaves);
         }
+    }
+
+    /**
+     * The range of a segment opened during a merge: its base, the place in the output where it starts, and the segments recorded at its base opened there.
+     *
+     * @param base the base
+     * @param mark the size of the output when the range was entered
+     * @param sources the segments it stands for, by identity
+     */
+    private record Range(Position base, int mark, Set<Segment> sources) {
     }
 
     /**
