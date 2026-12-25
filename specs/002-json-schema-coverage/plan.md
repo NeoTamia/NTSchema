@@ -253,9 +253,11 @@ holds this list, each entry with its RFC rule; the corpora of phases 3a to 3c co
     equality); a cycle of references without a container (`A = ref B`, `B = ref A`); a number written with
     more than 10,000 digits; a definition name outside `[A-Za-z0-9._-]+`; a document `$id` with a non-empty
     fragment, refused in draft-07 too.
-  - Spec 002: a required key that a closed object without `patternProperties` forbids (absent from
-    `properties`, `additionalProperties: false`); `minProperties > maxProperties` of an object;
-    `minContains > maxContains`, with or without `contains`; `minItems > maxItems` of a tuple; a closed tuple
+  - Spec 002: a required key, or a key a dependency requires, that a closed object without
+    `patternProperties` forbids (absent from `properties`, `additionalProperties: false`), on every closed
+    object shape, the object member of a type list included
+    (`{"type": ["object", "integer"], "required": ["a"], "additionalProperties": false}`); `minProperties > maxProperties` of an object;
+    `minContains > maxContains`, with or without `contains`; `minItems > maxItems` of a tuple (a `maxItems` consistent with the prefix of a closed tuple is accepted); a closed tuple
     whose `minItems` exceeds its prefix items; a cycle of in-place parts (references, `allOf`, `anyOf`,
     `oneOf`, `not`, `if`/`then`/`else`, dependent schemas, type members) that never descends into the value,
     which extends the cycle rule of spec 001; an anchor name outside `[A-Za-z][-A-Za-z0-9._]*` (2020-12 also

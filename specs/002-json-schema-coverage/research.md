@@ -190,11 +190,14 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
 
 - **Decision**: the builders and `SchemaDocument.Builder.build()` refuse, with an `InvalidSchemaException`
   at the location of the faulty part (FR-009), in addition to spec 001:
-  - a required key that a closed object without patterns of keys forbids (neither a property nor an extra
-    name); no such check through compositions, patterns of keys or unevaluated properties;
+  - a required key, or a key a dependency requires, that a closed object without patterns of keys forbids
+    (neither a property nor an extra name), on every closed object shape, the object member of a union
+    included, as a deliberate refusal of a schema JSON Schema accepts (spec FR-009 and its edge case); no
+    such check through compositions, patterns of keys or unevaluated properties;
   - a key required twice, a property pattern given twice, a key listed twice in one dependency;
   - `minProperties > maxProperties`, `minContains > maxContains` (with or without `contains`),
-    `minItems > maxItems`, a closed tuple whose `minItems` exceeds its prefix;
+    `minItems > maxItems` (a closed tuple may carry a `maxItems`; only one below its `minItems` is refused),
+    a closed tuple whose `minItems` exceeds its prefix;
   - logic on a reference; anything on a `VerdictSchema`;
   - the union rules of R3, `constant(null)`, a `nullable` constant;
   - an anchor outside the root or a definition, an invalid anchor name, a static anchor name used twice in
@@ -269,7 +272,8 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
   - **The framework comes first**: `DialectCheck` and `DialectException` land in phase 1 with an empty list
     of refusals, and each later phase adds the refusal of every construct it introduces, in the same PR
     (R22). No phase can write a construct of its own approximately in draft-07.
-  - A format that only 2020-12 defines (`duration`, `uuid`) is written as is in draft-07 (FR-021).
+  - A format that draft-07 does not define (`duration`, `uuid`, both added in 2019-09) is written as is in
+    draft-07 (FR-021).
 - **Rationale**: FR-040 and FR-041; one exception type, so that spec 003 (FR-008: writing in 2020-12 a model
   whose draft-07 reference neighbours were ignored) uses the same mechanism for its own refusals. The last
   refusal of the list follows from the rule of FR-041 ("a construct draft-07 cannot express"), which the
@@ -470,11 +474,15 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
     `no-alternative-matches` anomaly holds that alternative alone and `selection()` names the key and *i*;
   - the key is absent: the anomaly holds no alternative, and `selection()` holds a `missing-key` anomaly at
     the path of the value, expected the key;
-  - its value selects none: `selection()` holds a `not-in-enum` anomaly at the path of the key, expected
+  - its value is `null` and no alternative accepts `null` for it: `selection()` holds the `missing-value`
+    anomaly the shape of the key gives to `null`, at the path of the key, expected every value of every
+    alternative (a `nullable` enumeration makes `null` a value of its alternative, which it selects);
+  - any other value that selects none: `selection()` holds a `not-in-enum` anomaly at the path of the key, expected
     every value of every alternative in alternative order, with the suggestion of spec 001 in the message
     (`"sond"` gives "did you mean "sound"").
 - **Rationale**: under these conditions every other alternative fails on the key, so the verdict equals the
-  one of FR-051 and "several alternatives match" cannot occur (SC-011); evaluating one alternative instead of
+  one of FR-051 and "several alternatives match" cannot occur for an object value (SC-011), while a value
+  that is not an object, `null` included, gets the plain report of FR-051; evaluating one alternative instead of
   ten is also the fast path of SC-008. Following only static references keeps the selection decidable at
   construction.
 - **Alternatives**: OpenAPI's `discriminator` (refused by the clarification: no keyword outside JSON

@@ -76,9 +76,9 @@ Validation of the new shapes:
 | Shape | New fields | New construction rules |
 |---|---|---|
 | `EnumSchema` | - | values may be any JSON value (containers included); still at least one, no duplicate, no `null` |
-| `ObjectSchema` | `required` (`SequencedSet<String>`), `patternProperties` (`SequencedMap<String, Schema>`), `propertyNames` (`Optional<Schema>`), `dependentRequired` (`SequencedMap<String, SequencedSet<String>>`), `dependentSchemas` (`SequencedMap<String, Schema>`), `minProperties`, `maxProperties` (`OptionalInt`, ≥ 0), `unevaluatedProperties` (`Optional<Schema>`) | a key is not required twice; a required key of a closed object without patterns of keys is a property or an extra name; each pattern compiles (R18) and is not given twice; a dependency key lists no key twice (it may have both required keys and a shape); min ≤ max |
+| `ObjectSchema` | `required` (`SequencedSet<String>`), `patternProperties` (`SequencedMap<String, Schema>`), `propertyNames` (`Optional<Schema>`), `dependentRequired` (`SequencedMap<String, SequencedSet<String>>`), `dependentSchemas` (`SequencedMap<String, Schema>`), `minProperties`, `maxProperties` (`OptionalInt`, ≥ 0), `unevaluatedProperties` (`Optional<Schema>`) | a key is not required twice; a required key, and a key a dependency requires, of a closed object without patterns of keys is a property or an extra name, on every closed object shape, a union member included (a deliberate refusal, spec FR-009); each pattern compiles (R18) and is not given twice; a dependency key lists no key twice (it may have both required keys and a shape); min ≤ max |
 | `ArraySchema` | `contains` (`Optional<Schema>`), `minContains`, `maxContains` (`OptionalInt`, ≥ 0), `unevaluatedItems` (`Optional<Schema>`) | min ≤ max; `minContains`/`maxContains` without `contains` are kept, written, and have no effect |
-| `TupleSchema` | `rest` (`Rest`: `CLOSED`, `OPEN` or `TYPED(Schema)`), `minItems`, `maxItems` (`OptionalInt`), `unique` (`boolean`), `contains`, `minContains`, `maxContains`, `unevaluatedItems` | `items` may be empty when `rest` is not `CLOSED`; `minItems` defaults to the number of items; a closed tuple has `minItems` ≤ its items and no `maxItems`; min ≤ max; the `contains` rules of `ArraySchema` |
+| `TupleSchema` | `rest` (`Rest`: `CLOSED`, `OPEN` or `TYPED(Schema)`), `minItems`, `maxItems` (`OptionalInt`), `unique` (`boolean`), `contains`, `minContains`, `maxContains`, `unevaluatedItems` | `items` may be empty when `rest` is not `CLOSED`; `minItems` defaults to the number of items; a closed tuple has `minItems` ≤ its items, and its `maxItems`, when set, is not below `minItems` (`items: [a, b], additionalItems: false, maxItems: 2` is accepted; a `maxItems` at or above the prefix changes nothing); min ≤ max; the `contains` rules of `ArraySchema` |
 | `MapSchema` | `propertyNames` (`Optional<Schema>`) | - |
 | `RefSchema` | `target` (`Reference`) | `name` keeps its meaning for a definition reference (see below); no logic |
 
@@ -153,7 +153,7 @@ written `format: "<name>"` in both dialects; the grammar each one checks is in
 | Entity | Fields | Rules |
 |---|---|---|
 | `Anomaly.Alternative` | `index` (`int` ≥ 0), `anomalies` (`List<Anomaly>`) | the anomalies carry full paths (from the root of the validated value) |
-| `Anomaly.Selection` | `key` (`String`), `alternative` (`OptionalInt`), `anomalies` (`List<Anomaly>`) | `alternative` set: the key selected it, and `anomalies` is empty; unset: `anomalies` holds the `missing-key` or `not-in-enum` of the key |
+| `Anomaly.Selection` | `key` (`String`), `alternative` (`OptionalInt`), `anomalies` (`List<Anomaly>`) | `alternative` set: the key selected it, and `anomalies` is empty; unset: `anomalies` holds the anomaly of the key, one of `missing-key` (key absent, at the path of the object), `missing-value` (key `null` and no alternative accepts `null`, at the path of the key) or `not-in-enum` (any other value, at the path of the key); a selection exists only for an object value |
 
 `prefixed(Path)` moves the held anomalies too; `withSeverity(Severity)` changes the anomaly itself only.
 

@@ -170,7 +170,8 @@ require keys, depend on keys and bound its number of properties (FR-001, FR-002)
   `{"host": "a"}` gives one `missing-key` at `$`, expected `port`, found `object (1 entry)`; no required key:
   `{}` passes as in spec 001; a present `null` gives `missing-value`, never `missing-key`; missing keys in the
   order of `required`; `requiredProperty` = property + required; a key required twice is refused; a required
-  key of a closed object without patterns of keys that is neither a property nor an extra name is refused at
+  key of a closed object without patterns of keys that is neither a property nor an extra name is refused, also
+  when that object is the member of a union of types (deliberate, spec FR-009), at
   build, with its location; an extra name or an open object accepts it; writing compared with the golden
   files. **Expected red**: does not compile.
 - [ ] T012 [US1] Implement: `ObjectSchema.required`, `required(String...)`, `requiredProperty(...)` in
@@ -184,7 +185,8 @@ require keys, depend on keys and bound its number of properties (FR-001, FR-002)
   data-model.md `ObjectSchema.dependentRequired`, `ObjectSchema.dependentSchemas`): `ssl` without
   `certificate` gives `missing-key` expected `certificate (required by ssl)`; a dependent shape broken by the
   value reports its anomalies at their paths (through a frame and a `Join`, merged in data order); a key with
-  both kinds applies both; a key listed twice in one dependency is refused; the translations of contract
+  both kinds applies both; a key listed twice in one dependency is refused; a key a
+  dependency requires that a closed object forbids is refused, like a required one; the translations of contract
   json-schema-output (golden files of T010), both dialects. **Expected red**: does not compile.
 - [ ] T014 [US1] Implement `dependentRequired`, `dependentSchema` and their accessors in `ObjectSchema`, the
   dependent shape as an in-place part evaluated in its own frame (`Traversal`), its edge in `ModelGraph`, and the
@@ -304,7 +306,9 @@ keyword exists in draft-07).
   8; FR-057; SC-011; R14; report-format "Key selection"): ten actions fixing `type` to their constant; `volum`
   typo holds only the `sound` alternative (`missing-key` `volume`, `unknown-key` `volum`) with
   `selection()` = `type`, index; `"sond"` holds one `not-in-enum` at `$.type` listing every value, with the
-  suggestion; no `type` holds one `missing-key`; selection through references and through an `EnumSchema`
+  suggestion; no `type` holds one `missing-key`; `"type": null` holds one `missing-value` at `$.type`, unless an
+  alternative's enumeration is `nullable`, which `null` then selects; a `null` value (not an object) gets the
+  plain report, `several-alternatives-match` included when two alternatives accept `null`; selection through references and through an `EnumSchema`
   (nullable included); no selection when two alternatives share a value (`1` and `1.0`), when an alternative
   is not an object, or when the value is not an object (full report); verdicts equal to networknt.
   **Expected red**: the full report is produced instead of the selection.
@@ -427,12 +431,12 @@ added**: none.
 
 - [ ] T055 [P] [US3] Write the RFC corpora of the header (each example with its RFC and section, contract
   formats "Formats of spec 002", among them `P1Y2D`, `PT1H2S`, `example.`, `01.1.1.1`, the nine `IPv6address`
-  forms, `/a#b`, `0+1/x`) and copy the suite files, with the README rows.
+  forms, `/a#b`, `0+1/x`, the valid `r3---sn-xxxx.googlevideo.com`) and copy the suite files, with the README rows.
 - [ ] T056 [US3] Write the first group in `FormatsTest` (US3 sc. 1 to 3; contract formats): `duration` follows the
   chained ABNF (`PT1H30M` valid, `1h30`, `P1Y2D`, `PT1H2S`, `P1Y2W` invalid); `ipv4` (`192.168.0.1` valid,
   `256.1.1.1`, `01.1.1.1`, a Bengali digit invalid); `ipv6` (nine forms, no zone identifier); `hostname`
-  (63-octet label limit, 253 in total, no trailing dot, no empty label, `--` in positions 3 and 4 refused
-  outside `xn--`); the suite and RFC corpora of those four formats, the `xn--` descriptions of
+  (63-octet label limit, 253 in total, no trailing dot, no empty label, `r3---sn-xxxx.googlevideo.com`
+  valid: `--` in positions 3 and 4 is refused only in a U-label, phase 3c); the suite and RFC corpora of those four formats, the `xn--` descriptions of
   `hostname.json` listed as deferred to 3c (gap G4). **Expected red**: does not compile (new `StringFormat`
   values absent).
 - [ ] T057 [US3] Add `DURATION`, `IPV4`, `IPV6`, `HOSTNAME` to `StringFormat` (Javadoc with the grammar and its
@@ -564,7 +568,8 @@ than 1, any `maxContains`, a `minContains` or `maxContains` without `contains`.
   `TupleSchema.contains`, `TupleSchema.minContains`, `TupleSchema.maxContains`):
   `["a", 1, true, "x"]` against text, integer then booleans gives `wrong-type` at `$[3]`; closed, open and typed
   rests; no prefix item with an open or typed rest; `minItems` below the prefix; a closed tuple with
-  `maxItems` or `minItems` above its prefix refused; `contains` on a tuple; a spec 001 tuple written and
+  `minItems` above its prefix refused, one with a `maxItems` below its `minItems` refused, and
+  `items: [a, b], additionalItems: false, maxItems: 2` accepted and written as is; `contains` on a tuple; a spec 001 tuple written and
   reported as before. **Expected red**: does not compile.
 - [ ] T082 [US4] Implement `TupleSchema.Rest` and the new tuple fields, their check and their writing in both
   dialects. **Done when**: `./gradlew :modules:core:test --tests '*TupleRest*' --tests '*Writer*'`.

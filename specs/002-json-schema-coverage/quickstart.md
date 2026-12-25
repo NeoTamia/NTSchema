@@ -59,8 +59,8 @@ only in `testRuntimeClasspath`; the POM of `ntschema-core` still has no `<depend
 - A golden or a report of spec 001 changes (SC-007).
 - A dependency appears in the runtime classpath or the POM of the core (SC-010).
 - A written schema is refused by its meta-schema, or a draft-07 write drops a construct instead of throwing.
-- A verdict differs from networknt outside the exceptions of FR-050 (a 2020-12-only format written in
-  draft-07; a format case where networknt is looser than or differs from the RFC, listed in
+- A verdict differs from networknt outside the exceptions of FR-050 (`duration`, which draft-07 does not
+  define, written in draft-07; a format case where networknt is looser than or differs from the RFC, listed in
   `ReferenceVerdictTest` with its RFC rule; the index manipulation of `relative-json-pointer` in draft-07).
 - A held alternative differs from the validation of the value against that alternative alone (SC-003).
 - A pattern accepted by spec 001 changes its matches, or an accepted pattern matches differently from GraalJS.

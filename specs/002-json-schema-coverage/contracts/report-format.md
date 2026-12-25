@@ -68,10 +68,14 @@ constants (research.md R14), and the value is an object:
 |---|---|
 | selects alternative *i*, which fails | `alternatives`: alternative *i* only; `selection`: the key, *i* |
 | is absent | `alternatives`: none; `selection`: the key, no index, one `missing-key` at the path of the value, expected the key |
-| selects no alternative | `alternatives`: none; `selection`: the key, no index, one `not-in-enum` at the path of the key, expected every value of every alternative in alternative order |
+| is `null`, and no alternative accepts `null` for the key | `alternatives`: none; `selection`: the key, no index, one `missing-value` at the path of the key, expected every value of every alternative in alternative order |
+| selects no alternative (any other value) | `alternatives`: none; `selection`: the key, no index, one `not-in-enum` at the path of the key, expected every value of every alternative in alternative order |
 
-The anomaly is always given when the value fails, at the path of the value; the verdict is the one of the
-plain rule, and `several-alternatives-match` cannot occur.
+A `null` key that an alternative accepts (its `EnumSchema` is `nullable`) is a value of that alternative and
+selects it. The anomaly is always given when the value fails, at the path of the value; the verdict is the one
+of the plain rule, and `several-alternatives-match` cannot occur for an object value. A value that is not an
+object gets the plain report of FR-051, `several-alternatives-match` included (`null` when two alternatives
+accept it).
 
 ## Order of one validation
 
