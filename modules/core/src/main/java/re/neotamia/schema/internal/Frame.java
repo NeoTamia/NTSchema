@@ -2,6 +2,7 @@ package re.neotamia.schema.internal;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
@@ -217,11 +218,6 @@ final class Frame {
             item.forEachAnomaly((anomaly, position) -> flat.add(position));
         }
         return Collections.unmodifiableList(flat);
-    }
-
-    /** The items of a recording frame, for the merge. */
-    private List<Item> items() {
-        return items == null ? List.of() : items;
     }
 
     /**
@@ -455,7 +451,6 @@ final class Frame {
         private final List<Cursor> cursors;
         private final Keys keys;
         private final List<Item> out = new ArrayList<>();
-        private final Set<Shared> shared = new HashSet<>();
         private final Set<Keys.Placed> kept = new HashSet<>();
         /** The position of the last anomaly kept: a segment at that position may hold a copy of it, and is opened. */
         private Position lastKept;
@@ -468,7 +463,7 @@ final class Frame {
         static List<Item> of(List<Frame> parts, Keys keys) {
             final List<Cursor> cursors = new ArrayList<>(parts.size());
             for (Frame part : parts) {
-                if (part.mark() > 0) cursors.add(new Cursor(sorted(part.items())));
+                if (part.mark() > 0) cursors.add(new Cursor(sorted(part.items)));
             }
             if (cursors.isEmpty()) return List.of();
             if (cursors.size() == 1) return cursors.getFirst().rest();
@@ -498,8 +493,9 @@ final class Frame {
                     first.open();
                     continue;
                 }
+                // No other part has an item in its range: the segment holds the only anomalies there.
                 first.advance();
-                if (shared.add(Shared.of(head))) out.add(head);
+                out.add(head);
             }
         }
 
@@ -511,16 +507,20 @@ final class Frame {
         private boolean opens(Cursor owner, Item segment) {
             final Position base = segment.start();
             if (base.equals(lastKept)) return true;
-            final Shared self = Shared.of(segment);
             for (Cursor cursor : cursors) {
                 if (cursor == owner) continue;
                 while (cursor.head() != null && cursor.head().start().isWithin(base)) {
                     final Item other = cursor.head();
-                    if (other instanceof Leaf || !Shared.of(other).equals(self)) return true;
+                    if (other instanceof Leaf || segmentOf(other) != segmentOf(segment) || !other.start().equals(base)) return true;
                     cursor.advance();
                 }
             }
             return false;
+        }
+
+        /** The segment an item that is not a leaf shares: itself, or the one it moves. */
+        private static Segment segmentOf(Item item) {
+            return item instanceof Moved moved ? moved.segment() : (Segment) item;
         }
 
         /**
@@ -580,12 +580,9 @@ final class Frame {
 
         /** Replaces the segment at the head by its items. */
         void open() {
-            final Item segment = head;
-            switch (segment) {
-                case Segment plain -> stack.push(new Source(plain, null));
-                case Moved moved -> stack.push(new Source(moved.segment(), new Shift(moved.segment().base(), moved.base())));
-                case Leaf ignored -> throw new IllegalStateException("A leaf is never opened.");
-            }
+            stack.push(head instanceof Moved moved
+                    ? new Source(moved.segment(), new Shift(moved.segment().base(), moved.base()))
+                    : new Source((Segment) head, null));
             advance();
         }
 
@@ -601,44 +598,9 @@ final class Frame {
     }
 
     /**
-     * A segment at a place: two references to one segment at one place hold the same anomalies.
-     *
-     * @param segment the segment, by identity
-     * @param base the place
-     */
-    private record Shared(Identity segment, Position base) {
-
-        static Shared of(Item item) {
-            return switch (item) {
-                case Segment segment -> new Shared(new Identity(segment), segment.base());
-                case Moved moved -> new Shared(new Identity(moved.segment()), moved.base());
-                case Leaf ignored -> throw new IllegalStateException("A leaf is not shared.");
-            };
-        }
-    }
-
-    /**
-     * An object compared by identity, in a record compared by value.
-     *
-     * @param object the object
-     */
-    private record Identity(Object object) {
-
-        @Override
-        public boolean equals(Object other) {
-            return other instanceof Identity that && object == that.object;
-        }
-
-        @Override
-        public int hashCode() {
-            return System.identityHashCode(object);
-        }
-    }
-
-    /**
      * The identities of the anomalies of one validation: what makes two anomalies identical (the same path, category, severity, expectation, found value,
-     * message, cycle target and held anomalies), as one canonical key per identity. The keys are interned: two equal held anomalies have one key, so the key of
-     * an anomaly that holds others compares their keys by reference, without walking the nesting again.
+     * message and cycle target), as one canonical key per identity, computed once per anomaly. An anomaly of this phase holds no other anomaly, so its key is
+     * its fields alone; the held alternatives of a composition add theirs.
      *
      * <p>
      * Confined to the thread of its validation, like the frames.
@@ -649,41 +611,13 @@ final class Frame {
         private final Map<Key, Key> interned = new HashMap<>();
 
         /**
-         * The key of an anomaly, computed once per instance. The held anomalies are keyed first, with an explicit stack: a report nested ten thousand times
-         * deep has no recursion here.
+         * The key of an anomaly, computed once per instance.
          *
          * @param anomaly the anomaly
          * @return its canonical key
          */
         Key of(Anomaly anomaly) {
-            final Key known = byAnomaly.get(anomaly);
-            if (known != null) return known;
-            final Deque<Anomaly> pending = new ArrayDeque<>();
-            pending.push(anomaly);
-            while (!pending.isEmpty()) {
-                final Anomaly current = pending.peek();
-                if (byAnomaly.containsKey(current)) {
-                    pending.pop();
-                    continue;
-                }
-                final List<Anomaly> held = Held.of(current);
-                boolean ready = true;
-                for (Anomaly inner : held) {
-                    if (!byAnomaly.containsKey(inner)) {
-                        pending.push(inner);
-                        ready = false;
-                    }
-                }
-                if (!ready) continue;
-                pending.pop();
-                final List<Key> inner = new ArrayList<>(held.size());
-                for (Anomaly each : held) {
-                    inner.add(byAnomaly.get(each));
-                }
-                final Key key = new Key(current, Held.shape(current), inner);
-                byAnomaly.put(current, interned.computeIfAbsent(key, k -> k));
-            }
-            return byAnomaly.get(anomaly);
+            return byAnomaly.computeIfAbsent(anomaly, key -> interned.computeIfAbsent(new Key(anomaly), canonical -> canonical));
         }
 
         /**
@@ -697,61 +631,27 @@ final class Frame {
     }
 
     /**
-     * The identity of an anomaly: its fields, the shape of what it holds (the indexes of its alternatives, the key and index of its selection) and the
-     * canonical keys of the anomalies it holds, compared by reference.
+     * The identity of an anomaly: its fields.
      */
     static final class Key {
 
-        private final Anomaly anomaly;
-        private final List<Object> shape;
-        private final List<Key> held;
+        private final List<Object> fields;
         private final int hash;
 
-        Key(Anomaly anomaly, List<Object> shape, List<Key> held) {
-            this.anomaly = anomaly;
-            this.shape = shape;
-            this.held = held;
-            int code = Objects.hash(anomaly.path(), anomaly.category(), anomaly.severity(), anomaly.expected(), anomaly.found(), anomaly.message(),
-                    anomaly.cycleTarget(), shape);
-            for (Key key : held) {
-                code = 31 * code + System.identityHashCode(key);
-            }
-            this.hash = code;
+        Key(Anomaly anomaly) {
+            this.fields = Arrays.asList(anomaly.path(), anomaly.category(), anomaly.severity(), anomaly.expected(), anomaly.found(), anomaly.message(),
+                    anomaly.cycleTarget());
+            this.hash = fields.hashCode();
         }
 
         @Override
         public boolean equals(Object other) {
-            if (this == other) return true;
-            if (!(other instanceof Key that) || hash != that.hash || held.size() != that.held.size()) return false;
-            for (int index = 0; index < held.size(); index++) {
-                if (held.get(index) != that.held.get(index)) return false;
-            }
-            final Anomaly left = anomaly;
-            final Anomaly right = that.anomaly;
-            return left.path().equals(right.path()) && left.category().equals(right.category()) && left.severity() == right.severity()
-                    && left.expected().equals(right.expected()) && left.found().equals(right.found()) && left.message().equals(right.message())
-                    && left.cycleTarget().equals(right.cycleTarget()) && shape.equals(that.shape);
+            return other instanceof Key that && hash == that.hash && fields.equals(that.fields);
         }
 
         @Override
         public int hashCode() {
             return hash;
-        }
-    }
-
-    /**
-     * The anomalies an anomaly holds, for its identity. None in this phase: the held alternatives of a composition come with the composition anomalies.
-     */
-    private static final class Held {
-
-        private Held() {}
-
-        static List<Anomaly> of(Anomaly anomaly) {
-            return List.of();
-        }
-
-        static List<Object> shape(Anomaly anomaly) {
-            return List.of();
         }
     }
 

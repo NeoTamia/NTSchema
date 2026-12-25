@@ -228,6 +228,126 @@ class FrameTest {
     }
 
     @Test
+    void keepsOnceTheAnomaliesOfASegmentReopenedInAnotherPart() {
+        final Frame.Position child = Frame.Position.ROOT.child(0);
+        final Frame inner = new Frame(true);
+        inner.add(anomaly(Path.root().key("a"), Category.WRONG_TYPE, Severity.ERROR, "text"), child);
+        inner.add(anomaly(Path.root().key("a").index(1), Category.WRONG_TYPE, Severity.ERROR, "text"), child.child(1));
+        final Frame.Segment check = inner.fold(0, child);
+        final Frame first = new Frame(true);
+        first.replay(check, child);
+        final Frame second = new Frame(true);
+        second.add(anomaly(Path.root().key("a"), Category.NOT_IN_ENUM, Severity.ERROR, "one of: 1"), child);
+        second.replay(check, child);
+
+        final Frame target = new Frame(false);
+        target.merge(List.of(first, second));
+
+        assertEquals(List.of("$.a wrong-type", "$.a not-in-enum", "$.a[1] wrong-type"), render(target.anomalies()),
+                "the segment of the first part is opened for the anomaly of the second, whose own copy is opened after it and keeps nothing");
+    }
+
+    @Test
+    void mergesMovedSegments() {
+        final Frame.Position recorded = Frame.Position.ROOT.child(3);
+        final Frame inner = new Frame(true);
+        inner.add(anomaly(Path.root().key("a"), Category.WRONG_TYPE, Severity.ERROR, "text"), recorded);
+        inner.add(anomaly(Path.root().key("a").index(0), Category.WRONG_TYPE, Severity.ERROR, "text"), recorded.child(0));
+        final Frame.Segment leaf = inner.fold(0, recorded);
+        final Frame outer = new Frame(true);
+        outer.replay(leaf, recorded);
+        final Frame.Segment wrapping = outer.fold(0, recorded);
+        final Frame.Position here = Frame.Position.ROOT.child(0);
+        final Frame moved = new Frame(true);
+        moved.replay(wrapping, here);
+        final Frame twin = new Frame(true);
+        twin.replay(wrapping, here);
+        final Frame other = new Frame(true);
+        other.add(anomaly(Path.root().key("a").index(0), Category.NOT_IN_ENUM, Severity.ERROR, "one of: 1"), here.child(0));
+
+        final Frame shared = new Frame(true);
+        shared.merge(List.of(moved, twin));
+        assertEquals(List.of(here, here.child(0)), shared.positions(), "a moved segment and its twin are one, at their new place");
+        final Frame opened = new Frame(true);
+        opened.merge(List.of(moved, other));
+        assertEquals(List.of("$.a wrong-type", "$.a[0] wrong-type", "$.a[0] not-in-enum"), render(opened.anomalies()), "a moved segment opened in place");
+        assertEquals(List.of(here, here.child(0), here.child(0)), opened.positions());
+
+        final Frame.Position below = recorded.child(1);
+        final Frame deeper = new Frame(true);
+        deeper.add(anomaly(Path.root().key("b"), Category.WRONG_TYPE, Severity.ERROR, "text"), below);
+        final Frame.Segment nested = deeper.fold(0, below);
+        final Frame holder = new Frame(true);
+        holder.add(anomaly(Path.root(), Category.INVALID_SIZE, Severity.ERROR, "size >= 3"), recorded);
+        holder.replay(nested, below);
+        final Frame.Segment wrapper = holder.fold(0, recorded);
+        final Frame read = new Frame(true);
+        read.replay(wrapper, here);
+        assertEquals(List.of(here, here.child(1)), read.positions(), "a segment held as it is inside a moved one moves with it");
+
+        final Frame same = new Frame(true);
+        same.replay(nested, below);
+        final Frame inside = new Frame(true);
+        inside.replay(nested, below.child(4));
+        final Frame both = new Frame(false);
+        both.merge(List.of(same, inside));
+        assertEquals(2, both.size(), "one segment at two places is opened, not taken for its twin");
+    }
+
+    @Test
+    void keepsTheSegmentOfASinglePartAsItIs() {
+        final Frame.Position child = Frame.Position.ROOT.child(0);
+        final Frame inner = new Frame(true);
+        inner.add(anomaly(Path.root().key("a"), Category.DECIMAL_FOR_INTEGER, Severity.WARNING, "integer"), Frame.Position.ROOT);
+        final Frame.Segment warned = inner.fold(0, Frame.Position.ROOT);
+        final Frame part = new Frame(true);
+        part.replay(warned, Frame.Position.ROOT);
+
+        assertEquals(Frame.Verdict.PASS, part.verdict(), "a segment of warnings only does not fail the frame it is appended to");
+        final Frame target = new Frame(true);
+        target.merge(List.of(part, new Frame(true)));
+        assertEquals(List.of("$.a decimal-for-integer"), render(target.anomalies()), "the one segment of the merge at its base is kept as it is");
+        assertEquals(Frame.Verdict.PASS, target.verdict());
+
+        final Frame inside = new Frame(true);
+        inside.add(anomaly(Path.root().key("a"), Category.WRONG_TYPE, Severity.ERROR, "text"), child);
+        final Frame.Segment below = inside.fold(0, child);
+        final Frame holder = new Frame(true);
+        holder.replay(below, child);
+        final Frame wrapped = new Frame(true);
+        wrapped.merge(List.of(holder));
+        assertEquals(List.of(child), wrapped.positions(), "one segment below the base is wrapped in a segment at the base");
+        assertEquals(Frame.Verdict.FAIL, wrapped.verdict());
+
+        assertEquals(List.of(), new Frame(true).anomalies(), "a recording frame without anomaly");
+        assertEquals(List.of(), new Frame(true).positions());
+    }
+
+    @Test
+    void keysAnAnomalyByWhatMakesItIdentical() {
+        final Frame.Keys keys = new Frame.Keys();
+        final Anomaly anomaly = anomaly(Path.root(), Category.WRONG_TYPE, Severity.ERROR, "text");
+        final Anomaly same = anomaly(Path.root(), Category.WRONG_TYPE, Severity.ERROR, "text");
+
+        assertTrue(keys.of(anomaly) == keys.of(anomaly), "computed once per instance");
+        assertTrue(keys.of(anomaly) == keys.of(same), "two equal anomalies have one key");
+        assertEquals(keys.of(anomaly).hashCode(), keys.of(same).hashCode());
+        assertNotEquals(keys.of(anomaly), (Object) "key");
+        final Anomaly aa = Anomaly.builder(Path.root(), Category.WRONG_TYPE).expected("Aa").found("1").message("M.").build();
+        final Anomaly bb = Anomaly.builder(Path.root(), Category.WRONG_TYPE).expected("BB").found("1").message("M.").build();
+        assertEquals(keys.of(aa).hashCode(), keys.of(bb).hashCode(), "\"Aa\" and \"BB\" share a hash");
+        assertNotEquals(keys.of(aa), keys.of(bb), "two keys of one hash are still compared field by field");
+        for (Anomaly different : List.of(anomaly(Path.root().key("x"), Category.WRONG_TYPE, Severity.ERROR, "text"),
+                anomaly(Path.root(), Category.NOT_IN_ENUM, Severity.ERROR, "text"), anomaly(Path.root(), Category.WRONG_TYPE, Severity.WARNING, "text"),
+                anomaly(Path.root(), Category.WRONG_TYPE, Severity.ERROR, "integer"),
+                Anomaly.builder(Path.root(), Category.WRONG_TYPE).expected("text").found("\"y\"").build(),
+                Anomaly.builder(Path.root(), Category.WRONG_TYPE).expected("text").found("\"x\"").message("Other.").build(),
+                Anomaly.builder(Path.root(), Category.WRONG_TYPE).expected("text").foundCycle("list", Path.root()).build())) {
+            assertNotEquals(keys.of(anomaly), keys.of(different), different::toString);
+        }
+    }
+
+    @Test
     void comparesPositionsLikeTheData() {
         final Frame.Position root = Frame.Position.ROOT;
 
@@ -250,6 +370,10 @@ class FrameTest {
         assertEquals(root.child(9), base.rebase(base, root.child(9)), "the base itself becomes the new base");
         assertTrue(root.child(1).child(2).compareTo(root.child(1).child(3)) < 0, "the difference closest to the value decides");
         assertTrue(root.child(2).child(0).compareTo(root.child(1).child(9)) > 0);
+        assertTrue(root.child(1).child(2).isWithin(root.child(1)), "a descendant is within its ancestor");
+        assertTrue(root.child(1).isWithin(Frame.Position.ROOT.child(1)), "a position is within an equal one");
+        assertFalse(root.child(1).isWithin(root.child(1).child(2)), "an ancestor is not within its descendant");
+        assertFalse(root.child(2).child(0).isWithin(root.child(1)), "nor a sibling's child");
         assertEquals("[]", root.toString());
     }
 
