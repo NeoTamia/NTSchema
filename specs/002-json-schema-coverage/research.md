@@ -658,6 +658,11 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
       group does not have an obvious maximum length"). Every other lookbehind is kept, as 001-R8 kept "a
       lookbehind if `java.util.regex` compiles it": JDK 21 compiles and matches `(?<=a+)b`, `(?<=a*)b` and
       `(?<=a{2,})b`, so refusing them would break FR-031 and SC-005;
+    - a lookbehind holding more than one unbounded quantifier on one path of concatenation (`(?<=\d+\.\d+)x`,
+      `(?<=a+b+)c`, `(?<=a*b*)c`, `(?<=\s*,\s*)a`, `(?<!a+b+)c`): JDK 21 and 25 compile it but match it wrongly
+      (`(?<=\d+\.\d+)x` finds nothing in `1.5x`), apparently because the summed maximum lengths overflow. Spec
+      001 accepted such a pattern and matched it wrongly: refusing it fixes that bug, and is the one exception to
+      SC-005's "every pattern spec 001 accepted stays accepted", recorded with its reason;
     - a backreference inside a lookbehind: ECMA-262 matches a lookbehind from right to left, so the text it
       compares differs from Java's;
     - a backreference to a group nested in a quantifier that can repeat (`{n,m}` with `m > 1`, `*`, `+`):

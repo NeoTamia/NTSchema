@@ -657,7 +657,7 @@ refusals added**: none.
   `(?i:…)` with a negated class closed before negation and a complemented escape complemented before closure
   (`/[^\p{Lu}]/iu` refuses `"A"`, `/\P{Lu}/iu` accepts it), `\W` losing U+017F and U+212A, `(?<=a+)b`,
   `(?<=a*)b` and `(?<=a{2,})b` kept with the ECMA-262 matches, a backreference written outside a negative
-  lookaround as the empty text); each "refused" row refused with its construct and index (`(?<=(?:ab)+)c`,
+  lookaround as the empty text); each "refused" row refused with its construct and index (`(?<=(?:ab)+)c`, `(?<=\d+\.\d+)x`, `(?<=a+b+)c`, `(?<=a*b*)c`, `(?<=\s*,\s*)a`, `(?<!a+b+)c`,
   `/^(?:(?=(a))b|a)\1$/`, a backreference inside its own lookaround `/(?=(?:(a)|b)\1c)..Z/`, a backreference
   under `i`, into a repeated group, inside a lookbehind, `{2147483648}`). **Expected red**: the new constructs are refused by the whitelist.
 - [ ] T097 [US5] Rewrite the cases of `modules/core/src/test/java/re/neotamia/schema/internal/PatternsTest.java`

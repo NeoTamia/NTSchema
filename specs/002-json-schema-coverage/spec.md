@@ -201,7 +201,7 @@ A developer uses the advanced keywords of 2020-12: anchors (`$anchor`), identiti
 **Patterns**
 
 - **FR-030**: A pattern MUST have the ECMA-262 meaning (Unicode mode), whatever the behaviour of the platform's regular expressions on the same text.
-- **FR-031**: Every ECMA-262 construct that the platform can express MUST be accepted; a construct it cannot express MUST be refused when the model is built, with its name and its position in the pattern. The whitelist of spec 001 is replaced by this rule; every pattern it accepted stays accepted with the same matches.
+- **FR-031**: Every ECMA-262 construct that the platform can express MUST be accepted; a construct it cannot express MUST be refused when the model is built, with its name and its position in the pattern. A construct the platform compiles but matches differently from ECMA-262 counts as one it cannot express. The whitelist of spec 001 is replaced by this rule; every pattern it accepted stays accepted with the same matches, except those the platform matched wrongly (SC-005).
 
 **Writing**
 
@@ -244,7 +244,7 @@ A developer uses the advanced keywords of 2020-12: anchors (`$anchor`), identiti
 - **SC-002**: For 100 % of the test data sets of every new construct, the verdict of NTSchema is identical to the one of a reference validator applied to the written schema, in both dialects, apart from the exceptions FR-050 lists.
 - **SC-003**: For 100 % of the composition anomalies of the test suite outside the selection of FR-057, the anomalies held for each alternative are identical to those of a validation of the value against that alternative alone.
 - **SC-004**: For each format, 100 % of the valid and invalid examples of its corpus (from its RFC and from the format tests of the official JSON Schema test suite) get the expected verdict.
-- **SC-005**: For 100 % of the patterns of the test corpus, the pattern is either accepted with the same matches as an ECMA-262 engine on the corpus of texts, or refused with a message naming the construct; 100 % of the patterns accepted by spec 001 stay accepted with the same matches.
+- **SC-005**: For 100 % of the patterns of the test corpus, the pattern is either accepted with the same matches as an ECMA-262 engine on the corpus of texts, or refused with a message naming the construct; 100 % of the patterns accepted by spec 001 stay accepted with the same matches, except those the platform matched wrongly (a lookbehind holding more than one unbounded quantifier on one path), which are now refused as FR-031 requires.
 - **SC-006**: 100 % of the constructs that draft-07 cannot express make the draft-07 writing fail with a message naming them; none is written approximately.
 - **SC-007**: Every model and output of the spec 001 test suite stays byte for byte identical, and every report of that suite stays identical.
 - **SC-008**: The validation of data holding 10,000 values, each checked by an "exactly one of three" composition, terminates in less than 300 ms on a common development machine (median of 5 calls after warm-up); the bound of spec 001 (SC-006) still holds for the models of spec 001.
