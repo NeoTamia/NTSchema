@@ -288,15 +288,17 @@ keyword exists in draft-07).
   logic are refused as soon as the edges exist; `InPlaceCycleTest` is written with `LogicModelTest`, before `Logic`. The
   goldens `composition`, `conditional` and `not` of T022 and their models (`fixtures/CoverageModels`) land here, with
   the writing they test; their data sets land with T032, which validates them.
-- [ ] T026 [US2] Write `modules/core/src/test/java/re/neotamia/schema/ConstSchemaTest.java` (data-model.md
+- [x] T026 [US2] Write `modules/core/src/test/java/re/neotamia/schema/ConstSchemaTest.java` (data-model.md
   `ConstSchema.value`; US4 sc. 6 shares it): `constant("v2")` with `"v3"` gives `not-in-enum` expected `"v2"`;
   `1` equals `1.0`; an object constant compares by JSON equality; `constant(null)` and a `nullable` constant are
   refused; written `const` in both dialects. **Expected red**: does not compile.
-- [ ] T027 [US2] Create `modules/core/src/main/java/re/neotamia/schema/ConstSchema.java` (and its builder), add
+- [x] T027 [US2] Create `modules/core/src/main/java/re/neotamia/schema/ConstSchema.java` (and its builder), add
   it to the permits of `Schema` and `SchemaBuilder`, `Schemas.constant(Object)`, its writing and its check.
   **Done when**: `./gradlew :modules:core:test --tests '*ConstSchema*'`.
   **Commit**: `feat(core)!: add the constant shape` with the footer
   `BREAKING CHANGE: Schema permits ConstSchema; an exhaustive switch over Schema needs a new branch.`
+  **Done**: the `const` golden of T022 and its model land here. A constant different from the value gives the generated
+  message (`Expected "v2", found "v3".`), without the suggestion of an enumeration: the constant is the only value.
 - [ ] T028 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/AnomalyAlternativesTest.java`
   (FR-054; data-model.md `Anomaly.alternatives`, `Anomaly.selection`, `Anomaly.Alternative.index`,
   `Anomaly.Alternative.anomalies`, `Anomaly.Selection.key`, `Anomaly.Selection.alternative`,

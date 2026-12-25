@@ -2,6 +2,7 @@ package re.neotamia.schema.fixtures;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.SequencedMap;
 import re.neotamia.schema.SchemaDocument;
@@ -32,7 +33,22 @@ public final class CoverageModels {
         cases.put("composition", composition());
         cases.put("conditional", conditional());
         cases.put("not", not());
+        cases.put("const", constant());
         return Collections.unmodifiableSequencedMap(cases);
+    }
+
+    /**
+     * Constants (US4 scenario 6, data-model.md {@code ConstSchema.value}): a text, an object written like a default, a boolean and a number that {@code 1.0}
+     * matches.
+     *
+     * @return the document
+     */
+    public static SchemaDocument constant() {
+        final Map<String, Object> point = new LinkedHashMap<>();
+        point.put("x", 1L);
+        point.put("y", List.of(2L, "b"));
+        return SchemaDocument.builder().root(Schemas.object().property("version", Schemas.constant("v2")).property("origin", Schemas.constant(point))
+                .property("enabled", Schemas.constant(true)).property("ratio", Schemas.constant(1L))).build();
     }
 
     /**

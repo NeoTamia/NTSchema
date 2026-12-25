@@ -181,6 +181,7 @@ class LogicModelTest {
             case MapSchema dictionary -> dictionary.toBuilder().build();
             case AnySchema any -> any.toBuilder().build();
             case RefSchema ref -> ref.toBuilder().build();
+            case ConstSchema constant -> constant.toBuilder().build();
         };
     }
 

@@ -3,6 +3,7 @@ package re.neotamia.schema.internal;
 import re.neotamia.schema.AnySchema;
 import re.neotamia.schema.ArraySchema;
 import re.neotamia.schema.BooleanSchema;
+import re.neotamia.schema.ConstSchema;
 import re.neotamia.schema.EnumSchema;
 import re.neotamia.schema.IntegerSchema;
 import re.neotamia.schema.Logic;
@@ -152,6 +153,7 @@ public final class TreeWriter {
             case BooleanSchema ignored -> wrapped(schema, context, out, () -> out.put("type", type("boolean", schema.nullable())));
             case NullSchema ignored -> wrapped(schema, context, out, () -> out.put("type", "null"));
             case EnumSchema enumeration -> wrapped(schema, context, out, () -> enumeration(enumeration, out));
+            case ConstSchema constant -> wrapped(schema, context, out, () -> out.put("const", JsonValues.toTreeValue(constant.value())));
             case ObjectSchema object -> wrapped(schema, context, out, () -> object(object, context, out));
             case ArraySchema array -> wrapped(schema, context, out, () -> array(array, context, out));
             case TupleSchema tuple -> wrapped(schema, context, out, () -> tuple(tuple, context, out));

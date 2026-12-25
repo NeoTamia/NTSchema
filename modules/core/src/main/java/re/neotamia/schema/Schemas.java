@@ -87,6 +87,16 @@ public final class Schemas {
     }
 
     /**
+     * A constant: one JSON value, containers included, matched under the JSON equality ({@code 1} equals {@code 1.0}), written {@code const}.
+     *
+     * @param value the value, a value of the generic model other than {@code null}; deep-copied when the shape is built
+     * @return a new builder
+     */
+    public static ConstSchema.Builder constant(Object value) {
+        return new ConstSchema.Builder(value);
+    }
+
+    /**
      * An enumeration of scalar values.
      *
      * @param values the accepted values, at least one, no duplicate, no {@code null}

@@ -24,7 +24,7 @@ import java.util.Set;
  */
 public abstract sealed class SchemaBuilder<B extends SchemaBuilder<B, S>, S extends Schema>
         permits StringSchema.Builder, IntegerSchema.Builder, NumberSchema.Builder, BooleanSchema.Builder, NullSchema.Builder, EnumSchema.Builder,
-        ObjectSchema.Builder, ArraySchema.Builder, TupleSchema.Builder, MapSchema.Builder, AnySchema.Builder, RefSchema.Builder {
+        ObjectSchema.Builder, ArraySchema.Builder, TupleSchema.Builder, MapSchema.Builder, AnySchema.Builder, RefSchema.Builder, ConstSchema.Builder {
 
     /**
      * The default message of {@link #deprecated()}.

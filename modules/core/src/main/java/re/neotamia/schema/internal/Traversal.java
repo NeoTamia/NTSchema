@@ -22,6 +22,7 @@ import re.neotamia.schema.internal.Frame.Position;
 import re.neotamia.schema.AnySchema;
 import re.neotamia.schema.ArraySchema;
 import re.neotamia.schema.BooleanSchema;
+import re.neotamia.schema.ConstSchema;
 import re.neotamia.schema.EnumSchema;
 import re.neotamia.schema.IntegerSchema;
 import re.neotamia.schema.MapSchema;
@@ -199,6 +200,7 @@ public final class Traversal {
                 if (!(value instanceof Boolean)) report(check, anomaly(check.path(), Category.WRONG_TYPE, "boolean", value));
             }
             case EnumSchema enumeration -> checkEnumeration(enumeration, check);
+            case ConstSchema constant -> checkConstant(constant, check);
             case ObjectSchema object -> checkObject(object, check, tasks, containers);
             case ArraySchema array -> checkArray(array, check, tasks, containers);
             case TupleSchema tuple -> checkTuple(tuple, check, tasks, containers);
@@ -401,6 +403,15 @@ public final class Traversal {
         }
         report(check, Anomaly.builder(path, Category.NOT_IN_ENUM).severity(options.severityOf(Category.NOT_IN_ENUM)).expected(expected).found(found)
                 .message(message.append('.').toString()).build());
+    }
+
+    /**
+     * A constant: the value equals it under the JSON equality, else {@code not-in-enum}, expected the rendering of the constant. A container is compared too,
+     * iteratively and whatever its cycles: a constant is finite, so the comparison stops at its depth.
+     */
+    private void checkConstant(ConstSchema schema, Check check) {
+        if (JsonValues.equalsJson(schema.value(), check.value())) return;
+        report(check, anomaly(check.path(), Category.NOT_IN_ENUM, Anomaly.render(schema.value()), check.value()));
     }
 
     private void checkObject(ObjectSchema schema, Check check, Deque<Task> tasks, Containers containers) {
@@ -796,6 +807,7 @@ public final class Traversal {
         if (schema instanceof TupleSchema tuple) return items(tuple.items().size());
         if (schema instanceof MapSchema) return "object";
         if (schema instanceof EnumSchema enumeration) return oneOf(enumeration.values());
+        if (schema instanceof ConstSchema constant) return Anomaly.render(constant.value());
         return "any value";
     }
 
