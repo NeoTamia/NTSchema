@@ -35,7 +35,21 @@ public final class CoverageModels {
         cases.put("not", not());
         cases.put("const", constant());
         cases.put("recursive-logic", recursiveLogic());
+        cases.put("key-selection", keySelection());
         return Collections.unmodifiableSequencedMap(cases);
+    }
+
+    /**
+     * The plugin actions chosen by their {@code type} (US2 scenarios 7 and 8, FR-057): the example of contract json-schema-output, whose alternatives are
+     * selected by the key {@code type}.
+     *
+     * @return the document
+     */
+    public static SchemaDocument keySelection() {
+        return SchemaDocument.builder()
+                .define("Sound", Schemas.object().requiredProperty("type", Schemas.constant("sound")).requiredProperty("volume", Schemas.number().minimum(0)))
+                .define("Message", Schemas.object().requiredProperty("type", Schemas.constant("message")).requiredProperty("text", Schemas.string()))
+                .root(Schemas.list(Schemas.any().oneOf(Schemas.ref("Sound"), Schemas.ref("Message")))).build();
     }
 
     /**

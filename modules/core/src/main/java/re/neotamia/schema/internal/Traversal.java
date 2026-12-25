@@ -13,11 +13,9 @@ import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
-import java.util.regex.Pattern;
 import re.neotamia.schema.internal.Frame.Position;
 import re.neotamia.schema.AnySchema;
 import re.neotamia.schema.ArraySchema;
@@ -74,7 +72,7 @@ public final class Traversal {
 
     private final SchemaDocument document;
     private final ValidationOptions options;
-    private final Map<StringSchema, Pattern> patterns;
+    private final Prepared prepared;
     private final JsonHash hash;
 
     /**
@@ -97,7 +95,7 @@ public final class Traversal {
     Traversal(SchemaDocument document, ValidationOptions options, JsonHash hash) {
         this.document = document;
         this.options = options;
-        this.patterns = compilePatterns(document);
+        this.prepared = Prepared.of(document);
         this.hash = hash;
     }
 
@@ -293,7 +291,7 @@ public final class Traversal {
         final Path path = check.path();
         final String expected = "match for " + declared;
         try {
-            if (patternOf(schema).matcher(text).find()) return;
+            if (prepared.pattern(schema).matcher(text).find()) return;
         } catch (StackOverflowError e) {
             final String found = Anomaly.render(text);
             report(check, Anomaly.builder(path, Category.PATTERN_MISMATCH).severity(options.severityOf(Category.PATTERN_MISMATCH)).expected(expected)
@@ -387,24 +385,27 @@ public final class Traversal {
         for (Object declared : schema.values()) {
             if (JsonValues.equalsJson(declared, value)) return;
         }
-        final String expected = oneOf(schema.values());
-        final String found = Anomaly.render(value);
-        final StringBuilder message = new StringBuilder("Expected ").append(expected).append(", found ").append(found);
         final List<String> candidates = new ArrayList<>();
         for (Object declared : schema.values()) {
             if (declared instanceof String text) candidates.add(text);
         }
+        report(check, notInEnum(path, oneOf(schema.values()), value, candidates));
+    }
+
+    /** A {@code not-in-enum} anomaly, with the suggestion of the closest text candidate when the value is a text close enough to one. */
+    private Anomaly notInEnum(Path path, String expected, Object value, List<String> candidates) {
+        final String found = Anomaly.render(value);
+        final StringBuilder message = new StringBuilder("Expected ").append(expected).append(", found ").append(found);
         if (value instanceof String text) {
             final StringBuilder withSuggestion = new StringBuilder(message);
             suggestion(text, candidates, withSuggestion);
             if (withSuggestion.length() > message.length()) {
-                report(check, Anomaly.builder(path, Category.NOT_IN_ENUM).severity(options.severityOf(Category.NOT_IN_ENUM)).expected(expected).found(found)
-                        .message(withSuggestion.toString()).build());
-                return;
+                return Anomaly.builder(path, Category.NOT_IN_ENUM).severity(options.severityOf(Category.NOT_IN_ENUM)).expected(expected).found(found)
+                        .message(withSuggestion.toString()).build();
             }
         }
-        report(check, Anomaly.builder(path, Category.NOT_IN_ENUM).severity(options.severityOf(Category.NOT_IN_ENUM)).expected(expected).found(found)
-                .message(message.append('.').toString()).build());
+        return Anomaly.builder(path, Category.NOT_IN_ENUM).severity(options.severityOf(Category.NOT_IN_ENUM)).expected(expected).found(found)
+                .message(message.append('.').toString()).build();
     }
 
     /**
@@ -474,7 +475,7 @@ public final class Traversal {
         final Object value = check.value();
         if (isContainer(value) && (containers.isClean(value, schema) || containers.replays(check, schema))) return;
         final Position start = check.position() == null ? Position.ROOT : check.position();
-        final Composite composite = new Composite(check, start, dependents);
+        final Composite composite = new Composite(check, start, dependents, prepared);
         tasks.push(new Join(composite));
         tasks.push(new Parts(composite));
         check(new Check(schema, value, check.path(), composite.own, start, true), tasks, containers);
@@ -501,19 +502,15 @@ public final class Traversal {
      * {@code allOf}, the alternatives of {@code anyOf} then of {@code oneOf}, the shape of {@code not}, the condition followed by the task that picks its
      * branch, and the dependent shapes. Nothing is pushed when the own keywords refused the value itself.
      */
-    private static void parts(Composite composite, Deque<Task> tasks) {
+    private void parts(Composite composite, Deque<Task> tasks) {
         if (composite.stopped) return;
         final List<Task> parts = new ArrayList<>();
         final Logic logic = composite.schema().logic();
         for (int index = 0; index < logic.allOf().size(); index++) {
             parts.add(composite.part(logic.allOf().get(index), composite.allOf[index]));
         }
-        for (int index = 0; index < logic.anyOf().size(); index++) {
-            parts.add(composite.part(logic.anyOf().get(index), composite.anyOf[index]));
-        }
-        for (int index = 0; index < logic.oneOf().size(); index++) {
-            parts.add(composite.part(logic.oneOf().get(index), composite.oneOf[index]));
-        }
+        choose(composite, composite.anyOf, logic.anyOf(), parts);
+        choose(composite, composite.oneOf, logic.oneOf(), parts);
         logic.not().ifPresent(shape -> parts.add(composite.part(shape, composite.not)));
         if (composite.condition != null) {
             parts.add(composite.part(logic.condition().orElseThrow(), composite.condition));
@@ -523,6 +520,41 @@ public final class Traversal {
             parts.add(composite.part(composite.dependents.get(index), composite.dependentFrames[index]));
         }
         pushReverse(tasks, parts);
+    }
+
+    /**
+     * The checks of the alternatives of a composition: all of them, or, when a key selects the alternatives (FR-057) and the value is an object, the one its
+     * key selects, or none when the key is absent or selects none, the anomaly of the key standing for them.
+     */
+    private void choose(Composite composite, Choice choice, List<Schema> alternatives, List<Task> parts) {
+        if (choice.selector != null && composite.value() instanceof Map<?, ?> map) {
+            final String key = choice.selector.key();
+            final Map.Entry<?, ?> entry = entry(map, key);
+            if (entry == null) {
+                choice.keyAnomaly = missingKey(composite.check, key, null);
+                choice.missing = true;
+                return;
+            }
+            final int selected = choice.selector.select(entry.getValue());
+            if (selected < 0) {
+                choice.keyAnomaly = notInEnum(composite.check.path().key(key), choice.selector.expected(), entry.getValue(), choice.selector.texts());
+                return;
+            }
+            choice.selected = selected;
+            parts.add(composite.part(alternatives.get(selected), choice.frames[selected]));
+            return;
+        }
+        for (int index = 0; index < alternatives.size(); index++) {
+            parts.add(composite.part(alternatives.get(index), choice.frames[index]));
+        }
+    }
+
+    /** The entry of a text key of a map, the first one when an identity map holds the text twice, or {@code null}. */
+    private static Map.Entry<?, ?> entry(Map<?, ?> map, String key) {
+        for (Map.Entry<?, ?> entry : map.entrySet()) {
+            if (key.equals(entry.getKey())) return entry;
+        }
+        return null;
     }
 
     /** Pushes the check of the branch of the condition that applies, once the condition is complete: {@code then} when it passes, {@code else} otherwise. */
@@ -566,13 +598,18 @@ public final class Traversal {
      * {@code no-alternative-matches} holding every alternative, or one {@code several-alternatives-match} holding the matching ones. A match is decided with
      * the default severities (FR-052).
      */
-    private void alternatives(Composite composite, Frame[] frames, boolean exactlyOne, List<Frame> parts) {
+    private void alternatives(Composite composite, Choice choice, boolean exactlyOne, List<Frame> parts) {
+        final Frame[] frames = choice.frames;
         if (frames.length == 0) return;
+        final String expected = (exactlyOne ? "exactly one of " : "any of ") + frames.length + (frames.length == 1 ? " alternative" : " alternatives");
+        if (choice.selector != null && (choice.selected >= 0 || choice.keyAnomaly != null)) {
+            selected(composite, choice, expected, parts);
+            return;
+        }
         final List<Integer> matching = new ArrayList<>();
         for (int index = 0; index < frames.length; index++) {
             if (frames[index].verdict() == Frame.Verdict.PASS) matching.add(index);
         }
-        final String expected = (exactlyOne ? "exactly one of " : "any of ") + frames.length + (frames.length == 1 ? " alternative" : " alternatives");
         if (!matching.isEmpty() && (!exactlyOne || matching.size() == 1)) {
             for (int index : matching) {
                 parts.add(frames[index]);
@@ -594,6 +631,29 @@ public final class Traversal {
             }
         }
         parts.add(composite.leaf(anomaly.expected(expected).foundValue(composite.value()).build()));
+    }
+
+    /**
+     * The result of a composition whose alternatives a key selects (FR-057): the selected alternative when it matches; otherwise one
+     * {@code no-alternative-matches} holding that alternative alone and naming the key, or holding the anomaly of the key that selected none.
+     */
+    private void selected(Composite composite, Choice choice, String expected, List<Frame> parts) {
+        final String key = choice.selector.key();
+        final Anomaly.Builder anomaly = Anomaly.builder(composite.check.path(), Category.NO_ALTERNATIVE_MATCHES)
+                .severity(options.severityOf(Category.NO_ALTERNATIVE_MATCHES)).expected(expected).foundValue(composite.value());
+        if (choice.selected >= 0) {
+            final Frame frame = choice.frames[choice.selected];
+            if (frame.verdict() == Frame.Verdict.PASS) {
+                parts.add(frame);
+                return;
+            }
+            anomaly.message("No alternative matches: the alternative " + choice.selected + " selected by " + JsonText.quote(key) + " fails.")
+                    .alternative(choice.selected, frame.anomalies()).selection(Anomaly.Selection.selected(key, choice.selected));
+        } else {
+            anomaly.message("No alternative matches: " + JsonText.quote(key) + (choice.missing ? " is missing." : " selects none."))
+                    .selection(Anomaly.Selection.unselected(key, List.of(choice.keyAnomaly)));
+        }
+        parts.add(composite.leaf(anomaly.build()));
     }
 
     /** {@code 0 and 1}, {@code 0, 1 and 2}: the indexes of the matching alternatives. */
@@ -886,11 +946,6 @@ public final class Traversal {
         return value == null || JsonValues.isScalar(value) || value instanceof List<?>;
     }
 
-    /** The compiled pattern of a shape: the constructor compiles every pattern the document declares. */
-    private Pattern patternOf(StringSchema schema) {
-        return Objects.requireNonNull(patterns.get(schema), "The pattern of a text shape of the document.");
-    }
-
     /** Appends {@code ; did you mean "x"?} to a message when a candidate is close enough. */
     private static void suggestion(String value, Collection<String> candidates, StringBuilder message) {
         Suggestions.closest(value, candidates).ifPresent(suggestion -> message.append("; did you mean ").append(JsonText.quote(suggestion)).append('?'));
@@ -978,20 +1033,6 @@ public final class Traversal {
     }
 
     /**
-     * Compiles the pattern of every text shape of the document. A shape shared by several paths is visited once, by its identity ({@link ModelGraph}): a tuple
-     * of a shape and itself nested forty times holds 41 shapes, and 2^41 paths through them.
-     */
-    private static Map<StringSchema, Pattern> compilePatterns(SchemaDocument document) {
-        final Map<StringSchema, Pattern> compiled = new IdentityHashMap<>();
-        for (ModelGraph.Node node : ModelGraph.of(document).shapes()) {
-            if (node.schema() instanceof StringSchema text) {
-                text.pattern().ifPresent(pattern -> compiled.put(text, Patterns.compile(pattern, "pattern")));
-            }
-        }
-        return compiled;
-    }
-
-    /**
      * One unit of work of the traversal: a check of a value, an anomaly to emit in its turn, an exit, and for a shape with parts the push of its parts, the
      * pick of the branch of its condition and the join of their frames.
      */
@@ -1062,8 +1103,8 @@ public final class Traversal {
         private final Position start;
         private final Frame own = new Frame(true);
         private final Frame[] allOf;
-        private final Frame[] anyOf;
-        private final Frame[] oneOf;
+        private final Choice anyOf;
+        private final Choice oneOf;
         private final Frame not;
         /** The frame of the condition, when a branch may apply: a condition alone, or a branch alone, has no effect. */
         private final Frame condition;
@@ -1074,14 +1115,14 @@ public final class Traversal {
         /** Whether the own keywords refused the value itself, so that no part is evaluated. */
         private boolean stopped;
 
-        Composite(Check check, Position start, List<Schema> dependents) {
+        Composite(Check check, Position start, List<Schema> dependents, Prepared prepared) {
             this.check = check;
             this.mark = check.frame().mark();
             this.start = start;
             final Logic logic = check.schema().logic();
             this.allOf = frames(logic.allOf().size());
-            this.anyOf = frames(logic.anyOf().size());
-            this.oneOf = frames(logic.oneOf().size());
+            this.anyOf = new Choice(frames(logic.anyOf().size()), prepared.selector(check.schema(), false));
+            this.oneOf = new Choice(frames(logic.oneOf().size()), prepared.selector(check.schema(), true));
             this.not = logic.not().isPresent() ? new Frame(true) : null;
             this.condition = logic.condition().isPresent() && (logic.then().isPresent() || logic.otherwise().isPresent()) ? new Frame(true) : null;
             this.dependents = dependents;
@@ -1114,6 +1155,25 @@ public final class Traversal {
             final Frame frame = new Frame(true);
             frame.add(anomaly, start);
             return frame;
+        }
+    }
+
+    /**
+     * The alternatives of {@code anyOf} or {@code oneOf} on one value: a frame for each, and what its selecting key decided, when it has one.
+     */
+    private static final class Choice {
+
+        private final Frame[] frames;
+        private final Prepared.Selector selector;
+        /** The alternative the key selected, or {@code -1}. */
+        private int selected = -1;
+        /** The anomaly of a key that selected none: absent ({@code missing-key}) or of a value no alternative fixes ({@code not-in-enum}). */
+        private Anomaly keyAnomaly;
+        private boolean missing;
+
+        Choice(Frame[] frames, Prepared.Selector selector) {
+            this.frames = frames;
+            this.selector = selector;
         }
     }
 

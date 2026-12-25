@@ -107,7 +107,7 @@ class ReferenceVerdictTest {
     void everyCaseOfTheFixturesWithADatasetIsCompared() {
         assertEquals(
                 Set.of("example", "all-shapes", "numbers", "formats", "local-formats", "ref-neighbors", "definitions-extracted", "extraction-segments",
-                        "recursive", "required-keys", "dependencies", "property-counts", "composition", "conditional", "recursive-logic"),
+                        "recursive", "required-keys", "dependencies", "property-counts", "composition", "conditional", "recursive-logic", "key-selection"),
                 casesWithDatasets(), "the cases the comparison covers");
     }
 
@@ -190,7 +190,7 @@ class ReferenceVerdictTest {
     }
 
     private static Object asValue(String dataset) {
-        return JsonFixtures.read("datasets/" + dataset);
+        return JsonFixtures.parse(JsonFixtures.readText("datasets/" + dataset));
     }
 
     private static Path datasetDirectory() {

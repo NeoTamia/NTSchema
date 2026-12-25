@@ -366,7 +366,7 @@ validation computes (measured with `CompositionPerformanceTest`, T039).
   `cyclic-value`) gets nothing else. A composition of one alternative says `any of 1 alternative`. **Commits**: the
   group T030 to T038 is split: T030 to T032 here, the clean-cache guard (C2) next, then T033 and T034, then T035 and
   T036 (T037 and T038 are in T025).
-- [ ] T033 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/KeySelectionTest.java` (US2 sc. 7,
+- [x] T033 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/KeySelectionTest.java` (US2 sc. 7,
   8; FR-057; SC-011; R14; report-format "Key selection"): ten actions fixing `type` to their constant; `volum`
   typo holds only the `sound` alternative (`missing-key` `volume`, `unknown-key` `volum`) with
   `selection()` = `type`, index; `"sond"` holds one `not-in-enum` at `$.type` listing every value, with the
@@ -376,10 +376,15 @@ validation computes (measured with `CompositionPerformanceTest`, T039).
   (nullable included); no selection when two alternatives share a value (`1` and `1.0`), when an alternative
   is not an object, or when the value is not an object (full report); verdicts equal to networknt.
   **Expected red**: the full report is produced instead of the selection.
-- [ ] T034 [US2] Create `modules/core/src/main/java/re/neotamia/schema/internal/Prepared.java` (facts computed at
+- [x] T034 [US2] Create `modules/core/src/main/java/re/neotamia/schema/internal/Prepared.java` (facts computed at
   `Validator.of`: has logic, selecting key of each composition, compiled patterns moved from `Traversal`) and
   evaluate only the selected alternative in `Traversal`. **Done when**:
   `./gradlew :modules:core:test --tests '*KeySelection*' --tests '*Composition*'`.
+  **Done**: the golden `key-selection` (the example of the contract, a list at the root) and its data sets land here;
+  `ReferenceVerdictTest` and `AlternativeReportTest` read a data set as any JSON value, not only an object. The message of
+  the anomaly of an absent key is `No alternative matches: "type" is missing.` (the contract gives only the two others);
+  a selected alternative that passes is reported as a matching one (its warnings at their paths). `Prepared` holds no
+  "has logic" fact: `Schema.logic().isEmpty()` is one field read.
 - [ ] T035 [US2] Write `modules/core/src/test/java/re/neotamia/schema/write/ReferenceFormsTest.java` (FR-042, R8,
   contract json-schema-output "Compositions in the shape of a reference form"): the three compositions write
   the text of the spec 001 reference they spell, in both dialects (the third in draft-07 only), with the inner

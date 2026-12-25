@@ -47,7 +47,7 @@ class AlternativeReportTest {
             for (String folder : List.of("valid", "invalid")) {
                 for (String file : files(name + "/" + folder)) {
                     final String dataset = name + "/" + folder + "/" + file;
-                    values.add(Arguments.of(dataset, document, JsonFixtures.read("datasets/" + dataset), expectsComposition(file)));
+                    values.add(Arguments.of(dataset, document, JsonFixtures.parse(JsonFixtures.readText("datasets/" + dataset)), expectsComposition(file)));
                 }
             }
         }
@@ -64,11 +64,11 @@ class AlternativeReportTest {
     @MethodSource("values")
     void holdsTheReportOfEachAlternativeAlone(String name, SchemaDocument document, Object value, boolean expectsComposition) {
         final ValidationReport report = Validator.of(document).validate(value);
-        final List<Anomaly> compositions = compositions(report.anomalies());
+        final List<Anomaly> compositions = compositions(report.anomalies(), true);
 
         if (expectsComposition)
             assertFalse(compositions.isEmpty(), () -> name + " is named after a composition anomaly and produces none:\n" + report.format());
-        for (Anomaly composition : compositions) {
+        for (Anomaly composition : compositions(report.anomalies(), false)) {
             final Object at = valueAt(value, composition.path());
             final Schema shape = shapeOf(document, composition, at);
             final List<Schema> alternatives = composition.expected().startsWith("any of") ? shape.logic().anyOf() : shape.logic().oneOf();
@@ -81,15 +81,15 @@ class AlternativeReportTest {
         }
     }
 
-    /** The composition anomalies of a report, at every depth, outside the selection of FR-057. */
-    private static List<Anomaly> compositions(List<Anomaly> anomalies) {
+    /** The composition anomalies of a report, at every depth, with those of the selection of FR-057 or without them. */
+    private static List<Anomaly> compositions(List<Anomaly> anomalies, boolean selected) {
         final List<Anomaly> found = new ArrayList<>();
         final Deque<Anomaly> pending = new ArrayDeque<>(anomalies);
         while (!pending.isEmpty()) {
             final Anomaly anomaly = pending.pop();
             final boolean composition = anomaly.category().equals(Category.NO_ALTERNATIVE_MATCHES)
                     || anomaly.category().equals(Category.SEVERAL_ALTERNATIVES_MATCH);
-            if (composition && anomaly.selection().isEmpty()) found.add(anomaly);
+            if (composition && (selected || anomaly.selection().isEmpty())) found.add(anomaly);
             anomaly.alternatives().forEach(alternative -> pending.addAll(alternative.anomalies()));
         }
         return found;
