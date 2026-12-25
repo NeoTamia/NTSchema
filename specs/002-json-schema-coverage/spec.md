@@ -27,6 +27,7 @@ The contract of spec 001 is extended, never broken: a model built with the API o
 - Q: Which dialects, beyond draft-07 and 2020-12? → A: None. Both dialects are covered with all their keywords; draft-04, draft-06 and 2019-09 stay out of scope.
 - Q: How does the report describe a value that fails several alternatives (`anyOf`, `oneOf`)? → A: One anomaly at the path of the value ("no alternative matches", or "several alternatives match" for `oneOf`) that holds the anomalies of each alternative. This is an addition to the report format; nothing existing changes.
 - Q: Patterns are ECMA-262 in JSON Schema, and spec 001 accepts only a whitelist of constructs common to Java and ECMA-262. Is it widened? → A: Yes: every construct of the ECMA-262 syntax (Unicode mode) that the platform can express is translated with the ECMA-262 meaning, and only the rest is refused, with a message naming the construct. This also gives the `regex` format.
+- Q: When every alternative of a composition fixes the same key to its own value (a "type" key choosing between forms), must the report list the anomalies of every alternative? → A: No: the report follows the key. It shows only the alternative the key selects, or, when the key selects none, says which values the key accepts. The verdict does not change; no keyword outside JSON Schema (such as the OpenAPI `discriminator`) is added.
 
 ## Actors
 
@@ -72,7 +73,9 @@ A developer combines shapes: a value must match all of several shapes, at least 
 4. **Given** a shape that the value must not match, **When** the value matches it, **Then** a "forbidden shape" anomaly is reported at its path.
 5. **Given** an object where, if `type` is `"sound"`, `volume` is required, and otherwise `item` is required, **When** a `"sound"` value without `volume` is validated, **Then** only the anomalies of the branch that applies are reported, at their paths, and nothing of the other branch.
 6. **Given** a matching alternative whose only anomalies are warnings (e.g. `25565.0` for an integer), **When** the value is validated, **Then** the alternative counts as matching, as it does for JSON Schema.
-7. **Given** logic keywords nested in each other through references and recursive definitions, **When** nested data is validated, **Then** the validation terminates and the anomalies carry their full paths.
+7. **Given** a list of plugin actions, each matching exactly one of ten alternatives that all require the key `type` and fix it to their own constant (`"sound"`, `"message"`, `"command"`, ...), **When** the action `{"type": "sound", "volum": 2}` is validated, **Then** the "no alternative matches" anomaly holds only the anomalies of the `sound` alternative (the missing key `volume`, and the unknown key `volum` if it is closed), names that alternative and the key that selected it, and holds nothing of the nine others.
+8. **Given** the same list, **When** the action `{"type": "sond"}` is validated, **Then** the report gives a "value not in enum" anomaly at the path of its `type` key, expected the values of all the alternatives; **When** the action has no `type`, **Then** it gives a "missing key" anomaly naming `type`.
+9. **Given** logic keywords nested in each other through references and recursive definitions, **When** nested data is validated, **Then** the validation terminates and the anomalies carry their full paths.
 
 ---
 
@@ -156,6 +159,7 @@ A developer uses the advanced keywords of 2020-12: anchors (`$anchor`), identiti
 - A required key that an open or typed object does not declare, or that is among the additional allowed names of a closed object: allowed, as in JSON Schema. A required key that a closed object without patterns of keys forbids (neither declared nor allowed) would make every value invalid: the construction refuses it with an explicit message. Through compositions, patterns of keys or unevaluated properties, no such check is made.
 - `oneOf` whose alternatives overlap on some values: those values get "several alternatives match", as in JSON Schema; the construction does not try to detect the overlap.
 - An alternative that is a reference to a recursive definition: the validation terminates.
+- Alternatives selected by a key: the selection follows references to definitions; it applies only when every alternative is an object that requires the key and fixes it to a constant or to an enumeration, and when no value of the key is fixed by two alternatives; otherwise, or when the value is not an object, the report holds every alternative, as FR-051 states.
 - A value that fails an `anyOf` nested inside a `oneOf`: the inner anomaly sits inside the branch of the outer one; the nesting of the report follows the nesting of the model.
 - `if` without `then` nor `else`: no effect on the verdict, as in JSON Schema; written back as is.
 - `contains` with a maximum of 0: a list that holds no matching item; `minContains: 0`: `contains` never fails on its minimum, and only the maximum can still fail.
@@ -214,6 +218,7 @@ A developer uses the advanced keywords of 2020-12: anchors (`$anchor`), identiti
 - **FR-054**: The report format MUST grow by addition only: an anomaly MAY hold the anomalies of each alternative, with the index of the alternative; the anomalies that hold none, and every category of spec 001, keep their form. Integrators MUST be able to build and merge such anomalies too (spec 001, FR-027).
 - **FR-055**: The new categories (missing key, no alternative matches, several alternatives match, forbidden shape, invalid key name, contains, forbidden value) MUST be core categories with stable codes and default severity error, replaceable through the options like any other (spec 001, FR-029).
 - **FR-056**: The validation MUST keep every guarantee of spec 001: never an exception because of the data, termination on cyclic data and recursive models, anomalies in the order of the data.
+- **FR-057**: When every alternative of "at least one" or "exactly one" is an object that requires one same key and fixes it to a constant or to an enumeration of constants, no value being fixed by two alternatives, the report of a failing value MUST follow that key: when its value selects an alternative, the composition anomaly holds only the anomalies of that alternative and names it with the key; when the key is absent, or its value selects no alternative, the report gives the "missing key" or "value not in enum" anomaly of the key, at its path, expected the values of all the alternatives, instead of the details of every alternative. The verdict is the one of FR-051 either way.
 
 **Kotlin and distribution**
 
@@ -229,6 +234,7 @@ A developer uses the advanced keywords of 2020-12: anchors (`$anchor`), identiti
 - **Union of types**: a shape accepting several types, each with its own constraints; a shape without type accepts every type.
 - **Anchor and dynamic reference**: names inside a document that references resolve to, statically or along the dynamic scope.
 - **Alternative report**: the anomalies of one alternative, with its index, held by a composition anomaly.
+- **Selecting key**: a key that every alternative requires and fixes to its own values, and that the report follows to show a single alternative.
 
 ## Success Criteria *(mandatory)*
 
@@ -244,6 +250,7 @@ A developer uses the advanced keywords of 2020-12: anchors (`$anchor`), identiti
 - **SC-008**: The validation of data holding 10,000 values, each checked by an "exactly one of three" composition, terminates in less than 300 ms on a common development machine (median of 5 calls after warm-up); the bound of spec 001 (SC-006) still holds for the models of spec 001.
 - **SC-009**: Every construct of this spec has a Kotlin form, and for 100 % of the test models described through both APIs the written outputs are identical.
 - **SC-010**: The main module still has zero runtime dependency.
+- **SC-011**: For 100 % of the failing values of the test models whose alternatives are selected by a key, the report holds only the selected alternative, or the anomaly of the key when none is selected, and the verdict equals the one of the reference validator.
 
 ## Assumptions
 
