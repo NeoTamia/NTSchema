@@ -479,16 +479,19 @@ public final class Traversal {
         tasks.push(new Join(composite));
         tasks.push(new Parts(composite));
         check(new Check(schema, value, check.path(), composite.own, start, true), tasks, containers);
-        composite.stopped = stops(composite.own, check.path());
+        composite.stopped = stops(composite.own);
     }
 
-    /** Tells whether the own keywords of a shape refused the value itself: then its parts are not evaluated. */
-    private static boolean stops(Frame own, Path path) {
+    /**
+     * Tells whether the own keywords of a shape refused the value itself: then its parts are not evaluated. Right after the own keywords are checked, their
+     * frame only holds the anomalies of the value itself (those of its entries and children are tasks still to run), and a {@code missing-value}, a
+     * {@code wrong-type} or a {@code cyclic-value} among them is the refusal of the value.
+     */
+    private static boolean stops(Frame own) {
         if (own.size() == 0) return false;
         for (Anomaly anomaly : own.anomalies()) {
             final Category category = anomaly.category();
-            final boolean refused = category.equals(Category.MISSING_VALUE) || category.equals(Category.WRONG_TYPE) || category.equals(Category.CYCLIC_VALUE);
-            if (refused && anomaly.path().equals(path)) return true;
+            if (category.equals(Category.MISSING_VALUE) || category.equals(Category.WRONG_TYPE) || category.equals(Category.CYCLIC_VALUE)) return true;
         }
         return false;
     }

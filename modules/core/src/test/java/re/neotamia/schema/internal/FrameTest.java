@@ -362,11 +362,21 @@ class FrameTest {
         final Frame.Keys keys = new Frame.Keys();
         final Anomaly anomaly = anomaly(Path.root(), Category.WRONG_TYPE, Severity.ERROR, "text");
         final Anomaly same = anomaly(Path.root(), Category.WRONG_TYPE, Severity.ERROR, "text");
+        final Anomaly held = Anomaly.builder(Path.root(), Category.NO_ALTERNATIVE_MATCHES).foundValue(1).alternative(0, List.of(anomaly, anomaly)).build();
+        final Anomaly heldSame = Anomaly.builder(Path.root(), Category.NO_ALTERNATIVE_MATCHES).foundValue(1).alternative(0, List.of(same, same)).build();
+        final Anomaly heldOther = Anomaly.builder(Path.root(), Category.NO_ALTERNATIVE_MATCHES).foundValue(1)
+                .alternative(0, List.of(same, anomaly(Path.root(), Category.WRONG_TYPE, Severity.ERROR, "integer"))).build();
+        final Anomaly selected = Anomaly.builder(Path.root(), Category.NO_ALTERNATIVE_MATCHES).foundValue(1).alternative(0, List.of(same, same))
+                .selection(Anomaly.Selection.selected("type", 0)).build();
 
         assertTrue(keys.of(anomaly) == keys.of(anomaly), "computed once per instance");
         assertTrue(keys.of(anomaly) == keys.of(same), "two equal anomalies have one key");
-        assertEquals(keys.of(anomaly).hashCode(), keys.of(same).hashCode());
+        assertTrue(keys.of(held) == keys.of(heldSame), "and so do two equal held anomalies");
+        assertNotEquals(keys.of(held), keys.of(heldOther), "another held anomaly is another key");
+        assertNotEquals(keys.of(held), keys.of(selected), "and so is a selection");
+        assertNotEquals(keys.of(held), keys.of(anomaly));
         assertNotEquals(keys.of(anomaly), (Object) "key");
+        assertEquals(keys.of(anomaly).hashCode(), keys.of(same).hashCode());
         final Anomaly aa = Anomaly.builder(Path.root(), Category.WRONG_TYPE).expected("Aa").found("1").message("M.").build();
         final Anomaly bb = Anomaly.builder(Path.root(), Category.WRONG_TYPE).expected("BB").found("1").message("M.").build();
         assertEquals(keys.of(aa).hashCode(), keys.of(bb).hashCode(), "\"Aa\" and \"BB\" share a hash");
@@ -379,6 +389,9 @@ class FrameTest {
                 Anomaly.builder(Path.root(), Category.WRONG_TYPE).expected("text").foundCycle("list", Path.root()).build())) {
             assertNotEquals(keys.of(anomaly), keys.of(different), different::toString);
         }
+        keys.clear();
+        keys.clear();
+        assertTrue(keys.of(same) != null, "a cleared table keys again");
     }
 
     @Test
@@ -409,6 +422,10 @@ class FrameTest {
         assertFalse(root.child(1).isWithin(root.child(1).child(2)), "an ancestor is not within its descendant");
         assertFalse(root.child(2).child(0).isWithin(root.child(1)), "nor a sibling's child");
         assertEquals("[]", root.toString());
+        assertTrue(root.child(1).child(2).isWithin(root.child(1)), "a descendant is within its ancestor");
+        assertTrue(root.child(1).isWithin(Frame.Position.ROOT.child(1)), "a position is within an equal one");
+        assertFalse(root.child(1).isWithin(root.child(1).child(2)), "an ancestor is not within its descendant");
+        assertFalse(root.child(2).child(0).isWithin(root.child(1)), "nor a sibling's child");
     }
 
     @Test
