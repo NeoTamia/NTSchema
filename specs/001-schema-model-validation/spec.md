@@ -66,7 +66,7 @@ A developer validates a generic tree-shaped value (dictionaries, lists, texts, n
 5. **Given** a text property in the date format and the value `"2026-13-01"`, **When** it is validated, **Then** the report contains an "invalid format" anomaly stating the expected format.
 6. **Given** the decimal value `25565.0` for an integer property, **When** it is validated, **Then** the report contains a **warning** (and not an error) "integer expected, decimal found", and the report stays globally successful if it is the only anomaly.
 7. **Given** a key containing a dot or a bracket (e.g. `a.b`), **When** an anomaly is reported under that key, **Then** the displayed path distinguishes it unambiguously from a nesting: `$['a.b'].port` (top-level key named `a.b`), and not `$.a.b.port` (keys `a`, then `b`, then `port`).
-8. **Given** a property absent from a value, **When** it is validated, **Then** no anomaly is produced; only a value **present and null** for a property that does not accept absence produces the "missing value" anomaly.
+8. **Given** a property absent from a value, **When** it is validated, **Then** no anomaly is produced unless the property is declared required (spec 002, FR-001); only a value **present and null** for a property that does not accept absence produces the "missing value" anomaly.
 
 ---
 
@@ -165,7 +165,7 @@ A Kotlin developer describes a schema with a concise declarative syntax (nested 
 - **FR-022**: Each anomaly MUST carry: a path (sequence of segments, each one a key or an index), a category, a severity (error or warning), the expected value (readable text), the found value, and a readable message in English.
 - **FR-023**: The categories MUST form an open set: a category is identified by a stable text code, the core provides at minimum missing value (null for a shape that does not accept it), unknown key, wrong type, out of bounds, invalid format, pattern mismatch, wrong length, wrong size, duplicate, value not in enum and integer expected/decimal found (warning), and an integrator MUST be able to declare its own categories (e.g. `ntconfig:precision-loss`) without modification of the core. Adding a category to the core is not a break of the contract.
 - **FR-024**: The path MUST have a default textual representation that is a valid JSONPath expression (RFC 9535) designating exactly the value: root `$`, index `[2]`, dotted form `.name` when the name follows the shorthand syntax of RFC 9535 (letters, digits and `_`, no leading digit; non-ASCII allowed), otherwise bracket and apostrophe notation with the escaping of RFC 9535 (e.g. `$.servers[2].port`, `$['view-distance']`, `$['a.b'].port`, `$['']`). The path MUST also provide its RFC 9535 normalized form (brackets everywhere: `$['servers'][2]['port']`).
-- **FR-025**: A property absent from the value MUST NOT produce an anomaly; the obligation of presence is not a notion of the model.
+- **FR-025**: A property absent from the value MUST NOT produce an anomaly; the obligation of presence is not a notion of the model. Amended by [spec 002](../002-json-schema-coverage/spec.md), FR-001: a property declared required gives a "missing key" anomaly when it is absent.
 - **FR-026**: The report MUST report a global success if and only if it contains no anomaly of severity "error".
 - **FR-027**: Integrators MUST be able to build anomalies and reports themselves in the same format, and to merge several reports, to add their own checks to them.
 - **FR-028**: The validation MUST terminate on recursive models and on cyclic data.
@@ -207,8 +207,8 @@ A Kotlin developer describes a schema with a concise declarative syntax (nested 
 ### Out of scope
 
 - Reading or interpreting a third-party JSON Schema (the schema is produced, not consumed).
-- The conditional composition and polymorphism keywords (`if/then/else`, `oneOf` with a discriminator, `dependentRequired`, `unevaluatedProperties`, `$dynamicRef`) in this first version.
-- The obligation of presence of a property (`required`).
+- The conditional composition and polymorphism keywords (`if/then/else`, `oneOf` with a discriminator, `dependentRequired`, `unevaluatedProperties`, `$dynamicRef`) in this first version. Covered by [spec 002](../002-json-schema-coverage/spec.md), except the discriminator of `oneOf`, which JSON Schema does not define.
+- The obligation of presence of a property (`required`). Covered by [spec 002](../002-json-schema-coverage/spec.md).
 - The draft-04 and 2019-09 dialects.
 - Line numbers in the anomalies (the generic value carries none).
 - Schema generation from classes by reflection (that is the role of integrators, like NTConfig).
