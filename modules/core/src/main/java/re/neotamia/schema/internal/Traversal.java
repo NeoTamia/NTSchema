@@ -591,6 +591,7 @@ public final class Traversal {
         final Check check = composite.check;
         check.frame().merge(parts, composite.start, containers.keys());
         containers.finish(check.value(), check.schema(), check, composite.mark);
+        if (check.position() == null) containers.endOutermost();
     }
 
     /**
@@ -1215,10 +1216,17 @@ public final class Traversal {
     private static final class Containers {
 
         private final Map<Object, Path> path = new IdentityHashMap<>();
-        private final Map<Object, Set<Schema>> clean = new IdentityHashMap<>();
-        /** The finished checks under a {@code Join} that added anomalies: by container, then shape, both by identity, then path. */
-        private final Map<Object, Map<Schema, Map<Path, Frame.Segment>>> finished = new IdentityHashMap<>();
-        /** The identities of the anomalies the merges of this validation compared. */
+        /** A number per container and per shape remembered, by identity, from 1: the memo compares numbers instead of identities. */
+        private final Map<Object, Integer> ids = new IdentityHashMap<>();
+        /** The containers validated against a shape without a single anomaly, by container and shape. */
+        private final Set<Memo> clean = new HashSet<>();
+        /**
+         * The finished checks that added anomalies under the outermost {@code Join} running, by container, shape and path. Dropped when that {@code Join} ends:
+         * a replay needs a recording frame, and every check under a recording frame is below the value of the outermost {@code Join}, whose subtree no later
+         * check of the validation enters again at the same path (outside a {@code Join} each path is checked once).
+         */
+        private final Map<Memo, Frame.Segment> finished = new HashMap<>();
+        /** The identities of the anomalies the merges compared, dropped with the finished checks: anomalies of two outermost Joins never meet in a merge. */
         private final Frame.Keys keys = new Frame.Keys();
 
         /** The identities of the anomalies of this validation, for the merges of its {@code Join} tasks. */
@@ -1233,8 +1241,7 @@ public final class Traversal {
 
         /** Tells whether a container has been validated against the shape without anomalies, on another path. */
         boolean isClean(Object container, Schema schema) {
-            final Set<Schema> shapes = clean.get(container);
-            return shapes != null && shapes.contains(schema);
+            return clean.contains(new Memo(known(container), known(schema), null));
         }
 
         void enter(Object container, Path at) {
@@ -1262,11 +1269,16 @@ public final class Traversal {
             if (!isContainer(container)) return;
             final Frame frame = check.frame();
             if (frame.mark() == from) {
-                clean.computeIfAbsent(container, key -> Collections.newSetFromMap(new IdentityHashMap<>())).add(schema);
+                clean.add(new Memo(id(container), id(schema), null));
             } else if (frame.records()) {
-                finished.computeIfAbsent(container, key -> new IdentityHashMap<>()).computeIfAbsent(schema, key -> new HashMap<>()).put(check.path(),
-                        frame.fold(from, check.position()));
+                finished.put(new Memo(id(container), id(schema), check.path()), frame.fold(from, check.position()));
             }
+        }
+
+        /** Forgets the finished checks and the identities of the anomalies once the outermost {@code Join} ends: nothing can replay them any more. */
+        void endOutermost() {
+            if (!finished.isEmpty()) finished.clear();
+            keys.clear();
         }
 
         /**
@@ -1280,10 +1292,30 @@ public final class Traversal {
          */
         boolean replays(Check check, Schema schema) {
             if (check.position() == null) return false;
-            final Frame.Segment result = finished.getOrDefault(check.value(), Map.of()).getOrDefault(schema, Map.of()).get(check.path());
+            final Frame.Segment result = finished.get(new Memo(known(check.value()), known(schema), check.path()));
             if (result == null) return false;
             check.frame().replay(result, check.position());
             return true;
+        }
+
+        /** The number of a container or a shape, given the first time it is remembered. */
+        private int id(Object object) {
+            return ids.computeIfAbsent(object, key -> ids.size() + 1);
+        }
+
+        /** The number of a container or a shape, {@code 0} when nothing was remembered for it, which no memo holds. */
+        private int known(Object object) {
+            return ids.getOrDefault(object, 0);
+        }
+
+        /**
+         * The key of a remembered check: the numbers of a container and of a shape, and the path of a finished check ({@code null} for a clean one).
+         *
+         * @param container the number of the container
+         * @param schema the number of the shape
+         * @param at the path, or {@code null}
+         */
+        private record Memo(int container, int schema, Path at) {
         }
     }
 }

@@ -626,6 +626,13 @@ final class Frame {
         private final Map<Anomaly, Key> byAnomaly = new IdentityHashMap<>();
         private final Map<Key, Key> interned = new HashMap<>();
 
+        /** Forgets every identity, once the anomalies compared can no longer meet another one in a merge. */
+        void clear() {
+            if (byAnomaly.isEmpty()) return;
+            byAnomaly.clear();
+            interned.clear();
+        }
+
         /**
          * The key of an anomaly, computed once per instance. The held anomalies are keyed first, with an explicit stack: a report nested ten thousand times
          * deep has no recursion here.
