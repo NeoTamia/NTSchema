@@ -36,6 +36,7 @@ class ReadmeExampleTest {
         const val GOLDEN_CASE: String = "readme-example"
 
         private val IMPORT = Regex("import ([\\w.]+)")
+        private val IMPORT_LINE = Regex("import\\s.*")
     }
 
     @Test
@@ -144,6 +145,7 @@ class ReadmeExampleTest {
         assertEquals(listOf("a.B", "c.D"), importsOf("import c.D\nval x = 1\nimport a.B"))
         assertFailsWith<AssertionError>("a wildcard is not skipped") { importsOf("import a.B\nimport no.such.packagename.*") }
         assertFailsWith<AssertionError>("nor an alias") { importsOf("import a.B as C") }
+        assertFailsWith<AssertionError>("nor an import followed by a tab") { importsOf("import\ta.B") }
     }
 
     @Test
@@ -246,7 +248,7 @@ class ReadmeExampleTest {
         block
             .lines()
             .map(String::trim)
-            .filter { it.startsWith("import ") }
+            .filter { IMPORT_LINE.matches(it) }
             .map { IMPORT.matchEntire(it)?.groupValues?.get(1) ?: fail("the README imports one type by its qualified name: $it") }
             .sorted()
 

@@ -60,6 +60,7 @@ public class ReadmeExampleTest {
     public static final String GOLDEN_CASE = "readme-example";
 
     private static final Pattern IMPORT = Pattern.compile("import ([\\w.]+);");
+    private static final Pattern IMPORT_LINE = Pattern.compile("import\\s.*");
     private static final Pattern TYPE_NAME = Pattern.compile("\\b[A-Z]\\w*");
 
     @Test
@@ -133,6 +134,7 @@ public class ReadmeExampleTest {
         assertEquals(List.of("a.B", "c.D"), importsOf("import c.D;\nvar x = 1;\nimport a.B;"));
         assertThrows(AssertionFailedError.class, () -> importsOf("import a.B;\nimport no.such.package_name.*;"), "a wildcard is not skipped");
         assertThrows(AssertionFailedError.class, () -> importsOf("import static a.B.c;"), "nor a static import");
+        assertThrows(AssertionFailedError.class, () -> importsOf("import\ta.B;"), "nor an import followed by a tab");
     }
 
     @Test
@@ -291,7 +293,7 @@ public class ReadmeExampleTest {
      * fails rather than being skipped, since the comparison would then miss it.
      */
     private static List<String> importsOf(String block) {
-        return block.lines().map(String::strip).filter(line -> line.startsWith("import ")).map(line -> {
+        return block.lines().map(String::strip).filter(line -> IMPORT_LINE.matcher(line).matches()).map(line -> {
             final Matcher matcher = IMPORT.matcher(line);
             assertTrue(matcher.matches(), () -> "the README imports one type by its qualified name: " + line);
             return matcher.group(1);
