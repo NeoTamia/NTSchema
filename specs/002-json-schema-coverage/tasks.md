@@ -394,7 +394,11 @@ spec 001 on the same data.
   `ReferenceVerdictTest` and `AlternativeReportTest` read a data set as any JSON value, not only an object. The message of
   the anomaly of an absent key is `No alternative matches: "type" is missing.` (the contract gives only the two others);
   a selected alternative that passes is reported as a matching one (its warnings at their paths). `Prepared` holds no
-  "has logic" fact: `Schema.logic().isEmpty()` is one field read.
+  "has logic" fact: `Schema.logic().isEmpty()` is one field read. **After the rebase on phase 1** (FR-057 as amended):
+  a selecting key present with `null`, which no alternative accepts, holds the `missing-value` of the key at its path,
+  expected every value, with the message `No alternative matches: "type" is null.`; a `null` value is not an object and
+  gets the plain report (`KeySelectionTest.holdsTheMissingValueOfANullKey`, `givesThePlainReportToANullValue`, data set
+  `no-alternative-matches.null-type`).
 - [x] T035 [US2] Write `modules/core/src/test/java/re/neotamia/schema/write/ReferenceFormsTest.java` (FR-042, R8,
   contract json-schema-output "Compositions in the shape of a reference form"): the three compositions write
   the text of the spec 001 reference they spell, in both dialects (the third in draft-07 only), with the inner

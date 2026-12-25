@@ -535,12 +535,19 @@ public final class Traversal {
             final Map.Entry<?, ?> entry = entry(map, key);
             if (entry == null) {
                 choice.keyAnomaly = missingKey(composite.check, key, null);
-                choice.missing = true;
+                choice.unselected = " is missing.";
                 return;
             }
             final int selected = choice.selector.select(entry.getValue());
+            if (selected < 0 && entry.getValue() == null) {
+                // No alternative accepts null for the key: the missing-value its shape gives to null, expected every value.
+                choice.keyAnomaly = anomaly(composite.check.path().key(key), Category.MISSING_VALUE, choice.selector.expected(), null);
+                choice.unselected = " is null.";
+                return;
+            }
             if (selected < 0) {
                 choice.keyAnomaly = notInEnum(composite.check.path().key(key), choice.selector.expected(), entry.getValue(), choice.selector.texts());
+                choice.unselected = " selects none.";
                 return;
             }
             choice.selected = selected;
@@ -654,7 +661,7 @@ public final class Traversal {
             anomaly.message("No alternative matches: the alternative " + choice.selected + " selected by " + JsonText.quote(key) + " fails.")
                     .alternative(choice.selected, frame.anomalies()).selection(Anomaly.Selection.selected(key, choice.selected));
         } else {
-            anomaly.message("No alternative matches: " + JsonText.quote(key) + (choice.missing ? " is missing." : " selects none."))
+            anomaly.message("No alternative matches: " + JsonText.quote(key) + choice.unselected)
                     .selection(Anomaly.Selection.unselected(key, List.of(choice.keyAnomaly)));
         }
         parts.add(composite.leaf(anomaly.build()));
@@ -1171,9 +1178,13 @@ public final class Traversal {
         private final Prepared.Selector selector;
         /** The alternative the key selected, or {@code -1}. */
         private int selected = -1;
-        /** The anomaly of a key that selected none: absent ({@code missing-key}) or of a value no alternative fixes ({@code not-in-enum}). */
+        /**
+         * The anomaly of a key that selected none: absent ({@code missing-key}), {@code null} that no alternative accepts ({@code missing-value}), or of a
+         * value no alternative fixes ({@code not-in-enum}).
+         */
         private Anomaly keyAnomaly;
-        private boolean missing;
+        /** The end of the message of a key that selected none: {@code " is missing."}, {@code " is null."} or {@code " selects none."}. */
+        private String unselected;
 
         Choice(Frame[] frames, Prepared.Selector selector) {
             this.frames = frames;

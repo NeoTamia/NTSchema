@@ -96,6 +96,33 @@ class KeySelectionTest {
     }
 
     @Test
+    void holdsTheMissingValueOfANullKey() {
+        final ValidationReport report = Validator.of(actions()).validate(List.of(map("type", null)));
+
+        assertEquals("""
+                ERROR $[0] [no-alternative-matches] No alternative matches: "type" is null.
+                  key "type":
+                    ERROR $[0].type [missing-value] Expected one of: "sound", "message", "command", "title", "particle", "teleport", "give", "effect", "kick", \
+                "broadcast", found null.
+                """, report.format(), "no alternative accepts null for the key");
+        final Anomaly key = report.anomalies().getFirst().selection().orElseThrow().anomalies().getFirst();
+        assertEquals(Category.MISSING_VALUE, key.category());
+        assertEquals("null", key.found());
+    }
+
+    @Test
+    void givesThePlainReportToANullValue() {
+        final SchemaDocument document = SchemaDocument.of(Schemas.any().oneOf(Schemas.object().nullable(true).requiredProperty("type", Schemas.constant("a")),
+                Schemas.object().nullable(true).requiredProperty("type", Schemas.constant("b"))).build());
+
+        final Anomaly anomaly = Validator.of(document).validate(null).anomalies().getFirst();
+
+        assertEquals(Category.SEVERAL_ALTERNATIVES_MATCH, anomaly.category(), "null is not an object: no selection, and both alternatives accept it");
+        assertTrue(anomaly.selection().isEmpty());
+        assertEquals(2, anomaly.alternatives().size());
+    }
+
+    @Test
     void reportsTheSelectedAlternativeOfASuccess() {
         assertTrue(Validator.of(actions()).validate(List.of(map("type", "sound", "volume", 1), map("type", "kick", "value", 3))).isSuccess());
         final ValidationReport warned = Validator.of(actions()).validate(List.of(map("type", "kick", "value", 3.0)));
