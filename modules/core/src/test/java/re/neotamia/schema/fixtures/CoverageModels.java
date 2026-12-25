@@ -1,5 +1,6 @@
 package re.neotamia.schema.fixtures;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.SequencedMap;
@@ -28,7 +29,7 @@ public final class CoverageModels {
         cases.put("dependencies", dependencies());
         cases.put("property-counts", propertyCounts());
         cases.put("keyword-order-object", keywordOrderObject());
-        return cases;
+        return Collections.unmodifiableSequencedMap(cases);
     }
 
     /**
