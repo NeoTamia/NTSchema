@@ -105,6 +105,30 @@ class LogicModelTest {
         assertEquals("then", assertThrows(InvalidSchemaException.class, () -> Schemas.ref("A").then(Schemas.string()).build()).location(),
                 "the first keyword of the logic, in writing order");
         assertEquals(Logic.empty(), Schemas.ref("A").build().logic());
+        final Schema part = Schemas.string().build();
+        assertEquals("anyOf", assertThrows(InvalidSchemaException.class, () -> Schemas.ref("A").anyOf(part).not(part).build()).location());
+        assertEquals("oneOf", assertThrows(InvalidSchemaException.class, () -> Schemas.ref("A").oneOf(part).build()).location());
+        assertEquals("not", assertThrows(InvalidSchemaException.class, () -> Schemas.ref("A").not(part).build()).location());
+        assertEquals("if", assertThrows(InvalidSchemaException.class, () -> Schemas.ref("A").when(part).build()).location());
+        assertEquals("else", assertThrows(InvalidSchemaException.class, () -> Schemas.ref("A").otherwise(part).build()).location());
+    }
+
+    @Test
+    void comparesEachPartOfTheLogic() {
+        final Schema a = Schemas.string().build();
+        final Schema b = Schemas.integer().build();
+        final List<Logic> logics = List.of(Schemas.any().allOf(a).build().logic(), Schemas.any().anyOf(a).build().logic(),
+                Schemas.any().oneOf(a).build().logic(), Schemas.any().not(a).build().logic(), Schemas.any().when(a).build().logic(),
+                Schemas.any().then(a).build().logic(), Schemas.any().otherwise(a).build().logic());
+        for (int left = 0; left < logics.size(); left++) {
+            for (int right = 0; right < logics.size(); right++) {
+                assertEquals(left == right, logics.get(left).equals(logics.get(right)), left + " " + right);
+            }
+        }
+        final Logic all = Schemas.any().allOf(a, b).anyOf(a).oneOf(a).not(a).when(a).then(a).otherwise(b).build().logic();
+        assertTrue(all.equals(all));
+        assertEquals("Logic{allOf=2, anyOf=1, oneOf=1, not, if, then, else}", all.toString());
+        assertNotEquals(all, Schemas.any().allOf(a, b).anyOf(a).oneOf(a).not(a).when(a).then(a).otherwise(a).build().logic());
     }
 
     @Test

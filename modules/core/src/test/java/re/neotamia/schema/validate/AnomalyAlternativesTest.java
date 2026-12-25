@@ -114,6 +114,30 @@ class AnomalyAlternativesTest {
     }
 
     @Test
+    void movesAnAnomalyHeldAtTwoPlacesOnce() {
+        final Anomaly shared = wrongType(ICON, "text");
+        final Anomaly anomaly = Anomaly.builder(ICON, Category.SEVERAL_ALTERNATIVES_MATCH).foundValue(42).alternative(0, List.of(shared))
+                .alternative(1, List.of(shared)).build();
+
+        final Anomaly moved = anomaly.prefixed(Path.of("a"));
+
+        assertSame(moved.alternatives().getFirst().anomalies().getFirst(), moved.alternatives().get(1).anomalies().getFirst(), "rebuilt once, shared again");
+        assertEquals("$.a.icon", moved.alternatives().get(1).anomalies().getFirst().path().toString());
+    }
+
+    @Test
+    void headsOnlyTheSelectedAlternative() {
+        final Anomaly anomaly = Anomaly.builder(ICON, Category.NO_ALTERNATIVE_MATCHES).foundValue(42).message("No alternative matches.")
+                .alternative(0, List.of()).alternative(1, List.of()).selection(Anomaly.Selection.selected("type", 1)).build();
+
+        assertEquals("""
+                ERROR $.icon [no-alternative-matches] No alternative matches.
+                  alternative 0:
+                  alternative 1 (selected by "type"):
+                """, ValidationReport.of(List.of(anomaly)).format(), "an integrator may hold more than the selected alternative");
+    }
+
+    @Test
     void changesTheSeverityOfTheAnomalyItselfOnly() {
         final Anomaly anomaly = noMatch(ICON).withSeverity(Severity.WARNING);
 

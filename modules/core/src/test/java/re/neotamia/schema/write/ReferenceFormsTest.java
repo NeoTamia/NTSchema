@@ -83,6 +83,25 @@ class ReferenceFormsTest {
         assertEquals(2, allOfs(Schemas.any().allOf(Schemas.ref("Optional"), Schemas.string()), dialect), "nor another second member");
         assertTrue(written(Schemas.any().allOf(Schemas.ref("Optional").nullable(true), Schemas.any().not(Schemas.nul())), dialect).contains("\"anyOf\""),
                 "a nullable reference is not bare");
+        assertEquals(2, allOfs(Schemas.any().allOf(Schemas.ref("Optional"), Schemas.any().not(Schemas.nul()).anyOf(Schemas.any())), dialect),
+                "nor a free shape with more logic than not");
+        assertEquals(2, allOfs(Schemas.any().allOf(Schemas.ref("Optional"), Schemas.any().not(Schemas.nul()).oneOf(Schemas.any())), dialect));
+        assertEquals(2, allOfs(Schemas.any().allOf(Schemas.ref("Optional"), Schemas.any().not(Schemas.nul()).when(Schemas.any())), dialect));
+        assertEquals(2, allOfs(Schemas.any().allOf(Schemas.ref("Optional"), Schemas.any().not(Schemas.nul()).then(Schemas.any())), dialect));
+        assertEquals(2, allOfs(Schemas.any().allOf(Schemas.ref("Optional"), Schemas.any().not(Schemas.nul()).otherwise(Schemas.any())), dialect));
+        assertEquals(2, allOfs(Schemas.any().allOf(Schemas.ref("Optional"), Schemas.any().not(Schemas.nul().not(Schemas.integer()))), dialect),
+                "nor a null with logic");
+        assertEquals(1, allOfs(Schemas.any().allOf(Schemas.ref("Strict"), Schemas.any().not(Schemas.nul())), dialect),
+                "a reference to a definition that refuses null is the form of nothing: written as it is");
+        assertEquals(2, allOfs(Schemas.any().allOf(Schemas.ref("Optional"), Schemas.any().not(Schemas.nul())).anyOf(Schemas.string()), dialect),
+                "nor with an anyOf beside");
+        assertEquals(1, allOfs(Schemas.any().anyOf(Schemas.ref("Optional"), Schemas.nul()).allOf(Schemas.any()), dialect) - 1, "nor with an allOf beside");
+        final var reused = Schemas.nul().build();
+        assertEquals(1,
+                SchemaWriter.of(dialect).toJson(SchemaDocument.builder().define("Optional", Schemas.string().nullable(true))
+                        .root(Schemas.object().property("a", Schemas.any().anyOf(Schemas.ref("Optional").build(), reused)).property("b", reused)).build())
+                        .split("\"allOf\"", -1).length - 1,
+                "a null the plan writes as a definition is not bare");
     }
 
     /** The number of {@code allOf} keywords of the written document. */

@@ -434,9 +434,10 @@ spec 001 on the same data.
   in `Builders.kt` (contract kotlin-dsl "Common part", "New factories"). **Expected red**: does not compile.
   **Done when**: `./gradlew :modules:kotlin:check`.
   **Commit (T039 to T041)**: `feat(kotlin): compose shapes in the DSL`.
-  **Done, with a deviation from contract kotlin-dsl**: `MetaScope` is also a `ShapeFactory`. Under `@SchemaDsl` the
-  factories of an enclosing scope cannot be called implicitly, so the example of the contract itself,
-  `any { oneOf(ref("Sound"), ref("Message")) }`, does not compile otherwise. The seven goldens of this phase are built
+  **Done, with an addition to contract kotlin-dsl**: `MetaScope` is also a `ShapeFactory`. Under `@SchemaDsl` the
+  factories of an enclosing scope cannot be called implicitly, so a shape of the logic is otherwise built outside the
+  block (the example of the contract hoists its references into vals); with it, `any { oneOf(ref("Sound"),
+  ref("Message")) }` compiles as well. The seven goldens of this phase are built
   with the DSL and with the Java API (`DslEquivalenceTest`). **Commits**: T039 and T040 have their own
   (`test(core): …`), this one is `feat(kotlin): compose shapes in the DSL`.
 - [ ] T042 Gate of phase 2. **Done when**: the gate passes.

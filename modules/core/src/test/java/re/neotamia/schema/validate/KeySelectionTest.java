@@ -142,6 +142,18 @@ class KeySelectionTest {
                 .of(Schemas.any().oneOf(Schemas.object().requiredProperty("type", Schemas.constant("a")), Schemas.string()).build());
         assertTrue(Validator.of(mixed).validate(map("type", "b")).anomalies().getFirst().selection().isEmpty(), "an alternative is not an object");
 
+        final SchemaDocument unrequired = SchemaDocument.of(Schemas.any()
+                .oneOf(Schemas.object().requiredProperty("type", Schemas.constant("a")), Schemas.object().property("type", Schemas.constant("b"))).build());
+        assertTrue(Validator.of(unrequired).validate(map("type", "c")).anomalies().getFirst().selection().isEmpty(),
+                "a later alternative does not require the key");
+        final SchemaDocument undeclared = SchemaDocument
+                .of(Schemas.any().oneOf(Schemas.object().requiredProperty("type", Schemas.constant("a")), Schemas.object().open().required("type")).build());
+        assertTrue(Validator.of(undeclared).validate(map("x", 1)).anomalies().getFirst().selection().isEmpty(),
+                "an alternative requires the key without declaring its shape");
+        final SchemaDocument free = SchemaDocument.of(Schemas.any()
+                .oneOf(Schemas.object().requiredProperty("type", Schemas.constant("a")), Schemas.object().requiredProperty("type", Schemas.string())).build());
+        assertTrue(Validator.of(free).validate(map("type", 1)).anomalies().getFirst().selection().isEmpty(), "an alternative fixes no value of the key");
+
         final SchemaDocument optional = SchemaDocument.of(Schemas.any()
                 .oneOf(Schemas.object().property("type", Schemas.constant("a")), Schemas.object().requiredProperty("type", Schemas.constant("b"))).build());
         assertTrue(Validator.of(optional).validate(map("type", "c")).anomalies().getFirst().selection().isEmpty(), "an alternative does not require the key");

@@ -101,6 +101,7 @@ class ConstSchemaTest {
 
         assertEquals(List.of("a"), schema.value(), "the value is copied when the shape is built");
         assertThrows(UnsupportedOperationException.class, () -> ((List<?>) schema.value()).clear(), "and unmodifiable");
+        assertTrue(schema.equals(schema));
         assertEquals(schema, schema.toBuilder().build());
         assertEquals(schema.hashCode(), Schemas.constant(List.of("a")).build().hashCode());
         assertNotEquals(schema, Schemas.constant(List.of("b")).build());

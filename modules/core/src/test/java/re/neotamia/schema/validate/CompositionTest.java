@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import re.neotamia.schema.InvalidSchemaException;
+import re.neotamia.schema.Schema;
 import re.neotamia.schema.SchemaBuilder;
 import re.neotamia.schema.SchemaDocument;
 import re.neotamia.schema.Schemas;
@@ -189,6 +190,43 @@ class CompositionTest {
         assertEquals(List.of("$ forbidden-shape no match for the forbidden shape"),
                 lines(validate(SchemaDocument.of(Schemas.string().nullable(true).not(Schemas.nul()).build()), null)), "an accepted null still meets the logic");
         assertTrue(validate(SchemaDocument.of(Schemas.any().allOf(Schemas.any()).build()), null).isSuccess());
+    }
+
+    @Test
+    void replaysTheCheckOfAChildThatTwoMembersShare() {
+        final Schema child = Schemas.object().property("v", Schemas.integer()).build();
+        final SchemaDocument document = SchemaDocument.of(Schemas.any()
+                .allOf(Schemas.object().open().property("c", child), Schemas.object().open().property("c", child).property("w", Schemas.integer())).build());
+
+        assertEquals(List.of("$.c.v wrong-type integer", "$.w wrong-type integer"), lines(validate(document, map("c", map("v", "x"), "w", "y"))),
+                "the second member replays the finished check of the child, and the merge keeps it once");
+    }
+
+    @Test
+    void checksTheOwnKeywordsOfAListOrATupleWithLogic() {
+        final SchemaDocument list = SchemaDocument.of(Schemas.list(Schemas.string()).allOf(Schemas.list(Schemas.any()).maxItems(1)).build());
+        assertEquals(List.of("$ invalid-size size <= 1", "$[1] wrong-type text"), lines(validate(list, List.of("a", 2))));
+        final SchemaDocument tuple = SchemaDocument
+                .of(Schemas.tuple(Schemas.string().build()).anyOf(Schemas.tuple(Schemas.string().minLength(2).build())).build());
+        assertTrue(validate(tuple, List.of("ab")).isSuccess());
+        assertEquals(Category.NO_ALTERNATIVE_MATCHES, validate(tuple, List.of("a")).anomalies().getFirst().category());
+        final SchemaDocument dictionary = SchemaDocument.of(Schemas.map(Schemas.integer()).not(Schemas.map(Schemas.integer()).maxEntries(0)).build());
+        assertEquals(List.of("$.a wrong-type integer"), lines(validate(dictionary, map("a", "x"))));
+    }
+
+    @Test
+    void remembersACleanContainerMetTwice() {
+        final List<Object> shared = List.of("a");
+        final SchemaDocument lists = SchemaDocument.of(Schemas.map(Schemas.list(Schemas.string()).allOf(Schemas.list(Schemas.any()))).build());
+        assertTrue(validate(lists, map("x", shared, "y", shared)).isSuccess());
+        final SchemaDocument tuples = SchemaDocument.of(Schemas.map(Schemas.tuple(Schemas.string().build())).build());
+        assertTrue(validate(tuples, map("x", shared, "y", shared)).isSuccess());
+        final SchemaDocument plain = SchemaDocument.of(Schemas.map(Schemas.list(Schemas.string())).build());
+        assertTrue(validate(plain, map("x", shared, "y", shared)).isSuccess());
+        assertEquals(List.of("$.x[0] wrong-type integer", "$.y[0] wrong-type integer"),
+                lines(validate(SchemaDocument.of(Schemas.map(Schemas.tuple(Schemas.integer().build()).allOf(Schemas.list(Schemas.any()))).build()),
+                        map("x", shared, "y", shared))),
+                "a container with anomalies is checked again on each path");
     }
 
     @Test
