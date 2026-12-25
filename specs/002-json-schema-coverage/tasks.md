@@ -294,6 +294,17 @@ keyword exists in draft-07).
   now makes `null` a value of its alternative; two alternatives that accept `null` give no selector, as two that fix one
   value. **Test**: `KeySelectionTest.selectsTheAlternativeWhoseNullableReferenceAcceptsANullKey` (verdict of networknt in
   both dialects).
+- [x] F2 The held alternatives were flat copies: each failing composition copied the anomalies of each alternative
+  (`Frame.anomalies()`, then `List.copyOf`), and an alternative that restates a recursive property holds every level
+  below, so memory was quadratic in the depth (out of memory at 16,000 levels with a 2 GB heap). An alternative now
+  holds `internal/SharedAnomalies`, an immutable list over the items and segments of its frame, which
+  `Anomaly.Alternative` keeps as it is; the identity of a composition anomaly in a merge sums up each held list by a
+  digest of its anomalies computed through its segments, each segment once, and compares two held lists anomaly by
+  anomaly only when their digests are equal. **Test**:
+  `DeepJoinPerformanceTest.holdsTheAlternativesOfAHundredThousandFailingCompositionsWithoutCopyingThem` (100,000 levels
+  under 5 s in the 512 MB of the test JVM), `FrameTest.holdsItsAnomaliesAsAListThatSharesItsSegments`,
+  `CompositionTest.keepsOnceTwoIdenticalCompositionAnomaliesOfDistinctShapes`. **Done**: the model of the review takes
+  0.6 s at 100,000 levels, and completes in a 256 MB heap.
 
 The memo of the finished checks stays exact (container, shape and path, all by identity but the path) and confined to
 the `Containers` of one validation. With many alternatives, it holds one shared segment per finished container check that

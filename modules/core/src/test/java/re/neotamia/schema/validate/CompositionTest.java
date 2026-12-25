@@ -90,6 +90,23 @@ class CompositionTest {
     }
 
     @Test
+    void keepsOnceTwoIdenticalCompositionAnomaliesOfDistinctShapes() {
+        final SchemaDocument document = SchemaDocument
+                .of(Schemas.any().allOf(Schemas.any().anyOf(Schemas.string(), Schemas.object().property("a", Schemas.list(Schemas.integer()))),
+                        Schemas.any().anyOf(Schemas.string(), Schemas.object().property("a", Schemas.list(Schemas.integer())))).build());
+
+        final ValidationReport report = validate(document, map("a", List.of("x", "y")));
+
+        assertEquals(1, report.anomalies().size(), "the two members hold equal alternatives through distinct frames: one fact about the value");
+        assertEquals(List.of("$.a[0]", "$.a[1]"),
+                report.anomalies().getFirst().alternatives().get(1).anomalies().stream().map(a -> a.path().toString()).toList());
+        final SchemaDocument different = SchemaDocument
+                .of(Schemas.any().allOf(Schemas.any().anyOf(Schemas.string(), Schemas.object().property("a", Schemas.list(Schemas.integer()))),
+                        Schemas.any().anyOf(Schemas.string(), Schemas.object().property("a", Schemas.list(Schemas.bool())))).build());
+        assertEquals(2, validate(different, map("a", List.of("x", "y"))).anomalies().size(), "other held anomalies are another anomaly");
+    }
+
+    @Test
     void evaluatesTheOwnKeywordsBeforeTheParts() {
         final SchemaDocument document = SchemaDocument.of(Schemas.integer().minimum(10).allOf(Schemas.integer().maximum(5)).build());
 

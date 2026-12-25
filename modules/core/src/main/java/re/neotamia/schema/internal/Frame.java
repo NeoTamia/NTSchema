@@ -1,5 +1,6 @@
 package re.neotamia.schema.internal;
 
+import java.util.AbstractList;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -9,6 +10,7 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -190,6 +192,17 @@ final class Frame {
     }
 
     /**
+     * The anomalies received, as a list that shares the segments of the frame: what an alternative of a composition holds. A flat copy would repeat, at every
+     * level of a recursion through one alternative, the anomalies of every level below.
+     *
+     * @return an immutable list, in the order of {@link #anomalies()}
+     */
+    List<Anomaly> held() {
+        if (!records || items == null) return anomalies();
+        return new SharedAnomalies(List.copyOf(items), count);
+    }
+
+    /**
      * The number of anomalies received.
      *
      * @return the number
@@ -251,7 +264,7 @@ final class Frame {
     /**
      * One item of a recording frame: an anomaly at its position, or a segment of them.
      */
-    private sealed interface Item permits Leaf, Segment, Moved {
+    sealed interface Item permits Leaf, Segment, Moved {
 
         /** The first position of the item: the one of the anomaly, or the one of the value a segment covers. */
         Position start();
@@ -272,7 +285,7 @@ final class Frame {
      * @param anomaly the anomaly
      * @param position the position
      */
-    private record Leaf(Anomaly anomaly, Position position) implements Item {
+    record Leaf(Anomaly anomaly, Position position) implements Item {
 
         @Override
         public Position start() {
@@ -307,6 +320,8 @@ final class Frame {
         private final boolean failed;
         /** The segments recorded at this base whose anomalies are all in this one: those a merge opened at its base to build it. */
         private final Set<Segment> components;
+        /** The digest of the anomalies of the segment, computed once by a table of identities: it depends on their content alone. */
+        private Digest digest;
 
         private Segment(List<Item> items, Position base, Set<Segment> components) {
             this.items = items;
@@ -336,6 +351,11 @@ final class Frame {
             return base;
         }
 
+        /** The items of the segment, in order. */
+        List<Item> items() {
+            return items;
+        }
+
         @Override
         public Position start() {
             return base;
@@ -363,7 +383,7 @@ final class Frame {
      * @param segment the segment
      * @param base the position of its value here
      */
-    private record Moved(Segment segment, Position base) implements Item {
+    record Moved(Segment segment, Position base) implements Item {
 
         @Override
         public Position start() {
@@ -397,6 +417,16 @@ final class Frame {
         Position apply(Position position) {
             return position.rebase(from, to);
         }
+    }
+
+    /**
+     * The segment an item that is not a leaf shares: itself, or the one it moves.
+     *
+     * @param item a segment, or a moved one
+     * @return the segment
+     */
+    static Segment segmentOf(Item item) {
+        return item instanceof Moved moved ? moved.segment() : (Segment) item;
     }
 
     /** Gives the anomalies of a segment in order, opening the segments it holds with an explicit stack. */
@@ -568,11 +598,6 @@ final class Frame {
             return false;
         }
 
-        /** The segment an item that is not a leaf shares: itself, or the one it moves. */
-        private static Segment segmentOf(Item item) {
-            return item instanceof Moved moved ? moved.segment() : (Segment) item;
-        }
-
         /**
          * The items of a frame in data order: as they are when they already are, which is the case of every frame of the traversal, else its anomalies sorted
          * stably by position.
@@ -666,11 +691,12 @@ final class Frame {
 
     /**
      * The identities of the anomalies of one validation: what makes two anomalies identical (the same path, category, severity, expectation, found value,
-     * message, cycle target and held anomalies), as one canonical key per identity. The keys are interned: two equal held anomalies have one key, so the key of
-     * an anomaly that holds others compares their keys by reference, without walking the nesting again.
+     * message, cycle target and held anomalies), as one canonical key per identity, computed once per anomaly.
      *
      * <p>
-     * Confined to the thread of its validation, like the frames.
+     * The held anomalies of a composition are not flattened: each held list is summed up by a {@link Digest} of its anomalies, computed through the segments it
+     * shares, each segment once; two keys whose fields and digests are equal compare their held lists anomaly by anomaly, through canonical keys, which only
+     * happens for true duplicates. Confined to the thread of its validation, like the frames.
      */
     static final class Keys {
 
@@ -685,8 +711,8 @@ final class Frame {
         }
 
         /**
-         * The key of an anomaly, computed once per instance. The held anomalies are keyed first, with an explicit stack: a report nested ten thousand times
-         * deep has no recursion here.
+         * The key of an anomaly, computed once per instance. The held anomalies and the segments they share are keyed first, with an explicit stack: a report
+         * nested ten thousand times deep has no recursion here.
          *
          * @param anomaly the anomaly
          * @return its canonical key
@@ -694,33 +720,111 @@ final class Frame {
         Key of(Anomaly anomaly) {
             final Key known = byAnomaly.get(anomaly);
             if (known != null) return known;
-            final Deque<Anomaly> pending = new ArrayDeque<>();
+            final Deque<Object> pending = new ArrayDeque<>();
             pending.push(anomaly);
             while (!pending.isEmpty()) {
-                final Anomaly current = pending.peek();
-                if (byAnomaly.containsKey(current)) {
+                final Object current = pending.peek();
+                if (current instanceof Segment segment) {
+                    if (segment.digest == null && ready(segment.items(), pending)) segment.digest = digest(segment.items());
+                    if (segment.digest != null) pending.pop();
+                    continue;
+                }
+                final Anomaly next = (Anomaly) current;
+                if (byAnomaly.containsKey(next)) {
                     pending.pop();
                     continue;
                 }
-                final List<Anomaly> held = Held.of(current);
+                final List<List<Anomaly>> held = Held.lists(next);
                 boolean ready = true;
-                for (Anomaly inner : held) {
-                    if (!byAnomaly.containsKey(inner)) {
-                        pending.push(inner);
-                        ready = false;
-                    }
+                for (List<Anomaly> list : held) {
+                    ready &= list instanceof SharedAnomalies shared ? ready(shared.items(), pending) : readyAnomalies(list, pending);
                 }
                 if (!ready) continue;
                 pending.pop();
-                final List<Integer> inner = new ArrayList<>(held.size());
-                for (Anomaly each : held) {
-                    inner.add(byAnomaly.get(each).id);
+                final List<Long> digests = new ArrayList<>(2 * held.size());
+                for (List<Anomaly> list : held) {
+                    final Digest digest = list instanceof SharedAnomalies shared ? digest(shared.items()) : digestOf(list);
+                    digests.add(digest.count());
+                    digests.add(digest.hash());
                 }
-                final Key canonical = interned.computeIfAbsent(new Key(current, Held.shape(current), inner), key -> key);
-                if (canonical.id < 0) canonical.id = interned.size();
-                byAnomaly.put(current, canonical);
+                byAnomaly.put(next, interned.computeIfAbsent(new Key(this, next, Held.shape(next), digests, held), key -> key));
             }
             return byAnomaly.get(anomaly);
+        }
+
+        /** Tells whether every anomaly and segment of some items is keyed, and pushes those that are not. */
+        private boolean ready(List<Item> items, Deque<Object> pending) {
+            boolean ready = true;
+            for (Item item : items) {
+                if (item instanceof Leaf leaf) {
+                    ready &= readyAnomalies(List.of(leaf.anomaly()), pending);
+                } else if (segmentOf(item).digest == null) {
+                    pending.push(segmentOf(item));
+                    ready = false;
+                }
+            }
+            return ready;
+        }
+
+        private boolean readyAnomalies(List<Anomaly> anomalies, Deque<Object> pending) {
+            boolean ready = true;
+            for (Anomaly anomaly : anomalies) {
+                if (!byAnomaly.containsKey(anomaly)) {
+                    pending.push(anomaly);
+                    ready = false;
+                }
+            }
+            return ready;
+        }
+
+        /** The digest of items whose anomalies and segments are keyed. */
+        private Digest digest(List<Item> items) {
+            Digest digest = Digest.EMPTY;
+            for (Item item : items) {
+                digest = digest.then(item instanceof Leaf leaf ? Digest.of(byAnomaly.get(leaf.anomaly())) : segmentOf(item).digest);
+            }
+            return digest;
+        }
+
+        private Digest digestOf(List<Anomaly> anomalies) {
+            Digest digest = Digest.EMPTY;
+            for (Anomaly anomaly : anomalies) {
+                digest = digest.then(Digest.of(byAnomaly.get(anomaly)));
+            }
+            return digest;
+        }
+
+        /** The canonical keys of a list whose anomalies are keyed, read lazily, for the comparison of two held lists. */
+        private List<Key> keys(List<Anomaly> anomalies) {
+            return new AbstractList<>() {
+
+                @Override
+                public Key get(int index) {
+                    return byAnomaly.get(anomalies.get(index));
+                }
+
+                @Override
+                public Iterator<Key> iterator() {
+                    final Iterator<Anomaly> each = anomalies.iterator();
+                    return new Iterator<>() {
+
+                        @Override
+                        public boolean hasNext() {
+                            return each.hasNext();
+                        }
+
+                        @Override
+                        public Key next() {
+                            return byAnomaly.get(each.next());
+                        }
+                    };
+                }
+
+                @Override
+                public int size() {
+                    return anomalies.size();
+                }
+            };
         }
 
         /**
@@ -734,25 +838,55 @@ final class Frame {
     }
 
     /**
-     * The identity of an anomaly: its fields, the shape of what it holds (the indexes of its alternatives, the key and index of its selection) and the ids of
-     * the canonical keys of the anomalies it holds. Two equal held anomalies have one canonical key, hence one id, so the comparison never walks the nesting.
+     * The anomalies of a sequence summed up so that the digest of two sequences one after the other comes from their digests alone: their number, and a
+     * polynomial hash of their keys, with the power of the base the sequence spans. The grouping of the anomalies into segments does not change it.
+     *
+     * @param count the number of anomalies
+     * @param hash the hash
+     * @param power the base raised to the number of anomalies
+     */
+    record Digest(long count, long hash, long power) {
+
+        private static final long BASE = 0x9E3779B97F4A7C15L;
+
+        static final Digest EMPTY = new Digest(0, 0, 1);
+
+        static Digest of(Key key) {
+            return new Digest(1, key.hashCode(), BASE);
+        }
+
+        Digest then(Digest next) {
+            return new Digest(count + next.count, hash * next.power + next.hash, power * next.power);
+        }
+    }
+
+    /**
+     * The identity of an anomaly: its fields, the shape of what it holds (the indexes of its alternatives, the key and index of its selection) and the digest
+     * of each list of held anomalies; two keys equal on all of these compare their held lists through the canonical keys of their anomalies.
      */
     static final class Key {
 
+        private final Keys keys;
         private final List<Object> fields;
+        private final List<List<Anomaly>> held;
         private final int hash;
-        /** The number of the canonical key in its table, from 1; {@code -1} until the key is interned. */
-        private int id = -1;
 
-        Key(Anomaly anomaly, List<Object> shape, List<Integer> held) {
+        Key(Keys keys, Anomaly anomaly, List<Object> shape, List<Long> digests, List<List<Anomaly>> held) {
+            this.keys = keys;
             this.fields = Arrays.asList(anomaly.path(), anomaly.category(), anomaly.severity(), anomaly.expected(), anomaly.found(), anomaly.message(),
-                    anomaly.cycleTarget(), shape, held);
+                    anomaly.cycleTarget(), shape, digests);
+            this.held = held;
             this.hash = fields.hashCode();
         }
 
         @Override
         public boolean equals(Object other) {
-            return other instanceof Key that && hash == that.hash && fields.equals(that.fields);
+            return other instanceof Key that && hash == that.hash && fields.equals(that.fields) && canonical().equals(that.canonical());
+        }
+
+        /** The held lists as the canonical keys of their anomalies. */
+        private List<List<Key>> canonical() {
+            return held.stream().map(keys::keys).toList();
         }
 
         @Override
@@ -762,17 +896,18 @@ final class Frame {
     }
 
     /**
-     * The anomalies an anomaly holds, for its identity: those of its alternatives in order, then those of its selection, and the shape that places them (the
-     * index of each alternative and its number of anomalies, the key and the index of the selection).
+     * The anomalies an anomaly holds, for its identity: the list of each alternative in order, then the one of its selection, and the shape that places them
+     * (the index of each alternative and its number of anomalies, the key and the index of the selection).
      */
     private static final class Held {
 
         private Held() {}
 
-        static List<Anomaly> of(Anomaly anomaly) {
-            final List<Anomaly> held = new ArrayList<>();
-            anomaly.alternatives().forEach(alternative -> held.addAll(alternative.anomalies()));
-            anomaly.selection().ifPresent(selection -> held.addAll(selection.anomalies()));
+        static List<List<Anomaly>> lists(Anomaly anomaly) {
+            if (anomaly.alternatives().isEmpty() && anomaly.selection().isEmpty()) return List.of();
+            final List<List<Anomaly>> held = new ArrayList<>();
+            anomaly.alternatives().forEach(alternative -> held.add(alternative.anomalies()));
+            anomaly.selection().ifPresent(selection -> held.add(selection.anomalies()));
             return held;
         }
 

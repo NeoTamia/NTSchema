@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.UnaryOperator;
 import re.neotamia.schema.internal.JsonText;
+import re.neotamia.schema.internal.SharedAnomalies;
 
 /**
  * One anomaly of a validation: where, what, how serious, what was expected and what was found.
@@ -390,7 +391,9 @@ public final class Anomaly {
          */
         public static Alternative of(int index, List<Anomaly> anomalies) {
             if (index < 0) throw new IllegalArgumentException("The index of an alternative is zero or more, found " + index + ".");
-            return new Alternative(index, List.copyOf(Objects.requireNonNull(anomalies, "The anomalies of an alternative must not be null.")));
+            Objects.requireNonNull(anomalies, "The anomalies of an alternative must not be null.");
+            // The anomalies the validator holds share the segments of their frame: immutable, they are kept as they are, not copied.
+            return new Alternative(index, anomalies instanceof SharedAnomalies ? anomalies : List.copyOf(anomalies));
         }
 
         /**

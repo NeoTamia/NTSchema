@@ -68,6 +68,39 @@ class DeepJoinPerformanceTest {
         assertEquals("$" + ".c".repeat(LEVELS) + ".v", report.anomalies().getLast().path().toString());
     }
 
+    /**
+     * A failing composition at every level whose alternative restates the recursive property: each {@code no-alternative-matches} holds the anomalies of its
+     * first alternative, which hold every level below, so a flat copy of each held list was quadratic in the depth (out of memory at 16,000 levels with a 2 GB
+     * heap, a review of phase 2). The held alternatives share the segments of their frames instead. The test JVM has the default heap of Gradle, 512 MB.
+     */
+    @Test
+    void holdsTheAlternativesOfAHundredThousandFailingCompositionsWithoutCopyingThem() {
+        final int levels = 100_000;
+        final SchemaDocument document = SchemaDocument.builder()
+                .define("N",
+                        Schemas.object().property("v", Schemas.integer()).property("next", Schemas.ref("N").nullable(true))
+                                .anyOf(Schemas.object().open().property("next", Schemas.ref("N").nullable(true)), Schemas.object().open().required("zz")))
+                .root(Schemas.ref("N")).build();
+        Object data = "bad";
+        for (int level = 0; level < levels; level++) {
+            final Map<String, Object> next = new LinkedHashMap<>();
+            next.put("v", 1);
+            next.put("next", data);
+            data = next;
+        }
+        final Object chain = data;
+        final Validator validator = Validator.of(document);
+
+        final ValidationReport report = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> validator.validate(chain),
+                "a held alternative shares the anomalies of its frame");
+
+        assertEquals(levels + 1, report.anomalies().size(), "one no-alternative-matches per level and the wrong-type of the leaf");
+        final Anomaly first = report.anomalies().getFirst();
+        assertEquals(Category.NO_ALTERNATIVE_MATCHES, first.category());
+        assertEquals(levels, first.alternatives().getFirst().anomalies().size(), "the first alternative holds every level below and the leaf");
+        assertEquals("$" + ".next".repeat(levels), first.alternatives().getFirst().anomalies().getLast().path().toString());
+    }
+
     /** {@code {"v": "bad", "c": {"v": "bad", "c": …}}} over a number of levels, with {@code v} before {@code c} in the order of the data. */
     private static Object nested(int levels) {
         Map<String, Object> current = Map.of("v", "bad");

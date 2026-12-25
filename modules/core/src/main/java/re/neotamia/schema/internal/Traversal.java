@@ -632,13 +632,13 @@ public final class Traversal {
             anomaly = Anomaly.builder(composite.check.path(), Category.NO_ALTERNATIVE_MATCHES).severity(options.severityOf(Category.NO_ALTERNATIVE_MATCHES))
                     .message("No alternative matches: " + frames.length + " tried.");
             for (int index = 0; index < frames.length; index++) {
-                anomaly.alternative(index, frames[index].anomalies());
+                anomaly.alternative(index, frames[index].held());
             }
         } else {
             anomaly = Anomaly.builder(composite.check.path(), Category.SEVERAL_ALTERNATIVES_MATCH)
                     .severity(options.severityOf(Category.SEVERAL_ALTERNATIVES_MATCH)).message("Several alternatives match: " + indexes(matching) + ".");
             for (int index : matching) {
-                anomaly.alternative(index, frames[index].anomalies());
+                anomaly.alternative(index, frames[index].held());
             }
         }
         parts.add(composite.leaf(anomaly.expected(expected).foundValue(composite.value()).build()));
@@ -659,7 +659,7 @@ public final class Traversal {
                 return;
             }
             anomaly.message("No alternative matches: the alternative " + choice.selected + " selected by " + JsonText.quote(key) + " fails.")
-                    .alternative(choice.selected, frame.anomalies()).selection(Anomaly.Selection.selected(key, choice.selected));
+                    .alternative(choice.selected, frame.held()).selection(Anomaly.Selection.selected(key, choice.selected));
         } else {
             anomaly.message("No alternative matches: " + JsonText.quote(key) + choice.unselected)
                     .selection(Anomaly.Selection.unselected(key, List.of(choice.keyAnomaly)));

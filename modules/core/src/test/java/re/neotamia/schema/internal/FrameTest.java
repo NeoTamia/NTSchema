@@ -4,12 +4,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import org.junit.jupiter.api.Test;
 import re.neotamia.schema.Schema;
 import re.neotamia.schema.SchemaDocument;
@@ -387,6 +390,40 @@ class FrameTest {
         final Frame twice = new Frame(false);
         twice.merge(List.of(merged, again));
         assertEquals(List.of("$ wrong-type", "$ not-in-enum"), render(twice.anomalies()), "a covered segment met again adds nothing");
+    }
+
+    @Test
+    void holdsItsAnomaliesAsAListThatSharesItsSegments() {
+        final Frame.Position child = Frame.Position.ROOT.child(0);
+        final Frame inner = new Frame(true);
+        inner.add(anomaly(Path.root().key("a"), Category.WRONG_TYPE, Severity.ERROR, "text"), child);
+        inner.add(anomaly(Path.root().key("a").index(0), Category.WRONG_TYPE, Severity.ERROR, "text"), child.child(0));
+        final Frame.Segment segment = inner.fold(0, child);
+        final Frame frame = new Frame(true);
+        frame.add(anomaly(Path.root(), Category.INVALID_SIZE, Severity.ERROR, "size >= 3"), Frame.Position.ROOT);
+        frame.replay(segment, child);
+        frame.replay(segment, Frame.Position.ROOT.child(1));
+        frame.add(anomaly(Path.root().key("z"), Category.WRONG_TYPE, Severity.ERROR, "text"), Frame.Position.ROOT.child(2));
+
+        final List<Anomaly> held = frame.held();
+
+        assertEquals(frame.anomalies(), held, "the same anomalies, in the same order");
+        assertEquals(6, held.size());
+        assertEquals("$.a[0]", held.get(4).path().toString(), "read through a moved segment");
+        assertEquals("$.z", held.get(5).path().toString());
+        assertEquals("$", held.getFirst().path().toString());
+        assertThrows(IndexOutOfBoundsException.class, () -> held.get(6));
+        assertThrows(IndexOutOfBoundsException.class, () -> held.get(-1));
+        final Iterator<Anomaly> each = held.iterator();
+        for (int index = 0; index < 6; index++) each.next();
+        assertFalse(each.hasNext());
+        assertThrows(NoSuchElementException.class, each::next);
+        assertThrows(UnsupportedOperationException.class, () -> held.add(held.getFirst()), "immutable");
+        assertTrue(held instanceof SharedAnomalies);
+        assertEquals(List.of(), new Frame(true).held(), "a frame without anomaly holds none");
+        final Frame flat = new Frame(false);
+        flat.add(anomaly(Path.root(), Category.WRONG_TYPE, Severity.ERROR, "text"), null);
+        assertEquals(flat.anomalies(), flat.held(), "a frame outside a Join holds its plain list");
     }
 
     @Test
