@@ -932,19 +932,22 @@ duplication.
 a project that only uses the core does not have the Kotlin runtime: `./gradlew :modules:kotlin:test`, then the
 commands of T063.
 
-- [ ] T060 [US5] Write `modules/kotlin/src/test/kotlin/re/neotamia/schema/kotlin/DslEquivalenceTest.kt`, which
+- [X] T060 [US5] Write `modules/kotlin/src/test/kotlin/re/neotamia/schema/kotlin/DslEquivalenceTest.kt`, which
   must be red (US5 sc. 1; kotlin-dsl contract "Checks"): for the example of the kotlin-dsl contract and for the
-  golden cases of the core (`example`, `all-shapes`, `metadata`, `numbers` with `bigInteger`, `escaping`,
-  `local-formats`, `ref-neighbors`, `definitions-named`, `recursive`), rebuilt in Kotlin (the module has no
-  access to the test classes of the core), the document is built twice: by the DSL, and by the Java builders
-  (`Schemas.…`) called from Kotlin. `doc.toJson()` and `doc.toJson(Dialect.DRAFT_2020_12)` are identical
-  between the two, and equal to the golden `modules/core/src/test/resources/golden/<case>.<dialect>.json` (read
-  by a path relative to the module, `../core/src/test/resources/golden/`). The build cache being enabled,
-  declare that folder as input of the test in `modules/kotlin/build.gradle.kts`:
-  `tasks.test { inputs.dir(layout.projectDirectory.dir("../core/src/test/resources/golden")).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("coreGolden") }`
-  (otherwise a modified golden does not rerun the test). **Expected red**: does not compile (`schemaDocument`
-  absent). Depends on US1, US3 and US4 (2020-12 golden files and definition cases).
-- [ ] T061 [US5] Write `modules/kotlin/src/test/kotlin/re/neotamia/schema/kotlin/DslMetadataTest.kt`, which must
+  12 golden cases of the core (`example`, `all-shapes`, `metadata`, `numbers` with `bigInteger`, `escaping`,
+  `local-formats`, `ref-neighbors`, `definitions-named`, `definitions-extracted`, `extraction-scope`,
+  `extraction-segments`, `recursive`), rebuilt in Kotlin (the module has no access to the test classes of the
+  core), the document is built twice: by the DSL, and by the Java builders (`Schemas.…`) called from Kotlin.
+  `doc.toJson()` and `doc.toJson(Dialect.DRAFT_2020_12)` are identical between the two, and equal to the golden
+  `modules/core/src/test/resources/golden/<case>.<dialect>.json`; a golden file of the core without its DSL case
+  fails the test. The test reads the folder from the `goldenFolder` system property, which
+  `modules/kotlin/build.gradle.kts` passes through a `GoldenFolder` `CommandLineArgumentProvider` added to
+  `tasks.test { jvmArgumentProviders }`: the folder `../core/src/test/resources/golden` is an
+  `@InputDirectory` with `PathSensitivity.RELATIVE`, so a modified golden reruns the test although the build
+  cache is enabled, and its absolute path is not an input (a `systemProperty(...)` would make it one, and a
+  checkout elsewhere would miss the cache). **Expected red**: does not compile (`schemaDocument` absent).
+  Depends on US1, US3 and US4 (2020-12 golden files and definition cases).
+- [X] T061 [US5] Write `modules/kotlin/src/test/kotlin/re/neotamia/schema/kotlin/DslMetadataTest.kt`, which must
   be red: `default = null` assigned gives `hasDefault()`; not assigned, no default; `deprecated = ""` gives the
   `Deprecated.` message; `nullable = true`; `extension(…)` in order; `obj { open() }`, `additional(…)`,
   `allowExtra(…)`; `doc.validate(data, validationOptions { severity(Category.UNKNOWN_KEY, Severity.WARNING) })`
@@ -952,7 +955,7 @@ commands of T063.
   `schema { string(minLength = 1) }` == `Schemas.string().minLength(1).build()`;
   `schemaDocument { id = "https://example.com/x.json"; root(obj {}) }` writes `$id` and `SchemaDocument.id()`
   is that URI; without `id`, no `$id`. **Expected red**: does not compile. Depends on T060.
-- [ ] T062 [US5] Implement the DSL of the kotlin-dsl contract, KDoc on every public symbol:
+- [X] T062 [US5] Implement the DSL of the kotlin-dsl contract, KDoc on every public symbol:
   `modules/kotlin/src/main/kotlin/re/neotamia/schema/kotlin/SchemaDsl.kt` (`SchemaDsl`, `schemaDocument`,
   `schema`, `DocumentScope`), `modules/kotlin/src/main/kotlin/re/neotamia/schema/kotlin/Builders.kt`
   (`ShapeFactory`, `MetaScope`, `ObjectScope`),
@@ -963,7 +966,7 @@ commands of T063.
   three files is preceded by a `/** … */` block, and note it in the log of the task. The check by Dokka stays
   deferred (plan, "Open points"). **Done when**: `./gradlew :modules:kotlin:build` exits with code 0, and the
   KDoc review is done. Depends on T060 and T061.
-- [ ] T063 [US5] Check the isolation (US5 sc. 2; SC-004):
+- [X] T063 [US5] Check the isolation (US5 sc. 2; SC-004):
   `./gradlew :modules:core:dependencies --configuration runtimeClasspath` shows `No dependencies`;
   `./gradlew :modules:core:generatePomFileForMavenPublication :modules:kotlin:generatePomFileForMavenPublication`,
   then `grep -c '<dependencies>' modules/core/build/publications/maven/pom-default.xml` shows `0` and the POM of
