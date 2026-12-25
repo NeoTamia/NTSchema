@@ -6,6 +6,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -16,6 +17,10 @@ import java.util.Optional;
 import java.util.SequencedMap;
 import java.util.Set;
 import java.util.regex.Pattern;
+import re.neotamia.schema.internal.Traversal;
+import re.neotamia.schema.validate.Anomaly;
+import re.neotamia.schema.validate.ValidationOptions;
+import re.neotamia.schema.validate.ValidationReport;
 
 /**
  * A whole schema: one root shape, named definitions and an optional identifier.
@@ -27,7 +32,9 @@ import java.util.regex.Pattern;
  * <ol>
  * <li>a reference to a definition that does not exist;
  * <li>a cycle of references that crosses no container ({@code A = ref(B)} and {@code B = ref(A)}), which would make the validation loop without consuming any
- * data.
+ * data;
+ * <li>a default value that does not conform to its shape, checked with the default severities: a warning is tolerated (a whole decimal given for an integer),
+ * an error is refused.
  * </ol>
  *
  * <p>
@@ -203,7 +210,7 @@ public final class SchemaDocument {
         public Builder define(String name, Schema schema) {
             Objects.requireNonNull(name, "The name of a definition must not be null.");
             Objects.requireNonNull(schema, "The shape of a definition must not be null.");
-            if (definitionNames.contains(name)) {
+            if (definitions.containsKey(name)) {
                 duplicates.add(name);
             }
             definitionNames.add(name);
@@ -277,7 +284,31 @@ public final class SchemaDocument {
             }
             refuseMissingReferences();
             refuseReferenceCycles();
-            return new SchemaDocument(root, definitions, id);
+            final SchemaDocument document = new SchemaDocument(root, definitions, id);
+            checkDefaults(document);
+            return document;
+        }
+
+        /**
+         * Rule 3 of data-model.md: each default value conforms to its shape. The check happens here, and not at the {@code build()} of the shape, because a
+         * shape may contain references that only resolve in the document.
+         */
+        private void checkDefaults(SchemaDocument document) {
+            final List<SchemaLocation> withDefault = new ArrayList<>();
+            for (SchemaLocation location : shapes()) {
+                if (location.schema().metadata().hasDefault()) withDefault.add(location);
+            }
+            if (withDefault.isEmpty()) return;
+            final Traversal traversal = new Traversal(document, ValidationOptions.defaults());
+            for (SchemaLocation location : withDefault) {
+                final Metadata metadata = location.schema().metadata();
+                final ValidationReport report = traversal.validate(location.schema(), metadata.defaultValue());
+                if (report.isSuccess()) continue;
+                final Anomaly anomaly = report.errors().getFirst();
+                final String inside = anomaly.path().isRoot() ? "" : " at " + anomaly.path();
+                throw new InvalidSchemaException(location.path().isEmpty() ? "root" : location.path(),
+                        "the default value does not conform to its shape" + inside + ": " + anomaly.message());
+            }
         }
 
         private void refuseMissingReferences() {
@@ -288,17 +319,24 @@ public final class SchemaDocument {
             }
         }
 
+        /**
+         * Rule 2 of data-model.md: no cycle of references without a container. A definition whose references end on another shape is remembered, so the walk of
+         * each chain stops at the first definition already known to end, and a chain of n references costs n steps instead of n²/2.
+         */
         private void refuseReferenceCycles() {
+            final Set<String> ending = new HashSet<>();
             for (String name : definitions.keySet()) {
                 final Set<String> seen = new LinkedHashSet<>();
                 Schema current = definitions.get(name);
-                while (current instanceof RefSchema ref) {
+                while (current instanceof RefSchema ref && !ending.contains(ref.name())) {
                     if (!seen.add(ref.name())) {
                         throw new InvalidSchemaException("definitions." + name,
                                 "the references form a cycle without a container: " + seen + " -> " + ref.name());
                     }
                     current = definitions.get(ref.name());
                 }
+                ending.add(name);
+                ending.addAll(seen);
             }
         }
 

@@ -26,14 +26,14 @@ Core categories. The Java constants carry the name given in `Category`.
 |---|---|---|---|---|---|
 | `missing-value` | `MISSING_VALUE` | ERROR | `null` value present for a non-`nullable` shape | `integer` | `null` |
 | `unknown-key` | `UNKNOWN_KEY` | ERROR | key not declared in a closed object | `one of: host, port` | `"prot"` |
-| `wrong-type` | `WRONG_TYPE` | ERROR | wrong JSON type, Java type outside the generic model, `NaN` or infinity, non-whole decimal for an integer, non-text key of a `Map` (reported at the path of the dictionary: a non-text key has no `PathSegment`) | `integer` | `"abc"`, `<java.time.LocalDate>`, `NaN` |
+| `wrong-type` | `WRONG_TYPE` | ERROR | wrong JSON type, Java type outside the generic model (also inside a free shape or the value of an undeclared key of an open object: expected `generic value`), `NaN` or infinity, non-whole decimal for an integer, non-text key of a `Map`, in any shape that holds one (expected `text key`, reported at the path of the map: a non-text key has no `PathSegment`), two keys of the same text in a `Map` (two `String` instances of an `IdentityHashMap`: expected `unique key`, found the text, reported once per text at the path of the map; only the first entry of the text is validated) | `integer` | `"abc"`, `<java.time.LocalDate>`, `NaN` |
 | `out-of-range` | `OUT_OF_RANGE` | ERROR | numeric bound not respected | `>= 1 and <= 65535` | `70000` |
 | `not-multiple-of` | `NOT_MULTIPLE_OF` | ERROR | `multipleOf` not respected | `multiple of 5` | `12` |
 | `invalid-format` | `INVALID_FORMAT` | ERROR | text format not respected (standard and local formats) | `date (RFC 3339 full-date)` | `"2026-13-01"` |
-| `pattern-mismatch` | `PATTERN_MISMATCH` | ERROR | pattern not respected | `match for ^[a-z]+$` | `"Abc"` |
+| `pattern-mismatch` | `PATTERN_MISMATCH` | ERROR | pattern not respected, or not decidable: a text too long for the regular expression engine (its stack overflows) is reported here, with a message that says so | `match for ^[a-z]+$` | `"Abc"` |
 | `invalid-length` | `INVALID_LENGTH` | ERROR | text length (in code points) outside the limits | `length >= 1` | `""` |
 | `invalid-size` | `INVALID_SIZE` | ERROR | size of a list, a dictionary or a tuple outside the limits | `size <= 5` | `list (6 items)` |
-| `duplicate` | `DUPLICATE` | ERROR | item equal to a previous item in a set (reported on the second one) | `unique items` | `"a"` |
+| `duplicate` | `DUPLICATE` | ERROR | item equal to a previous item in a set (reported on the second one); a cyclic item is a duplicate only of the same instance | `unique items` | `"a"` |
 | `not-in-enum` | `NOT_IN_ENUM` | ERROR | value outside the enumeration | `one of: "easy", "normal", "hard"` | `"Hard"` |
 | `decimal-for-integer` | `DECIMAL_FOR_INTEGER` | WARNING | decimal with a zero fractional part for an integer | `integer` | `25565.0` |
 | `cyclic-value` | `CYCLIC_VALUE` | ERROR | container that contains itself (not traversed a second time) | `acyclic value` | `list (cycle to $.a)` |
@@ -56,6 +56,10 @@ strict = `decimal-for-integer → ERROR` plus its own categories as `ERROR`.
   `decimal-for-integer`, then format, pattern, length, bounds, multiple, enumeration, size, duplicates, then
   the unknown keys and the children in the order of the data.
 - All the independent anomalies are reported (no stop at the first one).
+- A container shared by several paths (the same instance, a YAML alias) is reported at each of its
+  paths. One validated against a shape without any anomaly is not traversed again against that shape,
+  which changes no report; one with anomalies is, so the report holds them once per path, and a value
+  with exponentially many paths to an anomaly gives an exponentially long report.
 - An absent key never produces an anomaly.
 
 ## Path
@@ -96,18 +100,21 @@ Normalized form (`Path.toNormalizedPath()`): each key as `['…']`, each index a
 |---|---|
 | `null` | `null` |
 | `Boolean` | `true` / `false` |
-| integer (`Byte` … `BigInteger`) | decimal digits (`9223372036854775807`) |
+| integer (`Byte` … `BigInteger`) | decimal digits (`9223372036854775807`); beyond 64 digits, its size instead: `<integer of N bits>` (`N` the bit length of its magnitude, `<negative integer of N bits>` below zero), since writing out the digits of a huge number would cost seconds and megabytes |
 | finite `Float`, `Double` | `BigDecimal.valueOf(v).toString()` (`25565.0`, `1.0E+20`) for a `Double`; `new BigDecimal(Float.toString(v)).toString()` for a `Float`, so that `0.3f` gives `0.3` and not `0.30000001192092896` |
 | non-finite `Float`, `Double` | `NaN`, `Infinity`, `-Infinity` (the value is classified `wrong-type` before any conversion, never converted to `BigDecimal`) |
-| `BigDecimal` | `toString()` |
+| `BigDecimal` | `toString()`; when its unscaled value has more than 64 digits, its size instead: `<decimal of N bits, scale S>` (`<negative decimal of N bits, scale S>` below zero) |
 | `String` | JSON literal between quotes, escaped like the JSON output; beyond 64 code points, truncated to 64 followed by `…` before the closing quote |
-| `Map` | `object (N entries)` |
-| `List` | `list (N items)` |
+| `Map` | `object (N entries)`, `object (1 entry)` for a single entry |
+| `List` | `list (N items)`, `list (1 item)` for a single item |
+| container of a `cyclic-value` | `list (cycle to <path>)` or `object (cycle to <path>)`, `<path>` being the first occurrence of the container (`cycleTarget()`): `prefixed(Path)` moves it with the path of the anomaly |
 | other | `<full.name.of.the.Class>` |
 
 ## Line of `format()`
 
-One line per anomaly, ended by `\n`, in the order of the report:
+One line per anomaly, ended by `\n`, in the order of the report. A line break of the message, given by
+an integrator or generated from `expected` and `found` (a `pattern` that contains one, for example), is
+replaced by a space; the `expected` and `found` fields keep their text as is.
 
 ```text
 <SEVERITY> <path> [<code>] <message>

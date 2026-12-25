@@ -135,6 +135,11 @@ Context of the [plan](plan.md).
       refused (a trailing line break does not pass, as in an editor).
   - A shape cannot combine a local format and an explicit `pattern` (refused at construction): a single
     `pattern` is written.
+  - No check recurses once per character (FR-020): `java.util.regex` recurses for each repetition of a
+    group, so `uri` and `email` are read by single-pass scanners, and the regular expressions left (dates,
+    times, UUID, IP literals) only repeat groups a bounded number of times. A `pattern` of the author is
+    matched as is: when its match overflows the stack on a long text, the text gets a `pattern-mismatch`
+    whose message says the match could not be decided.
 - **Rationale**: clarification Q3; editors and third-party validators ignore unknown formats, so only a
   pattern gives the same verdict everywhere.
 - **Alternatives**: home-made formats (`local-date-time`), ignored by editors; `allOf` of two patterns to
@@ -262,7 +267,19 @@ Context of the [plan](plan.md).
   data**, as the [report-format contract](contracts/report-format.md#order-and-no-cascade) states it. After
   `wrong-type` or `missing-value`, the constraints of that value are skipped (no cascade). Cyclic data: an identity set of the containers present
   on the current path; a container met again gives a `cyclic-value` anomaly (error) and is not traversed.
-  JSON equality (enumerations, duplicates) is iterative too. The validated model is prepared once
+  Shared data (the same instance on several paths, a YAML alias): a container validated against a shape
+  without a single anomaly is not traversed again when another path leads to it against the same shape,
+  so `x = [x', x']` nested forty times costs forty containers, not 2^40 paths. Its result cannot depend on
+  the path: a clean traversal checked every value the container reaches, so it reaches no container of a
+  path that leads to it. A container with anomalies is traversed on each path, since each occurrence is
+  reported at its own path: the report of such data grows with the number of paths.
+  JSON equality (enumerations, duplicates) is iterative too. The duplicates of a set are only looked for
+  among the previous items of the same hash: a hash of the whole item, iterative, consistent with the
+  JSON equality (a number by its value modulo a random prime, whatever its type and its scale; an object
+  whatever the order of its keys; a list in order) and keyed by a secret drawn per validator (SipHash-2-4),
+  so that no data can be crafted to make its items collide. A set of n distinct items therefore costs
+  about n comparisons instead of n², whatever their depth, their size or their texts. A container shared
+  by several items is hashed once; a cyclic item is not a JSON value, and is a duplicate only of itself. The validated model is prepared once
   (`Validator.of`) and reusable across threads.
 - **Rationale**: FR-020/FR-028 (never an exception, including `StackOverflowError` on very deep data);
   stable report order (FR-021).
@@ -276,8 +293,9 @@ Context of the [plan](plan.md).
   mandatorily prefixed by a namespace `xxx:` (`ntconfig:precision-loss`), which avoids any collision with a
   future core category. `Severity` = enumeration `ERROR`, `WARNING`. `ValidationOptions` replaces the
   severity per category (Q1). Messages in English; for `unknown-key` and `not-in-enum`, the message suggests
-  the closest known value (Levenshtein distance ≤ 2, or equality ignoring case); it is a text, not a field
-  of the contract.
+  the closest known value (Levenshtein distance ≤ 2 and smaller than the length of the longer of the two
+  names, so that `ab` is never suggested for `x`, or equality ignoring case); it is a text, not a field of
+  the contract.
 - **Rationale**: clarifications Q1 and Q2; NTConfig needs the suggestion (spec 002 FR-043) and it also
   serves third parties.
 - **Alternatives**: Java enumeration (discarded by Q2); suggestions left to integrators (each one would

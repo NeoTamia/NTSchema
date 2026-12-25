@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeout;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -87,6 +88,19 @@ class SchemaDocumentTest {
                 () -> SchemaDocument.builder().define("A", Schemas.ref("B")).define("B", Schemas.ref("A")).root(Schemas.ref("A")).build());
 
         assertTrue(failure.getMessage().contains("[B, A] -> B"), "the cycle is listed in the order of the walk, not in a hash order: " + failure.getMessage());
+    }
+
+    @Test
+    void followsALongChainOfReferencesOnce() {
+        final int length = 50_000;
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+            final SchemaDocument.Builder builder = SchemaDocument.builder().root(Schemas.ref("D0"));
+            for (int index = 0; index < length; index++) builder.define("D" + index, Schemas.ref("D" + (index + 1)));
+            return builder.define("D" + length, Schemas.integer()).build();
+        }, "a definition is looked for among the others by its name, and each chain stops at the first reference known to end on a shape");
+        final InvalidSchemaException failure = assertThrows(InvalidSchemaException.class, () -> SchemaDocument.builder().define("E", Schemas.integer())
+                .define("A", Schemas.ref("E")).define("B", Schemas.ref("C")).define("C", Schemas.ref("B")).root(Schemas.ref("A")).build());
+        assertEquals("definitions.B", failure.location(), "a cycle is still found after a chain that ends");
     }
 
     @Test

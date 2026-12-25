@@ -21,14 +21,24 @@ extensions), the written tree and the validated data.
 
 - **In the model** (default, examples, enumeration, extensions): any other value, a `NaN`/infinity, a
   number written with more than 10 000 digits ([json-schema-output.md](contracts/json-schema-output.md#json-text)),
-  a non-text key or a cyclic structure makes the construction fail. The value is copied deeply into
-  unmodifiable `Map` (original iteration order preserved) and `List`.
+  a non-text key, two keys of the same text in one map or a cyclic structure makes the construction fail.
+  The value is copied deeply into unmodifiable `Map` (original iteration order preserved) and `List`.
 - **In the validated data**: any other value gives a `wrong-type` anomaly (found: name of the class), never
   an exception. A `NaN` or an infinity (`Float`, `Double`) is classified `wrong-type` before any conversion
   to `BigDecimal`, hence never converted; the found value is rendered `NaN`, `Infinity` or `-Infinity`.
 - **JSON equality** (enumeration, duplicates, check of the defaults): numbers equal by mathematical value
   (`1` == `1.0` == `BigDecimal("1.00")`), texts by exact equality (case included), objects by set of keys
-  and values, lists by order and values.
+  and values, lists by order and values. The keys are compared by their text, whatever the lookup of the
+  map (an `IdentityHashMap` compares them by identity, a sorted map by its comparator). A map with a non-text
+  key is outside the model and equal to no other map: it is reported `wrong-type` on its own, never as a
+  duplicate. A map holding two keys of the same text (two distinct `String` instances of an
+  `IdentityHashMap`) is no JSON object either, and equal to no other map: it is reported `wrong-type`
+  (expected `unique key`, found the text, at the path of the map, once per text), never as a duplicate;
+  the first entry of the text is validated, the next ones are not, since they would share its path. Any
+  other value outside the model, nested in a container, is equal only to itself (the same instance): its
+  own `equals` belongs to the data and is never called, since it could throw or overflow the stack. A
+  cyclic value is not a JSON value: in a set, it is a duplicate only of itself (the same instance), never
+  of another cycle of the same shape.
 - **Written equality** (`equals`/`hashCode` of the model): the same, except that objects compare their
   entries in iteration order, since the writer keeps it; see [java-api.md](contracts/java-api.md#shapes).
 
@@ -53,7 +63,7 @@ definition and without prefix at the root, for example `definitions.Server.prope
 
 `SchemaDocument.of(Schema)` creates a document without definitions.
 
-## Schema (shape) — `sealed interface`
+## Schema (shape): `sealed interface`
 
 Fields common to all shapes:
 
@@ -69,20 +79,22 @@ Shapes (`final` classes) and their own fields:
 | `StringSchema` | `minLength`, `maxLength` (`OptionalInt`, ≥ 0), `pattern` (`Optional<String>`), `format` (`Optional<StringFormat>`) | min ≤ max; pattern read in ECMA-262 (`u`) and compilable after check and translation (R8); local format and `pattern` mutually exclusive |
 | `IntegerSchema` | `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum` (`Optional<BigInteger>`), `multipleOf` (`Optional<BigInteger>`, > 0) | non-empty interval (e.g. min 5 / exclusiveMax 5 refused) |
 | `NumberSchema` | same bounds as `Optional<BigDecimal>`, `multipleOf` (`Optional<BigDecimal>`, > 0) | non-empty interval |
-| `BooleanSchema` | — | — |
-| `NullSchema` | — | `nullable` has no effect (always true) |
+| `BooleanSchema` | - | - |
+| `NullSchema` | - | `nullable` has no effect (always true) |
 | `EnumSchema` | `values` (`List<Object>`, JSON scalars, order preserved) | at least one value; no duplicate (JSON equality); `null` forbidden in the list (go through `nullable`) |
 | `ObjectSchema` | `properties` (`SequencedMap<String, Schema>`), `additional` (`Additional`: `CLOSED`, `OPEN` or `TYPED(Schema)`), `extraNames` (`SequencedSet<String>`) | unique names; `extraNames` only if `CLOSED`, without overlap with `properties`; default: `CLOSED` |
 | `ArraySchema` | `items` (`Schema`), `unique` (`boolean`; true = set), `minItems`, `maxItems` (`OptionalInt`) | min ≤ max |
 | `TupleSchema` | `items` (`List<Schema>`, ≥ 1) | exact size = number of shapes |
 | `MapSchema` | `values` (`Schema`), `minEntries`, `maxEntries` (`OptionalInt`) | min ≤ max |
-| `AnySchema` | — | any generic value, `null` included |
+| `AnySchema` | - | any generic value, `null` included; the validator traverses it like a declared container, so a value outside the model inside it is `wrong-type` (expected `generic value`), a non-text key of a map inside it is `wrong-type` (expected `text key`, at the path of the map), two keys of the same text in a map inside it are `wrong-type` (expected `unique key`, at the path of the map) and a container met again on its path is `cyclic-value` |
 | `RefSchema` | `name` (`String`) | syntactically valid name; existence checked by the document |
 
 Remarks:
 
 - Object **closed** by default: it is the common case of NTConfig (FR-003 of the NTConfig spec 001); `open()`
   and `additional(Schema)` are explicit.
+- The undeclared keys of an `open()` object, and the extra names of a closed one, take any generic value:
+  their values are checked as an `AnySchema`.
 - An object never has a mandatory property (FR-025).
 - `TupleSchema` requires exactly as many items as shapes (`wrong size` otherwise).
 
@@ -103,12 +115,12 @@ Rules: an extension name does not start with `$` and is not a keyword NTSchema w
 [json-schema-output.md](contracts/json-schema-output.md#reserved-keywords)); its values are generic JSON
 values.
 
-## StringFormat — `enum`
+## StringFormat (`enum`)
 
 `DATE`, `TIME`, `DATE_TIME`, `URI`, `EMAIL`, `UUID`, `LOCAL_DATE_TIME`, `LOCAL_TIME`. Writing and check:
 [research.md](research.md) R7.
 
-## Dialect — `enum`
+## Dialect (`enum`)
 
 `DRAFT_07` (default), `DRAFT_2020_12`. Changes only the written keywords (FR-011).
 
@@ -117,7 +129,7 @@ values.
 | Entity | Fields | Rules |
 |---|---|---|
 | `Path` | segments (persistent linked list) | `Path.root()`; `key(String)`, `index(int ≥ 0)` create a child; equality by segments |
-| `PathSegment` | `sealed`: `Key(String name)`, `Index(int index)` | — |
+| `PathSegment` | `sealed`: `Key(String name)`, `Index(int index)` | - |
 
 Text renderings: [report-format.md](contracts/report-format.md#path).
 
@@ -126,12 +138,12 @@ Text renderings: [report-format.md](contracts/report-format.md#path).
 | Field | Type | Rules |
 |---|---|---|
 | `code` | `String` | core: `[a-z0-9-]+`; integrator: `[a-z0-9-]+:[a-z0-9-]+` (mandatory namespace) |
-| `defaultSeverity` | `Severity` | — |
+| `defaultSeverity` | `Severity` | - |
 
 Equality and `hashCode` by `code`. List of the core categories:
 [report-format.md](contracts/report-format.md#categories).
 
-## Severity — `enum`
+## Severity (`enum`)
 
 `ERROR`, `WARNING`.
 
@@ -145,9 +157,11 @@ Equality and `hashCode` by `code`. List of the core categories:
 | `expected` | `String` | readable text, non-null (may be empty) |
 | `found` | `String` | rendering of the found value (see report-format) |
 | `message` | `String` | English, non-empty |
+| `cycleTarget` | `Optional<Path>` | for `cyclic-value`: path of the first occurrence of the container, rendered in `found` |
 
 Built by the validator, or by an integrator through `Anomaly.builder()`. `withSeverity(Severity)` and
-`prefixed(Path)` return a copy.
+`prefixed(Path)` return a copy; `prefixed(Path)` moves the `cycleTarget` too, with the `found` that renders
+it and the generated message.
 
 ## ValidationReport
 

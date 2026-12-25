@@ -1,0 +1,10 @@
+{
+  "date": "2026-01-01",
+  "time": "10:00:00Z",
+  "date-time": "2026-01-01T10:00:00Z",
+  "uri": "https://example.com/a?b=c#d",
+  "email": "joe.bloggs@example.com",
+  "uuid": "2eb8aa08-aa98-11ea-b4aa-73b441d16380",
+  "local-date-time": "2026-01-01T10:00",
+  "local-time": "10:00"
+}

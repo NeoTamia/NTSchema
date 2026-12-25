@@ -292,14 +292,16 @@ public final class Anomaly {
     public String expected();
     public String found();
     public String message();
+    public Optional<Path> cycleTarget();                              // first occurrence of a cyclic-value container
     public Anomaly withSeverity(Severity severity);
-    public Anomaly prefixed(Path base);
+    public Anomaly prefixed(Path base);                               // moves path and cycleTarget
     public static String render(@Nullable Object value);              // standard "found" rendering
     public static final class Builder {
         public Builder severity(Severity severity);                   // default: the one of the category
         public Builder expected(String expected);
         public Builder found(String found);
         public Builder foundValue(@Nullable Object value);            // = found(render(value))
+        public Builder foundCycle(String kind, Path target);          // found = "<kind> (cycle to <target>)"
         public Builder message(String message);                       // default: generated
         public Anomaly build();
     }
