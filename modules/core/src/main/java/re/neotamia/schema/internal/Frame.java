@@ -615,8 +615,8 @@ final class Frame {
 
     /**
      * The identities of the anomalies of one validation: what makes two anomalies identical (the same path, category, severity, expectation, found value,
-     * message and cycle target), as one canonical key per identity, computed once per anomaly. An anomaly of this phase holds no other anomaly, so its key is
-     * its fields alone; the held alternatives of a composition add theirs.
+     * message, cycle target and held anomalies), as one canonical key per identity. The keys are interned: two equal held anomalies have one key, so the key of
+     * an anomaly that holds others compares their keys by reference, without walking the nesting again.
      *
      * <p>
      * Confined to the thread of its validation, like the frames.
@@ -627,13 +627,42 @@ final class Frame {
         private final Map<Key, Key> interned = new HashMap<>();
 
         /**
-         * The key of an anomaly, computed once per instance.
+         * The key of an anomaly, computed once per instance. The held anomalies are keyed first, with an explicit stack: a report nested ten thousand times
+         * deep has no recursion here.
          *
          * @param anomaly the anomaly
          * @return its canonical key
          */
         Key of(Anomaly anomaly) {
-            return byAnomaly.computeIfAbsent(anomaly, key -> interned.computeIfAbsent(new Key(anomaly), canonical -> canonical));
+            final Key known = byAnomaly.get(anomaly);
+            if (known != null) return known;
+            final Deque<Anomaly> pending = new ArrayDeque<>();
+            pending.push(anomaly);
+            while (!pending.isEmpty()) {
+                final Anomaly current = pending.peek();
+                if (byAnomaly.containsKey(current)) {
+                    pending.pop();
+                    continue;
+                }
+                final List<Anomaly> held = Held.of(current);
+                boolean ready = true;
+                for (Anomaly inner : held) {
+                    if (!byAnomaly.containsKey(inner)) {
+                        pending.push(inner);
+                        ready = false;
+                    }
+                }
+                if (!ready) continue;
+                pending.pop();
+                final List<Integer> inner = new ArrayList<>(held.size());
+                for (Anomaly each : held) {
+                    inner.add(byAnomaly.get(each).id);
+                }
+                final Key canonical = interned.computeIfAbsent(new Key(current, Held.shape(current), inner), key -> key);
+                if (canonical.id < 0) canonical.id = interned.size();
+                byAnomaly.put(current, canonical);
+            }
+            return byAnomaly.get(anomaly);
         }
 
         /**
@@ -647,16 +676,19 @@ final class Frame {
     }
 
     /**
-     * The identity of an anomaly: its fields.
+     * The identity of an anomaly: its fields, the shape of what it holds (the indexes of its alternatives, the key and index of its selection) and the ids of
+     * the canonical keys of the anomalies it holds. Two equal held anomalies have one canonical key, hence one id, so the comparison never walks the nesting.
      */
     static final class Key {
 
         private final List<Object> fields;
         private final int hash;
+        /** The number of the canonical key in its table, from 1; {@code -1} until the key is interned. */
+        private int id = -1;
 
-        Key(Anomaly anomaly) {
+        Key(Anomaly anomaly, List<Object> shape, List<Integer> held) {
             this.fields = Arrays.asList(anomaly.path(), anomaly.category(), anomaly.severity(), anomaly.expected(), anomaly.found(), anomaly.message(),
-                    anomaly.cycleTarget());
+                    anomaly.cycleTarget(), shape, held);
             this.hash = fields.hashCode();
         }
 
@@ -668,6 +700,36 @@ final class Frame {
         @Override
         public int hashCode() {
             return hash;
+        }
+    }
+
+    /**
+     * The anomalies an anomaly holds, for its identity: those of its alternatives in order, then those of its selection, and the shape that places them (the
+     * index of each alternative and its number of anomalies, the key and the index of the selection).
+     */
+    private static final class Held {
+
+        private Held() {}
+
+        static List<Anomaly> of(Anomaly anomaly) {
+            final List<Anomaly> held = new ArrayList<>();
+            anomaly.alternatives().forEach(alternative -> held.addAll(alternative.anomalies()));
+            anomaly.selection().ifPresent(selection -> held.addAll(selection.anomalies()));
+            return held;
+        }
+
+        static List<Object> shape(Anomaly anomaly) {
+            if (anomaly.alternatives().isEmpty() && anomaly.selection().isEmpty()) return List.of();
+            final List<Object> shape = new ArrayList<>();
+            anomaly.alternatives().forEach(alternative -> {
+                shape.add(alternative.index());
+                shape.add(alternative.anomalies().size());
+            });
+            anomaly.selection().ifPresent(selection -> {
+                shape.add(selection.key());
+                shape.add(selection.alternative());
+            });
+            return shape;
         }
     }
 

@@ -63,6 +63,15 @@ public final class Category {
     /** A required key absent from an object, or a key that the presence of another one requires (spec 002). */
     public static final Category MISSING_KEY = new Category("missing-key", Severity.ERROR);
 
+    /** No alternative of {@code anyOf} or {@code oneOf} matches the value; the anomaly holds the anomalies of each alternative (spec 002). */
+    public static final Category NO_ALTERNATIVE_MATCHES = new Category("no-alternative-matches", Severity.ERROR);
+
+    /** More than one alternative of {@code oneOf} matches the value; the anomaly holds the matching alternatives (spec 002). */
+    public static final Category SEVERAL_ALTERNATIVES_MATCH = new Category("several-alternatives-match", Severity.ERROR);
+
+    /** The value matches the shape of {@code not} (spec 002). */
+    public static final Category FORBIDDEN_SHAPE = new Category("forbidden-shape", Severity.ERROR);
+
     private final String code;
     private final Severity defaultSeverity;
 

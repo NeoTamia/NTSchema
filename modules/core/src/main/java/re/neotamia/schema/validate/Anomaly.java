@@ -2,10 +2,17 @@ package re.neotamia.schema.validate;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.function.UnaryOperator;
 import re.neotamia.schema.internal.JsonText;
 
 /**
@@ -15,6 +22,11 @@ import re.neotamia.schema.internal.JsonText;
  * An anomaly is immutable. {@link #withSeverity(Severity)} and {@link #prefixed(Path)} return a copy, which is what an integrator needs to adjust the report of
  * the validator without touching the model. The fields are the ones of the report-format contract: the text of {@link #message()} is <em>not</em> contractual,
  * only the category, the path, {@link #expected()} and {@link #found()} are.
+ *
+ * <p>
+ * An anomaly may <strong>hold</strong> the anomalies of the alternatives of a composition ({@link #alternatives()}) and the selection of FR-057
+ * ({@link #selection()}), each with full paths (FR-054, spec 002). Every other anomaly holds none. A held anomaly is never counted by
+ * {@link ValidationReport#isSuccess()}: the anomaly that holds it is.
  */
 public final class Anomaly {
 
@@ -37,8 +49,11 @@ public final class Anomaly {
     private final String message;
     private final Cycle cycle;
     private final boolean generated;
+    private final List<Alternative> alternatives;
+    private final Selection selection;
 
-    private Anomaly(Path path, Category category, Severity severity, String expected, String found, String message, Cycle cycle, boolean generated) {
+    private Anomaly(Path path, Category category, Severity severity, String expected, String found, String message, Cycle cycle, boolean generated,
+            List<Alternative> alternatives, Selection selection) {
         this.path = path;
         this.category = category;
         this.severity = severity;
@@ -47,6 +62,8 @@ public final class Anomaly {
         this.message = message;
         this.cycle = cycle;
         this.generated = generated;
+        this.alternatives = alternatives;
+        this.selection = selection;
     }
 
     /**
@@ -125,29 +142,124 @@ public final class Anomaly {
     }
 
     /**
-     * A copy of this anomaly with another severity.
+     * The alternatives of a composition this anomaly holds, each with its index and the anomalies a validation of the value against that alternative alone
+     * gives, with full paths.
+     *
+     * @return an unmodifiable list, in index order; empty for an anomaly that holds no alternative
+     */
+    public List<Alternative> alternatives() {
+        return alternatives;
+    }
+
+    /**
+     * The key that selected the alternative of a composition, or that selected none, when the alternatives are selected by a key (FR-057).
+     *
+     * @return the selection, or an empty {@link Optional}
+     */
+    public Optional<Selection> selection() {
+        return Optional.ofNullable(selection);
+    }
+
+    /**
+     * A copy of this anomaly with another severity. The anomalies it holds keep theirs.
      *
      * @param severity the new severity, never {@code null}
      * @return the copy
      */
     public Anomaly withSeverity(Severity severity) {
         return new Anomaly(path, category, Objects.requireNonNull(severity, "The severity of an anomaly must not be null."), expected, found, message, cycle,
-                generated);
+                generated, alternatives, selection);
     }
 
     /**
      * A copy of this anomaly whose path is moved under a base path. The target of a cycle moves with it, and so do the found value that renders it and the
-     * generated message; a message given to the builder is kept as is.
+     * generated message; a message given to the builder is kept as is. The anomalies it holds move too, at every depth.
      *
      * @param base the path to prepend, never {@code null}
      * @return the copy
      */
     public Anomaly prefixed(Path base) {
         Objects.requireNonNull(base, "The base path must not be null.");
+        return rebuild(this, anomaly -> anomaly.prefixedAlone(base));
+    }
+
+    private Anomaly prefixedAlone(Path base) {
         final Cycle moved = cycle == null ? null : new Cycle(cycle.kind(), base.resolve(cycle.target()));
         final String rendered = moved == null ? found : moved.render();
         final String text = generated ? oneLine(generateMessage(category, expected, rendered)) : message;
-        return new Anomaly(base.resolve(path), category, severity, expected, rendered, text, moved, generated);
+        return new Anomaly(base.resolve(path), category, severity, expected, rendered, text, moved, generated, alternatives, selection);
+    }
+
+    /**
+     * A copy of this anomaly where the anomalies of one category, itself and those it holds at every depth, take another severity.
+     *
+     * @param category the category
+     * @param replaced the new severity
+     * @return the copy, or this anomaly when nothing changes
+     */
+    Anomaly withSeverity(Category category, Severity replaced) {
+        return rebuild(this, anomaly -> anomaly.category.equals(category) ? anomaly.withSeverity(replaced) : anomaly);
+    }
+
+    /**
+     * Every anomaly this one holds, the alternatives in order, then the anomalies of its selection.
+     *
+     * @return the held anomalies, empty for an anomaly that holds none
+     */
+    List<Anomaly> held() {
+        if (alternatives.isEmpty() && selection == null) return List.of();
+        final List<Anomaly> held = new ArrayList<>();
+        alternatives.forEach(alternative -> held.addAll(alternative.anomalies()));
+        if (selection != null) held.addAll(selection.anomalies());
+        return held;
+    }
+
+    /**
+     * Rebuilds an anomaly and every anomaly it holds, the held ones first, with an explicit stack: a report nested ten thousand levels deep is moved without a
+     * recursion per level. An anomaly held at two places is rebuilt once.
+     *
+     * @param root the anomaly
+     * @param alone what becomes of one anomaly, its held anomalies aside
+     * @return the rebuilt anomaly
+     */
+    private static Anomaly rebuild(Anomaly root, UnaryOperator<Anomaly> alone) {
+        if (root.held().isEmpty()) return alone.apply(root);
+        final Map<Anomaly, Anomaly> rebuilt = new IdentityHashMap<>();
+        final Deque<Anomaly> pending = new ArrayDeque<>();
+        pending.push(root);
+        while (!pending.isEmpty()) {
+            final Anomaly current = pending.peek();
+            if (rebuilt.containsKey(current)) {
+                pending.pop();
+                continue;
+            }
+            boolean ready = true;
+            for (Anomaly held : current.held()) {
+                if (!rebuilt.containsKey(held)) {
+                    pending.push(held);
+                    ready = false;
+                }
+            }
+            if (!ready) continue;
+            pending.pop();
+            final Anomaly self = alone.apply(current);
+            final List<Alternative> alternatives = new ArrayList<>(current.alternatives.size());
+            for (Alternative alternative : current.alternatives) {
+                alternatives.add(new Alternative(alternative.index(), moved(alternative.anomalies(), rebuilt)));
+            }
+            final Selection selection = current.selection == null
+                    ? null
+                    : new Selection(current.selection.key(), current.selection.alternative, moved(current.selection.anomalies(), rebuilt));
+            rebuilt.put(current, new Anomaly(self.path, self.category, self.severity, self.expected, self.found, self.message, self.cycle, self.generated,
+                    Collections.unmodifiableList(alternatives), selection));
+        }
+        return rebuilt.get(root);
+    }
+
+    private static List<Anomaly> moved(List<Anomaly> anomalies, Map<Anomaly, Anomaly> rebuilt) {
+        final List<Anomaly> moved = new ArrayList<>(anomalies.size());
+        anomalies.forEach(anomaly -> moved.add(rebuilt.get(anomaly)));
+        return Collections.unmodifiableList(moved);
     }
 
     /**
@@ -256,6 +368,133 @@ public final class Anomaly {
     }
 
     /**
+     * One alternative of a composition held by an anomaly: its index in {@code anyOf} or {@code oneOf}, and the anomalies of the value against it.
+     */
+    public static final class Alternative {
+
+        private final int index;
+        private final List<Anomaly> anomalies;
+
+        private Alternative(int index, List<Anomaly> anomalies) {
+            this.index = index;
+            this.anomalies = anomalies;
+        }
+
+        /**
+         * An alternative and its anomalies.
+         *
+         * @param index the place of the alternative in {@code anyOf} or {@code oneOf}, zero or more
+         * @param anomalies the anomalies of the value against that alternative alone, with full paths, possibly none; the list is copied
+         * @return the alternative
+         * @throws IllegalArgumentException if the index is negative
+         */
+        public static Alternative of(int index, List<Anomaly> anomalies) {
+            if (index < 0) throw new IllegalArgumentException("The index of an alternative is zero or more, found " + index + ".");
+            return new Alternative(index, List.copyOf(Objects.requireNonNull(anomalies, "The anomalies of an alternative must not be null.")));
+        }
+
+        /**
+         * The place of the alternative in its composition.
+         *
+         * @return the index, 0-based
+         */
+        public int index() {
+            return index;
+        }
+
+        /**
+         * The anomalies of the value against the alternative alone.
+         *
+         * @return an unmodifiable list, with full paths; empty for a matching alternative without warning
+         */
+        public List<Anomaly> anomalies() {
+            return anomalies;
+        }
+
+        @Override
+        public String toString() {
+            return "Alternative{index=" + index + ", anomalies=" + anomalies.size() + '}';
+        }
+    }
+
+    /**
+     * The key that selects the alternative of a composition (FR-057): the alternative it selected, or the anomaly of the key when it selected none.
+     */
+    public static final class Selection {
+
+        private final String key;
+        private final OptionalInt alternative;
+        private final List<Anomaly> anomalies;
+
+        private Selection(String key, OptionalInt alternative, List<Anomaly> anomalies) {
+            this.key = key;
+            this.alternative = alternative;
+            this.anomalies = anomalies;
+        }
+
+        /**
+         * A key that selected an alternative.
+         *
+         * @param key the selecting key, never {@code null}
+         * @param alternative the index of the alternative it selected, zero or more
+         * @return the selection
+         * @throws IllegalArgumentException if the index is negative
+         */
+        public static Selection selected(String key, int alternative) {
+            Objects.requireNonNull(key, "The key of a selection must not be null.");
+            if (alternative < 0) throw new IllegalArgumentException("The index of an alternative is zero or more, found " + alternative + ".");
+            return new Selection(key, OptionalInt.of(alternative), List.of());
+        }
+
+        /**
+         * A key that selected no alternative: absent, or holding a value no alternative fixes.
+         *
+         * @param key the selecting key, never {@code null}
+         * @param keyAnomalies the anomaly of the key ({@code missing-key} at the object, {@code not-in-enum} at the key), at least one; the list is copied
+         * @return the selection
+         * @throws IllegalArgumentException if no anomaly is given
+         */
+        public static Selection unselected(String key, List<Anomaly> keyAnomalies) {
+            Objects.requireNonNull(key, "The key of a selection must not be null.");
+            final List<Anomaly> anomalies = List.copyOf(Objects.requireNonNull(keyAnomalies, "The anomalies of a key must not be null."));
+            if (anomalies.isEmpty()) throw new IllegalArgumentException("A key that selects no alternative holds its anomaly.");
+            return new Selection(key, OptionalInt.empty(), anomalies);
+        }
+
+        /**
+         * The selecting key.
+         *
+         * @return the key
+         */
+        public String key() {
+            return key;
+        }
+
+        /**
+         * The alternative the key selected.
+         *
+         * @return the index, or an empty {@link OptionalInt} when it selected none
+         */
+        public OptionalInt alternative() {
+            return alternative;
+        }
+
+        /**
+         * The anomaly of the key when it selected no alternative.
+         *
+         * @return an unmodifiable list; empty when an alternative is selected
+         */
+        public List<Anomaly> anomalies() {
+            return anomalies;
+        }
+
+        @Override
+        public String toString() {
+            return "Selection{key=" + key + (alternative.isPresent() ? ", alternative=" + alternative.getAsInt() : ", anomalies=" + anomalies.size()) + '}';
+        }
+    }
+
+    /**
      * The builder of an anomaly.
      */
     public static final class Builder {
@@ -267,6 +506,8 @@ public final class Anomaly {
         private String found;
         private String message;
         private Cycle cycle;
+        private final List<Alternative> alternatives = new ArrayList<>();
+        private Selection selection;
 
         private Builder(Path path, Category category) {
             this.path = path;
@@ -346,6 +587,35 @@ public final class Anomaly {
         }
 
         /**
+         * Appends an alternative this anomaly holds, with the anomalies of the value against it.
+         *
+         * @param index the place of the alternative in its composition, greater than the index of the previous call
+         * @param anomalies the anomalies, with full paths, possibly none; copied
+         * @return this builder
+         * @throws IllegalArgumentException if the index is negative or does not increase
+         */
+        public Builder alternative(int index, List<Anomaly> anomalies) {
+            final Alternative alternative = Alternative.of(index, anomalies);
+            if (!alternatives.isEmpty() && alternatives.getLast().index() >= index) {
+                throw new IllegalArgumentException(
+                        "The indexes of the alternatives strictly increase: " + alternatives.getLast().index() + " then " + index + ".");
+            }
+            alternatives.add(alternative);
+            return this;
+        }
+
+        /**
+         * Sets the key that selected the alternatives of the composition (FR-057).
+         *
+         * @param selection the selection, never {@code null}
+         * @return this builder
+         */
+        public Builder selection(Selection selection) {
+            this.selection = Objects.requireNonNull(selection, "The selection must not be null.");
+            return this;
+        }
+
+        /**
          * Builds the anomaly.
          *
          * @return the anomaly
@@ -362,7 +632,7 @@ public final class Anomaly {
                 throw new IllegalArgumentException("The message of an anomaly must not be empty.");
             }
             final String text = oneLine(message == null ? generateMessage(category, expected, found) : message);
-            return new Anomaly(path, category, severity, expected, found, text, cycle, message == null);
+            return new Anomaly(path, category, severity, expected, found, text, cycle, message == null, List.copyOf(alternatives), selection);
         }
     }
 }

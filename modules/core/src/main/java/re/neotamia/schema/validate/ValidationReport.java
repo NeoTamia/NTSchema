@@ -1,9 +1,14 @@
 package re.neotamia.schema.validate;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.OptionalInt;
+import re.neotamia.schema.internal.JsonText;
 
 /**
  * The report of a validation: the anomalies found, in the traversal order of the value, and the verdict.
@@ -125,7 +130,7 @@ public final class ValidationReport {
     }
 
     /**
-     * A copy of the report where the anomalies of one category take another severity.
+     * A copy of the report where the anomalies of one category take another severity, at every depth: the anomalies held by an anomaly included.
      *
      * @param category the category to re-sever, never {@code null}
      * @param severity the new severity, never {@code null}
@@ -137,7 +142,7 @@ public final class ValidationReport {
         if (anomalies.isEmpty()) return EMPTY;
         final List<Anomaly> resevered = new ArrayList<>(anomalies.size());
         for (Anomaly anomaly : anomalies) {
-            resevered.add(anomaly.category().equals(category) ? anomaly.withSeverity(severity) : anomaly);
+            resevered.add(anomaly.withSeverity(category, severity));
         }
         return new ValidationReport(resevered);
     }
@@ -145,15 +150,54 @@ public final class ValidationReport {
     /**
      * Renders the report as one line per anomaly, ended by a line break: {@code <SEVERITY> <path> [<code>] <message>}.
      *
+     * <p>
+     * An anomaly that holds others is followed by them: one header line per alternative, two spaces deeper ({@code alternative 2:}, or
+     * {@code alternative 2 (selected by "type"):} for the alternative a key selected), then {@code key "type":} for the anomaly of a key that selected none,
+     * and under each header its anomalies, four spaces deeper than the anomaly that holds them, at every depth. A report without such an anomaly formats as in
+     * spec 001.
+     *
      * @return the text, empty for an empty report
      */
     public String format() {
         final StringBuilder out = new StringBuilder(anomalies.size() * 64);
-        for (Anomaly anomaly : anomalies) {
+        // The lines still to write, the next on top: an anomaly at its indentation, or a header line.
+        final Deque<Object[]> pending = new ArrayDeque<>();
+        for (int index = anomalies.size() - 1; index >= 0; index--) {
+            pending.push(new Object[]{anomalies.get(index), 0});
+        }
+        while (!pending.isEmpty()) {
+            final Object[] line = pending.pop();
+            final int indent = (Integer) line[1];
+            out.repeat(' ', indent);
+            if (line[0] instanceof String header) {
+                out.append(header).append('\n');
+                continue;
+            }
+            final Anomaly anomaly = (Anomaly) line[0];
             out.append(anomaly.severity()).append(' ').append(anomaly.path()).append(" [").append(anomaly.category().code()).append("] ")
                     .append(anomaly.message()).append('\n');
+            pushHeld(anomaly, indent, pending);
         }
         return out.toString();
+    }
+
+    /** Pushes the held lines of an anomaly, in reverse, so that they pop in order. */
+    private static void pushHeld(Anomaly anomaly, int indent, Deque<Object[]> pending) {
+        final List<Object[]> lines = new ArrayList<>();
+        final Optional<Anomaly.Selection> selection = anomaly.selection();
+        for (Anomaly.Alternative alternative : anomaly.alternatives()) {
+            final boolean selected = selection.isPresent() && selection.get().alternative().equals(OptionalInt.of(alternative.index()));
+            lines.add(new Object[]{
+                    "alternative " + alternative.index() + (selected ? " (selected by " + JsonText.quote(selection.get().key()) + ")" : "") + ":", indent + 2});
+            alternative.anomalies().forEach(held -> lines.add(new Object[]{held, indent + 4}));
+        }
+        if (selection.isPresent() && !selection.get().anomalies().isEmpty()) {
+            lines.add(new Object[]{"key " + JsonText.quote(selection.get().key()) + ":", indent + 2});
+            selection.get().anomalies().forEach(held -> lines.add(new Object[]{held, indent + 4}));
+        }
+        for (int index = lines.size() - 1; index >= 0; index--) {
+            pending.push(lines.get(index));
+        }
     }
 
     @Override

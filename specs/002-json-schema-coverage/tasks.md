@@ -299,7 +299,7 @@ keyword exists in draft-07).
   `BREAKING CHANGE: Schema permits ConstSchema; an exhaustive switch over Schema needs a new branch.`
   **Done**: the `const` golden of T022 and its model land here. A constant different from the value gives the generated
   message (`Expected "v2", found "v3".`), without the suggestion of an enumeration: the constant is the only value.
-- [ ] T028 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/AnomalyAlternativesTest.java`
+- [x] T028 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/AnomalyAlternativesTest.java`
   (FR-054; data-model.md `Anomaly.alternatives`, `Anomaly.selection`, `Anomaly.Alternative.index`,
   `Anomaly.Alternative.anomalies`, `Anomaly.Selection.key`, `Anomaly.Selection.alternative`,
   `Anomaly.Selection.anomalies`; report-format "Anomalies held by an anomaly", "Line of format()",
@@ -310,13 +310,16 @@ keyword exists in draft-07).
   anomaly; an integrator category may hold alternatives. Extend
   `modules/core/src/test/java/re/neotamia/schema/validate/IntegratorReportTest.java` with such a report.
   **Expected red**: does not compile.
-- [ ] T029 [US2] Implement `Anomaly.Alternative`, `Anomaly.Selection`, the builder methods and accessors in
+- [x] T029 [US2] Implement `Anomaly.Alternative`, `Anomaly.Selection`, the builder methods and accessors in
   `modules/core/src/main/java/re/neotamia/schema/validate/Anomaly.java`, the recursive `prefixed`, the recursive
   `withSeverity` and the held lines of `format()` in
   `modules/core/src/main/java/re/neotamia/schema/validate/ValidationReport.java`, and the constants
   `NO_ALTERNATIVE_MATCHES`, `SEVERAL_ALTERNATIVES_MATCH`, `FORBIDDEN_SHAPE` in `Category`. **Done when**:
   `./gradlew :modules:core:test --tests '*AnomalyAlternatives*' --tests '*IntegratorReport*' --tests '*ValidationReport*'`.
   **Commit (T028, T029)**: `feat(validate): let an anomaly hold the anomalies of each alternative`.
+  **Done**: `prefixed`, `ValidationReport.withSeverity` and `format()` walk the held anomalies with an explicit stack, so
+  a report nested 10,000 levels deep is moved without a recursion per level (the indentation of `format()` grows with
+  the depth, so its text does too). The identity of an anomaly in the merge of the frames includes what it holds.
 - [ ] T030 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/CompositionTest.java` (US2 sc. 1 to
   6 and 9; FR-051 to FR-053, FR-056; report-format "Order of one validation", "Identical anomalies",
   "Not reported"): `42` against text-or-object gives one `no-alternative-matches` holding each alternative;
