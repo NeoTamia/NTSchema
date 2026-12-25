@@ -1,0 +1,164 @@
+package re.neotamia.schema.internal;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import re.neotamia.schema.SchemaDocument;
+import re.neotamia.schema.Schemas;
+import re.neotamia.schema.validate.Anomaly;
+import re.neotamia.schema.validate.Category;
+import re.neotamia.schema.validate.Path;
+import re.neotamia.schema.validate.Severity;
+import re.neotamia.schema.validate.ValidationOptions;
+
+/**
+ * The frame of research.md R9: the evaluation of one part, its verdict with the default severities, the merge of the parts in data order and the deduplication.
+ */
+class FrameTest {
+
+    @Test
+    void decidesTheVerdictWithTheDefaultSeverities() {
+        final Frame warned = new Frame(false);
+        warned.add(anomaly(Path.root(), Category.DECIMAL_FOR_INTEGER, Severity.ERROR, "integer"), null);
+
+        assertEquals(Frame.Verdict.PASS, warned.verdict(), "a category whose default is WARNING never fails a frame, even raised to ERROR");
+        assertEquals(Severity.ERROR, warned.anomalies().getFirst().severity(), "the reported severity is the one of the options");
+
+        final Frame failed = new Frame(false);
+        failed.add(anomaly(Path.root(), Category.WRONG_TYPE, Severity.WARNING, "integer"), null);
+
+        assertEquals(Frame.Verdict.FAIL, failed.verdict(), "a category whose default is ERROR fails a frame, even lowered to WARNING");
+        assertEquals(Severity.WARNING, failed.anomalies().getFirst().severity());
+
+        final Frame empty = new Frame(false);
+        assertEquals(Frame.Verdict.PASS, empty.verdict(), "a frame without anomaly passes");
+        assertEquals(List.of(), empty.anomalies(), "and holds nothing");
+        assertEquals(0, empty.size());
+    }
+
+    @Test
+    void keepsTheVerdictAsTheAnomaliesArrive() {
+        final Frame frame = new Frame(false);
+        frame.add(anomaly(Path.root(), Category.WRONG_TYPE, Severity.ERROR, "text"), null);
+        frame.add(anomaly(Path.root(), Category.DECIMAL_FOR_INTEGER, Severity.WARNING, "integer"), null);
+
+        assertEquals(Frame.Verdict.FAIL, frame.verdict(), "a later warning does not clear a failure");
+        assertEquals(2, frame.size());
+    }
+
+    @Test
+    void mergesThePartsInDataOrder() {
+        final Frame.Position value = Frame.Position.ROOT;
+        final Frame own = new Frame(true);
+        own.add(anomaly(Path.root().key("b"), Category.WRONG_TYPE, Severity.ERROR, "text"), value.child(1));
+        own.add(anomaly(Path.root(), Category.INVALID_SIZE, Severity.ERROR, "size >= 3"), value);
+        final Frame part = new Frame(true);
+        part.add(anomaly(Path.root().key("a").index(0), Category.WRONG_TYPE, Severity.ERROR, "integer"), value.child(0).child(0));
+        part.add(anomaly(Path.root().key("b"), Category.OUT_OF_RANGE, Severity.ERROR, ">= 1"), value.child(1));
+        part.add(anomaly(Path.root(), Category.NOT_IN_ENUM, Severity.ERROR, "one of: 1"), value);
+        part.add(anomaly(Path.root().key("a"), Category.INVALID_SIZE, Severity.ERROR, "size <= 1"), value.child(0));
+
+        final Frame target = new Frame(false);
+        target.merge(List.of(own, part));
+
+        assertEquals(List.of("$ invalid-size", "$ not-in-enum", "$.a invalid-size", "$.a[0] wrong-type", "$.b wrong-type", "$.b out-of-range"),
+                render(target.anomalies()), "the value before its children, the children in data order, at one position the parts in their order");
+        assertEquals(Frame.Verdict.FAIL, target.verdict(), "the merge carries the verdict");
+        assertEquals(List.of(), target.positions(), "a target outside a Join records no position");
+    }
+
+    @Test
+    void keepsThePositionOfTheEntryOfANonTextKey() {
+        // The anomaly of a non-text key is reported at the path of the map, in the place of its entry (spec 001).
+        final Frame own = new Frame(true);
+        own.add(anomaly(Path.root(), Category.WRONG_TYPE, Severity.ERROR, "text key"), Frame.Position.ROOT.child(2));
+        final Frame part = new Frame(true);
+        part.add(anomaly(Path.root().key("a"), Category.WRONG_TYPE, Severity.ERROR, "integer"), Frame.Position.ROOT.child(0));
+        part.add(anomaly(Path.root(), Category.INVALID_SIZE, Severity.ERROR, "size >= 4"), Frame.Position.ROOT);
+        final Frame target = new Frame(true);
+        target.merge(List.of(own, part));
+
+        assertEquals(List.of("$ invalid-size", "$.a wrong-type", "$ wrong-type"), render(target.anomalies()), "the key keeps the place of its entry");
+        assertEquals(List.of(Frame.Position.ROOT, Frame.Position.ROOT.child(0), Frame.Position.ROOT.child(2)), target.positions(),
+                "a recording target keeps the positions, for the Join above it");
+    }
+
+    @Test
+    void keepsIdenticalAnomaliesOnce() {
+        final Frame.Position at = Frame.Position.ROOT.child(0);
+        final Anomaly first = anomaly(Path.root().key("port"), Category.WRONG_TYPE, Severity.ERROR, "integer");
+        final Frame left = new Frame(true);
+        left.add(first, at);
+        final Frame right = new Frame(true);
+        right.add(anomaly(Path.root().key("port"), Category.WRONG_TYPE, Severity.ERROR, "integer"), at);
+        right.add(anomaly(Path.root().key("port"), Category.WRONG_TYPE, Severity.WARNING, "integer"), at);
+        right.add(anomaly(Path.root().key("port"), Category.WRONG_TYPE, Severity.ERROR, "decimal"), at);
+        right.add(anomaly(Path.root().key("port"), Category.WRONG_TYPE, Severity.ERROR, "integer"), Frame.Position.ROOT.child(1));
+        right.add(anomaly(Path.root().key("host"), Category.WRONG_TYPE, Severity.ERROR, "integer"), at);
+        right.add(Anomaly.builder(Path.root().key("port"), Category.WRONG_TYPE).expected("integer").found("\"x\"").message("Another sentence.").build(), at);
+        right.add(Anomaly.builder(Path.root().key("port"), Category.WRONG_TYPE).expected("integer").found("\"y\"").build(), at);
+        right.add(Anomaly.builder(Path.root().key("port"), Category.CYCLIC_VALUE).expected("acyclic value").foundCycle("list", Path.root()).build(), at);
+        right.add(Anomaly.builder(Path.root().key("port"), Category.CYCLIC_VALUE).expected("acyclic value").foundCycle("list", Path.root()).build(), at);
+        right.add(Anomaly.builder(Path.root().key("port"), Category.CYCLIC_VALUE).expected("acyclic value").found("list (cycle to $)").build(), at);
+        final Frame target = new Frame(false);
+        target.merge(List.of(left, right));
+
+        assertEquals(9, target.size(), "only the copies of the same anomaly at the same position are dropped");
+        assertTrue(target.anomalies().getFirst() == first, "the first occurrence is kept");
+        assertEquals(List.of("$.port wrong-type", "$.port wrong-type", "$.port wrong-type", "$.host wrong-type", "$.port wrong-type", "$.port wrong-type",
+                "$.port cyclic-value", "$.port cyclic-value", "$.port wrong-type"), render(target.anomalies()));
+        assertEquals(Severity.WARNING, target.anomalies().get(1).severity(), "another severity is another anomaly");
+        assertTrue(target.anomalies().get(6).cycleTarget().isPresent(), "a cycle target is part of the identity");
+        assertFalse(target.anomalies().get(7).cycleTarget().isPresent(), "the same rendering without a cycle target is another anomaly");
+    }
+
+    @Test
+    void recordsNoPositionOutsideAJoin() {
+        final Traversal traversal = new Traversal(SchemaDocument.of(Schemas.object().property("a", Schemas.list(Schemas.integer())).build()),
+                ValidationOptions.defaults());
+        final Frame frame = traversal.evaluate(Map.of("a", List.of("x", "y"), "b", 1));
+
+        assertEquals(3, frame.size(), "a model of spec 001 reports in the root frame");
+        assertFalse(frame.records(), "outside a Join the frame records no position");
+        assertEquals(List.of(), frame.positions());
+        assertEquals(Frame.Verdict.FAIL, frame.verdict());
+    }
+
+    @Test
+    void comparesPositionsLikeTheData() {
+        final Frame.Position root = Frame.Position.ROOT;
+
+        assertTrue(root.compareTo(root.child(0)) < 0, "a value before its children");
+        assertTrue(root.child(0).child(5).compareTo(root.child(1)) < 0, "the descendants of a child before the next child");
+        assertTrue(root.child(2).compareTo(root.child(10)) < 0, "the indexes as numbers");
+        assertEquals(0, root.child(3).child(1).compareTo(Frame.Position.ROOT.child(3).child(1)), "two positions built apart are equal");
+        assertEquals(root.child(3).child(1), Frame.Position.ROOT.child(3).child(1));
+        assertEquals(root.child(3).child(1).hashCode(), Frame.Position.ROOT.child(3).child(1).hashCode());
+        assertNotEquals(root.child(3), root.child(3).child(1));
+        assertNotEquals(root.child(3), (Object) "3");
+        assertEquals("[3, 1]", root.child(3).child(1).toString());
+        assertEquals("[]", root.toString());
+    }
+
+    @Test
+    void hasAVerdictWithRoomForMore() {
+        assertEquals(List.of("PASS", "FAIL"), List.of(Frame.Verdict.values()).stream().map(Enum::name).toList(),
+                "an enum, to which spec 003 adds its undecided verdict");
+    }
+
+    private static Anomaly anomaly(Path path, Category category, Severity severity, String expected) {
+        return Anomaly.builder(path, category).severity(severity).expected(expected).found("\"x\"").build();
+    }
+
+    private static List<String> render(List<Anomaly> anomalies) {
+        final List<String> rendered = new ArrayList<>();
+        anomalies.forEach(anomaly -> rendered.add(anomaly.path() + " " + anomaly.category().code()));
+        return rendered;
+    }
+}

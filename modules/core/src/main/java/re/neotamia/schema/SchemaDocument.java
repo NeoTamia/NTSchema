@@ -6,8 +6,9 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
-import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -15,8 +16,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.SequencedMap;
+import java.util.SequencedSet;
 import java.util.Set;
 import java.util.regex.Pattern;
+import re.neotamia.schema.internal.ModelGraph;
 import re.neotamia.schema.internal.Traversal;
 import re.neotamia.schema.validate.Anomaly;
 import re.neotamia.schema.validate.ValidationOptions;
@@ -282,10 +285,11 @@ public final class SchemaDocument {
             if (!duplicates.isEmpty()) {
                 throw new InvalidSchemaException("definitions." + duplicates.getFirst(), "this definition is declared twice");
             }
-            refuseMissingReferences();
-            refuseReferenceCycles();
+            final ModelGraph graph = ModelGraph.of(root, definitions);
+            refuseMissingReferences(graph);
+            refuseInPlaceCycles();
             final SchemaDocument document = new SchemaDocument(root, definitions, id);
-            checkDefaults(document);
+            checkDefaults(document, graph);
             return document;
         }
 
@@ -293,102 +297,69 @@ public final class SchemaDocument {
          * Rule 3 of data-model.md: each default value conforms to its shape. The check happens here, and not at the {@code build()} of the shape, because a
          * shape may contain references that only resolve in the document.
          */
-        private void checkDefaults(SchemaDocument document) {
-            final List<SchemaLocation> withDefault = new ArrayList<>();
-            for (SchemaLocation location : shapes()) {
-                if (location.schema().metadata().hasDefault()) withDefault.add(location);
+        private static void checkDefaults(SchemaDocument document, ModelGraph graph) {
+            final List<ModelGraph.Node> withDefault = new ArrayList<>();
+            for (ModelGraph.Node node : graph.shapes()) {
+                if (node.schema().metadata().hasDefault()) withDefault.add(node);
             }
             if (withDefault.isEmpty()) return;
             final Traversal traversal = new Traversal(document, ValidationOptions.defaults());
-            for (SchemaLocation location : withDefault) {
-                final Metadata metadata = location.schema().metadata();
-                final ValidationReport report = traversal.validate(location.schema(), metadata.defaultValue());
+            for (ModelGraph.Node node : withDefault) {
+                final Metadata metadata = node.schema().metadata();
+                final ValidationReport report = traversal.validate(node.schema(), metadata.defaultValue());
                 if (report.isSuccess()) continue;
                 final Anomaly anomaly = report.errors().getFirst();
                 final String inside = anomaly.path().isRoot() ? "" : " at " + anomaly.path();
-                throw new InvalidSchemaException(location.path().isEmpty() ? "root" : location.path(),
+                throw new InvalidSchemaException(node.location().isEmpty() ? "root" : node.location(),
                         "the default value does not conform to its shape" + inside + ": " + anomaly.message());
             }
         }
 
-        private void refuseMissingReferences() {
-            for (SchemaLocation location : shapes()) {
-                if (location.schema() instanceof RefSchema ref && !definitions.containsKey(ref.name())) {
-                    throw new InvalidSchemaException(location.path(), "no definition named \"" + ref.name() + "\" in this document");
+        private void refuseMissingReferences(ModelGraph graph) {
+            for (ModelGraph.Node node : graph.shapes()) {
+                if (node.schema() instanceof RefSchema ref && !definitions.containsKey(ref.name())) {
+                    throw new InvalidSchemaException(node.location(), "no definition named \"" + ref.name() + "\" in this document");
                 }
             }
         }
 
         /**
-         * Rule 2 of data-model.md: no cycle of references without a container. A definition whose references end on another shape is remembered, so the walk of
-         * each chain stops at the first definition already known to end, and a chain of n references costs n steps instead of n²/2.
+         * Rule 2 of data-model.md: no cycle of in-place edges, that is of shapes evaluated on the same value without descending into it ({@code A = ref(B)},
+         * {@code B = ref(A)}). Such a cycle always crosses a definition, so the walk goes from definition to definition: each one leads to the definitions its
+         * in-place references name ({@link ModelGraph#inPlaceReferences(Schema)}), depth first, in model order. A definition whose walk ended without a cycle
+         * is remembered, so each one is walked once and a chain of n references costs n steps instead of n²/2.
          */
-        private void refuseReferenceCycles() {
+        private void refuseInPlaceCycles() {
+            final Map<String, List<String>> edges = new HashMap<>();
             final Set<String> ending = new HashSet<>();
-            for (String name : definitions.keySet()) {
-                final Set<String> seen = new LinkedHashSet<>();
-                Schema current = definitions.get(name);
-                while (current instanceof RefSchema ref && !ending.contains(ref.name())) {
-                    if (!seen.add(ref.name())) {
-                        throw new InvalidSchemaException("definitions." + name,
-                                "the references form a cycle without a container: " + seen + " -> " + ref.name());
+            for (String start : definitions.keySet()) {
+                if (ending.contains(start)) continue;
+                // The names entered from the start, which is not one of them: a cycle is found when a name on the
+                // path comes back, and the message lists the path in the order of the walk.
+                final SequencedSet<String> path = new LinkedHashSet<>();
+                final Deque<Iterator<String>> pending = new ArrayDeque<>();
+                pending.push(targets(start, edges).iterator());
+                while (!pending.isEmpty()) {
+                    final Iterator<String> next = pending.peek();
+                    if (!next.hasNext()) {
+                        pending.pop();
+                        if (!path.isEmpty()) ending.add(path.removeLast());
+                        continue;
                     }
-                    current = definitions.get(ref.name());
+                    final String name = next.next();
+                    if (ending.contains(name) || !definitions.containsKey(name)) continue;
+                    if (!path.add(name)) {
+                        throw new InvalidSchemaException("definitions." + start, "the references form a cycle without a container: " + path + " -> " + name);
+                    }
+                    pending.push(targets(name, edges).iterator());
                 }
-                ending.add(name);
-                ending.addAll(seen);
+                ending.add(start);
             }
         }
 
-        private List<SchemaLocation> shapes() {
-            final List<SchemaLocation> found = new ArrayList<>();
-            final Deque<SchemaLocation> pending = new ArrayDeque<>();
-            pending.add(new SchemaLocation("", root));
-            final List<String> names = new ArrayList<>(definitions.keySet());
-            for (int index = names.size() - 1; index >= 0; index--) {
-                pending.addFirst(new SchemaLocation("definitions." + names.get(index), definitions.get(names.get(index))));
-            }
-            final Set<Schema> visited = Collections.newSetFromMap(new IdentityHashMap<>());
-            while (!pending.isEmpty()) {
-                final SchemaLocation location = pending.removeFirst();
-                if (!visited.add(location.schema())) continue;
-                found.add(location);
-                children(location, pending);
-            }
-            return found;
-        }
-
-        private static void children(SchemaLocation location, Deque<SchemaLocation> pending) {
-            final String path = location.path();
-            if (location.schema() instanceof ObjectSchema object) {
-                for (Map.Entry<String, Schema> property : object.properties().entrySet()) {
-                    pending.addLast(new SchemaLocation(join(path, "properties." + property.getKey()), property.getValue()));
-                }
-                if (object.additional() instanceof ObjectSchema.Additional.Typed(Schema schema)) {
-                    pending.addLast(new SchemaLocation(join(path, "additionalProperties"), schema));
-                }
-            } else if (location.schema() instanceof ArraySchema array) {
-                pending.addLast(new SchemaLocation(join(path, "items"), array.items()));
-            } else if (location.schema() instanceof MapSchema dictionary) {
-                pending.addLast(new SchemaLocation(join(path, "values"), dictionary.values()));
-            } else if (location.schema() instanceof TupleSchema tuple) {
-                for (int item = 0; item < tuple.items().size(); item++) {
-                    pending.addLast(new SchemaLocation(join(path, "items[" + item + "]"), tuple.items().get(item)));
-                }
-            }
-        }
-
-        private static String join(String path, String segment) {
-            return path.isEmpty() ? segment : path + "." + segment;
+        private List<String> targets(String name, Map<String, List<String>> edges) {
+            return edges.computeIfAbsent(name, key -> ModelGraph.inPlaceReferences(definitions.get(key)));
         }
     }
 
-    /**
-     * A shape and its location in the model, used while the document is checked.
-     *
-     * @param path the location, for example {@code properties.servers.items}
-     * @param schema the shape
-     */
-    private record SchemaLocation(String path, Schema schema) {
-    }
 }

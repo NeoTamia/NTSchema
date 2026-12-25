@@ -12,13 +12,9 @@ import java.util.Map;
 import java.util.SequencedMap;
 import java.util.Set;
 import java.util.regex.Pattern;
-import re.neotamia.schema.ArraySchema;
-import re.neotamia.schema.MapSchema;
-import re.neotamia.schema.ObjectSchema;
 import re.neotamia.schema.RefSchema;
 import re.neotamia.schema.Schema;
 import re.neotamia.schema.SchemaDocument;
-import re.neotamia.schema.TupleSchema;
 
 /**
  * The definitions of a document: the named ones, then the anonymous instances the writer extracts.
@@ -142,25 +138,11 @@ final class DefinitionPlanner {
         }
     }
 
-    /** The shapes a shape holds, in the order of the model, each with the segments that lead to it. */
+    /** The shapes a shape holds, in the order of the model ({@link ModelGraph#children(Schema)}), each with the segments that lead to it. */
     private static List<Step> children(Schema schema) {
         final List<Step> children = new ArrayList<>();
-        switch (schema) {
-            case ObjectSchema object -> {
-                object.properties().forEach((name, property) -> children.add(new Step(property, schema, List.of(name), true)));
-                if (object.additional() instanceof ObjectSchema.Additional.Typed typed) {
-                    children.add(new Step(typed.schema(), schema, List.of("additionalProperties"), true));
-                }
-            }
-            case ArraySchema array -> children.add(new Step(array.items(), schema, List.of("items"), true));
-            case TupleSchema tuple -> {
-                for (int index = 0; index < tuple.items().size(); index++) {
-                    children.add(new Step(tuple.items().get(index), schema, List.of("items", Integer.toString(index)), true));
-                }
-            }
-            case MapSchema dictionary -> children.add(new Step(dictionary.values(), schema, List.of("values"), true));
-            case null, default -> {
-            }
+        for (ModelGraph.Child child : ModelGraph.children(schema)) {
+            children.add(new Step(child.schema(), schema, child.segments(), true));
         }
         return children;
     }

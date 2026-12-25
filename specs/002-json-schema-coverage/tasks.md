@@ -98,22 +98,22 @@ require keys, depend on keys and bound its number of properties (FR-001, FR-002)
 
 ### Setup and foundations
 
-- [ ] T001 Create branch `feat/002-1` from `spec/002-json-schema-coverage` and record the baseline:
+- [x] T001 Create branch `feat/002-1` from `spec/002-json-schema-coverage` and record the baseline:
   `./gradlew build` exits with code 0 on the untouched tree, and
   `ls modules/core/src/test/resources/golden/ | wc -l` shows `26` (the golden files of spec 001, the guard of
   SC-007). **Done when**: both are observed.
-- [ ] T002 Write `modules/core/src/test/java/re/neotamia/schema/internal/ModelGraphTest.java`: the walk of
+- [x] T002 Write `modules/core/src/test/java/re/neotamia/schema/internal/ModelGraphTest.java`: the walk of
   every shape of a document gives the same shapes, in the same order and with the same locations as the
   current walk of `SchemaDocument` (`definitions.<name>.…`, `properties.x`, `items`, `items[0]`, `values`,
   `additionalProperties`), each instance once by identity, on `SampleModels` and on a tuple of a shape and
   itself nested forty times; it also exposes the children of a shape and the in-place edges (references only,
   for now). **Expected red**: does not compile (`ModelGraph` absent).
-- [ ] T003 Create `modules/core/src/main/java/re/neotamia/schema/internal/ModelGraph.java` (iterative walk,
+- [x] T003 Create `modules/core/src/main/java/re/neotamia/schema/internal/ModelGraph.java` (iterative walk,
   locations, children, in-place edges) and use it in `SchemaDocument.Builder` (rules 1 to 3 of spec 001) and in
   `Traversal.compilePatterns`; `DefinitionPlanner` keeps its own walk of written paths but takes the children
   from `ModelGraph`. **Done when**: `./gradlew :modules:core:test` (the whole spec 001 suite unchanged, and
   `ModelGraphTest`).
-- [ ] T004 Write `modules/core/src/test/java/re/neotamia/schema/internal/FrameTest.java` (R9), through the
+- [x] T004 Write `modules/core/src/test/java/re/neotamia/schema/internal/FrameTest.java` (R9), through the
   package-private API of the frame:
   - verdict with the default severities: an anomaly of a category whose default is `WARNING` never fails a
     frame, even when the options make it `ERROR`; one whose default is `ERROR` fails it even when the options
@@ -127,7 +127,7 @@ require keys, depend on keys and bound its number of properties (FR-001, FR-002)
   - the verdict is an enum with `PASS` and `FAIL` (room for spec 003's "undecided").
 
   **Expected red**: does not compile (`Frame` absent).
-- [ ] T005 Create `modules/core/src/main/java/re/neotamia/schema/internal/Frame.java` and the `Join` task in
+- [x] T005 Create `modules/core/src/main/java/re/neotamia/schema/internal/Frame.java` and the `Join` task in
   `modules/core/src/main/java/re/neotamia/schema/internal/Traversal.java` (lazy anomaly list, verdict flag kept
   as anomalies arrive, emission positions only under a `Join`); no shape uses it yet. **Done when**:
   `./gradlew :modules:core:test` (FrameTest and the spec 001 suite).
