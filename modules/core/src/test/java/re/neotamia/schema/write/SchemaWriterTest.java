@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -51,11 +52,13 @@ class SchemaWriterTest {
     void writesTheSameTextTwice() {
         final SchemaDocument document = SampleModels.all().get("all-shapes");
 
-        final String first = SchemaWriter.draft07().toJson(document);
-        final String second = SchemaWriter.draft07().toJson(document);
+        for (Dialect dialect : Dialect.values()) {
+            final SchemaWriter writer = SchemaWriter.of(dialect);
+            final String first = writer.toJson(document);
 
-        assertEquals(first, second, "two writings of the same model are identical");
-        assertEquals(first, SchemaWriter.draft07().toJson(SampleModels.allShapes()), "two models built the same way give the same text");
+            assertEquals(first, writer.toJson(document), dialect + ": two writings of the same model");
+            assertEquals(first, writer.toJson(SampleModels.allShapes()), dialect + ": two models built the same way give the same text");
+        }
     }
 
     @Test
@@ -75,26 +78,34 @@ class SchemaWriterTest {
     @FieldSource("GOLDEN_CASES")
     void producesAGenericTreeThatWritesBackToTheSameText(String name) {
         final SchemaDocument document = SampleModels.all().get(name);
-        final Map<String, Object> tree = SchemaWriter.draft07().toTree(document);
+        for (Dialect dialect : Dialect.values()) {
+            final SchemaWriter writer = SchemaWriter.of(dialect);
+            final Map<String, Object> tree = writer.toTree(document);
 
-        assertEquals(SchemaWriter.draft07().toJson(document), JsonText.write(tree), "the tree of " + name + " gives back the text");
+            assertEquals(writer.toJson(document), JsonText.write(tree), dialect + ": the tree of " + name + " gives back the text");
 
-        assertThrows(UnsupportedOperationException.class, () -> tree.put("x", 1), "the tree of " + name + " is unmodifiable");
+            assertThrows(UnsupportedOperationException.class, () -> tree.put("x", 1), dialect + ": the tree of " + name + " is unmodifiable");
+        }
     }
 
     @Test
     void keepsTheOrderOfTheContractInTheTree() {
-        final Map<String, Object> tree = SchemaWriter.draft07().toTree(SampleModels.all().get("all-shapes"));
-        assertEquals(List.of("$schema", "type", "properties", "additionalProperties", "definitions"), new ArrayList<>(tree.keySet()),
-                "the keywords of the root");
+        for (Dialect dialect : Dialect.values()) {
+            final String definitions = dialect == Dialect.DRAFT_07 ? "definitions" : "$defs";
+            final Map<String, Object> tree = SchemaWriter.of(dialect).toTree(SampleModels.all().get("all-shapes"));
 
-        final Map<?, ?> properties = assertInstanceOf(Map.class, tree.get("properties"));
-        final Map<?, ?> count = assertInstanceOf(Map.class, properties.get("count"));
-        assertEquals(List.of("type", "minimum", "exclusiveMinimum", "maximum", "exclusiveMaximum", "multipleOf"), new ArrayList<>(count.keySet()),
-                "the keywords of an integer with bounds");
+            assertEquals(List.of("$schema", "type", "properties", "additionalProperties", definitions), new ArrayList<>(tree.keySet()),
+                    dialect + ": the keywords of the root");
 
-        final Map<?, ?> definition = assertInstanceOf(Map.class, assertInstanceOf(Map.class, tree.get("definitions")).get("Server"));
-        assertEquals(List.of("type", "properties", "additionalProperties"), new ArrayList<>(definition.keySet()), "the keywords of a closed object");
+            final Map<?, ?> properties = assertInstanceOf(Map.class, tree.get("properties"));
+            final Map<?, ?> count = assertInstanceOf(Map.class, properties.get("count"));
+            assertEquals(List.of("type", "minimum", "exclusiveMinimum", "maximum", "exclusiveMaximum", "multipleOf"), new ArrayList<>(count.keySet()),
+                    dialect + ": the keywords of an integer with bounds");
+
+            final Map<?, ?> definition = assertInstanceOf(Map.class, assertInstanceOf(Map.class, tree.get(definitions)).get("Server"));
+            assertEquals(List.of("type", "properties", "additionalProperties"), new ArrayList<>(definition.keySet()),
+                    dialect + ": the keywords of a closed object");
+        }
     }
 
     @Test
@@ -124,10 +135,38 @@ class SchemaWriterTest {
         assertFalse(withoutId.containsKey("$id"), "no `$id` when the document has no identifier");
     }
 
+    /**
+     * The json-schema-output contract, "Depth of the model": the writer recurses once per level, and a model of a few hundred levels is written with the
+     * default stack.
+     */
+    @Test
+    void writesAModelOfAFewHundredLevelsInBothDialects() {
+        final int depth = 300;
+        Schema schema = Schemas.string().build();
+        for (int level = 0; level < depth; level++) {
+            schema = Schemas.object().property("next", schema).build();
+        }
+        final SchemaDocument document = SchemaDocument.of(schema);
+
+        for (Dialect dialect : Dialect.values()) {
+            final SchemaWriter writer = SchemaWriter.of(dialect);
+
+            Object node = writer.toTree(document);
+            for (int level = 0; level < depth; level++) {
+                node = assertInstanceOf(Map.class, assertInstanceOf(Map.class, ((Map<?, ?>) node).get("properties")).get("next"));
+            }
+            assertEquals("string", ((Map<?, ?>) node).get("type"), dialect + ": the tree holds every level");
+
+            final String text = writer.toJson(document);
+            assertEquals(depth, text.split("\"next\"", -1).length - 1, dialect + ": the text holds every level");
+        }
+    }
+
     @Test
     void knowsItsDialect() {
         assertEquals(Dialect.DRAFT_07, SchemaWriter.draft07().dialect());
         assertEquals(Dialect.DRAFT_07, SchemaWriter.of(Dialect.DRAFT_07).dialect());
+        assertEquals(Dialect.DRAFT_2020_12, SchemaWriter.of(Dialect.DRAFT_2020_12).dialect(), "a writer of 2020-12 knows it");
         assertEquals(Dialect.DRAFT_07, Dialect.defaultDialect(), "draft-07 is the default");
         assertEquals("http://json-schema.org/draft-07/schema#", Dialect.DRAFT_07.metaSchemaUri());
         assertEquals("https://json-schema.org/draft/2020-12/schema", Dialect.DRAFT_2020_12.metaSchemaUri());
@@ -160,9 +199,11 @@ class SchemaWriterTest {
 
     @Test
     void walksTheWholeTreeOfEveryCase() {
-        for (Map.Entry<String, SchemaDocument> entry : SampleModels.all().entrySet()) {
-            final Map<String, Object> tree = SchemaWriter.draft07().toTree(entry.getValue());
-            walk(entry.getKey(), tree);
+        for (Dialect dialect : Dialect.values()) {
+            for (Map.Entry<String, SchemaDocument> entry : SampleModels.all().entrySet()) {
+                final Map<String, Object> tree = SchemaWriter.of(dialect).toTree(entry.getValue());
+                walk(dialect + "/" + entry.getKey(), tree);
+            }
         }
     }
 
@@ -199,14 +240,6 @@ class SchemaWriterTest {
         assertEquals(List.of("$schema", "$id", "allOf", "definitions"), new ArrayList<>(tree.keySet()),
                 "draft-07 ignores the siblings of a `$ref`, `$schema` and `definitions` included");
         assertEquals(List.of(Map.of("$ref", "#/definitions/Node")), tree.get("allOf"), "the reference goes inside `allOf`, its neighbours stay beside it");
-    }
-
-    @Test
-    void refusesToWriteADialectItDoesNotKnowYet() {
-        final SchemaDocument document = SampleModels.all().get("example");
-
-        assertThrows(UnsupportedOperationException.class, () -> SchemaWriter.of(Dialect.DRAFT_2020_12).toTree(document),
-                "2020-12 is accepted by the writer but not written yet (T053)");
     }
 
     @Test
@@ -291,14 +324,17 @@ class SchemaWriterTest {
     @ParameterizedTest(name = "{0}")
     @FieldSource("GOLDEN_CASES")
     void startsWithTheDialectOfTheSchema(String name) {
-        final String text = SchemaWriter.draft07().toJson(SampleModels.all().get(name));
-        assertTrue(text.startsWith("{\n  \"$schema\": \"http://json-schema.org/draft-07/schema#\","),
-                "the text of " + name + " starts with its dialect: " + text.lines().findFirst().orElse(""));
+        for (Dialect dialect : Dialect.values()) {
+            final String text = SchemaWriter.of(dialect).toJson(SampleModels.all().get(name));
+            assertTrue(text.startsWith("{\n  \"$schema\": \"" + dialect.metaSchemaUri() + "\","),
+                    dialect + ": the text of " + name + " starts with its dialect: " + text.lines().findFirst().orElse(""));
+        }
     }
 
     @Test
     void hasACaseForEveryGoldenFile() {
-        final List<String> expected = GOLDEN_CASES.stream().map(name -> name + ".draft-07.json").sorted().toList();
+        final List<String> expected = Stream.concat(GOLDEN_CASES.stream(), DefinitionsTest.CASES.stream())
+                .flatMap(name -> Stream.of(name + ".draft-07.json", name + ".2020-12.json")).sorted().toList();
 
         assertEquals(expected, MetaSchemaConformanceTest.goldenFileNames(), "a golden file without a case would never be compared");
     }

@@ -1,0 +1,20 @@
+{
+  "described": {
+    "host": "h"
+  },
+  "nullable": null,
+  "exclusive": {
+    "note": "x"
+  },
+  "described-exclusive": {
+    "note": "n"
+  },
+  "described-nullable": null,
+  "defaulted": {},
+  "anything": {
+    "free": [
+      1,
+      "x"
+    ]
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "first": {
+      "$ref": "#/definitions/first"
+    },
+    "second": {
+      "$ref": "#/definitions/first"
+    },
+    "level-a": {
+      "$ref": "#/definitions/level-a"
+    },
+    "level-b": {
+      "$ref": "#/definitions/level-a"
+    },
+    "one": {
+      "$ref": "#/definitions/Server"
+    },
+    "two": {
+      "$ref": "#/definitions/Server"
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "Server": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "first": {
+      "type": "string",
+      "minLength": 2
+    },
+    "level-a": {
+      "enum": [
+        "low",
+        "high"
+      ]
+    }
+  }
+}

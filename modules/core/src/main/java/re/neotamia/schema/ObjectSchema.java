@@ -73,6 +73,11 @@ public final class ObjectSchema implements Schema {
     /**
      * A builder holding the values of this shape.
      *
+     * <p>
+     * The builder holds the same shape instances as this object, for the properties and the typed keys: they are not copied. Two objects derived from one base
+     * through {@code toBuilder()} therefore share those instances, and the writer extracts a shared one as a definition referenced by both (for example
+     * {@code a.host}, named after its first written occurrence), which is valid output.
+     *
      * @return a new builder
      */
     public Builder toBuilder() {

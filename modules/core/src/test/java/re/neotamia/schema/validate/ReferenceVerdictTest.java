@@ -23,14 +23,23 @@ import re.neotamia.schema.fixtures.SampleModels;
 import re.neotamia.schema.testing.JsonFixtures;
 import re.neotamia.schema.testing.NetworkntReferenceValidator;
 import re.neotamia.schema.testing.ReferenceValidator;
+import re.neotamia.schema.write.Dialect;
 import re.neotamia.schema.write.SchemaWriter;
 
 /**
- * SC-002: the verdict of the validator with the default severities is the one of networknt on the same model written in draft-07 (research.md R2).
+ * SC-002: the verdict of the validator with the default severities is the one of networknt on the same model written in either dialect (research.md R2).
  *
  * <p>
- * Each file of {@code datasets/<case>/{valid,invalid}/} is validated twice: by this library, on the model, and by networknt, on the text of
- * {@code SchemaWriter.draft07()}. The folder also states the expected verdict, so a file that both agree on but that is in the wrong folder fails here.
+ * Each file of {@code datasets/<case>/{valid,invalid}/} is validated three times: by this library, on the model, and by networknt on the text of
+ * {@code SchemaWriter.draft07()} and on the text of {@code SchemaWriter.of(Dialect.DRAFT_2020_12)}. The dialect changes no constraint, so the two third-party
+ * verdicts must be the same, and equal to the one of this library (FR-011, US3 scenario 3). The folder also states the expected verdict, so a file that both
+ * agree on but that is in the wrong folder fails here.
+ *
+ * <p>
+ * The claim is narrower for the standard formats: networknt is configured to assert {@code format} in both dialects ({@code formatAssertionsEnabled(true)} in
+ * {@link NetworkntReferenceValidator}). A 2020-12 validator left at the default of the specification treats {@code format} as an annotation and accepts the
+ * texts of {@code invalid-format} data sets, so the same verdict in both dialects holds for a format only with the assertion enabled. The written schema is
+ * right either way; the limit is documented in the json-schema-output contract ("Standard formats and third-party verdicts").
  *
  * <h2>Names of the files</h2>
  *
@@ -55,7 +64,7 @@ import re.neotamia.schema.write.SchemaWriter;
 class ReferenceVerdictTest {
 
     /**
-     * The datasets excluded from the draft-07 comparison, by {@code <case>/<folder>/<file>}, with the reason.
+     * The datasets excluded from the comparison with networknt in both dialects, by {@code <case>/<folder>/<file>}, with the reason.
      *
      * <p>
      * Empty: no datum diverges. The table exists so that a divergence met later — by a change of the datasets or of networknt — is documented here with its
@@ -82,13 +91,18 @@ class ReferenceVerdictTest {
         final String excluded = EXCLUSIONS.get(name);
         if (excluded != null) return;
 
-        assertEquals(ours, NETWORKNT.validate(SchemaWriter.draft07().toJson(document), instance).isEmpty(),
-                () -> name + ": networknt and this library disagree on the written schema");
+        final boolean draft07 = NETWORKNT.validate(SchemaWriter.draft07().toJson(document), instance).isEmpty();
+        assertEquals(ours, draft07, () -> name + ": networknt and this library disagree on the written draft-07 schema");
+
+        final boolean draft202012 = NETWORKNT.validate(SchemaWriter.of(Dialect.DRAFT_2020_12).toJson(document), instance).isEmpty();
+        assertEquals(draft07, draft202012, () -> name + ": networknt gives two verdicts for the same model in the two dialects");
+        assertEquals(ours, draft202012, () -> name + ": networknt and this library disagree on the written 2020-12 schema");
     }
 
     @Test
     void everyCaseOfTheFixturesWithADatasetIsCompared() {
-        assertEquals(Set.of("example", "all-shapes", "numbers", "formats", "local-formats"), casesWithDatasets(), "the cases the comparison covers");
+        assertEquals(Set.of("example", "all-shapes", "numbers", "formats", "local-formats", "ref-neighbors", "definitions-extracted", "extraction-segments",
+                "recursive"), casesWithDatasets(), "the cases the comparison covers");
     }
 
     @Test

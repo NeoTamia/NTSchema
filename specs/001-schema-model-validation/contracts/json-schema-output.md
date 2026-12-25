@@ -50,6 +50,18 @@ An empty `properties` is not written. An absent bound, length or size is not wri
 written as declared in the model, never rewritten: the translations of [research.md](../research.md) R8
 (`$`, `.`, `\s`, `\b`, `\B`, `\u{…}`) only serve the internal compilation.
 
+### Standard formats and third-party verdicts
+
+The six standard formats are written `format: "<name>"` in both dialects, which is the right output: the
+keyword is the same, only its default status differs. In 2020-12, `format` belongs to the
+`format-annotation` vocabulary, so a validator left at the default of the specification treats it as an
+annotation and accepts a text that this library reports as `invalid-format`; draft-07 leaves the assertion
+optional too. The "same verdict in both dialects" of FR-011 therefore holds for the formats only with a
+validator that asserts `format`: the comparison of SC-002 enables it explicitly
+(`formatAssertionsEnabled(true)` in the test adapter of networknt), and a third-party verdict on a
+standard format must be read with that setting in mind. The local formats are written as a `pattern`, which
+every validator asserts, so they are not concerned.
+
 ## Accepted null value (`nullable`)
 
 | Shape | Writing |
@@ -99,6 +111,11 @@ definition → `missing-value`, and the writer excludes `null` the same way, thr
 - A named definition is always written, even used once or never.
 - One same instance of an anonymous shape encountered at least twice is extracted; two equal but distinct
   instances stay inline.
+- The name of an extracted definition is the path of its first written occurrence, its segments joined by
+  `.` — a property name, `items`, `items.N`, `values`, `additionalProperties`, prefixed by the name of the
+  definition the path is written in, the final name of an extracted one included — with the other characters
+  replaced by `_`, an empty segment written `_`, an extracted root named `root`, and the suffix `-2`, `-3`…
+  when the name is already taken (rules and naming: [research.md](../research.md) R9).
 
 ## Keyword order (determinism)
 
@@ -157,6 +174,19 @@ reserved too; any other vendor name (`x-…`) passes through untouched.
 Same structure as the text: unmodifiable `Map<String, Object>` (order above), `List`, `String`, `Boolean`,
 whole numbers as `Long` (or `BigInteger` beyond 64 bits), non-whole numbers as `BigDecimal`. Writing this
 tree with the text writer gives back exactly `toJson`.
+
+## Depth of the model
+
+The validation is iterative and terminates whatever the depth of the model or of the data (FR-028), but the
+writer is not: building the tree (`toTree`) and freezing it recurse once per level of nesting of the model,
+and the text writer of `toJson`, which writes that same tree, recurses too. A model nested deeply enough
+therefore ends the write with a `StackOverflowError` instead of a document. With the default thread stack of
+a 64-bit JDK 21 (1 MiB), a rough measurement gives the first overflow between about 600 and 1,300 levels of
+objects nested through one property each, and around 1,300 levels of lists or dictionaries, the exact figure
+depending on the JIT state and on the stack the caller already uses. A model of a few hundred levels is
+written; a deeper one needs a larger stack (`-Xss`, or a `Thread` created with a larger stack size) until the
+writer becomes iterative. A recursive model is not deep in this sense: its recursion goes through a
+reference, written once as a definition.
 
 ## Example (draft-07)
 

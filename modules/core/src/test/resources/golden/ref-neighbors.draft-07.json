@@ -51,6 +51,55 @@
               }
             }
           ]
+        },
+        "described-nullable": {
+          "description": "A nullable server",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Server"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "defaulted": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Server"
+            }
+          ],
+          "default": {},
+          "examples": [
+            {
+              "host": "example"
+            }
+          ],
+          "x-order": 1
+        },
+        "anything": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Anything"
+            },
+            {
+              "not": {
+                "type": "null"
+              }
+            }
+          ]
+        },
+        "nothing": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Nothing"
+            },
+            {
+              "not": {
+                "type": "null"
+              }
+            }
+          ]
         }
       },
       "additionalProperties": false
@@ -75,6 +124,10 @@
         }
       },
       "additionalProperties": false
+    },
+    "Anything": {},
+    "Nothing": {
+      "type": "null"
     }
   }
 }

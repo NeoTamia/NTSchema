@@ -62,6 +62,10 @@ public final class MapSchema implements Schema {
     /**
      * A builder holding the values of this shape.
      *
+     * <p>
+     * The builder holds the same shape instance as this map for the values: it is not copied. Two shapes derived from one base through {@code toBuilder()}
+     * therefore share it, and the writer extracts it as a definition referenced by both, as described in {@link ObjectSchema#toBuilder()}.
+     *
      * @return a new builder
      */
     public Builder toBuilder() {

@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$ref": "#/$defs/Root",
+  "$defs": {
+    "Root": {
+      "type": "object",
+      "properties": {
+        "described": {
+          "$ref": "#/$defs/Server",
+          "description": "A server"
+        },
+        "nullable": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Server"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "exclusive": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Tolerant"
+            },
+            {
+              "not": {
+                "type": "null"
+              }
+            }
+          ]
+        },
+        "described-exclusive": {
+          "description": "Not null",
+          "allOf": [
+            {
+              "$ref": "#/$defs/Tolerant"
+            },
+            {
+              "not": {
+                "type": "null"
+              }
+            }
+          ]
+        },
+        "described-nullable": {
+          "description": "A nullable server",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Server"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "defaulted": {
+          "$ref": "#/$defs/Server",
+          "default": {},
+          "examples": [
+            {
+              "host": "example"
+            }
+          ],
+          "x-order": 1
+        },
+        "anything": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Anything"
+            },
+            {
+              "not": {
+                "type": "null"
+              }
+            }
+          ]
+        },
+        "nothing": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Nothing"
+            },
+            {
+              "not": {
+                "type": "null"
+              }
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Server": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Tolerant": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "note": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Anything": {},
+    "Nothing": {
+      "type": "null"
+    }
+  }
+}

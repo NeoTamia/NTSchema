@@ -43,6 +43,10 @@ public final class TupleSchema implements Schema {
     /**
      * A builder holding the values of this shape.
      *
+     * <p>
+     * The builder holds the same shape instances as this tuple for the items: they are not copied. Two shapes derived from one base through {@code toBuilder()}
+     * therefore share them, and the writer extracts a shared one as a definition referenced by both, as described in {@link ObjectSchema#toBuilder()}.
+     *
      * @return a new builder
      */
     public Builder toBuilder() {

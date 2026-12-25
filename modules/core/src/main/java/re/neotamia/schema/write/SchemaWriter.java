@@ -35,10 +35,6 @@ public final class SchemaWriter {
     /**
      * A writer of the given dialect.
      *
-     * <p>
-     * Only {@link Dialect#DRAFT_07} is written for now: {@link Dialect#DRAFT_2020_12} is accepted here and by {@link #of(Dialect)} but throws
-     * {@link UnsupportedOperationException} on the first write, until the 2020-12 keywords are added (T053).
-     *
      * @param dialect the dialect, never {@code null}
      * @return a writer
      */
@@ -60,7 +56,6 @@ public final class SchemaWriter {
      *
      * @param document the document, never {@code null}
      * @return the text
-     * @throws UnsupportedOperationException if the dialect is not draft-07 yet (T053)
      */
     public String toJson(SchemaDocument document) {
         return JsonText.write(toTree(document));
@@ -72,7 +67,6 @@ public final class SchemaWriter {
      * @param document the document, never {@code null}
      * @param out the destination, never {@code null}
      * @throws IOException if the destination fails
-     * @throws UnsupportedOperationException if the dialect is not draft-07 yet (T053)
      */
     public void writeJson(SchemaDocument document, Appendable out) throws IOException {
         Objects.requireNonNull(out, "The destination must not be null.");
@@ -85,7 +79,6 @@ public final class SchemaWriter {
      *
      * @param document the document, never {@code null}
      * @return the tree, deeply unmodifiable
-     * @throws UnsupportedOperationException if the dialect is not draft-07 yet (T053)
      */
     public Map<String, Object> toTree(SchemaDocument document) {
         Objects.requireNonNull(document, "The document must not be null.");
