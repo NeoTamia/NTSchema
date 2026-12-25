@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -133,5 +134,22 @@ class SchemaDocumentDefaultsTest {
     void checksTheDefaultsOfADocumentCreatedFromAShape() {
         assertThrows(InvalidSchemaException.class, () -> SchemaDocument.of(Schemas.list(Schemas.integer()).defaultValue(List.of("a")).build()));
         assertDoesNotThrow(() -> SchemaDocument.of(Schemas.list(Schemas.integer()).defaultValue(List.of(1)).build()));
+    }
+
+    @Test
+    void refusesADefaultHoldingOneTextUnderTwoKeys() {
+        final Map<String, Object> twice = new IdentityHashMap<>();
+        twice.put(new String("port"), 1);
+        twice.put(new String("port"), 2);
+
+        final InvalidSchemaException failure = assertThrows(InvalidSchemaException.class,
+                () -> SchemaDocument.of(Schemas.list(Schemas.object().property("port", Schemas.integer())).defaultValue(List.of(twice)).build()),
+                "the copy of the default would keep one of the two values without a word");
+        assertEquals("defaultValue[]", failure.location(), "the location of the map inside the value");
+        assertTrue(failure.getMessage().contains("\"port\""), () -> "the message names the text: " + failure.getMessage());
+
+        assertThrows(InvalidSchemaException.class, () -> Schemas.any().examples(twice).build(), "and so are the examples");
+        assertThrows(InvalidSchemaException.class, () -> Schemas.any().extension("x-vendor", twice).build(), "and the extensions");
+        assertThrows(InvalidSchemaException.class, () -> Schemas.enumOf(twice).build(), "an enumeration holds scalars only, so never such a map");
     }
 }

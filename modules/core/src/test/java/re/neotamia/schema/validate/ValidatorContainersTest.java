@@ -389,6 +389,70 @@ class ValidatorContainersTest {
     }
 
     @Test
+    void reportsTwoKeysOfTheSameTextInAFreeShape() {
+        final SchemaDocument document = SchemaDocument.of(Schemas.any().build());
+        final Map<String, Object> data = new IdentityHashMap<>();
+        data.put(new String("a"), 1);
+        data.put(new String("a"), 2);
+        data.put(new String("a"), 3);
+        data.put("b", 4);
+
+        final ValidationReport report = validate(document, data);
+
+        assertEquals(List.of("$ wrong-type"), positions(report), "once per text, whatever the times the map holds it");
+        assertFalse(report.isSuccess());
+        final Anomaly anomaly = report.anomalies().getFirst();
+        assertEquals(Severity.ERROR, anomaly.severity());
+        assertEquals("unique key", anomaly.expected());
+        assertEquals("\"a\"", anomaly.found());
+    }
+
+    @Test
+    void reportsTwoKeysOfTheSameTextAtThePathOfAnObject() {
+        final SchemaDocument document = SchemaDocument.of(Schemas.object().property("a", Schemas.integer()).property("b", Schemas.integer()).build());
+        final Map<String, Object> data = new IdentityHashMap<>();
+        data.put(new String("a"), "x");
+        data.put(new String("a"), "y");
+        data.put(new String("b"), 1);
+        data.put(new String("b"), 2);
+
+        final ValidationReport report = validate(document, data);
+
+        assertEquals(List.of("$ wrong-type", "$ wrong-type", "$.a wrong-type"), positions(report).stream().sorted().toList(),
+                "the first entry of a text is checked, the next ones give the anomaly in their place");
+        assertEquals(List.of("\"a\"", "\"b\""),
+                report.anomalies().stream().filter(anomaly -> "unique key".equals(anomaly.expected())).map(Anomaly::found).sorted().toList());
+    }
+
+    @Test
+    void reportsTwoKeysOfTheSameTextAtThePathOfTheDictionary() {
+        final SchemaDocument document = SchemaDocument.of(Schemas.map(Schemas.integer()).build());
+        final Map<String, Object> data = new IdentityHashMap<>();
+        data.put(new String("a"), "x");
+        data.put(new String("a"), "y");
+
+        final ValidationReport report = validate(document, data);
+
+        assertEquals(List.of("$ wrong-type", "$.a wrong-type"), positions(report).stream().sorted().toList(),
+                "the first entry of the text is checked, the next one gives the anomaly in its place");
+        final Anomaly anomaly = report.anomalies().stream().filter(found -> found.path().equals(Path.root())).findFirst().orElseThrow();
+        assertEquals("unique key", anomaly.expected());
+        assertEquals("\"a\"", anomaly.found());
+        assertTrue(validate(document, new IdentityHashMap<>(Map.of("a", 1, "b", 2))).isSuccess(), "an identity map of distinct texts is an object");
+    }
+
+    @Test
+    void neverReportsAMapHoldingOneTextTwiceAsADuplicate() {
+        final SchemaDocument document = SchemaDocument.of(Schemas.set(Schemas.any()).build());
+        final Map<String, Object> twice = new IdentityHashMap<>();
+        twice.put(new String("a"), 1);
+        twice.put(new String("a"), 1);
+
+        assertEquals(List.of("$[0] wrong-type", "$[1] wrong-type"), positions(validate(document, List.of(twice, twice))),
+                "a map that is no object is reported on its own, even as the same instance twice");
+    }
+
+    @Test
     void validatesEachItemAgainstTheDefinitionOfAReference() {
         final SchemaDocument document = SchemaDocument.builder()
                 .define("Server", Schemas.object().property("host", Schemas.string().minLength(1)).property("port", Schemas.integer().range(1, 65535)))

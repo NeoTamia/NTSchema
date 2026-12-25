@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -209,6 +210,38 @@ class JsonValuesTest {
         assertFalse(JsonValues.equalsJson(twice, Map.of("a", 1, "b", 1)), "a map that holds one text twice is no object");
         assertFalse(JsonValues.equalsJson(Map.of("a", 1, "b", 1), twice), "on either side");
         assertTrue(JsonValues.equalsJson(twice, twice), "but is still equal to itself");
+    }
+
+    @Test
+    void readsTheKeysOfAMapOnlyWhenItsLookupCanHoldOneTextTwice() {
+        final Map<String, Object> twice = new IdentityHashMap<>();
+        twice.put(new String("a"), 1);
+        twice.put(new String("a"), 2);
+        // A comparator finer than the text: two instances of one text are never the same key.
+        final Map<String, Object> byIdentity = new TreeMap<>((left, right) -> left == right ? 0 : 1);
+        byIdentity.put(new String("a"), 1);
+        byIdentity.put(new String("a"), 2);
+
+        assertTrue(JsonValues.repeatsText(twice), "an identity map holds two instances of one text");
+        assertTrue(JsonValues.repeatsText(byIdentity), "and so does a sorted map whose comparator is finer than the text");
+        assertFalse(JsonValues.repeatsText(new IdentityHashMap<>(Map.of("a", 1, "b", 2))), "an identity map of distinct texts holds each once");
+        assertFalse(JsonValues.mayRepeatText(new IdentityHashMap<>(Map.of("a", 1))), "a single key is never repeated");
+        assertTrue(JsonValues.mayRepeatText(Collections.unmodifiableMap(new HashMap<>(Map.of("a", 1, "b", 2)))), "an unmodifiable view is read");
+        final Map<String, Object> subclass = new LinkedHashMap<>() {
+        };
+        subclass.put("a", 1);
+        subclass.put("b", 2);
+        assertTrue(JsonValues.mayRepeatText(subclass), "and so is a map of another class, even a subclass of a usual one");
+        for (Map<String, Object> usual : List.<Map<String, Object>>of(new HashMap<>(Map.of("a", 1, "b", 2)), new LinkedHashMap<>(Map.of("a", 1, "b", 2)),
+                new ConcurrentHashMap<>(Map.of("a", 1, "b", 2)), new TreeMap<>(Map.of("a", 1, "b", 2)), Map.of("a", 1, "b", 2),
+                Map.copyOf(Map.of("a", 1, "b", 2, "c", 3)))) {
+            assertFalse(JsonValues.mayRepeatText(usual), () -> "the keys of a " + usual.getClass().getName() + " are never read");
+        }
+        final Map<String, Object> folded = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        folded.put("a", 1);
+        folded.put("B", 2);
+        assertTrue(JsonValues.mayRepeatText(folded), "a sorted map with a comparator is read");
+        assertFalse(JsonValues.repeatsText(folded), "and holds here distinct texts");
     }
 
     @Test

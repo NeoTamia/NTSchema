@@ -21,8 +21,8 @@ extensions), the written tree and the validated data.
 
 - **In the model** (default, examples, enumeration, extensions): any other value, a `NaN`/infinity, a
   number written with more than 10 000 digits ([json-schema-output.md](contracts/json-schema-output.md#json-text)),
-  a non-text key or a cyclic structure makes the construction fail. The value is copied deeply into
-  unmodifiable `Map` (original iteration order preserved) and `List`.
+  a non-text key, two keys of the same text in one map or a cyclic structure makes the construction fail.
+  The value is copied deeply into unmodifiable `Map` (original iteration order preserved) and `List`.
 - **In the validated data**: any other value gives a `wrong-type` anomaly (found: name of the class), never
   an exception. A `NaN` or an infinity (`Float`, `Double`) is classified `wrong-type` before any conversion
   to `BigDecimal`, hence never converted; the found value is rendered `NaN`, `Infinity` or `-Infinity`.
@@ -32,11 +32,13 @@ extensions), the written tree and the validated data.
   map (an `IdentityHashMap` compares them by identity, a sorted map by its comparator). A map with a non-text
   key is outside the model and equal to no other map: it is reported `wrong-type` on its own, never as a
   duplicate. A map holding two keys of the same text (two distinct `String` instances of an
-  `IdentityHashMap`) is no JSON object either, and equal to no other map. Any other value outside the
-  model, nested in a container, is equal only to itself (the same instance): its own `equals` belongs to
-  the data and is never called, since it could throw or overflow the stack. A cyclic value is not a JSON
-  value: in a set, it is a duplicate only of itself (the same instance), never of another cycle of the
-  same shape.
+  `IdentityHashMap`) is no JSON object either, and equal to no other map: it is reported `wrong-type`
+  (expected `unique key`, found the text, at the path of the map, once per text), never as a duplicate;
+  the first entry of the text is validated, the next ones are not, since they would share its path. Any
+  other value outside the model, nested in a container, is equal only to itself (the same instance): its
+  own `equals` belongs to the data and is never called, since it could throw or overflow the stack. A
+  cyclic value is not a JSON value: in a set, it is a duplicate only of itself (the same instance), never
+  of another cycle of the same shape.
 - **Written equality** (`equals`/`hashCode` of the model): the same, except that objects compare their
   entries in iteration order, since the writer keeps it; see [java-api.md](contracts/java-api.md#shapes).
 
@@ -84,7 +86,7 @@ Shapes (`final` classes) and their own fields:
 | `ArraySchema` | `items` (`Schema`), `unique` (`boolean`; true = set), `minItems`, `maxItems` (`OptionalInt`) | min ≤ max |
 | `TupleSchema` | `items` (`List<Schema>`, ≥ 1) | exact size = number of shapes |
 | `MapSchema` | `values` (`Schema`), `minEntries`, `maxEntries` (`OptionalInt`) | min ≤ max |
-| `AnySchema` | - | any generic value, `null` included; the validator traverses it like a declared container, so a value outside the model inside it is `wrong-type` (expected `generic value`), a non-text key of a map inside it is `wrong-type` (expected `text key`, at the path of the map) and a container met again on its path is `cyclic-value` |
+| `AnySchema` | - | any generic value, `null` included; the validator traverses it like a declared container, so a value outside the model inside it is `wrong-type` (expected `generic value`), a non-text key of a map inside it is `wrong-type` (expected `text key`, at the path of the map), two keys of the same text in a map inside it are `wrong-type` (expected `unique key`, at the path of the map) and a container met again on its path is `cyclic-value` |
 | `RefSchema` | `name` (`String`) | syntactically valid name; existence checked by the document |
 
 Remarks:

@@ -9,12 +9,15 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The generic JSON value: its classification, its exact decimal conversion, its defensive copy and its equality.
@@ -44,6 +47,13 @@ public final class JsonValues {
      * Beyond this many bits, an integer has more than {@link #MAX_WRITTEN_DIGITS} digits: each bit gives at least {@code log10(2) > 0.3} of a digit.
      */
     private static final long MAX_WRITTEN_BITS = 4L * MAX_WRITTEN_DIGITS;
+
+    /**
+     * The classes of map that look a key up by its {@code equals} and {@code hashCode}: none of them can hold two keys of the same text. A
+     * {@link Collections#unmodifiableMap(Map)} view and any other class are not known, so their keys are checked.
+     */
+    private static final Set<Class<?>> LOOKUP_BY_EQUALS = Set.copyOf(List.of(HashMap.class, LinkedHashMap.class, ConcurrentHashMap.class, Map.of().getClass(),
+            Map.of("a", 1).getClass(), Map.of("a", 1, "b", 2).getClass()));
 
     private JsonValues() {}
 
@@ -156,7 +166,8 @@ public final class JsonValues {
      * @param value the value: {@link Map} with text keys, {@link List}, {@link String}, {@link Number}, {@link Boolean} or {@code null}
      * @param location the location of the value in the model, for the message
      * @return the copy, unmodifiable at every level
-     * @throws InvalidSchemaException if the value is not a value of the model, if a key is not a text or if the structure is cyclic; the location goes down to
+     * @throws InvalidSchemaException if the value is not a value of the model, if a key is not a text, if two keys of a map have the same text (an
+     *             {@link IdentityHashMap} can hold them, and the copy would keep one of their values) or if the structure is cyclic; the location goes down to
      *             the faulty value
      */
     public static Object copy(Object value, String location) {
@@ -176,6 +187,9 @@ public final class JsonValues {
             for (Map.Entry<?, ?> entry : map.entrySet()) {
                 if (!(entry.getKey() instanceof String key)) {
                     throw refuse(location, "the keys of an object of the model must be texts, found " + describe(entry.getKey()));
+                }
+                if (copy.containsKey(key)) {
+                    throw refuse(location, "the keys of an object of the model must be distinct texts, found " + JsonText.quote(key) + " twice");
                 }
                 copy.put(key, copy(entry.getValue(), location + "." + key, path));
             }
@@ -429,6 +443,37 @@ public final class JsonValues {
             if (!(key instanceof String)) return false;
         }
         return true;
+    }
+
+    /**
+     * Tells whether a map of text keys holds one text under two keys, which makes it no object of JSON. Only a lookup finer than the equality of the texts can
+     * hold them, such as the identity of an {@link IdentityHashMap} or the comparator of a sorted map: the keys of a {@link HashMap}, a {@link LinkedHashMap},
+     * a {@link ConcurrentHashMap}, an immutable map of {@link Map#of()} or {@link Map#copyOf(Map)} and a {@link TreeMap} in natural order are never read.
+     *
+     * @param map a map whose keys are all texts
+     * @return {@code true} if two keys of the map have the same text
+     */
+    static boolean repeatsText(Map<?, ?> map) {
+        if (!mayRepeatText(map)) return false;
+        final Set<Object> texts = new HashSet<>();
+        for (Object key : map.keySet()) {
+            if (!texts.add(key)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Tells whether the lookup of a map may hold two keys of the same text, without reading a key: a map of fewer than two entries, or of a class known to look
+     * its keys up by their equality ({@link String#equals} and {@link String#compareTo} agree), holds each text once.
+     *
+     * @param map a map, whose keys are not read
+     * @return {@code false} if the map holds each text once, {@code true} if its keys have to be read to know it
+     */
+    static boolean mayRepeatText(Map<?, ?> map) {
+        if (map.size() < 2) return false;
+        final Class<?> type = map.getClass();
+        if (type == TreeMap.class) return ((TreeMap<?, ?>) map).comparator() != null;
+        return !LOOKUP_BY_EQUALS.contains(type);
     }
 
     /**

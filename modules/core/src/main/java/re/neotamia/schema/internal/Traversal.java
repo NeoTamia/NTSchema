@@ -193,11 +193,10 @@ public final class Traversal {
                 anomalies.add(cyclic(path, "object", first));
                 return;
             }
+            final Map<String, Boolean> texts = texts(map);
             for (Map.Entry<?, ?> entry : map.entrySet()) {
-                if (entry.getKey() instanceof String name) {
-                    children.add(new Check(ANY, entry.getValue(), path.key(name)));
-                } else {
-                    children.add(new Emit(textKey(path, entry.getKey())));
+                if (admits(path, entry.getKey(), texts, children)) {
+                    children.add(new Check(ANY, entry.getValue(), path.key((String) entry.getKey())));
                 }
             }
         } else if (value instanceof List<?> list) {
@@ -370,11 +369,10 @@ public final class Traversal {
         final int before = anomalies.size();
         final List<Task> children = new ArrayList<>();
         final List<String> declared = admittedKeys(schema);
+        final Map<String, Boolean> texts = texts(map);
         for (Map.Entry<?, ?> entry : map.entrySet()) {
-            if (!(entry.getKey() instanceof String name)) {
-                children.add(new Emit(textKey(path, entry.getKey())));
-                continue;
-            }
+            if (!admits(path, entry.getKey(), texts, children)) continue;
+            final String name = (String) entry.getKey();
             final Schema property = schema.properties().get(name);
             if (property != null) {
                 children.add(new Check(property, entry.getValue(), path.key(name)));
@@ -458,12 +456,11 @@ public final class Traversal {
         final int before = anomalies.size();
         checkSize(path, value, map.size(), schema.minEntries(), schema.maxEntries(), anomalies);
         final List<Task> children = new ArrayList<>();
+        final Map<String, Boolean> texts = texts(map);
         for (Map.Entry<?, ?> entry : map.entrySet()) {
-            if (!(entry.getKey() instanceof String name)) {
-                children.add(new Emit(textKey(path, entry.getKey())));
-                continue;
+            if (admits(path, entry.getKey(), texts, children)) {
+                children.add(new Check(schema.values(), entry.getValue(), path.key((String) entry.getKey())));
             }
-            children.add(new Check(schema.values(), entry.getValue(), path.key(name)));
         }
         tasks.push(new Exit(value, schema, before));
         pushReverse(tasks, children);
@@ -520,6 +517,41 @@ public final class Traversal {
     }
 
     /**
+     * The texts met among the keys of a map, each mapped to whether its repetition has been reported, or {@code null} when the lookup of the map cannot hold
+     * one text twice: the keys of the maps of the usual classes are never collected (see {@link JsonValues#mayRepeatText(Map)}).
+     */
+    private static Map<String, Boolean> texts(Map<?, ?> map) {
+        return JsonValues.mayRepeatText(map) ? new HashMap<>() : null;
+    }
+
+    /**
+     * Tells whether the entry of a key is checked. A key that is not a text, and a text the map already holds under another key (two distinct {@code String}
+     * instances of an {@link IdentityHashMap}), are reported at the path of the map, in the place of their entry, which is not checked: the first has no path,
+     * and the second would share the path of the first entry of its text. A text held three times is reported once, at its second entry.
+     *
+     * @param path the path of the map
+     * @param key the key of the entry
+     * @param texts the texts already met, or {@code null} when the map cannot hold one text twice
+     * @param children the tasks of the map, which receive the anomaly of a refused key
+     * @return {@code true} if the value of the entry is to be checked
+     */
+    private boolean admits(Path path, Object key, Map<String, Boolean> texts, List<Task> children) {
+        if (!(key instanceof String name)) {
+            children.add(new Emit(textKey(path, key)));
+            return false;
+        }
+        if (texts == null) return true;
+        final Boolean reported = texts.putIfAbsent(name, Boolean.FALSE);
+        if (reported == null) return true;
+        if (!reported) {
+            texts.put(name, Boolean.TRUE);
+            children.add(new Emit(Anomaly.builder(path, Category.WRONG_TYPE).severity(options.severityOf(Category.WRONG_TYPE)).expected("unique key")
+                    .foundValue(name).build()));
+        }
+        return false;
+    }
+
+    /**
      * A key of a {@code Map} that is not a text, reported at the path of the container that holds it: a path segment is a key or an index, and has no form for
      * a non-text key (gap E10).
      */
@@ -553,11 +585,12 @@ public final class Traversal {
     }
 
     /**
-     * Tells whether a value of a container can be compared with another: a value outside the model, and a map with a key that is not a text, are reported as
-     * {@code wrong-type} on their own, and never as a duplicate, even of the same instance (data-model.md, "JSON equality").
+     * Tells whether a value of a container can be compared with another: a value outside the model, a map with a key that is not a text and a map that holds
+     * one text under two keys are reported as {@code wrong-type} on their own, and never as a duplicate, even of the same instance (data-model.md, "JSON
+     * equality").
      */
     private static boolean isComparable(Object value) {
-        if (value instanceof Map<?, ?> map) return JsonValues.hasTextKeys(map);
+        if (value instanceof Map<?, ?> map) return JsonValues.hasTextKeys(map) && !JsonValues.repeatsText(map);
         return value == null || JsonValues.isScalar(value) || value instanceof List<?>;
     }
 
