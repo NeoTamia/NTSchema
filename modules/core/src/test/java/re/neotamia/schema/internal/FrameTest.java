@@ -3,8 +3,10 @@ package re.neotamia.schema.internal;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -321,6 +323,24 @@ class FrameTest {
 
         assertEquals(List.of(), new Frame(true).anomalies(), "a recording frame without anomaly");
         assertEquals(List.of(), new Frame(true).positions());
+    }
+
+    @Test
+    void mergesManyPartsWithoutScanningTheExhaustedOnes() {
+        final List<Frame> parts = new ArrayList<>();
+        for (int index = 0; index < 50_000; index++) {
+            final Frame part = new Frame(true);
+            part.add(anomaly(Path.root().index(index), Category.WRONG_TYPE, Severity.ERROR, "text"), Frame.Position.ROOT.child(index % 7));
+            parts.add(part);
+        }
+        final Frame target = new Frame(false);
+
+        assertTimeoutPreemptively(Duration.ofSeconds(2), () -> target.merge(parts), "one step per anomaly, not one scan of every part per anomaly");
+        assertEquals(50_000, target.size());
+        final List<Anomaly> merged = target.anomalies();
+        assertEquals("$[0]", merged.getFirst().path().toString(), "the parts at the first place, in their order");
+        assertEquals("$[7]", merged.get(1).path().toString());
+        assertEquals("$[6]", merged.get(42_858).path().toString(), "then the second place, and so on");
     }
 
     @Test

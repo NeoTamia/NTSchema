@@ -12,6 +12,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.PriorityQueue;
 import java.util.Set;
 import re.neotamia.schema.validate.Anomaly;
 import re.neotamia.schema.validate.Severity;
@@ -448,7 +449,12 @@ final class Frame {
      */
     private static final class Merge {
 
-        private final List<Cursor> cursors;
+        /**
+         * The parts that still have items, ordered by the position of their head, then by their place in the list: the next item is always at the front, and a
+         * step costs a logarithm of the number of parts instead of a scan of all of them. A cursor is out of the queue while its head moves.
+         */
+        private final PriorityQueue<Cursor> cursors = new PriorityQueue<>(
+                Comparator.<Cursor, Position>comparing(cursor -> cursor.head().start()).thenComparingInt(Cursor::index));
         private final Keys keys;
         private final List<Item> out = new ArrayList<>();
         private final Set<Keys.Placed> kept = new HashSet<>();
@@ -456,14 +462,14 @@ final class Frame {
         private Position lastKept;
 
         private Merge(List<Cursor> cursors, Keys keys) {
-            this.cursors = cursors;
+            this.cursors.addAll(cursors);
             this.keys = keys;
         }
 
         static List<Item> of(List<Frame> parts, Keys keys) {
             final List<Cursor> cursors = new ArrayList<>(parts.size());
             for (Frame part : parts) {
-                if (part.mark() > 0) cursors.add(new Cursor(sorted(part.items)));
+                if (part.mark() > 0) cursors.add(new Cursor(sorted(part.items), cursors.size()));
             }
             if (cursors.isEmpty()) return List.of();
             if (cursors.size() == 1) return cursors.getFirst().rest();
@@ -473,13 +479,9 @@ final class Frame {
         }
 
         private void run() {
-            while (true) {
-                Cursor first = null;
-                for (Cursor cursor : cursors) {
-                    if (cursor.head() == null) continue;
-                    if (first == null || cursor.head().start().compareTo(first.head().start()) < 0) first = cursor;
-                }
-                if (first == null) return;
+            while (!cursors.isEmpty()) {
+                // The head closest to the start of the data, ties to the earlier part.
+                final Cursor first = cursors.poll();
                 final Item head = first.head();
                 if (head instanceof Leaf leaf) {
                     first.advance();
@@ -487,33 +489,40 @@ final class Frame {
                         out.add(leaf);
                         lastKept = leaf.position();
                     }
-                    continue;
-                }
-                if (opens(first, head)) {
+                } else if (opens(head)) {
                     first.open();
-                    continue;
+                } else {
+                    // No other part has an item in its range: the segment holds the only anomalies there.
+                    first.advance();
+                    out.add(head);
                 }
-                // No other part has an item in its range: the segment holds the only anomalies there.
-                first.advance();
-                out.add(head);
+                requeue(first);
             }
+        }
+
+        /** Puts back a cursor whose head moved, unless it has no item left. */
+        private void requeue(Cursor cursor) {
+            if (cursor.head() != null) cursors.add(cursor);
         }
 
         /**
          * Tells whether a segment has to be opened: an anomaly was kept at its position, or another part has an item in its range that is not the same segment
          * at the same place. Such a twin is dropped from its part on the way, since the segment holds the same anomalies. The positions kept before the segment
          * are at most its own, so only the last one can be in its range.
+         *
+         * <p>
+         * The positions in the range of a segment follow one another in data order, from its own one: the items of the other parts in that range are the front
+         * of the queue, the owner of the segment being out of it.
          */
-        private boolean opens(Cursor owner, Item segment) {
+        private boolean opens(Item segment) {
             final Position base = segment.start();
             if (base.equals(lastKept)) return true;
-            for (Cursor cursor : cursors) {
-                if (cursor == owner) continue;
-                while (cursor.head() != null && cursor.head().start().isWithin(base)) {
-                    final Item other = cursor.head();
-                    if (other instanceof Leaf || segmentOf(other) != segmentOf(segment) || !other.start().equals(base)) return true;
-                    cursor.advance();
-                }
+            while (!cursors.isEmpty() && cursors.peek().head().start().isWithin(base)) {
+                final Item other = cursors.peek().head();
+                if (other instanceof Leaf || segmentOf(other) != segmentOf(segment) || !other.start().equals(base)) return true;
+                final Cursor twin = cursors.poll();
+                twin.advance();
+                requeue(twin);
             }
             return false;
         }
@@ -554,11 +563,18 @@ final class Frame {
     private static final class Cursor {
 
         private final Deque<Source> stack = new ArrayDeque<>();
+        private final int index;
         private Item head;
 
-        Cursor(List<Item> items) {
+        Cursor(List<Item> items, int index) {
+            this.index = index;
             stack.push(new Source(Segment.of(items, Position.ROOT), null));
             advance();
+        }
+
+        /** The place of the part in the merge, which decides between two heads at one position. */
+        int index() {
+            return index;
         }
 
         Item head() {
