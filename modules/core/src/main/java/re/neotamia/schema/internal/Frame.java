@@ -84,6 +84,25 @@ final class Frame {
     }
 
     /**
+     * Receives again the anomalies a finished check left in another frame, the range {@code [from, to)} of that frame: the replay of the check at the same
+     * place in the data. The positions are reused as they are when the base is the one they were recorded under, the usual case of one path inside one
+     * {@code Join}, and moved under the new base otherwise.
+     *
+     * @param source the frame that received the anomalies of the check, recording positions
+     * @param from the first anomaly of the check in that frame
+     * @param to the end of the range
+     * @param recorded the position of the value of the check when it was recorded
+     * @param base the position of the value of the check now
+     */
+    void replay(Frame source, int from, int to, Position recorded, Position base) {
+        final boolean same = recorded.equals(base);
+        for (int index = from; index < to; index++) {
+            final Position position = source.positions.get(index);
+            add(source.anomalies.get(index), same ? position : position.rebase(recorded, base));
+        }
+    }
+
+    /**
      * The verdict of the frame, decided with the default severities.
      *
      * @return {@link Verdict#FAIL} once an anomaly of a category that is an error by default has arrived
@@ -176,33 +195,25 @@ final class Frame {
         }
 
         /**
-         * This position seen from one of its ancestors, or from itself: the indexes below {@code base}, as a position under {@link #ROOT}.
+         * This position moved from one base to another: the indexes below {@code from}, appended under {@code to}. Iterative, and only as long as the part
+         * below the base.
          *
-         * @param base an ancestor of this position, or this position
-         * @return the relative position
+         * @param from an ancestor of this position, or this position
+         * @param to the new base
+         * @return the moved position
          */
-        Position relativeTo(Position base) {
-            final int[] indexes = new int[depth - base.depth];
+        Position rebase(Position from, Position to) {
+            final int[] indexes = new int[depth - from.depth];
             Position current = this;
             for (int level = indexes.length - 1; level >= 0; level--) {
                 indexes[level] = current.index;
                 current = current.parent;
             }
-            Position relative = ROOT;
+            Position moved = to;
             for (int child : indexes) {
-                relative = relative.child(child);
+                moved = moved.child(child);
             }
-            return relative;
-        }
-
-        /**
-         * A relative position placed under a base: the inverse of {@link #relativeTo(Position)}.
-         *
-         * @param base the position this relative position starts from
-         * @return the absolute position
-         */
-        Position under(Position base) {
-            return depth == 0 ? base : parent.under(base).child(index);
+            return moved;
         }
 
         @Override

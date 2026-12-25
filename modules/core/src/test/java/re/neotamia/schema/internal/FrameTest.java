@@ -144,6 +144,32 @@ class FrameTest {
     }
 
     @Test
+    void replaysTheAnomaliesOfAnotherFrame() {
+        final Frame.Position old = Frame.Position.ROOT.child(1);
+        final Frame source = new Frame(true);
+        source.add(anomaly(Path.root().key("before"), Category.WRONG_TYPE, Severity.ERROR, "text"), Frame.Position.ROOT);
+        source.add(anomaly(Path.root().key("a"), Category.WRONG_TYPE, Severity.ERROR, "text"), old);
+        source.add(anomaly(Path.root().key("a").index(0), Category.WRONG_TYPE, Severity.ERROR, "text"), old.child(0));
+
+        final Frame same = new Frame(true);
+        same.replay(source, 1, 3, old, Frame.Position.ROOT.child(1));
+        assertEquals(List.of("$.a wrong-type", "$.a[0] wrong-type"), render(same.anomalies()), "the range of the finished check only");
+        assertTrue(same.positions().get(1) == source.positions().get(2), "an equal base reuses the recorded positions");
+
+        final Frame moved = new Frame(true);
+        moved.replay(source, 1, 3, old, Frame.Position.ROOT.child(5).child(2));
+        assertEquals(List.of(Frame.Position.ROOT.child(5).child(2), Frame.Position.ROOT.child(5).child(2).child(0)), moved.positions(),
+                "another base moves them under it");
+
+        Frame.Position deep = Frame.Position.ROOT;
+        for (int level = 0; level < 100_000; level++) {
+            deep = deep.child(0);
+        }
+        assertEquals(100_001, deep.rebase(Frame.Position.ROOT, Frame.Position.ROOT.child(3)).toString().split(",").length,
+                "a rebase is iterative: no recursion per level");
+    }
+
+    @Test
     void comparesPositionsLikeTheData() {
         final Frame.Position root = Frame.Position.ROOT;
 
@@ -162,10 +188,8 @@ class FrameTest {
         assertEquals("[3, 1]", root.child(3).child(1).toString());
         final Frame.Position base = root.child(2).child(7);
         final Frame.Position deep = base.child(0).child(4);
-        assertEquals(root.child(0).child(4), deep.relativeTo(base), "the indexes below the base");
-        assertEquals(root, base.relativeTo(base), "a position relative to itself is the value");
-        assertEquals(deep, deep.relativeTo(base).under(base), "placed back under its base");
-        assertEquals(root.child(9).child(0).child(4), deep.relativeTo(base).under(root.child(9)), "or under another one");
+        assertEquals(root.child(9).child(0).child(4), deep.rebase(base, root.child(9)), "the indexes below the old base, under the new one");
+        assertEquals(root.child(9), base.rebase(base, root.child(9)), "the base itself becomes the new base");
         assertTrue(root.child(1).child(2).compareTo(root.child(1).child(3)) < 0, "the difference closest to the value decides");
         assertTrue(root.child(2).child(0).compareTo(root.child(1).child(9)) > 0);
         assertEquals("[]", root.toString());

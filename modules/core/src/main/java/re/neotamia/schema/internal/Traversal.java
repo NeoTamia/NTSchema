@@ -1003,26 +1003,25 @@ public final class Traversal {
         }
 
         /**
-         * The anomalies of a finished check and their positions, relative to the place of its container.
+         * Where the anomalies of a finished check are: its frame, which only grows, the range of the check in it and the position of its value. Constant in
+         * size, whatever the depth of the anomalies: nothing is copied until a replay.
          */
         private static final class Result {
 
-            private final List<Anomaly> anomalies;
-            private final List<Position> positions;
+            private final Frame frame;
+            private final int from;
+            private final int to;
+            private final Position base;
 
             Result(Frame frame, int from, Position base) {
-                this.anomalies = List.copyOf(frame.anomalies().subList(from, frame.size()));
-                final List<Position> relative = new ArrayList<>(anomalies.size());
-                for (Position position : frame.positions().subList(from, frame.size())) {
-                    relative.add(position.relativeTo(base));
-                }
-                this.positions = relative;
+                this.frame = frame;
+                this.from = from;
+                this.to = frame.size();
+                this.base = base;
             }
 
-            void replay(Frame frame, Position base) {
-                for (int index = 0; index < anomalies.size(); index++) {
-                    frame.add(anomalies.get(index), positions.get(index).under(base));
-                }
+            void replay(Frame target, Position at) {
+                target.replay(frame, from, to, base, at);
             }
         }
     }

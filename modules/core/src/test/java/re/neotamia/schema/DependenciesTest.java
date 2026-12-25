@@ -144,6 +144,29 @@ class DependenciesTest {
     }
 
     @Test
+    void validatesDeepDataUnderAJoinAsFastAsWithoutIt() {
+        // Every failing list under the Join is remembered for a replay: an entry must cost a constant, never the depth
+        // of the anomaly below it, and a replay must not recurse once per level.
+        final Schema shape = Schemas.object().open().property("c", Schemas.ref("N")).build();
+        final SchemaDocument joined = SchemaDocument.builder().define("N", Schemas.list(Schemas.ref("N")))
+                .root(Schemas.object().open().property("c", Schemas.ref("N")).dependentSchema("c", shape)).build();
+        final SchemaDocument alone = SchemaDocument.builder().define("N", Schemas.list(Schemas.ref("N")))
+                .root(Schemas.object().open().property("c", Schemas.ref("N"))).build();
+        Object leaf = "x";
+        for (int level = 0; level < 100_000; level++) {
+            leaf = List.of(leaf);
+        }
+        final Map<String, Object> data = Map.of("c", leaf);
+
+        final ValidationReport expected = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> Validator.of(alone).validate(data));
+        final ValidationReport report = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> Validator.of(joined).validate(data),
+                "under a Join, deep data costs what it costs without it: 100,000 levels took minutes when each entry copied its positions");
+        assertEquals(1, report.anomalies().size());
+        assertEquals(expected.anomalies().getFirst().path(), report.anomalies().getFirst().path(), "the bad leaf, once");
+        assertEquals(100_001, report.anomalies().getFirst().path().segments().size());
+    }
+
+    @Test
     void replaysAFinishedCheckInItsPlaceInTheData() {
         final SchemaDocument withPart = SchemaDocument.builder().define("A", Schemas.object().open().property("c", Schemas.ref("A"))
                 .property("d", Schemas.integer()).dependentSchema("c", Schemas.object().open().property("c", Schemas.ref("A")))).root(Schemas.ref("A")).build();
