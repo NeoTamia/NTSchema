@@ -8,9 +8,12 @@ mavenPublish = "0.37.0"
 shadow = "9.6.1"
 spotless = "8.12.0"
 versionsChecker = "0.67.0"
+<<<<<<< dest
 junit = "6.1.3"
 networknt = "3.0.9"
 jackson = "3.1.8"
+=======
+>>>>>>> template
 # The plugin 7.40 and later pin a `rewrite-bom:8.91.0` that Maven Central never received (404, and
 # the BOM stops at 8.90.4), so this is the newest plugin that resolves. The recipe it runs is
 # pinned by `<prefix>-java`, which owns the gate.
@@ -22,11 +25,14 @@ mavenPublishGradlePlugin = { module = "com.vanniktech:gradle-maven-publish-plugi
 shadowGradlePlugin = { module = "com.gradleup.shadow:shadow-gradle-plugin", version.ref = "shadow" }
 spotlessGradlePlugin = { module = "com.diffplug.spotless:spotless-plugin-gradle", version.ref = "spotless" }
 versionCheckerGradlePlugin = { module = "io.github.ben-manes.versions:io.github.ben-manes.versions.gradle.plugin", version.ref = "versionsChecker" }
+<<<<<<< dest
 junitBom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junitJupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junitPlatformLauncher = { module = "org.junit.platform:junit-platform-launcher" }
 networkntJsonSchemaValidator = { module = "com.networknt:json-schema-validator", version.ref = "networknt" }
 jacksonDatabind = { module = "tools.jackson.core:jackson-databind", version.ref = "jackson" }
+=======
+>>>>>>> template
 # On the classpath of the build logic, not of a module: `<prefix>-java` applies the plugin for every module.
 openRewriteGradlePlugin = { module = "org.openrewrite:plugin", version.ref = "openRewrite" }
 
