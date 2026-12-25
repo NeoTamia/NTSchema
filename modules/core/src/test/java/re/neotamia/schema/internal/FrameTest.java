@@ -427,6 +427,36 @@ class FrameTest {
     }
 
     @Test
+    void keysTheHeldListsOfAnAnomalyThroughTheirSegments() {
+        final Frame.Position child = Frame.Position.ROOT.child(0);
+        final Frame inner = new Frame(true);
+        inner.add(anomaly(Path.root().key("a"), Category.WRONG_TYPE, Severity.ERROR, "text"), child);
+        final Frame.Segment segment = inner.fold(0, child);
+        final Frame frame = new Frame(true);
+        frame.replay(segment, child);
+        final Frame other = new Frame(true);
+        other.replay(segment, child);
+        final Anomaly shared = Anomaly.builder(Path.root(), Category.NO_ALTERNATIVE_MATCHES).foundValue(1).alternative(0, frame.held())
+                .alternative(1, frame.held()).build();
+        final Anomaly same = Anomaly.builder(Path.root(), Category.NO_ALTERNATIVE_MATCHES).foundValue(1).alternative(0, other.held())
+                .alternative(1, other.held()).build();
+        final Anomaly flat = Anomaly.builder(Path.root(), Category.NO_ALTERNATIVE_MATCHES).foundValue(1).alternative(0, frame.anomalies())
+                .alternative(1, frame.anomalies()).build();
+        final Frame.Keys keys = new Frame.Keys();
+
+        assertTrue(keys.of(shared) == keys.of(same), "two lists over one segment hold the same anomalies");
+        assertTrue(keys.of(shared) == keys.of(flat), "and so does a flat copy: the digest does not see the segments");
+
+        final Frame.Key key = keys.of(shared);
+        final Frame.Key forged = new Frame.Key(keys, shared, List.of(0, 1, 1, 1), List.of(1L, 0L, 1L, 0L), List.of(List.of(), List.of()));
+        final Frame.Key twin = new Frame.Key(keys, shared, List.of(0, 1, 1, 1), List.of(1L, 0L, 1L, 0L), List.of(List.of(), List.of()));
+        final Frame.Key held = new Frame.Key(keys, shared, List.of(0, 1, 1, 1), List.of(1L, 0L, 1L, 0L), List.of(frame.held(), frame.held()));
+        assertEquals(forged, twin, "equal fields and equal held anomalies");
+        assertNotEquals(forged, held, "equal fields and digests, other held anomalies: compared one by one");
+        assertNotEquals(key, forged);
+    }
+
+    @Test
     void keysAnAnomalyByWhatMakesItIdentical() {
         final Frame.Keys keys = new Frame.Keys();
         final Anomaly anomaly = anomaly(Path.root(), Category.WRONG_TYPE, Severity.ERROR, "text");

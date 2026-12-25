@@ -1,6 +1,5 @@
 package re.neotamia.schema.internal;
 
-import java.util.AbstractList;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -10,7 +9,6 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -802,37 +800,9 @@ final class Frame {
             return digest;
         }
 
-        /** The canonical keys of a list whose anomalies are keyed, read lazily, for the comparison of two held lists. */
+        /** The canonical keys of a list whose anomalies are keyed, for the comparison of two held lists of equal digests. */
         private List<Key> keys(List<Anomaly> anomalies) {
-            return new AbstractList<>() {
-
-                @Override
-                public Key get(int index) {
-                    return byAnomaly.get(anomalies.get(index));
-                }
-
-                @Override
-                public Iterator<Key> iterator() {
-                    final Iterator<Anomaly> each = anomalies.iterator();
-                    return new Iterator<>() {
-
-                        @Override
-                        public boolean hasNext() {
-                            return each.hasNext();
-                        }
-
-                        @Override
-                        public Key next() {
-                            return byAnomaly.get(each.next());
-                        }
-                    };
-                }
-
-                @Override
-                public int size() {
-                    return anomalies.size();
-                }
-            };
+            return anomalies.stream().map(byAnomaly::get).toList();
         }
 
         /**

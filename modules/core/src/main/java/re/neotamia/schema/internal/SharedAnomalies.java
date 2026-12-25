@@ -58,15 +58,17 @@ public final class SharedAnomalies extends AbstractList<Anomaly> {
         if (index < 0 || index >= size) throw new IndexOutOfBoundsException("Index " + index + " out of bounds for length " + size);
         List<Frame.Item> level = items;
         int rest = index;
+        int next = 0;
+        // The counts of the items add up to the size, so the item that holds the index is always found.
         while (true) {
-            for (Frame.Item item : level) {
-                if (rest >= item.count()) {
-                    rest -= item.count();
-                    continue;
-                }
-                if (item instanceof Frame.Leaf leaf) return leaf.anomaly();
+            final Frame.Item item = level.get(next++);
+            if (rest >= item.count()) {
+                rest -= item.count();
+            } else if (item instanceof Frame.Leaf leaf) {
+                return leaf.anomaly();
+            } else {
                 level = Frame.segmentOf(item).items();
-                break;
+                next = 0;
             }
         }
     }

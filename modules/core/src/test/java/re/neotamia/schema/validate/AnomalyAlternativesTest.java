@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.OptionalInt;
 import org.junit.jupiter.api.Test;
 import re.neotamia.schema.Schemas;
+import re.neotamia.schema.Schema;
 import re.neotamia.schema.SchemaDocument;
 
 /**
@@ -292,6 +293,37 @@ class AnomalyAlternativesTest {
                                 .alternative(0, List.of(shared)).alternative(1, List.of()).build()))
                         .format(),
                 "an anomaly written at the top level is referred to by its path");
+    }
+
+    @Test
+    void refersAgainToAnAnomalyRepeatedAtTheTopLevel() {
+        final Anomaly leaf = wrongType(ICON, "text");
+        final Anomaly selecting = Anomaly.builder(Path.root(), Category.NO_ALTERNATIVE_MATCHES).foundValue(Map.of()).message("No alternative matches.")
+                .selection(Anomaly.Selection.unselected("type", List.of(leaf))).build();
+
+        assertEquals("""
+                ERROR $ [no-alternative-matches] No alternative matches.
+                  key "type":
+                    ERROR $.icon [wrong-type] Expected text, found 42.
+                ERROR $ [no-alternative-matches] No alternative matches.
+                  (same as $ above)
+                ERROR $.icon [wrong-type] Expected text, found 42.
+                """, ValidationReport.of(List.of(selecting, selecting, leaf)).format(), "a repeated selection, and a leaf already held, keep their line");
+    }
+
+    @Test
+    void movesTheSegmentsOneAlternativeSharesWithAnother() {
+        final Schema twice = Schemas.object().property("a", Schemas.integer()).build();
+        final SchemaDocument document = SchemaDocument.of(Schemas.any().anyOf(twice, twice).build());
+        final ValidationReport report = Validator.of(document).validate(Map.of("a", "x"));
+
+        final ValidationReport moved = report.prefixed(Path.of("cfg")).withSeverity(Category.WRONG_TYPE, Severity.WARNING).prefixed(Path.of("doc"));
+
+        final Anomaly anomaly = moved.anomalies().getFirst();
+        assertEquals("$.doc.cfg.a", anomaly.alternatives().get(1).anomalies().getFirst().path().toString(), "both alternatives hold the same segment");
+        assertTrue(anomaly.alternatives().getFirst().anomalies().getFirst() == anomaly.alternatives().get(1).anomalies().getFirst(), "moved once");
+        assertEquals(Severity.WARNING, anomaly.alternatives().getFirst().anomalies().getFirst().severity());
+        assertEquals(1, anomaly.alternatives().getFirst().anomalies().size());
     }
 
     @Test
