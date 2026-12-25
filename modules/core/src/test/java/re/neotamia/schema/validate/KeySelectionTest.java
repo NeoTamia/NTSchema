@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -133,6 +134,20 @@ class KeySelectionTest {
                 .build();
         assertEquals(Category.SEVERAL_ALTERNATIVES_MATCH, Validator.of(twice).validate(map("type", null)).anomalies().getFirst().category(),
                 "two alternatives accept null for the key: no selection, and both match");
+    }
+
+    @Test
+    void selectsByTheFirstEntryOfAKeyAnIdentityMapHoldsTwice() {
+        final Map<String, Object> twice = new IdentityHashMap<>();
+        twice.put(new String("type"), "kick");
+        twice.put(new String("type"), "give");
+        final String first = (String) twice.values().iterator().next();
+
+        final Anomaly anomaly = Validator.of(actions()).validate(List.of(twice)).anomalies().stream()
+                .filter(each -> each.category().equals(Category.NO_ALTERNATIVE_MATCHES)).findFirst().orElseThrow();
+
+        assertEquals(OptionalInt.of(TYPES.indexOf(first)), anomaly.selection().orElseThrow().alternative(),
+                "the first entry in the iteration order of the map");
     }
 
     @Test

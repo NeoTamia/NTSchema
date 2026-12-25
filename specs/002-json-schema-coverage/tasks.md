@@ -320,6 +320,15 @@ keyword exists in draft-07).
   moved prefixes. `withSeverity` goes the same way. **Test**: the 100,000 levels of
   `DeepJoinPerformanceTest.holdsTheAlternativesOfAHundredThousandFailingCompositionsWithoutCopyingThem`, moved then
   re-severed under its 5 s.
+- [x] F5 (not blocking, documented) `format()` of a report whose anomalies nest D levels deep, with one recursing
+  alternative, writes on the order of D² characters (22 MB at 1,000 levels): each line writes the full path of its
+  anomaly and four spaces per level, which only another line format would avoid. Written in contract report-format
+  ("Line of format()") and in the Javadoc of `format()`: it is a diagnostic, and a consumer of such a report reads
+  `anomalies()` and the held lists, which share their anomalies.
+- [x] F6 (not blocking, documented) A map that holds the text of the selecting key twice (an `IdentityHashMap` of two
+  `String` instances) is selected by the first of them in its iteration order, the entry spec 001 validates. Written in
+  contract report-format ("Key selection"), the nullable reference of F1 with it. **Test**:
+  `KeySelectionTest.selectsByTheFirstEntryOfAKeyAnIdentityMapHoldsTwice`.
 
 The memo of the finished checks stays exact (container, shape and path, all by identity but the path) and confined to
 the `Containers` of one validation. With many alternatives, it holds one shared segment per finished container check that

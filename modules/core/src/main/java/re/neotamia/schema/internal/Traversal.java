@@ -559,7 +559,10 @@ public final class Traversal {
         }
     }
 
-    /** The entry of a text key of a map, the first one when an identity map holds the text twice, or {@code null}. */
+    /**
+     * The entry of a text key of a map, or {@code null}. An {@code IdentityHashMap} may hold the text under two distinct instances: the first one in the
+     * iteration order of the map selects, the entry spec 001 validates (contract report-format, "Key selection").
+     */
     private static Map.Entry<?, ?> entry(Map<?, ?> map, String key) {
         for (Map.Entry<?, ?> entry : map.entrySet()) {
             if (key.equals(entry.getKey())) return entry;
