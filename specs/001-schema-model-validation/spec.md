@@ -206,7 +206,7 @@ A Kotlin developer describes a schema with a concise declarative syntax (nested 
 
 ### Out of scope
 
-- Reading or interpreting a third-party JSON Schema (the schema is produced, not consumed).
+- Reading or interpreting a third-party JSON Schema (the schema is produced, not consumed). Superseded by [spec 002](../002-schema-reading-registry/spec.md).
 - The conditional composition and polymorphism keywords (`if/then/else`, `oneOf` with a discriminator, `dependentRequired`, `unevaluatedProperties`, `$dynamicRef`) in this first version.
 - The obligation of presence of a property (`required`).
 - The draft-04 and 2019-09 dialects.
