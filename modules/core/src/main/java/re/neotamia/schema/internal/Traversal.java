@@ -46,16 +46,24 @@ import re.neotamia.schema.validate.ValidationReport;
  *
  * <p>
  * Not an API. The traversal is <strong>iterative</strong> (an explicit stack, research.md R11): a value nested over a hundred thousand levels, a cyclic value
- * and ten thousand anomalies all produce a report instead of a {@code StackOverflowError} or an exception. The order is the one of the report-format contract
- * "Order and no cascade": depth-first, in the order of the data; for one value, {@code missing-value} or {@code wrong-type} and nothing else, otherwise the
- * constraints in a fixed order (format, pattern, length, bounds, multiple, enumeration, size, duplicates), then the unknown keys and the children <em>in the
- * order of the data</em>.
+ * and ten thousand anomalies all produce a report instead of a {@code StackOverflowError} or an exception. The order is the one of the report-format contracts
+ * of specs 001 and 002 ("Order of one validation"): depth-first, in the order of the data; for one value, {@code missing-value} or {@code wrong-type} and
+ * nothing else, otherwise its own keywords in a fixed order (format, pattern, length, bounds, multiple, enumeration, size, duplicates, missing keys in the
+ * order of {@code required}, then those of the dependencies in declaration order), then the unknown keys and the children <em>in the order of the data</em>.
  *
  * <p>
  * Anomalies are pushed onto the same stack as the checks, so that the unknown keys and the children of an object interleave exactly as the data orders them. A
  * container pushes an exit marker under its children, which keeps the set of the containers of the current path: a container met again gives one
  * {@code cyclic-value} anomaly and is not traversed. The exit also remembers a container whose traversal added no anomaly, which is not traversed again when
  * another path leads to it against the same shape (see {@link Containers}).
+ *
+ * <p>
+ * Every check reports into a {@link Frame}. A shape without parts reports straight into the frame of its caller, so a model of spec 001 fills the root frame
+ * only. A shape with <strong>parts</strong> evaluated on the same value (the dependent shapes of an object whose key is present) evaluates its own keywords and
+ * each part in a frame of its own, the own keywords first, so a container is never on the current path twice for the same value; a {@code Join} task under them
+ * merges the frames into the frame of the check once they are complete: in data order through the positions the frames record, an anomaly identical to one
+ * already merged at the same place kept once (research.md R9, FR-053). Under a {@code Join}, a finished check of a container is remembered by container, shape
+ * and path and replayed when it comes again, which keeps two parts that check the same child from doubling the work at each level.
  */
 public final class Traversal {
 
@@ -410,10 +418,7 @@ public final class Traversal {
         }
         if (containers.replays(check, schema)) return;
         final Set<String> present = hasKeyRules(schema) ? textKeys(map) : Set.of();
-        final List<Schema> parts = new ArrayList<>();
-        schema.dependentSchemas().forEach((key, dependent) -> {
-            if (present.contains(key)) parts.add(dependent);
-        });
+        final List<Schema> parts = schema.dependentSchemas().isEmpty() ? List.of() : dependentParts(schema, present);
         // The own keywords of the object go into a frame of their own when a dependent shape applies, so that the Join
         // merges them with the dependent shapes in data order; otherwise they report straight into the frame of the check.
         final Check own = parts.isEmpty() ? check : join(check, schema, parts, tasks);
@@ -467,6 +472,15 @@ public final class Traversal {
             tasks.push(new Check(parts.get(index), check.value(), check.path(), frames.get(index + 1), start));
         }
         return new Check(schema, check.value(), check.path(), frames.getFirst(), start);
+    }
+
+    /** The dependent shapes whose key is present, in declaration order. */
+    private static List<Schema> dependentParts(ObjectSchema schema, Set<String> present) {
+        final List<Schema> parts = new ArrayList<>();
+        schema.dependentSchemas().forEach((key, dependent) -> {
+            if (present.contains(key)) parts.add(dependent);
+        });
+        return parts;
     }
 
     /** Tells whether an object has a keyword that depends on which keys are present. */
