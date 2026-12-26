@@ -1,0 +1,11 @@
+{
+  "left": "a",
+  "right": {
+    "left": "b",
+    "right": {
+      "left": {
+        "left": "c"
+      }
+    }
+  }
+}

@@ -13,6 +13,7 @@ public final class IntegerSchema implements Schema {
 
     private final Metadata metadata;
     private final boolean nullable;
+    private final Logic logic;
     private final Optional<BigInteger> minimum;
     private final Optional<BigInteger> maximum;
     private final Optional<BigInteger> exclusiveMinimum;
@@ -22,6 +23,7 @@ public final class IntegerSchema implements Schema {
     private IntegerSchema(Builder builder) {
         this.metadata = builder.buildMetadata();
         this.nullable = builder.isNullable();
+        this.logic = builder.buildLogic();
         this.minimum = Optional.ofNullable(builder.minimum);
         this.maximum = Optional.ofNullable(builder.maximum);
         this.exclusiveMinimum = Optional.ofNullable(builder.exclusiveMinimum);
@@ -37,6 +39,11 @@ public final class IntegerSchema implements Schema {
     @Override
     public boolean nullable() {
         return nullable;
+    }
+
+    @Override
+    public Logic logic() {
+        return logic;
     }
 
     /**
@@ -104,19 +111,20 @@ public final class IntegerSchema implements Schema {
     public boolean equals(Object other) {
         if (this == other) return true;
         if (!(other instanceof IntegerSchema that)) return false;
-        return nullable == that.nullable && metadata.equals(that.metadata) && minimum.equals(that.minimum) && maximum.equals(that.maximum)
-                && exclusiveMinimum.equals(that.exclusiveMinimum) && exclusiveMaximum.equals(that.exclusiveMaximum) && multipleOf.equals(that.multipleOf);
+        return nullable == that.nullable && metadata.equals(that.metadata) && logic.equals(that.logic) && minimum.equals(that.minimum)
+                && maximum.equals(that.maximum) && exclusiveMinimum.equals(that.exclusiveMinimum) && exclusiveMaximum.equals(that.exclusiveMaximum)
+                && multipleOf.equals(that.multipleOf);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(metadata, nullable, minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf);
+        return Objects.hash(metadata, logic, nullable, minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf);
     }
 
     @Override
     public String toString() {
-        return "IntegerSchema{metadata=" + metadata + ", nullable=" + nullable + ", minimum=" + minimum + ", maximum=" + maximum + ", exclusiveMinimum="
-                + exclusiveMinimum + ", exclusiveMaximum=" + exclusiveMaximum + ", multipleOf=" + multipleOf + '}';
+        return "IntegerSchema{metadata=" + metadata + ", nullable=" + nullable + ", logic=" + logic + ", minimum=" + minimum + ", maximum=" + maximum
+                + ", exclusiveMinimum=" + exclusiveMinimum + ", exclusiveMaximum=" + exclusiveMaximum + ", multipleOf=" + multipleOf + '}';
     }
 
     /**

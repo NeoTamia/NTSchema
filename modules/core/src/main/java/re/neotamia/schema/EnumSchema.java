@@ -18,11 +18,13 @@ public final class EnumSchema implements Schema {
 
     private final Metadata metadata;
     private final boolean nullable;
+    private final Logic logic;
     private final List<Object> values;
 
     private EnumSchema(Builder builder) {
         this.metadata = builder.buildMetadata();
         this.nullable = builder.isNullable();
+        this.logic = builder.buildLogic();
         this.values = Collections.unmodifiableList(new ArrayList<>(builder.values));
     }
 
@@ -34,6 +36,11 @@ public final class EnumSchema implements Schema {
     @Override
     public boolean nullable() {
         return nullable;
+    }
+
+    @Override
+    public Logic logic() {
+        return logic;
     }
 
     /**
@@ -66,17 +73,17 @@ public final class EnumSchema implements Schema {
         if (this == other) return true;
         if (!(other instanceof EnumSchema that)) return false;
         // As written: `1` and `1L` are the same value of the enumeration, `1` and `1.5` are not.
-        return nullable == that.nullable && metadata.equals(that.metadata) && JsonValues.equalsWritten(values, that.values);
+        return nullable == that.nullable && metadata.equals(that.metadata) && logic.equals(that.logic) && JsonValues.equalsWritten(values, that.values);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(metadata, nullable, JsonValues.hashWritten(values));
+        return Objects.hash(metadata, logic, nullable, JsonValues.hashWritten(values));
     }
 
     @Override
     public String toString() {
-        return "EnumSchema{metadata=" + metadata + ", nullable=" + nullable + ", values=" + values + '}';
+        return "EnumSchema{metadata=" + metadata + ", nullable=" + nullable + ", logic=" + logic + ", values=" + values + '}';
     }
 
     /**

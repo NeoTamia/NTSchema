@@ -39,6 +39,16 @@ public final class JsonFixtures {
     }
 
     /**
+     * Writes a generic value as a JSON text, for a reference validator.
+     *
+     * @param value a value of the generic model
+     * @return the JSON text
+     */
+    public static String write(Object value) {
+        return MAPPER.writeValueAsString(value);
+    }
+
+    /**
      * Reads a JSON array of the test resources as a list of generic values.
      *
      * @param resource path of the resource, relative to the root of the test resources

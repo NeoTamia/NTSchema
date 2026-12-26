@@ -80,7 +80,8 @@ class ReferenceVerdictTest {
     private static final Set<String> CORE_CODES = Set.of(Category.MISSING_VALUE.code(), Category.UNKNOWN_KEY.code(), Category.WRONG_TYPE.code(),
             Category.OUT_OF_RANGE.code(), Category.NOT_MULTIPLE_OF.code(), Category.INVALID_FORMAT.code(), Category.PATTERN_MISMATCH.code(),
             Category.INVALID_LENGTH.code(), Category.INVALID_SIZE.code(), Category.DUPLICATE.code(), Category.NOT_IN_ENUM.code(),
-            Category.DECIMAL_FOR_INTEGER.code(), Category.CYCLIC_VALUE.code(), Category.MISSING_KEY.code());
+            Category.DECIMAL_FOR_INTEGER.code(), Category.CYCLIC_VALUE.code(), Category.MISSING_KEY.code(), Category.NO_ALTERNATIVE_MATCHES.code(),
+            Category.SEVERAL_ALTERNATIVES_MATCH.code(), Category.FORBIDDEN_SHAPE.code());
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("datasets")
@@ -104,8 +105,10 @@ class ReferenceVerdictTest {
 
     @Test
     void everyCaseOfTheFixturesWithADatasetIsCompared() {
-        assertEquals(Set.of("example", "all-shapes", "numbers", "formats", "local-formats", "ref-neighbors", "definitions-extracted", "extraction-segments",
-                "recursive", "required-keys", "dependencies", "property-counts"), casesWithDatasets(), "the cases the comparison covers");
+        assertEquals(
+                Set.of("example", "all-shapes", "numbers", "formats", "local-formats", "ref-neighbors", "definitions-extracted", "extraction-segments",
+                        "recursive", "required-keys", "dependencies", "property-counts", "composition", "conditional", "recursive-logic", "key-selection"),
+                casesWithDatasets(), "the cases the comparison covers");
     }
 
     @Test
@@ -187,7 +190,7 @@ class ReferenceVerdictTest {
     }
 
     private static Object asValue(String dataset) {
-        return JsonFixtures.read("datasets/" + dataset);
+        return JsonFixtures.parse(JsonFixtures.readText("datasets/" + dataset));
     }
 
     private static Path datasetDirectory() {

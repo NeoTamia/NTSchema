@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "icon": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "name"
+          ]
+        }
+      ]
+    },
+    "id": {
+      "oneOf": [
+        {
+          "type": "string",
+          "maxLength": 4
+        },
+        {
+          "type": "string",
+          "pattern": "^[a-z]+$"
+        }
+      ]
+    },
+    "limits": {
+      "type": "object",
+      "properties": {
+        "min": {
+          "type": "integer"
+        }
+      },
+      "allOf": [
+        {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "max": {
+              "type": "integer",
+              "maximum": 100
+            }
+          }
+        }
+      ]
+    },
+    "port": {
+      "type": "integer",
+      "minimum": 1,
+      "allOf": [
+        {
+          "type": "integer",
+          "maximum": 65535
+        }
+      ]
+    }
+  },
+  "additionalProperties": false
+}

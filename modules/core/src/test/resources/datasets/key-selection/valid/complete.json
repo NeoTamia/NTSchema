@@ -1,0 +1,10 @@
+[
+  {
+    "type": "sound",
+    "volume": 0.5
+  },
+  {
+    "type": "message",
+    "text": "hi"
+  }
+]

@@ -13,6 +13,7 @@ public final class NumberSchema implements Schema {
 
     private final Metadata metadata;
     private final boolean nullable;
+    private final Logic logic;
     private final Optional<BigDecimal> minimum;
     private final Optional<BigDecimal> maximum;
     private final Optional<BigDecimal> exclusiveMinimum;
@@ -22,6 +23,7 @@ public final class NumberSchema implements Schema {
     private NumberSchema(Builder builder) {
         this.metadata = builder.buildMetadata();
         this.nullable = builder.isNullable();
+        this.logic = builder.buildLogic();
         this.minimum = Optional.ofNullable(builder.minimum);
         this.maximum = Optional.ofNullable(builder.maximum);
         this.exclusiveMinimum = Optional.ofNullable(builder.exclusiveMinimum);
@@ -37,6 +39,11 @@ public final class NumberSchema implements Schema {
     @Override
     public boolean nullable() {
         return nullable;
+    }
+
+    @Override
+    public Logic logic() {
+        return logic;
     }
 
     /**
@@ -105,13 +112,14 @@ public final class NumberSchema implements Schema {
         if (this == other) return true;
         if (!(other instanceof NumberSchema that)) return false;
         // By value and not by `BigDecimal.equals`, which compares the scale: `1.0` and `1` are both written `1`.
-        return nullable == that.nullable && metadata.equals(that.metadata) && same(minimum, that.minimum) && same(maximum, that.maximum)
-                && same(exclusiveMinimum, that.exclusiveMinimum) && same(exclusiveMaximum, that.exclusiveMaximum) && same(multipleOf, that.multipleOf);
+        return nullable == that.nullable && metadata.equals(that.metadata) && logic.equals(that.logic) && same(minimum, that.minimum)
+                && same(maximum, that.maximum) && same(exclusiveMinimum, that.exclusiveMinimum) && same(exclusiveMaximum, that.exclusiveMaximum)
+                && same(multipleOf, that.multipleOf);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(metadata, nullable, hash(minimum), hash(maximum), hash(exclusiveMinimum), hash(exclusiveMaximum), hash(multipleOf));
+        return Objects.hash(metadata, logic, nullable, hash(minimum), hash(maximum), hash(exclusiveMinimum), hash(exclusiveMaximum), hash(multipleOf));
     }
 
     private static boolean same(Optional<BigDecimal> left, Optional<BigDecimal> right) {
@@ -124,8 +132,8 @@ public final class NumberSchema implements Schema {
 
     @Override
     public String toString() {
-        return "NumberSchema{metadata=" + metadata + ", nullable=" + nullable + ", minimum=" + minimum + ", maximum=" + maximum + ", exclusiveMinimum="
-                + exclusiveMinimum + ", exclusiveMaximum=" + exclusiveMaximum + ", multipleOf=" + multipleOf + '}';
+        return "NumberSchema{metadata=" + metadata + ", nullable=" + nullable + ", logic=" + logic + ", minimum=" + minimum + ", maximum=" + maximum
+                + ", exclusiveMinimum=" + exclusiveMinimum + ", exclusiveMaximum=" + exclusiveMaximum + ", multipleOf=" + multipleOf + '}';
     }
 
     /**

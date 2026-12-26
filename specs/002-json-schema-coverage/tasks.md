@@ -264,35 +264,124 @@ contract json-schema-output "Example"), `reference-forms`, each in both dialects
 `ref.json`, `infinite-loop-detection.json` (both dialects). **Draft-07 refusals added**: none (every logic
 keyword exists in draft-07).
 
-- [ ] T022 [P] [US2] Write the golden files and data sets of this phase
+**Carried over from the review of phase 1** (two items, tests first, each in its own commit):
+
+- [x] C1 The quadratic merge on adversarial data: with a `Join` and an anomaly at every level, each level sorted and
+  merged again every anomaly below it, and the replay copied that range again (6.3 s at 10,000 levels, 28 s at
+  20,000). **Moved into phase 1** (`perf(core): merge the parts of a Join in linear time on nested data`, PR #19), after
+  a review of phase 1 found an `OutOfMemoryError` at 8,000 levels with a dependent shape at every level; this phase only
+  restores the identity of the anomalies that hold others (`Frame.Keys`).
+- [x] C2 The clean-cache guard: a `Join` marked its value clean without checking its type, because only objects created
+  a `Join` in phase 1. Phase 2 creates joins on scalars, so only a container is remembered. **Test**:
+  `FrameTest.remembersOnlyAContainerAsClean`, red on T032 (a text validated against a shape with `allOf` was remembered
+  as clean by identity).
+
+- [x] C3 The memory of overlapping recursions (a review of phase 1, deferred to this phase): when two distinct
+  recursive shapes check the same nested objects with an anomaly at every level, the merge of a level opened the two
+  overlapping checks below it, and kept their anomalies as a flat run, so each finished segment retained a copy of
+  every anomaly below it: quadratic in time and in the anomalies retained until the end of the validation. A merge now
+  folds the items of each range it opens into one segment that remembers the segments opened at its base; the merge of
+  the level above finds the other check inside it and keeps it whole. **Test**:
+  `DeepJoinPerformanceTest.mergesTwoDistinctRecursionsOverTenThousandLevelsInLinearTime` (10,000 levels under 2 s).
+  **Done**: 8,000 levels took 8.0 s and take 0.23 s; 100,000 levels take 0.79 s, and the smallest heap that completes
+  grows linearly (64, 128 and 256 MB at 25,000, 50,000 and 100,000 levels, the data and the report included).
+
+**From the pre-merge review of phase 2** (tests first, each in its own commit):
+
+- [x] F1 A nullable reference on the selecting key (FR-057): the selector followed the references of the shape of the
+  key without their `nullable`, so `ref("T").nullable(true)` with `T = constant("a")` fixed only `"a"`, and
+  `{"type": null}` got `no-alternative-matches` although its alternative accepts it. A nullable reference of the chain
+  now makes `null` a value of its alternative; two alternatives that accept `null` give no selector, as two that fix one
+  value. **Test**: `KeySelectionTest.selectsTheAlternativeWhoseNullableReferenceAcceptsANullKey` (verdict of networknt in
+  both dialects).
+- [x] F2 The held alternatives were flat copies: each failing composition copied the anomalies of each alternative
+  (`Frame.anomalies()`, then `List.copyOf`), and an alternative that restates a recursive property holds every level
+  below, so memory was quadratic in the depth (out of memory at 16,000 levels with a 2 GB heap). An alternative now
+  holds `internal/SharedAnomalies`, an immutable list over the items and segments of its frame, which
+  `Anomaly.Alternative` keeps as it is; the identity of a composition anomaly in a merge sums up each held list by a
+  digest of its anomalies computed through its segments, each segment once, and compares two held lists anomaly by
+  anomaly only when their digests are equal. **Test**:
+  `DeepJoinPerformanceTest.holdsTheAlternativesOfAHundredThousandFailingCompositionsWithoutCopyingThem` (100,000 levels
+  under 5 s in the 512 MB of the test JVM), `FrameTest.holdsItsAnomaliesAsAListThatSharesItsSegments`,
+  `CompositionTest.keepsOnceTwoIdenticalCompositionAnomaliesOfDistinctShapes`. **Done**: the model of the review takes
+  0.6 s at 100,000 levels, and completes in a 256 MB heap.
+- [x] F3 `ValidationReport.format()` and `toString()` were exponential in the nesting: the held anomalies are shared
+  instances, and `format()` wrote them again at every place (117 MB of text at nesting 16, out of memory at 20).
+  **Decision** (the parent thread, for the user): each held instance is written once, where it comes first; a later
+  occurrence among held anomalies is one line, `(same as alternative 1 at $.children[0])`, and a top-level anomaly
+  already written keeps its line, its held lines replaced by that reference. Written in contract report-format, "Line of
+  format()". A report without held anomalies, every report of spec 001 included, formats as before. **Test**:
+  `AnomalyAlternativesTest.formatsAHeldAnomalyOnceAndRefersToItAfterwards` and
+  `formatsATreeOfSharedAlternativesInLinearSpace` (nesting 20 under 50,000 characters).
+- [x] F4 (not blocking) `ValidationReport.prefixed` ran out of memory on a report nested 100,000 levels, with one
+  recursing alternative and one bad leaf: each anomaly was moved alone, its path copied segment by segment, and each
+  held list copied flat. A report is now rebuilt at once: each shared segment is visited once, a rebuilt held list is a
+  view of the one it replaces (through the rebuilt anomalies, with its segments as views too), and the paths share their
+  moved prefixes. `withSeverity` goes the same way. **Test**: the 100,000 levels of
+  `DeepJoinPerformanceTest.holdsTheAlternativesOfAHundredThousandFailingCompositionsWithoutCopyingThem`, moved then
+  re-severed under its 5 s.
+- [x] F5 (not blocking, documented) `format()` of a report whose anomalies nest D levels deep, with one recursing
+  alternative, writes on the order of D² characters (22 MB at 1,000 levels), and up to D³ when every level restates
+  the recursion, one reference line per anomaly already written (80 MB at 320 levels, measured by the Fable review): each line writes the full path of its
+  anomaly and four spaces per level, which only another line format would avoid. Written in contract report-format
+  ("Line of format()") and in the Javadoc of `format()`: it is a diagnostic, and a consumer of such a report reads
+  `anomalies()` and the held lists, which share their anomalies.
+- [x] F6 (not blocking, documented) A map that holds the text of the selecting key twice (an `IdentityHashMap` of two
+  `String` instances) is selected by the first of them in its iteration order, the entry spec 001 validates. Written in
+  contract report-format ("Key selection"), the nullable reference of F1 with it. **Test**:
+  `KeySelectionTest.selectsByTheFirstEntryOfAKeyAnIdentityMapHoldsTwice`.
+
+The memo of the finished checks stays exact (container, shape and path, all by identity but the path) and confined to
+the `Containers` of one validation. With many alternatives, it holds one shared segment per finished container check that
+had anomalies, failing alternatives included, until the end of the validation: memory is linear in the anomalies the
+validation computes, and only until the outermost `Join` ends: a replay needs a recording frame, which exists only under a
+`Join`, and outside any `Join` each path is checked once, so the finished checks (and the identities of the anomalies
+compared) are dropped then. Measured on 100,000 values each checked by a `oneOf` of three objects: the peak heap over the
+data went from 534 MB to 262 MB, and 200,000 conforming values validate in a 128 MB heap, against 96 MB for an object of
+spec 001 on the same data.
+
+- [x] T022 [P] [US2] Write the golden files and data sets of this phase
   (`modules/core/src/test/resources/golden/{composition,conditional,not,const,key-selection,reference-forms}.{draft-07,2020-12}.json`,
   `modules/core/src/test/resources/datasets/{composition,conditional,key-selection,recursive-logic}/{valid,invalid}/*.json`)
   from contract json-schema-output ("Shape mapping", "Compositions in the shape of a reference form",
   "Example").
-- [ ] T023 [P] [US2] Copy the US2 suite excerpts listed in the header, with the README rows.
-- [ ] T024 [US2] Write `modules/core/src/test/java/re/neotamia/schema/LogicModelTest.java` (R2; data-model.md
+  **Done, spread over the tasks that produce them** (as T010 in phase 1: a golden or a data set without its model fails
+  `MetaSchemaConformanceTest`, `SchemaWriterTest.hasACaseForEveryGoldenFile` and `ReferenceVerdictTest` at once):
+  `composition`, `conditional`, `not` with T025; `const` with T027; the data sets `composition`, `conditional`,
+  `recursive-logic` with T032; `key-selection` (golden and data sets) with T034; `reference-forms` with T036. Added to the
+  list: the golden `recursive-logic`, since its data sets need a model of `CoverageModels`, which has one golden per case.
+  The data sets of `key-selection` are lists, the root of the example of the contract.
+- [x] T023 [P] [US2] Copy the US2 suite excerpts listed in the header, with the README rows.
+- [x] T024 [US2] Write `modules/core/src/test/java/re/neotamia/schema/LogicModelTest.java` (R2; data-model.md
   `Schema.logic`, `Logic.allOf`, `Logic.anyOf`, `Logic.oneOf`, `Logic.not`, `Logic.condition`, `Logic.then`, `Logic.otherwise`):
   `allOf`/`anyOf`/`oneOf` append, `not`/`when`/`then`/`otherwise` keep the last value; `then` or `otherwise`
   without `when` are kept; logic on a `RefSchema` is refused at build; builder overloads prefix locations
   (`allOf[1].minLength`); equality and `toBuilder()` keep the logic; `Logic.empty()` on every spec 001 model.
   **Expected red**: does not compile.
-- [ ] T025 [US2] Create `modules/core/src/main/java/re/neotamia/schema/Logic.java`, add `logic()` to
+- [x] T025 [US2] Create `modules/core/src/main/java/re/neotamia/schema/Logic.java`, add `logic()` to
   `modules/core/src/main/java/re/neotamia/schema/Schema.java` and the final methods to
   `modules/core/src/main/java/re/neotamia/schema/SchemaBuilder.java`, carried by every shape (equality,
   `toBuilder()`), the logic members as in-place edges in `ModelGraph`, and their writing in `TreeWriter`
   (`allOf`, `anyOf`, `oneOf`, `not`, `if`, `then`, `else`, each written even without the others).
   **Done when**: `./gradlew :modules:core:test --tests '*LogicModel*' --tests '*Writer*'`.
   **Commit (T024, T025)**: `feat(core): give every shape the logic keywords`.
-- [ ] T026 [US2] Write `modules/core/src/test/java/re/neotamia/schema/ConstSchemaTest.java` (data-model.md
+  **Done, with T037 and T038 moved here**: the logic members are in-place edges of `ModelGraph`, and the cycle rule
+  of `SchemaDocument.Builder` already walks every in-place edge (phase 1, T014 decision 2), so the cycles through the
+  logic are refused as soon as the edges exist; `InPlaceCycleTest` is written with `LogicModelTest`, before `Logic`. The
+  goldens `composition`, `conditional` and `not` of T022 and their models (`fixtures/CoverageModels`) land here, with
+  the writing they test; their data sets land with T032, which validates them.
+- [x] T026 [US2] Write `modules/core/src/test/java/re/neotamia/schema/ConstSchemaTest.java` (data-model.md
   `ConstSchema.value`; US4 sc. 6 shares it): `constant("v2")` with `"v3"` gives `not-in-enum` expected `"v2"`;
   `1` equals `1.0`; an object constant compares by JSON equality; `constant(null)` and a `nullable` constant are
   refused; written `const` in both dialects. **Expected red**: does not compile.
-- [ ] T027 [US2] Create `modules/core/src/main/java/re/neotamia/schema/ConstSchema.java` (and its builder), add
+- [x] T027 [US2] Create `modules/core/src/main/java/re/neotamia/schema/ConstSchema.java` (and its builder), add
   it to the permits of `Schema` and `SchemaBuilder`, `Schemas.constant(Object)`, its writing and its check.
   **Done when**: `./gradlew :modules:core:test --tests '*ConstSchema*'`.
   **Commit**: `feat(core)!: add the constant shape` with the footer
   `BREAKING CHANGE: Schema permits ConstSchema; an exhaustive switch over Schema needs a new branch.`
-- [ ] T028 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/AnomalyAlternativesTest.java`
+  **Done**: the `const` golden of T022 and its model land here. A constant different from the value gives the generated
+  message (`Expected "v2", found "v3".`), without the suggestion of an enumeration: the constant is the only value.
+- [x] T028 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/AnomalyAlternativesTest.java`
   (FR-054; data-model.md `Anomaly.alternatives`, `Anomaly.selection`, `Anomaly.Alternative.index`,
   `Anomaly.Alternative.anomalies`, `Anomaly.Selection.key`, `Anomaly.Selection.alternative`,
   `Anomaly.Selection.anomalies`; report-format "Anomalies held by an anomaly", "Line of format()",
@@ -303,14 +392,17 @@ keyword exists in draft-07).
   anomaly; an integrator category may hold alternatives. Extend
   `modules/core/src/test/java/re/neotamia/schema/validate/IntegratorReportTest.java` with such a report.
   **Expected red**: does not compile.
-- [ ] T029 [US2] Implement `Anomaly.Alternative`, `Anomaly.Selection`, the builder methods and accessors in
+- [x] T029 [US2] Implement `Anomaly.Alternative`, `Anomaly.Selection`, the builder methods and accessors in
   `modules/core/src/main/java/re/neotamia/schema/validate/Anomaly.java`, the recursive `prefixed`, the recursive
   `withSeverity` and the held lines of `format()` in
   `modules/core/src/main/java/re/neotamia/schema/validate/ValidationReport.java`, and the constants
   `NO_ALTERNATIVE_MATCHES`, `SEVERAL_ALTERNATIVES_MATCH`, `FORBIDDEN_SHAPE` in `Category`. **Done when**:
   `./gradlew :modules:core:test --tests '*AnomalyAlternatives*' --tests '*IntegratorReport*' --tests '*ValidationReport*'`.
   **Commit (T028, T029)**: `feat(validate): let an anomaly hold the anomalies of each alternative`.
-- [ ] T030 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/CompositionTest.java` (US2 sc. 1 to
+  **Done**: `prefixed`, `ValidationReport.withSeverity` and `format()` walk the held anomalies with an explicit stack, so
+  a report nested 10,000 levels deep is moved without a recursion per level (the indentation of `format()` grows with
+  the depth, so its text does too). The identity of an anomaly in the merge of the frames includes what it holds.
+- [x] T030 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/CompositionTest.java` (US2 sc. 1 to
   6 and 9; FR-051 to FR-053, FR-056; report-format "Order of one validation", "Identical anomalies",
   "Not reported"): `42` against text-or-object gives one `no-alternative-matches` holding each alternative;
   two matches of `oneOf` give `several-alternatives-match` holding both; `allOf` broken twice reports both at
@@ -321,17 +413,25 @@ keyword exists in draft-07).
   severities, FR-052); no cascade after `wrong-type`; the anomalies of the matching alternatives of a successful
   `anyOf` are reported; recursive logic through references over 50 levels terminates with full paths.
   **Expected red**: the logic is written but not validated (assertions fail).
-- [ ] T031 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/AlternativeReportTest.java`
+- [x] T031 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/AlternativeReportTest.java`
   (SC-003): for every `no-alternative-matches` and `several-alternatives-match` produced by the data sets of
   T022 and by the suite cases of this phase, outside FR-057, each held alternative equals
   `Validator.of(document of that alternative).validate(value).prefixed(path of the value)`; the test also fails
   when a data set expected to produce a composition anomaly produces none. **Expected red**: no composition
   anomaly is produced yet.
-- [ ] T032 [US2] Implement the evaluation of the logic in `Traversal` with frames and `Join` (R9): own keywords
+- [x] T032 [US2] Implement the evaluation of the logic in `Traversal` with frames and `Join` (R9): own keywords
   first, then the parts in keyword order, verdict with the default severities, what is reported and what is
   held, no cascade, data-order merge and deduplication. **Done when**:
   `./gradlew :modules:core:test --tests '*Composition*' --tests '*AlternativeReport*'` and the spec 001 suite.
-- [ ] T033 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/KeySelectionTest.java` (US2 sc. 7,
+  **Done, with moves**: the data sets `composition`, `conditional` and `recursive-logic` of T022 land here, with the
+  model and the golden `recursive-logic` (an addition to the list of T022: `ReferenceVerdictTest` reads the data sets of
+  `CoverageModels`, which `MetaSchemaConformanceTest` gives one golden per case), and the extension of
+  `ReferenceVerdictTest` of T040 to them and to the new categories. The dependent shapes of phase 1 now go through the
+  same evaluation as the logic, last among the parts. A value refused by its own type (`missing-value`, `wrong-type`,
+  `cyclic-value`) gets nothing else. A composition of one alternative says `any of 1 alternative`. **Commits**: the
+  group T030 to T038 is split: T030 to T032 here, the clean-cache guard (C2) next, then T033 and T034, then T035 and
+  T036 (T037 and T038 are in T025).
+- [x] T033 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/KeySelectionTest.java` (US2 sc. 7,
   8; FR-057; SC-011; R14; report-format "Key selection"): ten actions fixing `type` to their constant; `volum`
   typo holds only the `sound` alternative (`missing-key` `volume`, `unknown-key` `volum`) with
   `selection()` = `type`, index; `"sond"` holds one `not-in-enum` at `$.type` listing every value, with the
@@ -341,39 +441,76 @@ keyword exists in draft-07).
   (nullable included); no selection when two alternatives share a value (`1` and `1.0`), when an alternative
   is not an object, or when the value is not an object (full report); verdicts equal to networknt.
   **Expected red**: the full report is produced instead of the selection.
-- [ ] T034 [US2] Create `modules/core/src/main/java/re/neotamia/schema/internal/Prepared.java` (facts computed at
+- [x] T034 [US2] Create `modules/core/src/main/java/re/neotamia/schema/internal/Prepared.java` (facts computed at
   `Validator.of`: has logic, selecting key of each composition, compiled patterns moved from `Traversal`) and
   evaluate only the selected alternative in `Traversal`. **Done when**:
   `./gradlew :modules:core:test --tests '*KeySelection*' --tests '*Composition*'`.
-- [ ] T035 [US2] Write `modules/core/src/test/java/re/neotamia/schema/write/ReferenceFormsTest.java` (FR-042, R8,
+  **Done**: the golden `key-selection` (the example of the contract, a list at the root) and its data sets land here;
+  `ReferenceVerdictTest` and `AlternativeReportTest` read a data set as any JSON value, not only an object. The message of
+  the anomaly of an absent key is `No alternative matches: "type" is missing.` (the contract gives only the two others);
+  a selected alternative that passes is reported as a matching one (its warnings at their paths). `Prepared` holds no
+  "has logic" fact: `Schema.logic().isEmpty()` is one field read. **After the rebase on phase 1** (FR-057 as amended):
+  a selecting key present with `null`, which no alternative accepts, holds the `missing-value` of the key at its path,
+  expected every value, with the message `No alternative matches: "type" is null.`; a `null` value is not an object and
+  gets the plain report (`KeySelectionTest.holdsTheMissingValueOfANullKey`, `givesThePlainReportToANullValue`, data set
+  `no-alternative-matches.null-type`).
+- [x] T035 [US2] Write `modules/core/src/test/java/re/neotamia/schema/write/ReferenceFormsTest.java` (FR-042, R8,
   contract json-schema-output "Compositions in the shape of a reference form"): the three compositions write
   the text of the spec 001 reference they spell, in both dialects (the third in draft-07 only), with the inner
   reference bare even when its target accepts `null`; their report stays a composition report.
   **Expected red**: the natural writing differs for the target that accepts `null`.
-- [ ] T036 [US2] Implement the recognition of the three forms in `TreeWriter`. **Done when**:
+- [x] T036 [US2] Implement the recognition of the three forms in `TreeWriter`. **Done when**:
   `./gradlew :modules:core:test --tests '*ReferenceForms*'`.
-- [ ] T037 [US2] Write `modules/core/src/test/java/re/neotamia/schema/InPlaceCycleTest.java` (R5, FR-056,
+  **Done**: the golden `reference-forms` of T022 lands here. Two forms need a rule (a bare reference written where it
+  would carry its own exclusion of `null`); the third, the draft-07 reference with neighbours, already has the text of
+  the reference, which the test asserts. A composition is a form only on a free shape whose parts are bare and are not
+  definitions of the plan.
+- [x] T037 [US2] Write `modules/core/src/test/java/re/neotamia/schema/InPlaceCycleTest.java` (R5, FR-056,
   data-model.md `SchemaDocument` rule 2): `A = allOf(ref B)`, `B = anyOf(ref A)` refused with the location and
   the cycle; a cycle through `not`, `if`, `then`, `else` and dependent shapes refused; a recursion through
   `properties` or `items` accepted; spec 001's `A = ref B`, `B = ref A` still refused with its message.
   **Expected red**: the first document builds.
-- [ ] T038 [US2] Extend the cycle check of `SchemaDocument.Builder` to every in-place edge of `ModelGraph`.
+- [x] T038 [US2] Extend the cycle check of `SchemaDocument.Builder` to every in-place edge of `ModelGraph`.
   **Done when**: `./gradlew :modules:core:test --tests '*InPlaceCycle*' --tests '*SchemaDocument*'`.
   **Commit (T030 to T038)**: `feat(core): validate compositions and report their alternatives`.
-- [ ] T039 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/CompositionPerformanceTest.java`
+  **Done in T025** (see there): nothing was left to extend.
+- [x] T039 [US2] Write `modules/core/src/test/java/re/neotamia/schema/validate/CompositionPerformanceTest.java`
   (tag `performance`, SC-008, R12): 10,000 values each checked by a `oneOf` of three objects, conforming data and
   data where every value fails, median of 5 calls after warm-up below 300 ms each, protocol of
   `ValidationPerformance` of spec 001; the two SC-006 classes of spec 001 unchanged. **Done when**:
   `./gradlew :modules:core:performanceTest` (fix the frame allocation if it fails, never the threshold).
-- [ ] T040 [US2] Verdicts and conformance (SC-001, SC-002): data sets of T022 in `ReferenceVerdictTest`, both
+  **Done**: medians about 30 ms (conforming) and 36 ms (every value fails) against 300 ms; SC-006 unchanged (3 to 5 ms).
+  The alternatives fix no key, so every one is evaluated: the selection of FR-057 is not the path measured. The memory of
+  many alternatives was checked here: see C2 above and the commit `perf(core): forget the finished checks when the
+  outermost Join ends`.
+- [x] T040 [US2] Verdicts and conformance (SC-001, SC-002): data sets of T022 in `ReferenceVerdictTest`, both
   dialects; new golden files in `MetaSchemaConformanceTest`; suite cases of T023 in `SuiteCaseTest`. **Done when**:
   `./gradlew :modules:core:test --tests '*ReferenceVerdict*' --tests '*MetaSchema*' --tests '*SuiteCase*'`.
-- [ ] T041 [US2] Kotlin: cases of T022 in `DslEquivalenceTest.kt`, then `allOf`, `anyOf`, `oneOf`, `not`,
+  **Done**: the data sets and the categories of `ReferenceVerdictTest` moved to T032 and T034 (see there);
+  `MetaSchemaConformanceTest` reads the goldens of `CoverageModels`, so it covers the new ones without a change. In
+  `SuiteCaseTest`, 148 cases of the nine copied files (both dialects) are registered, 434 tests of the suite checked four
+  ways each; the 93 others are listed in `DEFERRED_LOGIC` with what expresses them: the `true` and `false` schemas, an enumeration of containers,
+  an empty enumeration and a shape without type (phase 4), `unevaluatedProperties` (phase 6b), `$id`, anchors and
+  references by URI (phase 6a), and a JSON pointer to any place, a remote reference or a definition name outside
+  `[A-Za-z0-9._-]` (spec 003). `{"const": null}` is registered as `nul()`. `SuiteCaseTest.registered()` is public, for
+  `AlternativeReportTest`.
+- [x] T041 [US2] Kotlin: cases of T022 in `DslEquivalenceTest.kt`, then `allOf`, `anyOf`, `oneOf`, `not`,
   `condition(test, then, otherwise)`, `then`, `otherwise` on `MetaScope` and `constant(...)` on `ShapeFactory`
   in `Builders.kt` (contract kotlin-dsl "Common part", "New factories"). **Expected red**: does not compile.
   **Done when**: `./gradlew :modules:kotlin:check`.
   **Commit (T039 to T041)**: `feat(kotlin): compose shapes in the DSL`.
-- [ ] T042 Gate of phase 2. **Done when**: the gate passes.
+  **Done, with an addition to contract kotlin-dsl**: `MetaScope` is also a `ShapeFactory`. Under `@SchemaDsl` the
+  factories of an enclosing scope cannot be called implicitly, so a shape of the logic is otherwise built outside the
+  block (the example of the contract hoists its references into vals); with it, `any { oneOf(ref("Sound"),
+  ref("Message")) }` compiles as well. The seven goldens of this phase are built
+  with the DSL and with the Java API (`DslEquivalenceTest`). **Commits**: T039 and T040 have their own
+  (`test(core): …`), this one is `feat(kotlin): compose shapes in the DSL`.
+- [x] T042 Gate of phase 2. **Done when**: the gate passes.
+  **Done** (on `main` at 38b3721, after phase 1 was merged): `./gradlew clean build performanceTest` exits with 0: 1,814
+  core tests, 38 Kotlin tests and 12 performance tests (SC-006 medians 4 to 7 ms against 100 ms, SC-008 medians 30 to
+  35 ms against 300 ms, the two cases of 10,000 nested Joins of `DeepJoinPerformanceTest` under 2 s); `git diff
+  origin/main -- modules/core/src/test/resources/golden/` only adds the 14 goldens of this phase; the runtime classpath
+  of the core shows `No dependencies`. JaCoCo covers every changed line (750) and branch (634) of `src/main`.
 
 **Checkpoint**: the two P1 stories of logic and required keys delivered; reports hold alternatives.
 

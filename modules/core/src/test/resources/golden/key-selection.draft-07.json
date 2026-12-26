@@ -1,0 +1,49 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "array",
+  "items": {
+    "oneOf": [
+      {
+        "$ref": "#/definitions/Sound"
+      },
+      {
+        "$ref": "#/definitions/Message"
+      }
+    ]
+  },
+  "definitions": {
+    "Sound": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "sound"
+        },
+        "volume": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "volume"
+      ]
+    },
+    "Message": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "message"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "text"
+      ]
+    }
+  }
+}

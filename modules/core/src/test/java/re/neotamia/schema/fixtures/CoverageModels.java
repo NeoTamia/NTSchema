@@ -2,6 +2,7 @@ package re.neotamia.schema.fixtures;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.SequencedMap;
 import re.neotamia.schema.SchemaDocument;
@@ -29,7 +30,110 @@ public final class CoverageModels {
         cases.put("dependencies", dependencies());
         cases.put("property-counts", propertyCounts());
         cases.put("keyword-order-object", keywordOrderObject());
+        cases.put("composition", composition());
+        cases.put("conditional", conditional());
+        cases.put("not", not());
+        cases.put("const", constant());
+        cases.put("recursive-logic", recursiveLogic());
+        cases.put("key-selection", keySelection());
+        cases.put("reference-forms", referenceForms());
         return Collections.unmodifiableSequencedMap(cases);
+    }
+
+    /**
+     * The three compositions that spell a reference form of spec 001 (FR-042, research.md R8): a reference or {@code null}, a reference to a definition that
+     * accepts {@code null} and not {@code null}, and in draft-07 the reference with neighbours.
+     *
+     * @return the document
+     */
+    public static SchemaDocument referenceForms() {
+        return SchemaDocument.builder().define("Optional", Schemas.string().nullable(true)).define("Strict", Schemas.string().minLength(1))
+                .root(Schemas.object().property("nullable", Schemas.any().anyOf(Schemas.ref("Optional"), Schemas.nul()))
+                        .property("excluded", Schemas.any().description("Never null").allOf(Schemas.ref("Optional"), Schemas.any().not(Schemas.nul())))
+                        .property("neighbours", Schemas.any().title("Strict").allOf(Schemas.ref("Strict"))))
+                .build();
+    }
+
+    /**
+     * The plugin actions chosen by their {@code type} (US2 scenarios 7 and 8, FR-057): the example of contract json-schema-output, whose alternatives are
+     * selected by the key {@code type}.
+     *
+     * @return the document
+     */
+    public static SchemaDocument keySelection() {
+        return SchemaDocument.builder()
+                .define("Sound", Schemas.object().requiredProperty("type", Schemas.constant("sound")).requiredProperty("volume", Schemas.number().minimum(0)))
+                .define("Message", Schemas.object().requiredProperty("type", Schemas.constant("message")).requiredProperty("text", Schemas.string()))
+                .root(Schemas.list(Schemas.any().oneOf(Schemas.ref("Sound"), Schemas.ref("Message")))).build();
+    }
+
+    /**
+     * Logic through recursive references (US2 scenario 9): a tree is a non-empty text or a branch, a branch an object whose {@code left} subtree is required
+     * and whose {@code right} one is optional.
+     *
+     * @return the document
+     */
+    public static SchemaDocument recursiveLogic() {
+        return SchemaDocument.builder().define("Tree", Schemas.any().anyOf(Schemas.ref("Leaf"), Schemas.ref("Branch")))
+                .define("Leaf", Schemas.string().minLength(1)).define("Branch", Schemas.object().property("left", Schemas.ref("Tree"))
+                        .property("right", Schemas.ref("Tree")).allOf(Schemas.object().open().required("left")))
+                .root(Schemas.ref("Tree")).build();
+    }
+
+    /**
+     * Constants (US4 scenario 6, data-model.md {@code ConstSchema.value}): a text, an object written like a default, a boolean and a number that {@code 1.0}
+     * matches.
+     *
+     * @return the document
+     */
+    public static SchemaDocument constant() {
+        final Map<String, Object> point = new LinkedHashMap<>();
+        point.put("x", 1L);
+        point.put("y", List.of(2L, "b"));
+        return SchemaDocument.builder().root(Schemas.object().property("version", Schemas.constant("v2")).property("origin", Schemas.constant(point))
+                .property("enabled", Schemas.constant(true)).property("ratio", Schemas.constant(1L))).build();
+    }
+
+    /**
+     * The compositions (US2 scenarios 1 to 3): a text or an object ({@code anyOf}), one of two texts that overlap ({@code oneOf}), an object whose own property
+     * and two {@code allOf} members describe its keys, and an integer that carries its logic beside its own bounds.
+     *
+     * @return the document
+     */
+    public static SchemaDocument composition() {
+        return SchemaDocument.builder().root(Schemas.object()
+                .property("icon", Schemas.any().anyOf(Schemas.string(), Schemas.object().requiredProperty("name", Schemas.string())))
+                .property("id", Schemas.any().oneOf(Schemas.string().maxLength(4), Schemas.string().pattern("^[a-z]+$")))
+                .property("limits",
+                        Schemas.object().open().property("min", Schemas.integer()).allOf(Schemas.object().open().property("min", Schemas.integer().minimum(0)),
+                                Schemas.object().open().property("max", Schemas.integer().maximum(100))))
+                .property("port", Schemas.integer().minimum(1).allOf(Schemas.integer().maximum(65535)))).build();
+    }
+
+    /**
+     * The condition (US2 scenario 5): when {@code type} is {@code "sound"}, {@code volume} is required, otherwise {@code item} is; a {@code then} without
+     * {@code if} and an {@code if} alone, kept and written, with no effect on the verdict.
+     *
+     * @return the document
+     */
+    public static SchemaDocument conditional() {
+        return SchemaDocument.builder()
+                .root(Schemas.object().property("type", Schemas.string()).property("volume", Schemas.number()).property("item", Schemas.string())
+                        .property("legacy", Schemas.string().then(Schemas.string().minLength(3)))
+                        .property("note", Schemas.string().when(Schemas.string().maxLength(2)))
+                        .when(Schemas.object().open().property("type", Schemas.enumOf("sound")).required("type"))
+                        .then(Schemas.object().open().required("volume")).otherwise(Schemas.object().open().required("item")))
+                .build();
+    }
+
+    /**
+     * The forbidden shapes (US2 scenario 4): a text that is not {@code "admin"}, a free value that is not a boolean, an integer that is not a well-known port.
+     *
+     * @return the document
+     */
+    public static SchemaDocument not() {
+        return SchemaDocument.builder().root(Schemas.object().property("role", Schemas.string().not(Schemas.enumOf("admin")))
+                .property("tag", Schemas.any().not(Schemas.bool())).property("port", Schemas.integer().not(Schemas.integer().maximum(1023)))).build();
     }
 
     /**

@@ -157,7 +157,14 @@ class DslEquivalenceTest {
             Case("required-keys", dslRequiredKeys(), javaRequiredKeys()),
             Case("dependencies", dslDependencies(), javaDependencies()),
             Case("property-counts", dslPropertyCounts(), javaPropertyCounts()),
-            Case("keyword-order-object", dslKeywordOrderObject(), javaKeywordOrderObject())
+            Case("keyword-order-object", dslKeywordOrderObject(), javaKeywordOrderObject()),
+            Case("composition", dslComposition(), javaComposition()),
+            Case("conditional", dslConditional(), javaConditional()),
+            Case("not", dslNot(), javaNot()),
+            Case("const", dslConst(), javaConst()),
+            Case("recursive-logic", dslRecursiveLogic(), javaRecursiveLogic()),
+            Case("key-selection", dslKeySelection(), javaKeySelection()),
+            Case("reference-forms", dslReferenceForms(), javaReferenceForms())
         )
 
     // ---------------------------------------------------------------- example
@@ -950,6 +957,278 @@ class DslEquivalenceTest {
                     property("a", string())
                     description = "Every keyword of an object of phase 1"
                     title = "Order"
+                }
+            )
+        }
+
+    // ----------------------------------------------------------- composition
+
+    private fun javaComposition(): SchemaDocument =
+        SchemaDocument
+            .builder()
+            .root(
+                Schemas
+                    .`object`()
+                    .property("icon", Schemas.any().anyOf(Schemas.string(), Schemas.`object`().requiredProperty("name", Schemas.string())))
+                    .property("id", Schemas.any().oneOf(Schemas.string().maxLength(4), Schemas.string().pattern("^[a-z]+$")))
+                    .property(
+                        "limits",
+                        Schemas
+                            .`object`()
+                            .open()
+                            .property("min", Schemas.integer())
+                            .allOf(
+                                Schemas.`object`().open().property("min", Schemas.integer().minimum(0)),
+                                Schemas.`object`().open().property("max", Schemas.integer().maximum(100))
+                            )
+                    ).property("port", Schemas.integer().minimum(1).allOf(Schemas.integer().maximum(65535)))
+            ).build()
+
+    private fun dslComposition(): SchemaDocument =
+        schemaDocument {
+            root(
+                obj {
+                    property("icon", any { anyOf(string(), obj { requiredProperty("name", string()) }) })
+                    property("id", any { oneOf(string(maxLength = 4), string(pattern = "^[a-z]+$")) })
+                    property(
+                        "limits",
+                        obj {
+                            open()
+                            property("min", integer())
+                            allOf(
+                                obj {
+                                    open()
+                                    property("min", integer(min = 0))
+                                },
+                                obj {
+                                    open()
+                                    property("max", integer(max = 100))
+                                }
+                            )
+                        }
+                    )
+                    property("port", integer(min = 1) { allOf(integer(max = 65535)) })
+                }
+            )
+        }
+
+    // ----------------------------------------------------------- conditional
+
+    private fun javaConditional(): SchemaDocument =
+        SchemaDocument
+            .builder()
+            .root(
+                Schemas
+                    .`object`()
+                    .property("type", Schemas.string())
+                    .property("volume", Schemas.number())
+                    .property("item", Schemas.string())
+                    .property("legacy", Schemas.string().then(Schemas.string().minLength(3)))
+                    .property("note", Schemas.string().`when`(Schemas.string().maxLength(2)))
+                    .`when`(
+                        Schemas
+                            .`object`()
+                            .open()
+                            .property("type", Schemas.enumOf("sound"))
+                            .required("type")
+                    ).then(Schemas.`object`().open().required("volume"))
+                    .otherwise(Schemas.`object`().open().required("item"))
+            ).build()
+
+    private fun dslConditional(): SchemaDocument =
+        schemaDocument {
+            root(
+                obj {
+                    property("type", string())
+                    property("volume", number())
+                    property("item", string())
+                    property("legacy", string { then = string(minLength = 3) })
+                    property("note", string { condition(string(maxLength = 2)) })
+                    condition(
+                        obj {
+                            open()
+                            property("type", enumOf("sound"))
+                            required("type")
+                        },
+                        then =
+                            obj {
+                                open()
+                                required("volume")
+                            },
+                        otherwise =
+                            obj {
+                                open()
+                                required("item")
+                            }
+                    )
+                }
+            )
+        }
+
+    // ------------------------------------------------------------------- not
+
+    private fun javaNot(): SchemaDocument =
+        SchemaDocument
+            .builder()
+            .root(
+                Schemas
+                    .`object`()
+                    .property("role", Schemas.string().not(Schemas.enumOf("admin")))
+                    .property("tag", Schemas.any().not(Schemas.bool()))
+                    .property("port", Schemas.integer().not(Schemas.integer().maximum(1023)))
+            ).build()
+
+    private fun dslNot(): SchemaDocument =
+        schemaDocument {
+            root(
+                obj {
+                    property("role", string { not(enumOf("admin")) })
+                    property("tag", any { not(bool()) })
+                    property("port", integer { not(integer(max = 1023)) })
+                }
+            )
+        }
+
+    // ----------------------------------------------------------------- const
+
+    private fun javaConst(): SchemaDocument =
+        SchemaDocument
+            .builder()
+            .root(
+                Schemas
+                    .`object`()
+                    .property("version", Schemas.constant("v2"))
+                    .property("origin", Schemas.constant(linkedMapOf("x" to 1L, "y" to listOf(2L, "b"))))
+                    .property("enabled", Schemas.constant(true))
+                    .property("ratio", Schemas.constant(1L))
+            ).build()
+
+    private fun dslConst(): SchemaDocument =
+        schemaDocument {
+            root(
+                obj {
+                    property("version", constant("v2"))
+                    property("origin", constant(linkedMapOf("x" to 1L, "y" to listOf(2L, "b"))))
+                    property("enabled", constant(true))
+                    property("ratio", constant(1L))
+                }
+            )
+        }
+
+    // ------------------------------------------------------- recursive-logic
+
+    private fun javaRecursiveLogic(): SchemaDocument =
+        SchemaDocument
+            .builder()
+            .define("Tree", Schemas.any().anyOf(Schemas.ref("Leaf"), Schemas.ref("Branch")))
+            .define("Leaf", Schemas.string().minLength(1))
+            .define(
+                "Branch",
+                Schemas
+                    .`object`()
+                    .property("left", Schemas.ref("Tree"))
+                    .property("right", Schemas.ref("Tree"))
+                    .allOf(Schemas.`object`().open().required("left"))
+            ).root(Schemas.ref("Tree"))
+            .build()
+
+    private fun dslRecursiveLogic(): SchemaDocument =
+        schemaDocument {
+            define("Tree", any { anyOf(ref("Leaf"), ref("Branch")) })
+            define("Leaf", string(minLength = 1))
+            define(
+                "Branch",
+                obj {
+                    property("left", ref("Tree"))
+                    property("right", ref("Tree"))
+                    allOf(
+                        obj {
+                            open()
+                            required("left")
+                        }
+                    )
+                }
+            )
+            root(ref("Tree"))
+        }
+
+    // --------------------------------------------------------- key-selection
+
+    private fun javaKeySelection(): SchemaDocument =
+        SchemaDocument
+            .builder()
+            .define(
+                "Sound",
+                Schemas
+                    .`object`()
+                    .requiredProperty("type", Schemas.constant("sound"))
+                    .requiredProperty("volume", Schemas.number().minimum(0.0))
+            ).define(
+                "Message",
+                Schemas
+                    .`object`()
+                    .requiredProperty("type", Schemas.constant("message"))
+                    .requiredProperty("text", Schemas.string())
+            ).root(Schemas.list(Schemas.any().oneOf(Schemas.ref("Sound"), Schemas.ref("Message"))))
+            .build()
+
+    private fun dslKeySelection(): SchemaDocument =
+        schemaDocument {
+            define(
+                "Sound",
+                obj {
+                    requiredProperty("type", constant("sound"))
+                    requiredProperty("volume", number(min = 0))
+                }
+            )
+            define(
+                "Message",
+                obj {
+                    requiredProperty("type", constant("message"))
+                    requiredProperty("text", string())
+                }
+            )
+            root(list(any { oneOf(ref("Sound"), ref("Message")) }))
+        }
+
+    // ------------------------------------------------------- reference-forms
+
+    private fun javaReferenceForms(): SchemaDocument =
+        SchemaDocument
+            .builder()
+            .define("Optional", Schemas.string().nullable(true))
+            .define("Strict", Schemas.string().minLength(1))
+            .root(
+                Schemas
+                    .`object`()
+                    .property("nullable", Schemas.any().anyOf(Schemas.ref("Optional"), Schemas.nul()))
+                    .property(
+                        "excluded",
+                        Schemas.any().description("Never null").allOf(Schemas.ref("Optional"), Schemas.any().not(Schemas.nul()))
+                    ).property("neighbours", Schemas.any().title("Strict").allOf(Schemas.ref("Strict")))
+            ).build()
+
+    private fun dslReferenceForms(): SchemaDocument =
+        schemaDocument {
+            define("Optional", string { nullable = true })
+            define("Strict", string(minLength = 1))
+            root(
+                obj {
+                    property("nullable", any { anyOf(ref("Optional"), nul()) })
+                    property(
+                        "excluded",
+                        any {
+                            description = "Never null"
+                            allOf(ref("Optional"), any { not(nul()) })
+                        }
+                    )
+                    property(
+                        "neighbours",
+                        any {
+                            title = "Strict"
+                            allOf(ref("Strict"))
+                        }
+                    )
                 }
             )
         }

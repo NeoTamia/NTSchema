@@ -27,6 +27,10 @@ class CategoryTest {
         assertCore(Category.NOT_IN_ENUM, "not-in-enum", Severity.ERROR);
         assertCore(Category.DECIMAL_FOR_INTEGER, "decimal-for-integer", Severity.WARNING);
         assertCore(Category.CYCLIC_VALUE, "cyclic-value", Severity.ERROR);
+        assertCore(Category.MISSING_KEY, "missing-key", Severity.ERROR);
+        assertCore(Category.NO_ALTERNATIVE_MATCHES, "no-alternative-matches", Severity.ERROR);
+        assertCore(Category.SEVERAL_ALTERNATIVES_MATCH, "several-alternatives-match", Severity.ERROR);
+        assertCore(Category.FORBIDDEN_SHAPE, "forbidden-shape", Severity.ERROR);
     }
 
     @Test

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "array",
+  "items": {
+    "oneOf": [
+      {
+        "$ref": "#/$defs/Sound"
+      },
+      {
+        "$ref": "#/$defs/Message"
+      }
+    ]
+  },
+  "$defs": {
+    "Sound": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "sound"
+        },
+        "volume": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "volume"
+      ]
+    },
+    "Message": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "message"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "text"
+      ]
+    }
+  }
+}
