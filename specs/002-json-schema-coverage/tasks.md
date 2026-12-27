@@ -548,24 +548,24 @@ spec 001 on the same data.
 (both dialects); `modules/core/src/test/resources/patterns/syntax.json` (every construct of contract patterns,
 valid and invalid). **Draft-07 refusals added**: none.
 
-- [ ] T043 Add to `gradle/libs.versions.toml` the version `graaljs = "25.0.1"` and the libraries `graalSdk`
+- [X] T043 Add to `gradle/libs.versions.toml` the version `graaljs = "25.0.1"` and the libraries `graalSdk`
   (`org.graalvm.sdk:graal-sdk`), `graalJsLanguage` (`org.graalvm.js:js-language`), `graalTruffleRuntime`
   (`org.graalvm.truffle:truffle-runtime`); add them as `testImplementation` to
   `modules/core/build.gradle.kts`, with the system property `polyglot.engine.WarnInterpreterOnly=false` on every
   `Test` task. **Done when**: `./gradlew :modules:core:dependencies --configuration testRuntimeClasspath | grep -c 'org.graalvm'`
   is above 0 and `./gradlew :modules:core:verifyNoRuntimeDependencies` passes (FR-061).
-- [ ] T044 Write `modules/core/src/test/java/re/neotamia/schema/testing/GraalJsTest.java`: a context with
+- [X] T044 Write `modules/core/src/test/java/re/neotamia/schema/testing/GraalJsTest.java`: a context with
   `js.ecmascript-version=2025` compiles `(?i:a)` and `(?<y>a)|(?<y>b)` with the `u` flag, refuses `\a` with
   `u`, matches `/\p{L}/u` on `é`; one shared context, closed at the end of the JVM. **Expected red**: does not
   compile.
-- [ ] T045 Create `modules/core/src/test/java/re/neotamia/schema/testing/GraalJs.java` (`isValid(pattern)`,
+- [X] T045 Create `modules/core/src/test/java/re/neotamia/schema/testing/GraalJs.java` (`isValid(pattern)`,
   `find(pattern, text)`, the shared context). **Done when**: `./gradlew :modules:core:test --tests '*GraalJs*'`.
-- [ ] T046 Write `modules/core/src/test/java/re/neotamia/schema/testing/UnicodeRegularExpressionFactoryTest.java`
+- [X] T046 Write `modules/core/src/test/java/re/neotamia/schema/testing/UnicodeRegularExpressionFactoryTest.java`
   (R21): networknt, through `NetworkntReferenceValidator`, validates a **draft-07** schema
   `{"pattern": "^\\p{L}$"}` against `"é"` (valid), `{"pattern": "^\\u{1F600}$"}` and `^.$` against `"😀"`
   (valid), which its own factory gets wrong in draft-07. **Expected red**: those draft-07 cases fail with the
   default JDK engine.
-- [ ] T047 Create `modules/core/src/test/java/re/neotamia/schema/testing/UnicodeRegularExpressionFactory.java`
+- [X] T047 Create `modules/core/src/test/java/re/neotamia/schema/testing/UnicodeRegularExpressionFactory.java`
   (a networknt `RegularExpressionFactory` compiling `new RegExp(p, "u")` through `GraalJs`) and give it to the
   registry in `modules/core/src/test/java/re/neotamia/schema/testing/NetworkntReferenceValidator.java`.
   **Done when**: `./gradlew :modules:core:test --tests '*UnicodeRegularExpressionFactory*' --tests '*ReferenceVerdict*' --tests '*ReferenceValidator*'`.

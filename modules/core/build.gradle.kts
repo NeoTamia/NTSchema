@@ -24,6 +24,11 @@ dependencies {
     testRuntimeOnly(libs.junitPlatformLauncher)
     testImplementation(libs.networkntJsonSchemaValidator)
     testImplementation(libs.jacksonDatabind)
+    // Test only: the ECMA-262 engine that the pattern oracle and the regular expression factory of the
+    // reference validator run (research.md R21). It never reaches the runtime classpath.
+    testImplementation(libs.graalSdk)
+    testImplementation(libs.graalJsLanguage)
+    testImplementation(libs.graalTruffleRuntime)
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -61,6 +66,9 @@ tasks.withType<Test>().configureEach {
     if (goldenUpdate.isPresent) {
         systemProperty("ntschema.golden.update", goldenUpdate.get())
     }
+    // The ECMA-262 oracle runs on the JDK toolchain, without JVMCI: the engine stays an interpreter, and the
+    // warning that announces it would drown the output of the pattern tests (research.md R21).
+    systemProperty("polyglot.engine.WarnInterpreterOnly", "false")
 }
 
 // The tests tagged `performance` measure a time (SC-006, and the duplicate search over 200,000 items of
