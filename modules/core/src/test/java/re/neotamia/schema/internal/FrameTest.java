@@ -434,6 +434,30 @@ class FrameTest {
     }
 
     @Test
+    void makesOneViewOfASegmentWhenTwoThreadsAskForItTogether() throws Exception {
+        final Frame.Position child = Frame.Position.ROOT.child(0);
+        final Frame inner = new Frame(true);
+        inner.add(anomaly(Path.root().key("a"), Category.WRONG_TYPE, Severity.ERROR, "text"), child);
+        final Frame.Segment segment = inner.fold(0, child);
+        final SharedAnomalies[] seen = new SharedAnomalies[1];
+        final Thread other = new Thread(() -> seen[0] = segment.view());
+        final SharedAnomalies made;
+
+        // The other thread finds no view and waits for the lock, which this thread holds while it makes the view.
+        synchronized (segment) {
+            other.start();
+            assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+                while (other.getState() != Thread.State.BLOCKED) Thread.onSpinWait();
+            });
+            made = segment.view();
+        }
+        other.join(5_000);
+
+        assertSame(made, seen[0], "the waiting thread takes the view made meanwhile");
+        assertSame(made, segment.view());
+    }
+
+    @Test
     void keysTheHeldListsOfAnAnomalyThroughTheirSegments() {
         final Frame.Position child = Frame.Position.ROOT.child(0);
         final Frame inner = new Frame(true);
