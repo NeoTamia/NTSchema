@@ -59,5 +59,7 @@ jobs:
     name: Build and Publish
     uses: NeoTamia/actions/.github/workflows/jvm-build-and-publish.yml@2bd963bedf9c664e455bb541162bd5ea7fa104a6 # main
     with:
+      # Publish on a release tag, or on a manual run (to snapshots unless `release` is ticked), as NTConfig does.
+      publish: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' }}
       release: ${{ startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release == 'true' }}
     secrets: inherit
