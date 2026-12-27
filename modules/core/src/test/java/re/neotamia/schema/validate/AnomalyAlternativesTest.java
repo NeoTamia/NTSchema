@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.LinkedHashMap;
+import java.util.Optional;
 import java.util.OptionalInt;
 import org.junit.jupiter.api.Test;
 import re.neotamia.schema.Schemas;
@@ -344,8 +345,37 @@ class AnomalyAlternativesTest {
         final String text = report.format();
 
         assertTrue(text.length() < 50_000, () -> "each anomaly written once, a shared one referred to: " + text.length() + " characters");
-        assertTrue(text.contains("(same as alternative 0 at $)"), text.substring(0, Math.min(2_000, text.length())));
+        assertTrue(text.contains("(same as anyOf alternative 0 at $)"), text.substring(0, Math.min(2_000, text.length())));
         assertEquals(text.strip(), report.toString().substring("ValidationReport{".length(), report.toString().length() - 1));
+    }
+
+    @Test
+    void namesTheKeywordOfTheCompositionInEachHeaderAndReference() {
+        final Anomaly shared = wrongType(ICON, "text");
+        final Anomaly any = Anomaly.builder(ICON, Category.NO_ALTERNATIVE_MATCHES).foundValue(42).message("No alternative matches: 2 tried.").keyword("anyOf")
+                .alternative(0, List.of(shared)).alternative(1, List.of()).build();
+        final Anomaly one = Anomaly.builder(ICON, Category.NO_ALTERNATIVE_MATCHES).foundValue(42).message("No alternative matches: \"type\" selects none.")
+                .keyword("one\nOf").alternative(0, List.of(shared)).selection(Anomaly.Selection.unselected("type", List.of(shared))).build();
+
+        assertEquals("""
+                ERROR $.icon [no-alternative-matches] No alternative matches: 2 tried.
+                  anyOf alternative 0:
+                    ERROR $.icon [wrong-type] Expected text, found 42.
+                  anyOf alternative 1:
+                ERROR $.icon [no-alternative-matches] No alternative matches: "type" selects none.
+                  one Of alternative 0:
+                    (same as anyOf alternative 0 at $.icon)
+                  one Of key "type":
+                    (same as anyOf alternative 0 at $.icon)
+                """, ValidationReport.of(List.of(any, one)).format(), "a reference names the composition the anomaly was first written under");
+        assertEquals(Optional.of("anyOf"), any.prefixed(Path.of("cfg")).keyword(), "kept when moved");
+        assertEquals(Optional.of("anyOf"), any.withSeverity(Severity.WARNING).keyword(), "kept with another severity");
+        assertEquals(Optional.of("anyOf"),
+                ValidationReport.of(List.of(any)).withSeverity(Category.WRONG_TYPE, Severity.WARNING).anomalies().getFirst().keyword(), "kept when rebuilt");
+        assertEquals(Optional.empty(), noMatch(ICON).keyword(), "none unless the builder gives one");
+        assertThrows(NullPointerException.class, () -> Anomaly.builder(ICON, Category.NO_ALTERNATIVE_MATCHES).keyword(null));
+        assertThrows(IllegalArgumentException.class, () -> Anomaly.builder(ICON, Category.NO_ALTERNATIVE_MATCHES).keyword(""));
+        assertThrows(IllegalArgumentException.class, () -> Anomaly.builder(ICON, Category.NO_ALTERNATIVE_MATCHES).keyword("\n"), "blank once on one line");
     }
 
     @Test

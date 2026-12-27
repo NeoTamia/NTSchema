@@ -7,6 +7,7 @@ import java.util.Deque;
 import java.util.Iterator;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import re.neotamia.schema.validate.Anomaly;
 
 /**
@@ -16,13 +17,26 @@ import re.neotamia.schema.validate.Anomaly;
  * <p>
  * Not an API. A failing composition holds the anomalies of each alternative; when an alternative restates a recursive property, those anomalies hold every
  * level below, and a flat copy per level would be quadratic in the depth. This list keeps the items of the frame (anomalies and shared segments) and reads
- * through them: iterating it is linear in its size, and {@link #get(int)} descends the segments by their counts. {@code Anomaly.Alternative} keeps it as it is,
- * since it never changes.
+ * through them: iterating it by {@link #iterator()} (a for-each loop, a stream) is linear in its size, and never copies; the methods of {@link AbstractList}
+ * that read by index ({@code listIterator}, {@code subList}, {@code indexOf}, {@code equals}) count as reads by index. A read by {@link #get(int)} descends the
+ * segments by their counts, a cost that grows with the nesting and no memory. Once the reads of one list have visited {@value #STEPS_PER_ANOMALY_BEFORE_COPY}
+ * items per anomaly it holds, it copies itself once into an array, linear in its size and kept as long as the list, and every later read takes constant time.
+ * The memory a list keeps is then at most an eighth of the work its reads already did: a few reads near the start of each list of a deep report copy nothing,
+ * and reading every anomaly by index costs a bounded number of steps per anomaly. A consumer that reads deep into every list of a deeply nested report still
+ * keeps one copy per list, quadratic in the depth: it should iterate them instead. Two threads that reach the copy together may each make one: the peak is one
+ * copy per such thread, and only one is kept. {@code Anomaly.Alternative} keeps the list as it is, since it never changes.
  */
 public final class SharedAnomalies extends AbstractList<Anomaly> {
 
     private final List<Frame.Item> items;
     private final int size;
+    /** The items the reads by index of one list visit, per anomaly of the list, before it copies itself into an array. */
+    static final int STEPS_PER_ANOMALY_BEFORE_COPY = 8;
+
+    /** The anomalies in order, copied once the reads have done enough steps; a copy made twice by two threads is the same. */
+    private volatile Anomaly[] flat;
+    /** The items the reads by index visited so far, counted without synchronization: a count two threads lose only delays the copy. */
+    private long steps;
 
     SharedAnomalies(List<Frame.Item> items, int size) {
         this.items = items;
@@ -55,13 +69,28 @@ public final class SharedAnomalies extends AbstractList<Anomaly> {
 
     @Override
     public Anomaly get(int index) {
-        if (index < 0 || index >= size) throw new IndexOutOfBoundsException("Index " + index + " out of bounds for length " + size);
+        Objects.checkIndex(index, size);
+        final Anomaly[] copied = flat;
+        if (copied != null) return copied[index];
+        if (steps < (long) STEPS_PER_ANOMALY_BEFORE_COPY * size) return descend(index);
+        final Anomaly[] copy = new Anomaly[size];
+        int next = 0;
+        for (Anomaly anomaly : this) {
+            copy[next++] = anomaly;
+        }
+        flat = copy;
+        return copy[index];
+    }
+
+    /** The anomaly at an index, found by descending the segments by their counts. */
+    private Anomaly descend(int index) {
         List<Frame.Item> level = items;
         int rest = index;
         int next = 0;
         // The counts of the items add up to the size, so the item that holds the index is always found.
         while (true) {
             final Frame.Item item = level.get(next++);
+            steps++;
             if (rest >= item.count()) {
                 rest -= item.count();
             } else if (item instanceof Frame.Leaf leaf) {

@@ -149,6 +149,7 @@ written `format: "<name>"` in both dialects; the grammar each one checks is in
 |---|---|---|
 | `alternatives` | `List<Anomaly.Alternative>` | empty unless the anomaly holds alternatives; in index order |
 | `selection` | `Optional<Anomaly.Selection>` | FR-057 only |
+| `keyword` | `Optional<String>` | `anyOf` or `oneOf` for every anomaly of the validator that holds alternatives or a selection; written before each header of `format()` |
 
 | Entity | Fields | Rules |
 |---|---|---|

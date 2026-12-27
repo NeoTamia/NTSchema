@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -40,9 +41,9 @@ class CompositionTest {
         assertEquals(Severity.ERROR, anomaly.severity());
         assertEquals("""
                 ERROR $.icon [no-alternative-matches] No alternative matches: 2 tried.
-                  alternative 0:
+                  anyOf alternative 0:
                     ERROR $.icon [wrong-type] Expected text, found 42.
-                  alternative 1:
+                  anyOf alternative 1:
                     ERROR $.icon [wrong-type] Expected object, found 42.
                 """, report.format(), "each alternative holds what a validation against it alone gives, with full paths");
     }
@@ -53,16 +54,16 @@ class CompositionTest {
 
         assertEquals("""
                 ERROR $.id [several-alternatives-match] Several alternatives match: 0 and 1.
-                  alternative 0:
-                  alternative 1:
+                  oneOf alternative 0:
+                  oneOf alternative 1:
                 """, report.format());
         assertEquals("exactly one of 2 alternatives", report.anomalies().getFirst().expected());
         assertEquals("\"ab\"", report.anomalies().getFirst().found());
         assertEquals("""
                 ERROR $.id [no-alternative-matches] No alternative matches: 2 tried.
-                  alternative 0:
+                  oneOf alternative 0:
                     ERROR $.id [invalid-length] Expected length <= 4, found "ABCDEFG".
-                  alternative 1:
+                  oneOf alternative 1:
                     ERROR $.id [pattern-mismatch] Expected match for ^[a-z]+$, found "ABCDEFG".
                 """, validate(CoverageModels.composition(), map("id", "ABCDEFG")).format());
         assertEquals("exactly one of 2 alternatives", validate(CoverageModels.composition(), map("id", "ABCDEFG")).anomalies().getFirst().expected());
@@ -187,9 +188,9 @@ class CompositionTest {
 
         assertEquals("""
                 ERROR $ [no-alternative-matches] No alternative matches: 2 tried.
-                  alternative 0:
+                  anyOf alternative 0:
                     WARNING $.b [unknown-key] Unknown key "b".
-                  alternative 1:
+                  anyOf alternative 1:
                     ERROR $ [wrong-type] Expected integer, found object (2 entries).
                 """, report.format(), "an unknown key is an error by default: the alternative fails, whatever the options say of its severity");
         final ValidationOptions soft = ValidationOptions.builder().severity(Category.NO_ALTERNATIVE_MATCHES, Severity.WARNING).build();
@@ -302,6 +303,39 @@ class CompositionTest {
     void writesTheRecursiveLogicGolden(Dialect dialect) {
         Golden.assertMatches(SchemaWriter.of(dialect).toJson(CoverageModels.recursiveLogic()),
                 "recursive-logic." + (dialect == Dialect.DRAFT_07 ? "draft-07" : "2020-12") + ".json");
+    }
+
+    @Test
+    void namesTheKeywordOfEachCompositionThatFailsAtOnePath() {
+        final SchemaDocument document = SchemaDocument.builder().define("Tag", Schemas.any().anyOf(Schemas.string(), Schemas.integer()))
+                .root(Schemas.any().anyOf(Schemas.object().open().property("tag", Schemas.ref("Tag")), Schemas.string())
+                        .oneOf(Schemas.object().open().property("tag", Schemas.ref("Tag")), Schemas.bool()))
+                .build();
+
+        final ValidationReport report = validate(document, map("tag", true));
+
+        assertEquals("""
+                ERROR $ [no-alternative-matches] No alternative matches: 2 tried.
+                  anyOf alternative 0:
+                    ERROR $.tag [no-alternative-matches] No alternative matches: 2 tried.
+                      anyOf alternative 0:
+                        ERROR $.tag [wrong-type] Expected text, found true.
+                      anyOf alternative 1:
+                        ERROR $.tag [wrong-type] Expected integer, found true.
+                  anyOf alternative 1:
+                    ERROR $ [wrong-type] Expected text, found object (1 entry).
+                ERROR $ [no-alternative-matches] No alternative matches: 2 tried.
+                  oneOf alternative 0:
+                    ERROR $.tag [no-alternative-matches] No alternative matches: 2 tried.
+                      anyOf alternative 0:
+                        ERROR $.tag [wrong-type] Expected text, found true.
+                      anyOf alternative 1:
+                        ERROR $.tag [wrong-type] Expected integer, found true.
+                  oneOf alternative 1:
+                    ERROR $ [wrong-type] Expected boolean, found object (1 entry).
+                """, report.format(), "each header names the keyword of its composition");
+        assertEquals(Optional.of("anyOf"), report.anomalies().getFirst().keyword());
+        assertEquals(Optional.of("oneOf"), report.anomalies().get(1).keyword());
     }
 
     private static ValidationReport validate(SchemaDocument document, Object value) {

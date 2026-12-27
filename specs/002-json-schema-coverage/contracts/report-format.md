@@ -50,6 +50,7 @@ holds none.
 |---|---|
 | `alternatives` | a list of `Alternative`: `index` (0-based, the place of the alternative in `anyOf`/`oneOf`) and `anomalies` |
 | `selection` | for FR-057 only: `key`, `alternative` (the index the key selected, or empty) and `anomalies` (the anomaly of the key when it selects none) |
+| `keyword` | the keyword of the composition, `anyOf` or `oneOf` for every anomaly of the validator that holds alternatives or a selection; empty unless the builder gives one |
 
 - The held anomalies carry **full paths**, from the root of the validated value: they are the report of a
   validation of the value against that alternative alone, prefixed by the path of the value (SC-003).
@@ -101,7 +102,7 @@ The held anomalies follow the same rules inside their alternative.
 ### Identical anomalies
 
 An anomaly identical to one already reported for the same value (same place in the data, path, category,
-severity, `expected`, `found`, message, cycle target and held anomalies) is reported once: two `allOf` members
+severity, `expected`, `found`, message, cycle target, keyword and held anomalies) is reported once: two `allOf` members
 that refuse the same value, or two matching alternatives that warn about the same `25565.0`. A model of spec
 001 never produces two identical anomalies, so nothing changes for it.
 
@@ -116,20 +117,22 @@ severities (FR-052): an alternative whose anomalies are only warnings matches.
 
 Unchanged for every anomaly that holds nothing. An anomaly that holds alternatives is followed by its held
 anomalies, one header line per alternative and each held anomaly indented by four spaces under it; a held
-anomaly that holds alternatives in turn indents its own by four more.
+anomaly that holds alternatives in turn indents its own by four more. Each header starts with the keyword of
+the composition, when the anomaly has one, so that an `anyOf` and a `oneOf` that both fail at one path are
+told apart, in the headers and in the references below.
 
 ```text
 ERROR $.icon [no-alternative-matches] No alternative matches: 2 tried.
-  alternative 0:
+  anyOf alternative 0:
     ERROR $.icon [wrong-type] Expected text, found 42.
-  alternative 1:
+  anyOf alternative 1:
     ERROR $.icon [wrong-type] Expected object, found 42.
 ERROR $.actions[0] [no-alternative-matches] No alternative matches: the alternative 0 selected by "type" fails.
-  alternative 0 (selected by "type"):
+  oneOf alternative 0 (selected by "type"):
     ERROR $.actions[0] [missing-key] Missing key "volume".
     ERROR $.actions[0].volum [unknown-key] Unknown key "volum"; did you mean "volume"?
 ERROR $.actions[1] [no-alternative-matches] No alternative matches: "type" selects none.
-  key "type":
+  oneOf key "type":
     ERROR $.actions[1].type [not-in-enum] Expected one of: "sound", "message", found "sond"; did you mean "sound"?
 ```
 
@@ -138,8 +141,8 @@ A report without an anomaly that holds alternatives formats exactly as in spec 0
 The validator holds one instance of an anomaly at every place it applies (the check of a child shared by two
 alternatives, a composition below a composition), so a held anomaly is often shared. `format()` writes each
 instance once, where it comes first in the text. A later occurrence among held anomalies is one line, at the
-indentation of the anomaly, naming where the instance was written: `(same as alternative 1 at $.children[0])`,
-`(same as key "type" at $)`, or `(same as $.x above)` for an anomaly written at the top level. A top-level anomaly
+indentation of the anomaly, naming where the instance was written: `(same as anyOf alternative 1 at $.children[0])`,
+`(same as oneOf key "type" at $)`, or `(same as $.x above)` for an anomaly written at the top level. A top-level anomaly
 that was already written keeps its own line, followed by that reference in place of its held lines. The text is
 then linear in the number of distinct anomalies, where writing the shared anomalies again would be exponential in
 the nesting. Each line still writes the full path of its anomaly and four spaces per level of nesting, so a report
@@ -150,21 +153,21 @@ and a consumer of a deeply nested report reads `anomalies()` and the held lists,
 
 ```text
 ERROR $ [no-alternative-matches] No alternative matches: 2 tried.
-  alternative 0:
+  anyOf alternative 0:
     ERROR $.children[0] [no-alternative-matches] No alternative matches: 2 tried.
-      alternative 0:
+      anyOf alternative 0:
         ERROR $.children[0] [missing-key] Missing key "name".
-      alternative 1:
+      anyOf alternative 1:
         ERROR $.children[0] [missing-key] Missing key "id".
-  alternative 1:
+  anyOf alternative 1:
     ERROR $ [missing-key] Missing key "id".
-    (same as alternative 0 at $)
+    (same as anyOf alternative 0 at $)
 ```
 
 ## Integrators
 
 An integrator builds such anomalies and reports with the same API (FR-054, spec 001 FR-027):
-`Anomaly.builder(path, category).alternative(index, anomalies)…` and `.selection(…)`, then
+`Anomaly.builder(path, category).alternative(index, anomalies)…`, `.selection(…)` and `.keyword(…)`, then
 `ValidationReport.of` and `merge` as in spec 001. Any category, an integrator category included, may hold
 alternatives. `prefixed(Path)` moves the held anomalies; `ValidationReport.withSeverity(Category, Severity)`
 replaces the severity at every depth.

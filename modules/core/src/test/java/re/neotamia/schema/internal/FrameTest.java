@@ -2,6 +2,7 @@ package re.neotamia.schema.internal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -412,6 +413,13 @@ class FrameTest {
         assertEquals("$.a[0]", held.get(4).path().toString(), "read through a moved segment");
         assertEquals("$.z", held.get(5).path().toString());
         assertEquals("$", held.getFirst().path().toString());
+        final List<Anomaly> iterated = new ArrayList<>(held);
+        // Every read visits at least one item, so these rounds descend until the reads have done enough steps, then read the copy.
+        for (int round = 0; round < SharedAnomalies.STEPS_PER_ANOMALY_BEFORE_COPY + 1; round++) {
+            for (int index = 0; index < 6; index++) {
+                assertSame(iterated.get(index), held.get(index), "read by index as when iterated, descending then copied, at " + index);
+            }
+        }
         assertThrows(IndexOutOfBoundsException.class, () -> held.get(6));
         assertThrows(IndexOutOfBoundsException.class, () -> held.get(-1));
         final Iterator<Anomaly> each = held.iterator();
@@ -424,6 +432,30 @@ class FrameTest {
         final Frame flat = new Frame(false);
         flat.add(anomaly(Path.root(), Category.WRONG_TYPE, Severity.ERROR, "text"), null);
         assertEquals(flat.anomalies(), flat.held(), "a frame outside a Join holds its plain list");
+    }
+
+    @Test
+    void makesOneViewOfASegmentWhenTwoThreadsAskForItTogether() throws Exception {
+        final Frame.Position child = Frame.Position.ROOT.child(0);
+        final Frame inner = new Frame(true);
+        inner.add(anomaly(Path.root().key("a"), Category.WRONG_TYPE, Severity.ERROR, "text"), child);
+        final Frame.Segment segment = inner.fold(0, child);
+        final SharedAnomalies[] seen = new SharedAnomalies[1];
+        final Thread other = new Thread(() -> seen[0] = segment.view());
+        final SharedAnomalies made;
+
+        // The other thread finds no view and waits for the lock, which this thread holds while it makes the view.
+        synchronized (segment) {
+            other.start();
+            assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+                while (other.getState() != Thread.State.BLOCKED) Thread.sleep(1);
+            });
+            made = segment.view();
+        }
+        other.join(5_000);
+
+        assertSame(made, seen[0], "the waiting thread takes the view made meanwhile");
+        assertSame(made, segment.view());
     }
 
     @Test

@@ -330,6 +330,27 @@ keyword exists in draft-07).
   `String` instances) is selected by the first of them in its iteration order, the entry spec 001 validates. Written in
   contract report-format ("Key selection"), the nullable reference of F1 with it. **Test**:
   `KeySelectionTest.selectsByTheFirstEntryOfAKeyAnIdentityMapHoldsTwice`.
+- [x] F7 (follow-up of the Fable review) `(same as alternative 0 at $)` did not tell an `anyOf` from a `oneOf` that
+  both fail at one path. **Decision** (the user): `Anomaly.keyword()` names the composition, and every header and
+  reference of `format()` starts with it: `anyOf alternative 0:`, `oneOf key "type":`,
+  `(same as anyOf alternative 0 at $)`. Written in contract report-format ("Anomalies held by an anomaly", "Line of
+  format()") and data-model. **Test**: `CompositionTest.namesTheKeywordOfEachCompositionThatFailsAtOnePath`,
+  `AnomalyAlternativesTest.namesTheKeywordOfTheCompositionInEachHeaderAndReference`.
+- [x] F8 (follow-up of the Fable review) `get(int)` on a held list descended its shared segments, a cost per call
+  proportional to the nesting. Once the reads of one list have visited eight items per anomaly it holds, it copies
+  that list once into an array, linear in its size and kept as long as the list, and every later read takes constant
+  time; a list that is only iterated (its `iterator()`: a for-each loop, a stream) never copies, while `listIterator`,
+  `subList`, `indexOf` and `equals` read by index. Two threads that reach the copy together may each make one: the
+  peak is one copy per such thread, and one copy is kept. The copy is budgeted on the work, not on the number of reads (the
+  Fable review of #22): copying at the eighth read ran out of memory in 512 MB when reading `get(0..7)` of each level
+  of a report nested 100,000 levels (42 ms on main), and so did `subList` and `indexOf`. Measured with the budget:
+  43 ms, heap flat; three full indexed loops over a list of 30,000 anomalies, 16 ms against 11 s before. The memory a
+  list keeps is at most an eighth of the work its reads already did, but a consumer that reads deep into every list of
+  a deeply nested report keeps one copy per list, quadratic in the depth: it should iterate them instead. The view of
+  a shared segment is made once even when two threads read one report, and so is the view a rebuild makes of a segment when two threads rebuild a
+  report rebuilt before (pre-existing, found by the same review: 24 threads calling `withSeverity` on one `prefixed`
+  report ran out of memory). **Test**: `FrameTest.holdsItsAnomaliesAsAListThatSharesItsSegments`,
+  `FrameTest.makesOneViewOfASegmentWhenTwoThreadsAskForItTogether`.
 
 The memo of the finished checks stays exact (container, shape and path, all by identity but the path) and confined to
 the `Containers` of one validation. With many alternatives, it holds one shared segment per finished container check that
