@@ -25,10 +25,10 @@ import re.neotamia.schema.internal.Traversal;
  * not.
  *
  * <p>
- * The validator reads the containers it is given in place, without copying them, unlike the other methods of the API, which copy the collections they are
- * given: the value must not be modified during {@link #validate(Object)}, by another thread or otherwise. A value modified during its validation is outside
- * this contract: the iteration of its containers may throw, as a {@link java.util.ConcurrentModificationException}, or the report may describe a state the
- * value never had.
+ * The validator reads the containers it is given in place, without copying them, unlike the builders of the API, which copy the collections they are given at
+ * the latest at their {@code build()}: the value must not be modified during {@link #validate(Object)}, by another thread or otherwise. A value modified during
+ * its validation is outside this contract: the iteration of its containers may throw, as a {@link java.util.ConcurrentModificationException}, or the report may
+ * describe a state the value never had.
  */
 public final class Validator {
 
