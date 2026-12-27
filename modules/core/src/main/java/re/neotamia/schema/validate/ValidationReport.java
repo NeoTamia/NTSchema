@@ -145,19 +145,21 @@ public final class ValidationReport {
      * Renders the report as one line per anomaly, ended by a line break: {@code <SEVERITY> <path> [<code>] <message>}.
      *
      * <p>
-     * An anomaly that holds others is followed by them: one header line per alternative, two spaces deeper ({@code alternative 2:}, or
-     * {@code alternative 2 (selected by "type"):} for the alternative a key selected), then {@code key "type":} for the anomaly of a key that selected none,
-     * and under each header its anomalies, four spaces deeper than the anomaly that holds them, at every depth. A report without such an anomaly formats as in
-     * spec 001.
+     * An anomaly that holds others is followed by them: one header line per alternative, two spaces deeper ({@code anyOf alternative 2:}, or
+     * {@code oneOf alternative 2 (selected by "type"):} for the alternative a key selected), then {@code oneOf key "type":} for the anomaly of a key that
+     * selected none, and under each header its anomalies, four spaces deeper than the anomaly that holds them, at every depth. Each header starts with the
+     * {@link Anomaly#keyword() keyword} of the composition, when the anomaly has one, so that an {@code anyOf} and a {@code oneOf} that fail at one path are
+     * told apart. A report without such an anomaly formats as in spec 001.
      *
      * <p>
      * A held anomaly is often shared: the validator holds one instance at every place it applies. Each instance is written once, where it comes first; a later
-     * occurrence among held anomalies is one line, {@code (same as alternative 1 at $.children[0])}, naming where it was written ({@code key "type" at $}, or
-     * {@code $.x above} for an anomaly of the top level), and a top-level anomaly already written keeps its line, its held lines replaced by that reference.
-     * The text is then linear in the number of distinct anomalies, where writing the shared anomalies again would be exponential in the nesting. Each line
-     * still writes the full path of its anomaly and four spaces per level of nesting, so a report whose anomalies nest {@code D} levels deep, {@code D} of
-     * them, writes on the order of {@code D²} characters, and up to {@code D³} when every level restates the recursion, since each reference to an anomaly
-     * already written takes a line: read {@link #anomalies()} and the held lists, which share their anomalies, for such a report.
+     * occurrence among held anomalies is one line, {@code (same as anyOf alternative 1 at $.children[0])}, naming where it was written
+     * ({@code oneOf key "type" at $}, or {@code $.x above} for an anomaly of the top level), and a top-level anomaly already written keeps its line, its held
+     * lines replaced by that reference. The text is then linear in the number of distinct anomalies, where writing the shared anomalies again would be
+     * exponential in the nesting. Each line still writes the full path of its anomaly and four spaces per level of nesting, so a report whose anomalies nest
+     * {@code D} levels deep, {@code D} of them, writes on the order of {@code D²} characters, and up to {@code D³} when every level restates the recursion,
+     * since each reference to an anomaly already written takes a line: read {@link #anomalies()} and the held lists, which share their anomalies, for such a
+     * report.
      *
      * @return the text, empty for an empty report
      */
@@ -203,15 +205,17 @@ public final class ValidationReport {
     private static void pushHeld(Anomaly anomaly, int indent, Deque<Object[]> pending) {
         final List<Object[]> lines = new ArrayList<>();
         final Optional<Anomaly.Selection> selection = anomaly.selection();
+        final String keyword = anomaly.keyword().map(text -> text + ' ').orElse("");
         for (Anomaly.Alternative alternative : anomaly.alternatives()) {
             final boolean selected = selection.isPresent() && selection.get().alternative().equals(OptionalInt.of(alternative.index()));
             lines.add(new Object[]{
-                    "alternative " + alternative.index() + (selected ? " (selected by " + JsonText.quote(selection.get().key()) + ")" : "") + ":", indent + 2});
-            final String place = "alternative " + alternative.index() + " at " + anomaly.path();
+                    keyword + "alternative " + alternative.index() + (selected ? " (selected by " + JsonText.quote(selection.get().key()) + ")" : "") + ":",
+                    indent + 2});
+            final String place = keyword + "alternative " + alternative.index() + " at " + anomaly.path();
             alternative.anomalies().forEach(held -> lines.add(new Object[]{held, indent + 4, place}));
         }
         if (selection.isPresent() && !selection.get().anomalies().isEmpty()) {
-            final String key = "key " + JsonText.quote(selection.get().key());
+            final String key = keyword + "key " + JsonText.quote(selection.get().key());
             lines.add(new Object[]{key + ":", indent + 2});
             selection.get().anomalies().forEach(held -> lines.add(new Object[]{held, indent + 4, key + " at " + anomaly.path()}));
         }

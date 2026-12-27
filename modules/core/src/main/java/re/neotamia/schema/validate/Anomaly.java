@@ -55,9 +55,10 @@ public final class Anomaly {
     private final boolean generated;
     private final List<Alternative> alternatives;
     private final Selection selection;
+    private final String keyword;
 
     private Anomaly(Path path, Category category, Severity severity, String expected, String found, String message, Cycle cycle, boolean generated,
-            List<Alternative> alternatives, Selection selection) {
+            List<Alternative> alternatives, Selection selection, String keyword) {
         this.path = path;
         this.category = category;
         this.severity = severity;
@@ -68,6 +69,7 @@ public final class Anomaly {
         this.generated = generated;
         this.alternatives = alternatives;
         this.selection = selection;
+        this.keyword = keyword;
     }
 
     /**
@@ -165,6 +167,16 @@ public final class Anomaly {
     }
 
     /**
+     * The keyword of the composition whose alternatives this anomaly holds, {@code anyOf} or {@code oneOf} for the validator, so that an {@code anyOf} and a
+     * {@code oneOf} that fail at one path are told apart in {@link ValidationReport#format()}.
+     *
+     * @return the keyword, or an empty {@link Optional} when the builder gave none
+     */
+    public Optional<String> keyword() {
+        return Optional.ofNullable(keyword);
+    }
+
+    /**
      * A copy of this anomaly with another severity. The anomalies it holds keep theirs.
      *
      * @param severity the new severity, never {@code null}
@@ -172,7 +184,7 @@ public final class Anomaly {
      */
     public Anomaly withSeverity(Severity severity) {
         return new Anomaly(path, category, Objects.requireNonNull(severity, "The severity of an anomaly must not be null."), expected, found, message, cycle,
-                generated, alternatives, selection);
+                generated, alternatives, selection, keyword);
     }
 
     /**
@@ -203,7 +215,7 @@ public final class Anomaly {
         final Cycle moved = cycle == null ? null : new Cycle(cycle.kind(), cycle.target().movedUnder(base, paths));
         final String rendered = moved == null ? found : moved.render();
         final String text = generated ? oneLine(generateMessage(category, expected, rendered)) : message;
-        return new Anomaly(path.movedUnder(base, paths), category, severity, expected, rendered, text, moved, generated, alternatives, selection);
+        return new Anomaly(path.movedUnder(base, paths), category, severity, expected, rendered, text, moved, generated, alternatives, selection, keyword);
     }
 
     /**
@@ -296,7 +308,7 @@ public final class Anomaly {
                 ? null
                 : new Selection(current.selection.key(), current.selection.alternative, new Rebuilt(current.selection.anomalies(), rebuilt, views));
         return new Anomaly(self.path, self.category, self.severity, self.expected, self.found, self.message, self.cycle, self.generated,
-                Collections.unmodifiableList(alternatives), selection);
+                Collections.unmodifiableList(alternatives), selection, self.keyword);
     }
 
     /**
@@ -604,6 +616,7 @@ public final class Anomaly {
         private Cycle cycle;
         private final List<Alternative> alternatives = new ArrayList<>();
         private Selection selection;
+        private String keyword;
 
         private Builder(Path path, Category category) {
             this.path = path;
@@ -712,6 +725,22 @@ public final class Anomaly {
         }
 
         /**
+         * Sets the keyword of the composition whose alternatives the anomaly holds, written before each alternative and each key in
+         * {@link ValidationReport#format()}: {@code anyOf alternative 0:}. Its line breaks are replaced by a space.
+         *
+         * @param keyword the keyword, for example {@code oneOf}, never {@code null} nor empty
+         * @return this builder
+         * @throws NullPointerException if the keyword is {@code null}
+         * @throws IllegalArgumentException if the keyword is empty
+         */
+        public Builder keyword(String keyword) {
+            Objects.requireNonNull(keyword, "The keyword of an anomaly must not be null.");
+            if (keyword.isEmpty()) throw new IllegalArgumentException("The keyword of an anomaly must not be empty.");
+            this.keyword = oneLine(keyword);
+            return this;
+        }
+
+        /**
          * Builds the anomaly.
          *
          * @return the anomaly
@@ -728,7 +757,7 @@ public final class Anomaly {
                 throw new IllegalArgumentException("The message of an anomaly must not be empty.");
             }
             final String text = oneLine(message == null ? generateMessage(category, expected, found) : message);
-            return new Anomaly(path, category, severity, expected, found, text, cycle, message == null, List.copyOf(alternatives), selection);
+            return new Anomaly(path, category, severity, expected, found, text, cycle, message == null, List.copyOf(alternatives), selection, keyword);
         }
     }
 }

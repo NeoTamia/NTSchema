@@ -449,12 +449,12 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
     held anomalies too; `ValidationReport.withSeverity(Category, Severity)` replaces at every depth;
     `Anomaly.withSeverity(Severity)` changes the anomaly itself only.
   - **`format()`**: a line of spec 001 per top-level anomaly, then, for an anomaly that holds some, one
-    header line per alternative (`  alternative 2:`, `  alternative 2 (selected by "type"):`, or
-    `  key "type":` for the anomaly of an unselected key) and the held lines indented by four more spaces,
-    recursively. A report without composition anomaly formats exactly as in spec 001.
+    header line per alternative (`  anyOf alternative 2:`, `  oneOf alternative 2 (selected by "type"):`, or
+    `  oneOf key "type":` for the anomaly of an unselected key, each starting with the keyword of the
+    composition, tasks.md F7) and the held lines indented by four more spaces, recursively. A report without composition anomaly formats exactly as in spec 001.
   - **Order of the anomalies of one value** and **identical anomalies**: R9, written down in the contract.
-  - **Integrators** build such anomalies with `Anomaly.Builder.alternative(index, anomalies)` and
-    `selection(…)`, and merge reports as in spec 001 (FR-054, FR-027 of spec 001).
+  - **Integrators** build such anomalies with `Anomaly.Builder.alternative(index, anomalies)`,
+    `selection(…)` and `keyword(…)`, and merge reports as in spec 001 (FR-054, FR-027 of spec 001).
 - **Rationale**: the clarification of 2026-12-25 (one anomaly at the path of the value, holding the
   anomalies of each alternative) and FR-054 (growth by addition only). Absolute paths in the held anomalies
   let a reader point at the place in the file without recomputing anything (US2 sc. 9).

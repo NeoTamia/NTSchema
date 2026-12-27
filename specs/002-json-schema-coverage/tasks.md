@@ -330,6 +330,18 @@ keyword exists in draft-07).
   `String` instances) is selected by the first of them in its iteration order, the entry spec 001 validates. Written in
   contract report-format ("Key selection"), the nullable reference of F1 with it. **Test**:
   `KeySelectionTest.selectsByTheFirstEntryOfAKeyAnIdentityMapHoldsTwice`.
+- [x] F7 (follow-up of the Fable review) `(same as alternative 0 at $)` did not tell an `anyOf` from a `oneOf` that
+  both fail at one path. **Decision** (the user): `Anomaly.keyword()` names the composition, and every header and
+  reference of `format()` starts with it: `anyOf alternative 0:`, `oneOf key "type":`,
+  `(same as anyOf alternative 0 at $)`. Written in contract report-format ("Anomalies held by an anomaly", "Line of
+  format()") and data-model. **Test**: `CompositionTest.namesTheKeywordOfEachCompositionThatFailsAtOnePath`,
+  `AnomalyAlternativesTest.namesTheKeywordOfTheCompositionInEachHeaderAndReference`.
+- [x] F8 (follow-up of the Fable review) `get(int)` on a held list descended its shared segments, a cost per call
+  proportional to the nesting. From the eighth read of one list, it copies that list once into an array, linear in
+  its size and kept as long as the list, and every later read takes constant time. The first seven reads still
+  descend and copy nothing, so that reading one anomaly of each list of a report nested 100,000 levels does not keep
+  a quadratic number of copies; a list that is only iterated never copies. The view of a shared segment is made once
+  even when two threads read one report. **Test**: `FrameTest.holdsItsAnomaliesAsAListThatSharesItsSegments`.
 
 The memo of the finished checks stays exact (container, shape and path, all by identity but the path) and confined to
 the `Containers` of one validation. With many alternatives, it holds one shared segment per finished container check that

@@ -54,7 +54,7 @@ class KeySelectionTest {
 
         assertEquals("""
                 ERROR $[0] [no-alternative-matches] No alternative matches: the alternative 0 selected by "type" fails.
-                  alternative 0 (selected by "type"):
+                  oneOf alternative 0 (selected by "type"):
                     ERROR $[0] [missing-key] Missing key "volume".
                     ERROR $[0].volum [unknown-key] Unknown key "volum"; did you mean "volume"?
                 """, report.format(), "nothing of the nine other alternatives");
@@ -73,7 +73,7 @@ class KeySelectionTest {
 
         assertEquals("""
                 ERROR $[0] [no-alternative-matches] No alternative matches: "type" selects none.
-                  key "type":
+                  oneOf key "type":
                     ERROR $[0].type [not-in-enum] Expected one of: "sound", "message", "command", "title", "particle", "teleport", "give", "effect", "kick", \
                 "broadcast", found "sond"; did you mean "sound"?
                 """, report.format());
@@ -90,7 +90,7 @@ class KeySelectionTest {
 
         assertEquals("""
                 ERROR $[0] [no-alternative-matches] No alternative matches: "type" is missing.
-                  key "type":
+                  oneOf key "type":
                     ERROR $[0] [missing-key] Missing key "type".
                 """, report.format());
         assertEquals("type", report.anomalies().getFirst().selection().orElseThrow().anomalies().getFirst().expected());
@@ -102,7 +102,7 @@ class KeySelectionTest {
 
         assertEquals("""
                 ERROR $[0] [no-alternative-matches] No alternative matches: "type" is null.
-                  key "type":
+                  oneOf key "type":
                     ERROR $[0].type [missing-value] Expected one of: "sound", "message", "command", "title", "particle", "teleport", "give", "effect", "kick", \
                 "broadcast", found null.
                 """, report.format(), "no alternative accepts null for the key");

@@ -616,8 +616,9 @@ public final class Traversal {
         final Frame[] frames = choice.frames;
         if (frames.length == 0) return;
         final String expected = (exactlyOne ? "exactly one of " : "any of ") + frames.length + (frames.length == 1 ? " alternative" : " alternatives");
+        final String keyword = exactlyOne ? "oneOf" : "anyOf";
         if (choice.selector != null && (choice.selected >= 0 || choice.keyAnomaly != null)) {
-            selected(composite, choice, expected, parts);
+            selected(composite, choice, expected, keyword, parts);
             return;
         }
         final List<Integer> matching = new ArrayList<>();
@@ -644,17 +645,17 @@ public final class Traversal {
                 anomaly.alternative(index, frames[index].held());
             }
         }
-        parts.add(composite.leaf(anomaly.expected(expected).foundValue(composite.value()).build()));
+        parts.add(composite.leaf(anomaly.keyword(keyword).expected(expected).foundValue(composite.value()).build()));
     }
 
     /**
      * The result of a composition whose alternatives a key selects (FR-057): the selected alternative when it matches; otherwise one
      * {@code no-alternative-matches} holding that alternative alone and naming the key, or holding the anomaly of the key that selected none.
      */
-    private void selected(Composite composite, Choice choice, String expected, List<Frame> parts) {
+    private void selected(Composite composite, Choice choice, String expected, String keyword, List<Frame> parts) {
         final String key = choice.selector.key();
         final Anomaly.Builder anomaly = Anomaly.builder(composite.check.path(), Category.NO_ALTERNATIVE_MATCHES)
-                .severity(options.severityOf(Category.NO_ALTERNATIVE_MATCHES)).expected(expected).foundValue(composite.value());
+                .severity(options.severityOf(Category.NO_ALTERNATIVE_MATCHES)).keyword(keyword).expected(expected).foundValue(composite.value());
         if (choice.selected >= 0) {
             final Frame frame = choice.frames[choice.selected];
             if (frame.verdict() == Frame.Verdict.PASS) {

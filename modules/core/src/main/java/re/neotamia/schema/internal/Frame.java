@@ -321,7 +321,7 @@ final class Frame {
         /** The digest of the anomalies of the segment, computed once by a table of identities: it depends on their content alone. */
         private Digest digest;
         /** The segment as a list of anomalies, made once. */
-        private SharedAnomalies view;
+        private volatile SharedAnomalies view;
 
         private Segment(List<Item> items, Position base, Set<Segment> components) {
             this.items = items;
@@ -358,8 +358,13 @@ final class Frame {
 
         /** The anomalies of the segment as a shared list, one instance per segment, so that a walk of held anomalies visits the segment once. */
         SharedAnomalies view() {
-            if (view == null) view = new SharedAnomalies(items, count);
-            return view;
+            SharedAnomalies shared = view;
+            if (shared != null) return shared;
+            // One instance even when two threads read one report: a walk of held anomalies knows a segment by the identity of its view.
+            synchronized (this) {
+                if (view == null) view = new SharedAnomalies(items, count);
+                return view;
+            }
         }
 
         @Override
@@ -852,7 +857,7 @@ final class Frame {
         Key(Keys keys, Anomaly anomaly, List<Object> shape, List<Long> digests, List<List<Anomaly>> held) {
             this.keys = keys;
             this.fields = Arrays.asList(anomaly.path(), anomaly.category(), anomaly.severity(), anomaly.expected(), anomaly.found(), anomaly.message(),
-                    anomaly.cycleTarget(), shape, digests);
+                    anomaly.cycleTarget(), anomaly.keyword(), shape, digests);
             this.held = held;
             this.hash = fields.hashCode();
         }

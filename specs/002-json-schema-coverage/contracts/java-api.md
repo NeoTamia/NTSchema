@@ -270,6 +270,7 @@ public final class Anomaly {
     // spec 001 methods unchanged, plus:
     public List<Alternative> alternatives();                            // empty for every other anomaly
     public Optional<Selection> selection();
+    public Optional<String> keyword();                                  // anyOf/oneOf for the validator; starts each header of format()
     public static final class Alternative {
         public static Alternative of(int index, List<Anomaly> anomalies);
         public int index();
@@ -285,6 +286,7 @@ public final class Anomaly {
     public static final class Builder {
         public Builder alternative(int index, List<Anomaly> anomalies); // appends; indexes strictly increasing
         public Builder selection(Selection selection);
+        public Builder keyword(String keyword);                         // not null nor empty; line breaks become spaces
     }
 }
 
