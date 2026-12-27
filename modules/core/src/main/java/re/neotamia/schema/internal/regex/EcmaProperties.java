@@ -14,8 +14,14 @@ import java.util.Arrays;
  * The values and the aliases come from {@code PropertyValueAliases.txt} and {@code PropertyAliases.txt} of the Unicode Character Database 15.0.0, the version
  * the spec pins (research.md R16), whose {@code gc} and {@code sc} entries are the two non-binary tables of ECMA-262. The binary table is the one of the
  * edition: the names of {@code PropertyAliases.txt} of the properties ECMA-262 lists, with their aliases, plus {@code Any}, {@code ASCII} and {@code Assigned},
- * which have no entry there. The tables were checked against the engine of the tests: every name below is accepted by {@code new RegExp} in Unicode mode, and
- * the two scripts that {@code PropertyValueAliases.txt} holds and the property does not, {@code Hrkt} and {@code Katakana_Or_Hiragana}, are not.
+ * which have no entry there, the nineteen properties that ECMA-262 2025 leaves out being the deprecated, the derived and the contributory ones. Both files are
+ * committed under {@code src/test/resources/ucd/}, with the licence header they are published with, and {@code EcmaPropertiesTest} rebuilds the three tables
+ * from them and compares, so a table that drifts from the database fails a test.
+ *
+ * <p>
+ * The tables were checked against the engine of the tests, name by name: every name below is accepted by {@code new RegExp} in Unicode mode, and the names that
+ * ECMA-262 does not hold, the two scripts that name no single script, {@code Hrkt} and {@code Katakana_Or_Hiragana}, and the aliases of the nineteen properties
+ * above, are refused by it too.
  *
  * <p>
  * Every name is case sensitive, as ECMA-262 reads them: {@code \p{lu}} and {@code \p{Script=latn}} are syntax errors.
@@ -25,24 +31,24 @@ public final class EcmaProperties {
     /**
      * The values and aliases of {@code General_Category}, sorted.
      */
-    private static final String[] GENERAL_CATEGORY = {"C", "Cased_Letter", "Cc", "Cf", "Close_Punctuation", "Cn", "Co", "Combining_Mark",
-            "Connector_Punctuation", "Control", "Cs", "Currency_Symbol", "Dash_Punctuation", "Decimal_Number", "Enclosing_Mark", "Final_Punctuation", "Format",
-            "Initial_Punctuation", "L", "LC", "Letter", "Letter_Number", "Line_Separator", "Ll", "Lm", "Lo", "Lowercase_Letter", "Lt", "Lu", "M", "Mark",
-            "Math_Symbol", "Mc", "Me", "Mn", "Modifier_Letter", "Modifier_Symbol", "N", "Nd", "Nl", "No", "Nonspacing_Mark", "Number", "Open_Punctuation",
-            "Other", "Other_Letter", "Other_Number", "Other_Punctuation", "Other_Symbol", "P", "Paragraph_Separator", "Pc", "Pd", "Pe", "Pf", "Pi", "Po",
-            "Private_Use", "Ps", "Punctuation", "S", "Sc", "Separator", "Sk", "Sm", "So", "Space_Separator", "Spacing_Mark", "Surrogate", "Symbol",
-            "Titlecase_Letter", "Unassigned", "Uppercase_Letter", "Z", "Zl", "Zp", "Zs", "cntrl", "digit", "punct",};
+    static final String[] GENERAL_CATEGORY = {"C", "Cased_Letter", "Cc", "Cf", "Close_Punctuation", "Cn", "Co", "Combining_Mark", "Connector_Punctuation",
+            "Control", "Cs", "Currency_Symbol", "Dash_Punctuation", "Decimal_Number", "Enclosing_Mark", "Final_Punctuation", "Format", "Initial_Punctuation",
+            "L", "LC", "Letter", "Letter_Number", "Line_Separator", "Ll", "Lm", "Lo", "Lowercase_Letter", "Lt", "Lu", "M", "Mark", "Math_Symbol", "Mc", "Me",
+            "Mn", "Modifier_Letter", "Modifier_Symbol", "N", "Nd", "Nl", "No", "Nonspacing_Mark", "Number", "Open_Punctuation", "Other", "Other_Letter",
+            "Other_Number", "Other_Punctuation", "Other_Symbol", "P", "Paragraph_Separator", "Pc", "Pd", "Pe", "Pf", "Pi", "Po", "Private_Use", "Ps",
+            "Punctuation", "S", "Sc", "Separator", "Sk", "Sm", "So", "Space_Separator", "Spacing_Mark", "Surrogate", "Symbol", "Titlecase_Letter", "Unassigned",
+            "Uppercase_Letter", "Z", "Zl", "Zp", "Zs", "cntrl", "digit", "punct",};
 
     /**
      * The values and aliases of {@code Script} and of {@code Script_Extensions}, which share them, sorted.
      */
-    private static final String[] SCRIPT = {"Adlam", "Adlm", "Aghb", "Ahom", "Anatolian_Hieroglyphs", "Arab", "Arabic", "Armenian", "Armi", "Armn", "Avestan",
-            "Avst", "Bali", "Balinese", "Bamu", "Bamum", "Bass", "Bassa_Vah", "Batak", "Batk", "Beng", "Bengali", "Bhaiksuki", "Bhks", "Bopo", "Bopomofo",
-            "Brah", "Brahmi", "Brai", "Braille", "Bugi", "Buginese", "Buhd", "Buhid", "Cakm", "Canadian_Aboriginal", "Cans", "Cari", "Carian",
-            "Caucasian_Albanian", "Chakma", "Cham", "Cher", "Cherokee", "Chorasmian", "Chrs", "Common", "Copt", "Coptic", "Cpmn", "Cprt", "Cuneiform",
-            "Cypriot", "Cypro_Minoan", "Cyrillic", "Cyrl", "Deseret", "Deva", "Devanagari", "Diak", "Dives_Akuru", "Dogr", "Dogra", "Dsrt", "Dupl", "Duployan",
-            "Egyp", "Egyptian_Hieroglyphs", "Elba", "Elbasan", "Elym", "Elymaic", "Ethi", "Ethiopic", "Geor", "Georgian", "Glag", "Glagolitic", "Gong", "Gonm",
-            "Goth", "Gothic", "Gran", "Grantha", "Greek", "Grek", "Gujarati", "Gujr", "Gunjala_Gondi", "Gurmukhi", "Guru", "Han", "Hang", "Hangul", "Hani",
+    static final String[] SCRIPT = {"Adlam", "Adlm", "Aghb", "Ahom", "Anatolian_Hieroglyphs", "Arab", "Arabic", "Armenian", "Armi", "Armn", "Avestan", "Avst",
+            "Bali", "Balinese", "Bamu", "Bamum", "Bass", "Bassa_Vah", "Batak", "Batk", "Beng", "Bengali", "Bhaiksuki", "Bhks", "Bopo", "Bopomofo", "Brah",
+            "Brahmi", "Brai", "Braille", "Bugi", "Buginese", "Buhd", "Buhid", "Cakm", "Canadian_Aboriginal", "Cans", "Cari", "Carian", "Caucasian_Albanian",
+            "Chakma", "Cham", "Cher", "Cherokee", "Chorasmian", "Chrs", "Common", "Copt", "Coptic", "Cpmn", "Cprt", "Cuneiform", "Cypriot", "Cypro_Minoan",
+            "Cyrillic", "Cyrl", "Deseret", "Deva", "Devanagari", "Diak", "Dives_Akuru", "Dogr", "Dogra", "Dsrt", "Dupl", "Duployan", "Egyp",
+            "Egyptian_Hieroglyphs", "Elba", "Elbasan", "Elym", "Elymaic", "Ethi", "Ethiopic", "Geor", "Georgian", "Glag", "Glagolitic", "Gong", "Gonm", "Goth",
+            "Gothic", "Gran", "Grantha", "Greek", "Grek", "Gujarati", "Gujr", "Gunjala_Gondi", "Gurmukhi", "Guru", "Han", "Hang", "Hangul", "Hani",
             "Hanifi_Rohingya", "Hano", "Hanunoo", "Hatr", "Hatran", "Hebr", "Hebrew", "Hira", "Hiragana", "Hluw", "Hmng", "Hmnp", "Hung", "Imperial_Aramaic",
             "Inherited", "Inscriptional_Pahlavi", "Inscriptional_Parthian", "Ital", "Java", "Javanese", "Kaithi", "Kali", "Kana", "Kannada", "Katakana", "Kawi",
             "Kayah_Li", "Khar", "Kharoshthi", "Khitan_Small_Script", "Khmer", "Khmr", "Khoj", "Khojki", "Khudawadi", "Kits", "Knda", "Kthi", "Lana", "Lao",
@@ -64,7 +70,7 @@ public final class EcmaProperties {
     /**
      * The names and aliases of the binary properties of ECMA-262 2025, sorted.
      */
-    private static final String[] BINARY = {"AHex", "ASCII", "ASCII_Hex_Digit", "Alpha", "Alphabetic", "Any", "Assigned", "Bidi_C", "Bidi_Control", "Bidi_M",
+    static final String[] BINARY = {"AHex", "ASCII", "ASCII_Hex_Digit", "Alpha", "Alphabetic", "Any", "Assigned", "Bidi_C", "Bidi_Control", "Bidi_M",
             "Bidi_Mirrored", "CI", "CWCF", "CWCM", "CWKCF", "CWL", "CWT", "CWU", "Case_Ignorable", "Cased", "Changes_When_Casefolded",
             "Changes_When_Casemapped", "Changes_When_Lowercased", "Changes_When_NFKC_Casefolded", "Changes_When_Titlecased", "Changes_When_Uppercased", "DI",
             "Dash", "Default_Ignorable_Code_Point", "Dep", "Deprecated", "Dia", "Diacritic", "EBase", "EComp", "EMod", "EPres", "Emoji", "Emoji_Component",
@@ -73,7 +79,7 @@ public final class EcmaProperties {
             "ID_Start", "Ideo", "Ideographic", "Join_C", "Join_Control", "LOE", "Logical_Order_Exception", "Lower", "Lowercase", "Math", "NChar",
             "Noncharacter_Code_Point", "Pat_Syn", "Pat_WS", "Pattern_Syntax", "Pattern_White_Space", "QMark", "Quotation_Mark", "RI", "Radical",
             "Regional_Indicator", "SD", "STerm", "Sentence_Terminal", "Soft_Dotted", "Term", "Terminal_Punctuation", "UIdeo", "Unified_Ideograph", "Upper",
-            "Uppercase", "VS", "Variation_Selector", "WSpace", "White_Space", "XIDC", "XIDS", "XID_Continue", "XID_Start",};
+            "Uppercase", "VS", "Variation_Selector", "WSpace", "White_Space", "XIDC", "XIDS", "XID_Continue", "XID_Start", "space",};
 
     private EcmaProperties() {}
 

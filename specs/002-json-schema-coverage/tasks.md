@@ -604,6 +604,49 @@ valid and invalid). **Draft-07 refusals added**: none.
   **Commit (T048 to T053)**: `feat(core): check the regex format and allow formats as annotations`.
 - [x] T054 Gate of phase 3a. **Done when**: the gate passes.
 
+**Review round (Opus), after the two commits of the phase.** Each fix has a row of `syntax.json` or a test
+that was red before it, checked against `GraalJs` as the reference:
+
+- **R-a, duplicate group names in one pass.** `EcmaParser` copied the path of the pattern for every named
+  group and compared every pair of names, so twenty thousand nested named groups ran out of memory, and fifty
+  thousand groups, flat, in alternatives, or with fifty thousand references, took 4.5 s to 7.0 s. The names of
+  the alternative being read, of the groups that closed in it, and of every enclosing alternative now form a
+  set (`EcmaParser.frontier`): a name joins it in constant time, and leaves it when its alternative starts
+  another branch. A closed group gives its names back, since a value that follows the group can still match a
+  branch it did not take (`(?:(?<a>x)|y)(?<a>z)` is refused, as the engine refuses it), which the retired names
+  of a frame restore when the frame closes. The names a frame holds are an immutable concatenation
+  (`EcmaParser.Names`), so a group hands them to its parent in constant time however deep the pattern nests.
+  `EcmaParserTest` holds the three timings: 100k nested named groups, 100k flat, 100k references.
+- **R-b, duplicate names of sibling groups.** The comparison of the two paths ignored the disjunction of a
+  step, so `(?:x|(?<a>y))(?:(?<a>z)|w)` was accepted. The frontier refuses it, and `syntax.json` holds it with
+  the six shapes of the engine that the rule covers.
+- **R-c, `(?i-:a)`.** Refused, while ECMA-262 2025 refuses a `-` only when it writes nothing at all (`(?-:a)`).
+- **R-d, escapes of a group name.** `readUnicodeEscape` was called for any `\` of a name, so `(?<\x{41}>x)`,
+  `(?<a\a0041>x)` and `(?<\q{41}>x)` were accepted. An escape of a name must be `\u`, for a group and for a
+  reference alike.
+- **R-e, identifier rules of a group name.** `Character.isUnicodeIdentifierStart` and `isUnicodeIdentifierPart`
+  admit the identifier ignorable characters, which `(?<a\u0001>x)`, `(?<a\u00AD>x)`, `(?<a\u200B>x)`,
+  `(?<a\uFEFF>x)`, `(?<a\u007F>x)` and `(?<a\u{E0001}>x)` used, and the vertical tilde U+2E2F, a letter of
+  Pattern_Syntax. The predicate is now ID_Start and ID_Continue of UCD 15.0.0: `$`, `_`, ZWNJ, ZWJ,
+  Other_ID_Start and Other_ID_Continue added, U+2E2F and the ignorable characters excluded.
+- **R-f, `\p{space}`.** Refused, while ECMA-262 2025 names it as an alias of `White_Space`. The binary table is
+  rebuilt from the database (R-g) from every field of `PropertyAliases.txt`, which adds `space` and nothing
+  else: the other ECMA alias is not missing.
+- **R-g, provenance of the property tables.** `PropertyAliases.txt` and `PropertyValueAliases.txt` of UCD
+  15.0.0 are committed under `modules/core/src/test/resources/ucd/`, with the licence header they are
+  published with. `EcmaPropertiesTest` rebuilds the three tables from them and compares, and checks every name
+  of every table against `GraalJs`, in both directions: the nineteen properties that ECMA-262 2025 does not
+  name, and the script of scripts `Hrkt` and `Katakana_Or_Hiragana`, are refused by the engine too.
+- **R-h, quantifier counts.** `a{99999999999999999999,99999999999999999998}` was accepted, since both counts
+  saturate before the order check. They are compared as digit strings with the leading zeros removed, so
+  `a{00012,00013}` is accepted and that one refused.
+- **R-i, error paths and rows.** An unclosed `\p{L`, an unclosed `\u{41`, a second `-` in `(?i-m-s:a)`, `\e`,
+  `\h`, `\G`, `\Z`, `\N{x}` and `(?<a>x)|\k<a>` are rows of `syntax.json` now, with every case of R-b to R-f.
+- **R-j, Javadoc and wording.** `{@code \\p{...}}` rendered two backslashes in `EcmaParser` and
+  `EcmaProperty`; the three em dashes of `DslMetadataTest.kt` are gone.
+
+**Commit (review round)**: `fix(core): decide the group names of a pattern in one pass`.
+
 ---
 
 ## Phase 3b (PR `feat/002-3b`): User Story 3 - Formats, part 2: the formats without IDN (Priority: P1)
@@ -820,6 +863,10 @@ by name and position, the whitelist of spec 001 replaced without changing any pa
 FR-031).
 
 **Independent test**: [quickstart.md](quickstart.md) row "US5".
+
+**Deep trees**: an `EcmaNode` nests as deep as its pattern, and the `equals`, `hashCode` and `toString` of a
+record recurse over their components, so they overflow on a tree that a pattern of a hundred thousand groups
+builds. The translator (T098) walks the tree iteratively, and never calls one of them on a deep tree.
 
 **Golden files added**: `patterns-ecma` (both dialects; the patterns written as declared). **Corpora added**:
 `ucd/15.0.0/{PropList,DerivedBinaryProperties,DerivedNormalizationProps,emoji-data,Scripts,ScriptExtensions,DerivedGeneralCategory}.txt`;
