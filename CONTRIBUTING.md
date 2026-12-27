@@ -203,7 +203,7 @@ More information about the git flow can be found [here](https://www.atlassian.co
   - When the fix is ready, merge it into the main branch and the dev branch
 - **release/release-name**:
   - Used to prepare a new release version from the dev branch.
-  - Releases are typically automated via **release-please**. When a release PR is merged into the main branch, a new release is created.
+  - Releases are automated via **release-please**: it opens the release PR on the dev branch, and merging it tags the release and brings it into the main branch.
 - **bugfix/fix-name**:
   - Used to fix an issue from the dev branch
   - When the fix is ready, merge it into the dev branch
