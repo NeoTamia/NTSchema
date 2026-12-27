@@ -375,6 +375,7 @@ class AnomalyAlternativesTest {
         assertEquals(Optional.empty(), noMatch(ICON).keyword(), "none unless the builder gives one");
         assertThrows(NullPointerException.class, () -> Anomaly.builder(ICON, Category.NO_ALTERNATIVE_MATCHES).keyword(null));
         assertThrows(IllegalArgumentException.class, () -> Anomaly.builder(ICON, Category.NO_ALTERNATIVE_MATCHES).keyword(""));
+        assertThrows(IllegalArgumentException.class, () -> Anomaly.builder(ICON, Category.NO_ALTERNATIVE_MATCHES).keyword("\n"), "blank once on one line");
     }
 
     @Test

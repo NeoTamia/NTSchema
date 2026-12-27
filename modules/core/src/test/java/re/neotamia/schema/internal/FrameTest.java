@@ -414,7 +414,8 @@ class FrameTest {
         assertEquals("$.z", held.get(5).path().toString());
         assertEquals("$", held.getFirst().path().toString());
         final List<Anomaly> iterated = new ArrayList<>(held);
-        for (int round = 0; round < SharedAnomalies.READS_BEFORE_COPY; round++) {
+        // Every read visits at least one item, so these rounds descend until the reads have done enough steps, then read the copy.
+        for (int round = 0; round < SharedAnomalies.STEPS_PER_ANOMALY_BEFORE_COPY + 1; round++) {
             for (int index = 0; index < 6; index++) {
                 assertSame(iterated.get(index), held.get(index), "read by index as when iterated, descending then copied, at " + index);
             }

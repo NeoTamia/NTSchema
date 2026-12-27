@@ -328,16 +328,21 @@ public final class Anomaly {
         }
 
         /** The parts of the list: the rebuilt anomalies, and a view of each shared segment of the list it replaces. */
-        @SuppressWarnings("unchecked")
         List<Object> parts() {
             final List<?> parts = Anomaly.parts(original);
             final List<Object> rebuiltParts = new ArrayList<>(parts.size());
             for (Object part : parts) {
-                rebuiltParts.add(part instanceof List<?> segment
-                        ? views.computeIfAbsent(segment, key -> new Rebuilt((List<Anomaly>) key, rebuilt, views))
-                        : rebuilt.get(part));
+                rebuiltParts.add(part instanceof List<?> segment ? viewOf(segment) : rebuilt.get(part));
             }
             return rebuiltParts;
+        }
+
+        /** The one view of a shared segment, even when two threads rebuild a report rebuilt before: the views of one rebuild share the map. */
+        @SuppressWarnings("unchecked")
+        private Rebuilt viewOf(List<?> segment) {
+            synchronized (views) {
+                return views.computeIfAbsent(segment, key -> new Rebuilt((List<Anomaly>) key, rebuilt, views));
+            }
         }
 
         @Override
@@ -731,12 +736,13 @@ public final class Anomaly {
          * @param keyword the keyword, for example {@code oneOf}, never {@code null} nor empty
          * @return this builder
          * @throws NullPointerException if the keyword is {@code null}
-         * @throws IllegalArgumentException if the keyword is empty
+         * @throws IllegalArgumentException if the keyword is empty or blank
          */
         public Builder keyword(String keyword) {
             Objects.requireNonNull(keyword, "The keyword of an anomaly must not be null.");
-            if (keyword.isEmpty()) throw new IllegalArgumentException("The keyword of an anomaly must not be empty.");
-            this.keyword = oneLine(keyword);
+            final String line = oneLine(keyword);
+            if (line.isBlank()) throw new IllegalArgumentException("The keyword of an anomaly must not be blank.");
+            this.keyword = line;
             return this;
         }
 

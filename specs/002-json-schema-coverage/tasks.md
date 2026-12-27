@@ -337,11 +337,18 @@ keyword exists in draft-07).
   format()") and data-model. **Test**: `CompositionTest.namesTheKeywordOfEachCompositionThatFailsAtOnePath`,
   `AnomalyAlternativesTest.namesTheKeywordOfTheCompositionInEachHeaderAndReference`.
 - [x] F8 (follow-up of the Fable review) `get(int)` on a held list descended its shared segments, a cost per call
-  proportional to the nesting. From the eighth read of one list, it copies that list once into an array, linear in
-  its size and kept as long as the list, and every later read takes constant time. The first seven reads still
-  descend and copy nothing, so that reading one anomaly of each list of a report nested 100,000 levels does not keep
-  a quadratic number of copies; a list that is only iterated never copies. The view of a shared segment is made once
-  even when two threads read one report. **Test**: `FrameTest.holdsItsAnomaliesAsAListThatSharesItsSegments`.
+  proportional to the nesting. Once the reads of one list have visited eight items per anomaly it holds, it copies
+  that list once into an array, linear in its size and kept as long as the list, and every later read takes constant
+  time; a list that is only iterated never copies. The copy is budgeted on the work, not on the number of reads (the
+  Fable review of #22): copying at the eighth read ran out of memory in 512 MB when reading `get(0..7)` of each level
+  of a report nested 100,000 levels (42 ms on main), and so did `subList` and `indexOf`. Measured with the budget:
+  43 ms, heap flat; three full indexed loops over a list of 30,000 anomalies, 16 ms against 11 s before. The memory a
+  list keeps is at most an eighth of the work its reads already did, but a consumer that reads deep into every list of
+  a deeply nested report keeps one copy per list, quadratic in the depth: it should iterate them instead. The view of a shared segment is made once
+  even when two threads read one report, and so is the view a rebuild makes of a segment when two threads rebuild a
+  report rebuilt before (pre-existing, found by the same review: 24 threads calling `withSeverity` on one `prefixed`
+  report ran out of memory). **Test**: `FrameTest.holdsItsAnomaliesAsAListThatSharesItsSegments`,
+  `FrameTest.makesOneViewOfASegmentWhenTwoThreadsAskForItTogether`.
 
 The memo of the finished checks stays exact (container, shape and path, all by identity but the path) and confined to
 the `Containers` of one validation. With many alternatives, it holds one shared segment per finished container check that
