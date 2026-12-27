@@ -6,6 +6,7 @@ import re.neotamia.schema.Schemas;
 import re.neotamia.schema.StringFormat;
 
 import java.math.BigInteger;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.SequencedMap;
@@ -48,7 +49,7 @@ public final class SampleModels {
         cases.put("extraction-scope", extractionScope());
         cases.put("extraction-segments", extractionSegments());
         cases.put("recursive", recursive());
-        return cases;
+        return Collections.unmodifiableSequencedMap(cases);
     }
 
     /**

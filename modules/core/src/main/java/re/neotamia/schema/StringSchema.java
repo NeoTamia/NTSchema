@@ -13,6 +13,7 @@ public final class StringSchema implements Schema {
 
     private final Metadata metadata;
     private final boolean nullable;
+    private final Logic logic;
     private final OptionalInt minLength;
     private final OptionalInt maxLength;
     private final Optional<String> pattern;
@@ -21,6 +22,7 @@ public final class StringSchema implements Schema {
     private StringSchema(Builder builder) {
         this.metadata = builder.buildMetadata();
         this.nullable = builder.isNullable();
+        this.logic = builder.buildLogic();
         this.minLength = builder.minLength;
         this.maxLength = builder.maxLength;
         this.pattern = Optional.ofNullable(builder.pattern);
@@ -35,6 +37,11 @@ public final class StringSchema implements Schema {
     @Override
     public boolean nullable() {
         return nullable;
+    }
+
+    @Override
+    public Logic logic() {
+        return logic;
     }
 
     /**
@@ -92,19 +99,19 @@ public final class StringSchema implements Schema {
     public boolean equals(Object other) {
         if (this == other) return true;
         if (!(other instanceof StringSchema that)) return false;
-        return nullable == that.nullable && metadata.equals(that.metadata) && minLength.equals(that.minLength) && maxLength.equals(that.maxLength)
-                && pattern.equals(that.pattern) && format.equals(that.format);
+        return nullable == that.nullable && metadata.equals(that.metadata) && logic.equals(that.logic) && minLength.equals(that.minLength)
+                && maxLength.equals(that.maxLength) && pattern.equals(that.pattern) && format.equals(that.format);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(metadata, nullable, minLength, maxLength, pattern, format);
+        return Objects.hash(metadata, logic, nullable, minLength, maxLength, pattern, format);
     }
 
     @Override
     public String toString() {
-        return "StringSchema{metadata=" + metadata + ", nullable=" + nullable + ", minLength=" + minLength + ", maxLength=" + maxLength + ", pattern=" + pattern
-                + ", format=" + format + '}';
+        return "StringSchema{metadata=" + metadata + ", nullable=" + nullable + ", logic=" + logic + ", minLength=" + minLength + ", maxLength=" + maxLength
+                + ", pattern=" + pattern + ", format=" + format + '}';
     }
 
     /**

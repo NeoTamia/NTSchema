@@ -11,11 +11,13 @@ public final class TupleSchema implements Schema {
 
     private final Metadata metadata;
     private final boolean nullable;
+    private final Logic logic;
     private final List<Schema> items;
 
     private TupleSchema(Builder builder) {
         this.metadata = builder.buildMetadata();
         this.nullable = builder.isNullable();
+        this.logic = builder.buildLogic();
         // `item` refuses `null` and nothing queries the shapes with one, so the strict copy applies:
         // the values of an enumeration are queried with data, which may be a null.
         this.items = List.copyOf(builder.items);
@@ -29,6 +31,11 @@ public final class TupleSchema implements Schema {
     @Override
     public boolean nullable() {
         return nullable;
+    }
+
+    @Override
+    public Logic logic() {
+        return logic;
     }
 
     /**
@@ -60,17 +67,17 @@ public final class TupleSchema implements Schema {
     public boolean equals(Object other) {
         if (this == other) return true;
         if (!(other instanceof TupleSchema that)) return false;
-        return nullable == that.nullable && metadata.equals(that.metadata) && items.equals(that.items);
+        return nullable == that.nullable && metadata.equals(that.metadata) && logic.equals(that.logic) && items.equals(that.items);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(metadata, nullable, items);
+        return Objects.hash(metadata, logic, nullable, items);
     }
 
     @Override
     public String toString() {
-        return "TupleSchema{metadata=" + metadata + ", nullable=" + nullable + ", items=" + items + '}';
+        return "TupleSchema{metadata=" + metadata + ", nullable=" + nullable + ", logic=" + logic + ", items=" + items + '}';
     }
 
     /**

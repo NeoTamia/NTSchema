@@ -1,13 +1,16 @@
 # JSON-Schema-Test-Suite excerpts (test resources)
 
 Excerpts of the official test suite, copied **verbatim** as the arbiter of the format checks (research.md
-R7) and of the semantics of patterns (research.md R8).
+R7) and of the semantics of patterns (research.md R8) of spec 001, and of the curated cases of spec 002
+(`SuiteCatalog`, `SuiteCaseTest`, research.md R21 of spec 002).
 
 - Repository: <https://github.com/json-schema-org/JSON-Schema-Test-Suite>
 - Tag: `Test-JSON-Schema-Acceptance-1.041` (annotated tag object `5bef592…`)
 - Commit: `245a45abc90190c0bff04d97e6d2b541b4bb9f12` (gap E5: the `main` branch has since been reorganized,
   so the tag is pinned)
-- Copied on 2026-12-14.
+- Copied on 2026-12-14; the keyword files of spec 002 (phase 1 onwards: `required`, `dependencies`,
+  `dependentRequired`, `dependentSchemas`, `minProperties`, `maxProperties`) on 2026-12-25, and those of phase 2 (`allOf`,
+  `anyOf`, `oneOf`, `not`, `if-then-else`, `const`, `enum`, `ref`, `infinite-loop-detection`) on 2026-12-25 too, from the same commit.
 
 | File | Original path in the repository |
 |---|---|
@@ -24,6 +27,33 @@ R7) and of the semantics of patterns (research.md R8).
 | `draft2020-12/optional/format/email.json` | `tests/draft2020-12/optional/format/email.json` |
 | `draft2020-12/optional/format/uuid.json` | `tests/draft2020-12/optional/format/uuid.json` |
 | `draft2020-12/optional/ecmascript-regex.json` | `tests/draft2020-12/optional/ecmascript-regex.json` |
+| `draft7/required.json` | `tests/draft7/required.json` |
+| `draft7/dependencies.json` | `tests/draft7/dependencies.json` |
+| `draft7/minProperties.json` | `tests/draft7/minProperties.json` |
+| `draft7/maxProperties.json` | `tests/draft7/maxProperties.json` |
+| `draft2020-12/required.json` | `tests/draft2020-12/required.json` |
+| `draft2020-12/dependentRequired.json` | `tests/draft2020-12/dependentRequired.json` |
+| `draft2020-12/dependentSchemas.json` | `tests/draft2020-12/dependentSchemas.json` |
+| `draft2020-12/minProperties.json` | `tests/draft2020-12/minProperties.json` |
+| `draft2020-12/maxProperties.json` | `tests/draft2020-12/maxProperties.json` |
+| `draft7/allOf.json` | `tests/draft7/allOf.json` |
+| `draft7/anyOf.json` | `tests/draft7/anyOf.json` |
+| `draft7/oneOf.json` | `tests/draft7/oneOf.json` |
+| `draft7/not.json` | `tests/draft7/not.json` |
+| `draft7/if-then-else.json` | `tests/draft7/if-then-else.json` |
+| `draft7/const.json` | `tests/draft7/const.json` |
+| `draft7/enum.json` | `tests/draft7/enum.json` |
+| `draft7/ref.json` | `tests/draft7/ref.json` |
+| `draft7/infinite-loop-detection.json` | `tests/draft7/infinite-loop-detection.json` |
+| `draft2020-12/allOf.json` | `tests/draft2020-12/allOf.json` |
+| `draft2020-12/anyOf.json` | `tests/draft2020-12/anyOf.json` |
+| `draft2020-12/oneOf.json` | `tests/draft2020-12/oneOf.json` |
+| `draft2020-12/not.json` | `tests/draft2020-12/not.json` |
+| `draft2020-12/if-then-else.json` | `tests/draft2020-12/if-then-else.json` |
+| `draft2020-12/const.json` | `tests/draft2020-12/const.json` |
+| `draft2020-12/enum.json` | `tests/draft2020-12/enum.json` |
+| `draft2020-12/ref.json` | `tests/draft2020-12/ref.json` |
+| `draft2020-12/infinite-loop-detection.json` | `tests/draft2020-12/infinite-loop-detection.json` |
 
 `draft7/optional/format/` has no `uuid.json` at that commit: `uuid` is not a draft-07 format (gap E6).
 

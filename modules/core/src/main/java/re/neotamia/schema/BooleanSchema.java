@@ -9,10 +9,12 @@ public final class BooleanSchema implements Schema {
 
     private final Metadata metadata;
     private final boolean nullable;
+    private final Logic logic;
 
     private BooleanSchema(Builder builder) {
         this.metadata = builder.buildMetadata();
         this.nullable = builder.isNullable();
+        this.logic = builder.buildLogic();
     }
 
     @Override
@@ -23,6 +25,11 @@ public final class BooleanSchema implements Schema {
     @Override
     public boolean nullable() {
         return nullable;
+    }
+
+    @Override
+    public Logic logic() {
+        return logic;
     }
 
     /**
@@ -40,17 +47,17 @@ public final class BooleanSchema implements Schema {
     public boolean equals(Object other) {
         if (this == other) return true;
         if (!(other instanceof BooleanSchema that)) return false;
-        return nullable == that.nullable && metadata.equals(that.metadata);
+        return nullable == that.nullable && metadata.equals(that.metadata) && logic.equals(that.logic);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(metadata, nullable);
+        return Objects.hash(metadata, logic, nullable);
     }
 
     @Override
     public String toString() {
-        return "BooleanSchema{metadata=" + metadata + ", nullable=" + nullable + '}';
+        return "BooleanSchema{metadata=" + metadata + ", nullable=" + nullable + ", logic=" + logic + '}';
     }
 
     /**

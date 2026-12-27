@@ -8,6 +8,7 @@ import re.neotamia.schema.RefSchema;
 import re.neotamia.schema.Schema;
 import re.neotamia.schema.SchemaDocument;
 import re.neotamia.schema.Schemas;
+import re.neotamia.schema.fixtures.CoverageModels;
 import re.neotamia.schema.fixtures.SampleModels;
 import re.neotamia.schema.internal.JsonText;
 import re.neotamia.schema.testing.Golden;
@@ -335,7 +336,9 @@ class SchemaWriterTest {
     @Test
     void hasACaseForEveryGoldenFile() {
         // The golden of the README example is compared by ReadmeExampleTest, from the code of the README.
-        final List<String> expected = Stream.of(GOLDEN_CASES.stream(), DefinitionsTest.CASES.stream(), Stream.of(ReadmeExampleTest.GOLDEN_CASE))
+        // The goldens of spec 002 are compared by the test of their construct (RequiredKeysTest, DependenciesTest…).
+        final List<String> expected = Stream
+                .of(GOLDEN_CASES.stream(), DefinitionsTest.CASES.stream(), Stream.of(ReadmeExampleTest.GOLDEN_CASE), CoverageModels.all().keySet().stream())
                 .flatMap(cases -> cases).flatMap(name -> Stream.of(name + ".draft-07.json", name + ".2020-12.json")).sorted().toList();
 
         assertEquals(expected, MetaSchemaConformanceTest.goldenFileNames(), "a golden file without a case would never be compared");

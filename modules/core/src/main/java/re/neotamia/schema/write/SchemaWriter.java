@@ -1,6 +1,7 @@
 package re.neotamia.schema.write;
 
 import re.neotamia.schema.SchemaDocument;
+import re.neotamia.schema.internal.DialectCheck;
 import re.neotamia.schema.internal.JsonText;
 import re.neotamia.schema.internal.TreeWriter;
 
@@ -56,6 +57,7 @@ public final class SchemaWriter {
      *
      * @param document the document, never {@code null}
      * @return the text
+     * @throws DialectException if the document holds a construct the dialect of this writer cannot express
      */
     public String toJson(SchemaDocument document) {
         return JsonText.write(toTree(document));
@@ -67,6 +69,7 @@ public final class SchemaWriter {
      * @param document the document, never {@code null}
      * @param out the destination, never {@code null}
      * @throws IOException if the destination fails
+     * @throws DialectException if the document holds a construct the dialect of this writer cannot express; nothing is appended then
      */
     public void writeJson(SchemaDocument document, Appendable out) throws IOException {
         Objects.requireNonNull(out, "The destination must not be null.");
@@ -79,9 +82,11 @@ public final class SchemaWriter {
      *
      * @param document the document, never {@code null}
      * @return the tree, deeply unmodifiable
+     * @throws DialectException if the document holds a construct the dialect of this writer cannot express
      */
     public Map<String, Object> toTree(SchemaDocument document) {
         Objects.requireNonNull(document, "The document must not be null.");
+        DialectCheck.check(document, dialect);
         return TreeWriter.write(document, dialect);
     }
 }

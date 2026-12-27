@@ -12,13 +12,9 @@ import java.util.Map;
 import java.util.SequencedMap;
 import java.util.Set;
 import java.util.regex.Pattern;
-import re.neotamia.schema.ArraySchema;
-import re.neotamia.schema.MapSchema;
-import re.neotamia.schema.ObjectSchema;
 import re.neotamia.schema.RefSchema;
 import re.neotamia.schema.Schema;
 import re.neotamia.schema.SchemaDocument;
-import re.neotamia.schema.TupleSchema;
 
 /**
  * The definitions of a document: the named ones, then the anonymous instances the writer extracts.
@@ -33,14 +29,14 @@ import re.neotamia.schema.TupleSchema;
  * <li>one same <strong>instance</strong> of a shape other than a {@code RefSchema}, met at least twice, is extracted; two equal but distinct instances stay
  * inline. The count is by identity, and the children of an instance met again are not walked again: the instance is written once, in the extracted definition;
  * <li>the shape of a named definition is never extracted: it is written inline, under its name, and every other occurrence of that instance is a reference to
- * it. An anonymous occurrence of it does not descend either — the path under it is not written — so its children are named through the definition;
+ * it. An anonymous occurrence of it does not descend either (the path under it is not written), so its children are named through the definition;
  * <li>the name of an extracted definition is the path of its first written occurrence, its segments joined by {@code .}, and the vocabulary of a segment is:
  * the name of a property, {@code items} for the items of a list, {@code items.N} for the N-th item of a tuple, {@code values} for the values of a dictionary,
  * {@code additionalProperties} for the typed keys of an object, and the name of the definition the path starts in, as a prefix. A path that crosses an
  * extracted shape is written inside its definition, so it starts again from the final name of that definition, suffix included;
- * <li>a segment keeps the characters of {@code [A-Za-z0-9._-]} and turns the others into {@code _}; an empty segment is {@code _}, and the empty path — an
- * extracted root — is {@code root};
- * <li>a name already taken — by a named definition or by an earlier extraction — takes the suffix {@code -2}, {@code -3}…;
+ * <li>a segment keeps the characters of {@code [A-Za-z0-9._-]} and turns the others into {@code _}; an empty segment is {@code _}, and the empty path (an
+ * extracted root) is {@code root};
+ * <li>a name already taken, by a named definition or by an earlier extraction, takes the suffix {@code -2}, {@code -3}…;
  * <li>an instance that is the shape of several named definitions is written under the first of them, and the others are a reference to it.
  * </ol>
  *
@@ -94,7 +90,7 @@ final class DefinitionPlanner {
     }
 
     /**
-     * The path a shape is written at: the segments of its step, after the final name of its parent when the parent is a definition — named or extracted — and
+     * The path a shape is written at: the segments of its step, after the final name of its parent when the parent is a definition (named or extracted) and
      * after the written path of the parent otherwise.
      */
     private static List<String> writtenPath(Step step, Map<Schema, String> names, Map<Schema, List<String>> paths) {
@@ -142,25 +138,11 @@ final class DefinitionPlanner {
         }
     }
 
-    /** The shapes a shape holds, in the order of the model, each with the segments that lead to it. */
+    /** The shapes a shape holds, in the order of the model ({@link ModelGraph#children(Schema)}), each with the segments that lead to it. */
     private static List<Step> children(Schema schema) {
         final List<Step> children = new ArrayList<>();
-        switch (schema) {
-            case ObjectSchema object -> {
-                object.properties().forEach((name, property) -> children.add(new Step(property, schema, List.of(name), true)));
-                if (object.additional() instanceof ObjectSchema.Additional.Typed typed) {
-                    children.add(new Step(typed.schema(), schema, List.of("additionalProperties"), true));
-                }
-            }
-            case ArraySchema array -> children.add(new Step(array.items(), schema, List.of("items"), true));
-            case TupleSchema tuple -> {
-                for (int index = 0; index < tuple.items().size(); index++) {
-                    children.add(new Step(tuple.items().get(index), schema, List.of("items", Integer.toString(index)), true));
-                }
-            }
-            case MapSchema dictionary -> children.add(new Step(dictionary.values(), schema, List.of("values"), true));
-            case null, default -> {
-            }
+        for (ModelGraph.Child child : ModelGraph.children(schema)) {
+            children.add(new Step(child.schema(), schema, child.segments(), true));
         }
         return children;
     }

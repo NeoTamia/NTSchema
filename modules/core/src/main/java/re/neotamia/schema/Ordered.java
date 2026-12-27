@@ -70,4 +70,34 @@ final class Ordered {
         }
         return hash;
     }
+
+    /**
+     * Compares two maps of sequenced collections entry by entry, the collections element by element, all in their iteration order.
+     *
+     * @param left a map
+     * @param right a map
+     * @return {@code true} if the two maps hold the same keys in the same order, each with equal elements in the same order
+     */
+    static boolean equalsNested(SequencedMap<?, ? extends SequencedCollection<?>> left, SequencedMap<?, ? extends SequencedCollection<?>> right) {
+        if (!equals(left.sequencedKeySet(), right.sequencedKeySet())) return false;
+        final Iterator<? extends SequencedCollection<?>> others = right.sequencedValues().iterator();
+        for (SequencedCollection<?> values : left.sequencedValues()) {
+            if (!equals(values, others.next())) return false;
+        }
+        return true;
+    }
+
+    /**
+     * The hash code that goes with {@link #equalsNested(SequencedMap, SequencedMap)}.
+     *
+     * @param map a map of sequenced collections
+     * @return a hash code that depends on the order of the entries and of their elements
+     */
+    static int hashNested(SequencedMap<?, ? extends SequencedCollection<?>> map) {
+        int hash = 1;
+        for (Map.Entry<?, ? extends SequencedCollection<?>> entry : map.entrySet()) {
+            hash = 31 * hash + 31 * Objects.hashCode(entry.getKey()) + hash(entry.getValue());
+        }
+        return hash;
+    }
 }

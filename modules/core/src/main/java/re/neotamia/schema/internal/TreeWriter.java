@@ -3,8 +3,10 @@ package re.neotamia.schema.internal;
 import re.neotamia.schema.AnySchema;
 import re.neotamia.schema.ArraySchema;
 import re.neotamia.schema.BooleanSchema;
+import re.neotamia.schema.ConstSchema;
 import re.neotamia.schema.EnumSchema;
 import re.neotamia.schema.IntegerSchema;
+import re.neotamia.schema.Logic;
 import re.neotamia.schema.MapSchema;
 import re.neotamia.schema.Metadata;
 import re.neotamia.schema.NullSchema;
@@ -21,6 +23,8 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,12 +34,13 @@ import java.util.SequencedMap;
  * The traversal of a model that produces the generic tree of a JSON Schema document.
  *
  * <p>
- * Not an API. Every schema object is an ordered {@link LinkedHashMap}: the keywords appear in the order of {@code contracts/json-schema-output.md}, the
- * properties in the order of the model, and the values in the order they had when the model was built, which is what makes the output deterministic (FR-014).
+ * Not an API. Every schema object is an ordered {@link LinkedHashMap}: the keywords appear in the order of {@link #KEYWORD_ORDER}, the one table of
+ * {@code specs/002-json-schema-coverage/contracts/json-schema-output.md}, whatever the order a shape writes them in; the properties in the order of the model,
+ * and the values in the order they had when the model was built, which is what makes the output deterministic (FR-014).
  *
  * <p>
- * The dialect changes the written keywords only — the declaration, the keyword of the definitions, the reference, the form of a tuple, the deprecation and the
- * neighbours of a {@code $ref} — never the constraints expressed (FR-011).
+ * The dialect changes the written keywords only (the declaration, the keyword of the definitions, the reference, the form of a tuple, the deprecation and the
+ * neighbours of a {@code $ref}), never the constraints expressed (FR-011).
  *
  * <p>
  * The definitions are written from the plan of {@link DefinitionPlanner}: a shape that the plan names is written as a reference everywhere but in the
@@ -43,7 +48,55 @@ import java.util.SequencedMap;
  */
 public final class TreeWriter {
 
+    /** The place of the extensions in {@link #KEYWORD_ORDER}: an unknown keyword is an extension, kept in its order of addition. */
+    static final String EXTENSIONS = "<extensions>";
+
+    /**
+     * The order of the keywords of a written schema object: the list of contract json-schema-output "Keyword order" (research.md R6), which keeps every keyword
+     * of spec 001 in its relative place. Two keywords of one slot of the contract ({@code dependencies | dependentRequired}, {@code definitions |
+     * $defs}) belong to two dialects and never meet in one object.
+     */
+    static final List<String> KEYWORD_ORDER = List.of("$schema", "$id", "$anchor", "$dynamicAnchor", "$ref", "$dynamicRef", "$comment", "title", "description",
+            "markdownDescription", "deprecated", "deprecationMessage", "readOnly", "writeOnly", "type", "const", "enum", "format", "pattern", "minLength",
+            "maxLength", "contentEncoding", "contentMediaType", "contentSchema", "minimum", "exclusiveMinimum", "maximum", "exclusiveMaximum", "multipleOf",
+            "properties", "patternProperties", "additionalProperties", "propertyNames", "required", "dependencies", "dependentRequired", "dependentSchemas",
+            "minProperties", "maxProperties", "unevaluatedProperties", "prefixItems", "items", "additionalItems", "contains", "minContains", "maxContains",
+            "minItems", "maxItems", "uniqueItems", "unevaluatedItems", "allOf", "anyOf", "oneOf", "not", "if", "then", "else", "default", "examples",
+            EXTENSIONS, "definitions", "$defs");
+
+    private static final Map<String, Integer> RANKS = ranks();
+
     private TreeWriter() {}
+
+    /**
+     * The order of the keywords of a written schema object, for the test of the contract.
+     *
+     * @return the keywords, {@code <extensions>} standing for the extensions
+     */
+    public static List<String> keywordOrder() {
+        return KEYWORD_ORDER;
+    }
+
+    private static Map<String, Integer> ranks() {
+        final Map<String, Integer> ranks = new HashMap<>();
+        for (int index = 0; index < KEYWORD_ORDER.size(); index++) {
+            ranks.put(KEYWORD_ORDER.get(index), index);
+        }
+        return ranks;
+    }
+
+    /**
+     * The keywords of a schema object in the order of {@link #KEYWORD_ORDER}, whatever the order the shape wrote them in: a stable sort, so the extensions keep
+     * their order of addition.
+     */
+    private static Map<String, Object> ordered(Map<String, Object> written) {
+        final List<Map.Entry<String, Object>> entries = new ArrayList<>(written.entrySet());
+        final int extensions = RANKS.get(EXTENSIONS);
+        entries.sort(Comparator.comparingInt(entry -> RANKS.getOrDefault(entry.getKey(), extensions)));
+        final Map<String, Object> ordered = new LinkedHashMap<>();
+        entries.forEach(entry -> ordered.put(entry.getKey(), entry.getValue()));
+        return ordered;
+    }
 
     /**
      * Writes a document as a generic tree.
@@ -64,7 +117,7 @@ public final class TreeWriter {
             definitions.forEach((name, schema) -> written.put(name, tree(schema, context, name)));
             root.put(definitionsKeyword(dialect), written);
         }
-        @SuppressWarnings("unchecked") final Map<String, Object> frozen = (Map<String, Object>) freeze(root);
+        @SuppressWarnings("unchecked") final Map<String, Object> frozen = (Map<String, Object>) freeze(ordered(root));
         return frozen;
     }
 
@@ -75,7 +128,7 @@ public final class TreeWriter {
     private static Object tree(Schema schema, Context context, String ownName) {
         final Map<String, Object> out = new LinkedHashMap<>();
         shape(schema, context, out, false, ownName);
-        return out;
+        return ordered(out);
     }
 
     /**
@@ -100,6 +153,7 @@ public final class TreeWriter {
             case BooleanSchema ignored -> wrapped(schema, context, out, () -> out.put("type", type("boolean", schema.nullable())));
             case NullSchema ignored -> wrapped(schema, context, out, () -> out.put("type", "null"));
             case EnumSchema enumeration -> wrapped(schema, context, out, () -> enumeration(enumeration, out));
+            case ConstSchema constant -> wrapped(schema, context, out, () -> out.put("const", JsonValues.toTreeValue(constant.value())));
             case ObjectSchema object -> wrapped(schema, context, out, () -> object(object, context, out));
             case ArraySchema array -> wrapped(schema, context, out, () -> array(array, context, out));
             case TupleSchema tuple -> wrapped(schema, context, out, () -> tuple(tuple, context, out));
@@ -121,7 +175,87 @@ public final class TreeWriter {
     private static void wrapped(Schema schema, Context context, Map<String, Object> out, Runnable keywords) {
         head(out, schema.metadata(), context.dialect());
         keywords.run();
+        logic(schema, context, out);
         tail(out, schema.metadata());
+    }
+
+    /**
+     * The logic of a shape: {@code allOf}, {@code anyOf}, {@code oneOf}, {@code not}, {@code if}, {@code then} and {@code else}, each written even without the
+     * others. A reference carries no logic, so the {@code allOf} and {@code anyOf} its own forms write never meet these.
+     */
+    private static void logic(Schema schema, Context context, Map<String, Object> out) {
+        final Logic logic = schema.logic();
+        if (logic.isEmpty()) return;
+        final String form = schema instanceof AnySchema ? referenceForm(logic, context) : null;
+        if (form != null) {
+            // FR-042, research.md R8: the composition is written as the reference form of spec 001 it spells, its
+            // reference bare even where, alone, it would exclude the null its target accepts.
+            final List<Schema> parts = "anyOf".equals(form) ? logic.anyOf() : logic.allOf();
+            final List<Object> written = new ArrayList<>(2);
+            written.add(ref(referencePrefix(context.dialect()) + ((RefSchema) parts.getFirst()).name()));
+            written.add(tree(parts.get(1), context));
+            out.put(form, written);
+            return;
+        }
+        list("allOf", logic.allOf(), context, out);
+        list("anyOf", logic.anyOf(), context, out);
+        list("oneOf", logic.oneOf(), context, out);
+        logic.not().ifPresent(shape -> out.put("not", tree(shape, context)));
+        logic.condition().ifPresent(shape -> out.put("if", tree(shape, context)));
+        logic.then().ifPresent(shape -> out.put("then", tree(shape, context)));
+        logic.otherwise().ifPresent(shape -> out.put("else", tree(shape, context)));
+    }
+
+    /**
+     * The keyword of the composition of a free shape whose natural writing differs from the reference form of spec 001 it spells (research.md R8, contract
+     * json-schema-output): {@code anyOf} for {@code anyOf(r, nul())}, the form of a nullable reference, {@code allOf} for {@code allOf(r, any().not(nul()))}
+     * with {@code r} targeting a definition that accepts {@code null}, the form of a reference that excludes it. Every part is bare. The third form, the
+     * reference with neighbours of draft-07, {@code allOf(r)} on a free shape with metadata, already has the text of the reference: it needs no rule.
+     *
+     * @return {@code anyOf}, {@code allOf}, or {@code null} for any other logic
+     */
+    private static String referenceForm(Logic logic, Context context) {
+        if (!logic.oneOf().isEmpty() || logic.not().isPresent() || logic.condition().isPresent() || logic.then().isPresent() || logic.otherwise().isPresent()) {
+            return null;
+        }
+        if (logic.allOf().isEmpty() && logic.anyOf().size() == 2) {
+            return bareReference(logic.anyOf().getFirst(), context) && bareNull(logic.anyOf().get(1), context) ? "anyOf" : null;
+        }
+        if (!logic.anyOf().isEmpty() || logic.allOf().size() != 2 || !(logic.allOf().getFirst() instanceof RefSchema ref) || !bareReference(ref, context)) {
+            return null;
+        }
+        final Schema second = logic.allOf().get(1);
+        final boolean notNull = second instanceof AnySchema && isBare(second, context) && onlyNot(second.logic())
+                && bareNull(second.logic().not().orElseThrow(), context);
+        return notNull && acceptsNull(context.document().resolve(ref)) ? "allOf" : null;
+    }
+
+    /** Tells whether a logic is a {@code not} and nothing else. */
+    private static boolean onlyNot(Logic logic) {
+        return logic.not().isPresent() && logic.allOf().isEmpty() && logic.anyOf().isEmpty() && logic.oneOf().isEmpty() && logic.condition().isEmpty()
+                && logic.then().isEmpty() && logic.otherwise().isEmpty();
+    }
+
+    /** A reference without metadata that does not accept {@code null}, written in place. */
+    private static boolean bareReference(Schema schema, Context context) {
+        return schema instanceof RefSchema ref && !ref.nullable() && isBare(ref, context);
+    }
+
+    /** The shape of {@code null}, without metadata nor logic, written in place. */
+    private static boolean bareNull(Schema schema, Context context) {
+        return schema instanceof NullSchema && schema.logic().isEmpty() && isBare(schema, context);
+    }
+
+    /** A shape without metadata, that the plan does not write as a definition of its own. */
+    private static boolean isBare(Schema schema, Context context) {
+        return !hasNeighbours(schema.metadata()) && context.plan().nameOf(schema) == null;
+    }
+
+    private static void list(String keyword, List<Schema> shapes, Context context, Map<String, Object> out) {
+        if (shapes.isEmpty()) return;
+        final List<Object> written = new ArrayList<>(shapes.size());
+        shapes.forEach(shape -> written.add(tree(shape, context)));
+        out.put(keyword, written);
     }
 
     private static void head(Map<String, Object> out, Metadata metadata, Dialect dialect) {
@@ -211,6 +345,57 @@ public final class TreeWriter {
         } else if (schema.additional() instanceof ObjectSchema.Additional.Typed(Schema schema1)) {
             out.put("additionalProperties", tree(schema1, context));
         }
+        if (!schema.required().isEmpty()) {
+            out.put("required", new ArrayList<Object>(schema.required()));
+        }
+        dependencies(schema, context, out);
+        schema.minProperties().ifPresent(count -> out.put("minProperties", (long) count));
+        schema.maxProperties().ifPresent(count -> out.put("maxProperties", (long) count));
+    }
+
+    /**
+     * The dependencies of an object, in the form of the dialect (research.md R7). 2020-12 writes {@code dependentRequired} and {@code dependentSchemas}.
+     * draft-07 has one {@code dependencies} object: the keys of {@code dependentRequired} in model order, then the keys of {@code dependentSchemas} not written
+     * yet; a key that has both is written once, at its {@code dependentRequired} place, as {@code {"allOf": [{"required": [...]}, <shape>]}}, or as the shape
+     * alone when it requires no key.
+     */
+    private static void dependencies(ObjectSchema schema, Context context, Map<String, Object> out) {
+        if (context.dialect() == Dialect.DRAFT_2020_12) {
+            if (!schema.dependentRequired().isEmpty()) {
+                final Map<String, Object> written = new LinkedHashMap<>();
+                schema.dependentRequired().forEach((key, names) -> written.put(key, new ArrayList<Object>(names)));
+                out.put("dependentRequired", written);
+            }
+            if (!schema.dependentSchemas().isEmpty()) {
+                final Map<String, Object> written = new LinkedHashMap<>();
+                schema.dependentSchemas().forEach((key, dependent) -> written.put(key, tree(dependent, context)));
+                out.put("dependentSchemas", written);
+            }
+            return;
+        }
+        if (schema.dependentRequired().isEmpty() && schema.dependentSchemas().isEmpty()) return;
+        final Map<String, Object> written = new LinkedHashMap<>();
+        schema.dependentRequired().forEach((key, names) -> {
+            final Schema dependent = schema.dependentSchemas().get(key);
+            if (dependent == null) {
+                written.put(key, new ArrayList<Object>(names));
+                return;
+            }
+            if (names.isEmpty()) {
+                // An empty list requires nothing: the shape alone says the same.
+                written.put(key, tree(dependent, context));
+                return;
+            }
+            final Map<String, Object> required = new LinkedHashMap<>();
+            required.put("required", new ArrayList<Object>(names));
+            final Map<String, Object> both = new LinkedHashMap<>();
+            both.put("allOf", List.of(required, tree(dependent, context)));
+            written.put(key, both);
+        });
+        // computeIfAbsent, not putIfAbsent: the shape of a key written above must not be written a second time for nothing, which
+        // would double the work at each level of a chain of dependent shapes.
+        schema.dependentSchemas().forEach((key, dependent) -> written.computeIfAbsent(key, ignored -> tree(dependent, context)));
+        out.put("dependencies", written);
     }
 
     private static void array(ArraySchema schema, Context context, Map<String, Object> out) {
@@ -270,7 +455,7 @@ public final class TreeWriter {
             return;
         }
         // draft-07 ignores every sibling of a `$ref`, so the reference is written inside `allOf` as soon as it
-        // has a neighbour — and at the root, where `$schema` and the definitions are always there. 2020-12
+        // has a neighbour, and at the root, where `$schema` and the definitions are always there. 2020-12
         // allows the neighbours beside the `$ref`, which then comes first, in the order of the contract.
         if (dialect == Dialect.DRAFT_2020_12) {
             out.put("$ref", reference);

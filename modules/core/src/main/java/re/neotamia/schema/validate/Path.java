@@ -1,8 +1,11 @@
 package re.neotamia.schema.validate;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -30,10 +33,17 @@ public final class Path {
 
     private final PathSegment segment;
     private final Path parent;
+    /** The hash of {@link #segments()}, computed once: a path may be compared and hashed many times, and be a hundred thousand segments deep. */
+    private final int hash;
+    /** The number of segments. */
+    private final int depth;
 
     private Path(PathSegment segment, Path parent) {
         this.segment = segment;
         this.parent = parent;
+        this.depth = parent == null ? 0 : parent.depth + 1;
+        // The hash of a list, segment by segment from the root: 31 * hash(parent) + hash(segment), 1 for the root.
+        this.hash = parent == null ? 1 : 31 * parent.hash + segment.hashCode();
     }
 
     /**
@@ -102,6 +112,32 @@ public final class Path {
 
     private Path append(PathSegment segment) {
         return new Path(segment, this);
+    }
+
+    /**
+     * This path moved under a base path, the paths already moved by the same operation reused: the paths of a report share their prefixes, and so do the moved
+     * ones, so moving every path of a report costs one step per distinct segment instead of one per segment of each path.
+     *
+     * @param base the path to prepend
+     * @param moved the paths already moved under the same base, completed by this call
+     * @return {@code base.resolve(this)}
+     */
+    Path movedUnder(Path base, Map<Path, Path> moved) {
+        final Deque<Path> pending = new ArrayDeque<>();
+        Path current = this;
+        Path known = current == ROOT ? base : moved.get(current);
+        while (known == null) {
+            pending.push(current);
+            current = current.parent;
+            known = current == ROOT ? base : moved.get(current);
+        }
+        Path result = known;
+        while (!pending.isEmpty()) {
+            final Path next = pending.pop();
+            result = result.append(next.segment);
+            moved.put(next, result);
+        }
+        return result;
     }
 
     /**
@@ -244,15 +280,32 @@ public final class Path {
         out.append(hex);
     }
 
+    /**
+     * Compares the segments of two paths, from the value up: the walk stops where the two paths share their parent, so two children of one path compare in
+     * constant time, and it never recurses.
+     */
     @Override
     public boolean equals(Object other) {
         if (this == other) return true;
-        if (!(other instanceof Path path)) return false;
-        return segments().equals(path.segments());
+        if (!(other instanceof Path path) || depth != path.depth || hash != path.hash) return false;
+        Path left = this;
+        Path right = path;
+        // Of one length, the two walks reach the root together, and the root is one instance.
+        while (left != right) {
+            if (!left.segment.equals(right.segment)) return false;
+            left = left.parent;
+            right = right.parent;
+        }
+        return true;
     }
 
+    /**
+     * The hash of the segments of the path, as {@code segments().hashCode()} gives it.
+     *
+     * @return the hash, computed when the path was built
+     */
     @Override
     public int hashCode() {
-        return segments().hashCode();
+        return hash;
     }
 }

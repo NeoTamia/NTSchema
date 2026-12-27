@@ -1,0 +1,12 @@
+{
+  "host": "a",
+  "port": 1,
+  "id": "x",
+  "options": {
+    "mode": "m"
+  },
+  "meta": {
+    "$schema": "s"
+  },
+  "$schema": "s"
+}

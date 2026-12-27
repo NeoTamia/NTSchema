@@ -39,6 +39,16 @@ public final class JsonFixtures {
     }
 
     /**
+     * Writes a generic value as a JSON text, for a reference validator.
+     *
+     * @param value a value of the generic model
+     * @return the JSON text
+     */
+    public static String write(Object value) {
+        return MAPPER.writeValueAsString(value);
+    }
+
+    /**
      * Reads a JSON array of the test resources as a list of generic values.
      *
      * @param resource path of the resource, relative to the root of the test resources
@@ -52,6 +62,16 @@ public final class JsonFixtures {
         final List<Object> items = new ArrayList<>();
         root.values().forEach(element -> items.add(asValue(element)));
         return items;
+    }
+
+    /**
+     * Reads a JSON text as a generic value.
+     *
+     * @param json the text of any JSON value
+     * @return the value: a {@link Map} in the order of the text, a {@link List}, a text, a boolean, a number or {@code null}
+     */
+    public static Object parse(String json) {
+        return asValue(MAPPER.readTree(json));
     }
 
     /**

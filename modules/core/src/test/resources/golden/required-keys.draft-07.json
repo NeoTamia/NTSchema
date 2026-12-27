@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "host": {
+      "type": "string",
+      "minLength": 1
+    },
+    "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "id": {
+      "type": "string"
+    },
+    "options": {
+      "type": "object",
+      "required": [
+        "mode"
+      ]
+    },
+    "meta": {
+      "type": "object",
+      "properties": {
+        "$schema": true
+      },
+      "additionalProperties": false,
+      "required": [
+        "$schema"
+      ]
+    },
+    "$schema": true
+  },
+  "additionalProperties": false,
+  "required": [
+    "host",
+    "port",
+    "id"
+  ]
+}
