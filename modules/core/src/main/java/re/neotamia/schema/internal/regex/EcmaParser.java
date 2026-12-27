@@ -1,13 +1,10 @@
 package re.neotamia.schema.internal.regex;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
-import java.util.function.Consumer;
 
 /**
  * The parser of the ECMA-262 2025 {@code Pattern} grammar in Unicode mode, which decides the syntax of a JSON Schema pattern and of a {@code regex} text.
@@ -24,10 +21,11 @@ import java.util.function.Consumer;
  * read: a surrogate pair names one code point.
  *
  * <p>
- * A group name is decided in one pass. The names that the alternative being read declares, the ones its closed groups left there, and the ones its enclosing
- * alternatives hold, form a frontier that a set answers in constant time; a name leaves it when the alternative it sits in starts another branch, and the
- * pattern is refused when a name joins a frontier that already holds it. Two groups of one name therefore conflict exactly when a value can match both, which
- * is the rule of ECMA-262 2025, and a pattern of a hundred thousand named groups costs a hundred thousand steps.
+ * A group name is decided in one pass, with one entry per name: the time of its last declaration, and a clock that the parser advances at every group it opens
+ * and at every {@code |} it reads. A new declaration of a name reaches the declaration before it on the same path exactly when no frame that both of them sit
+ * in has started another alternative in between, which is one comparison over the frames that were open at the earlier time. Every earlier declaration of the
+ * name is in a different alternative from that one, so the last declaration answers for all of them. Two groups of one name therefore conflict exactly when a
+ * value can match both, which is the rule of ECMA-262 2025, and a pattern of a hundred thousand named groups costs a hundred thousand steps and no copy.
  *
  * <p>
  * The Unicode version of the verdict is the one of the reference engine, 16.0.0 (research.md R24): the property names are the tables of {@link EcmaProperties}
@@ -53,12 +51,21 @@ public final class EcmaParser {
     private final int[] codePoints;
 
     private final int length;
-    private final Deque<Frame> frames = new ArrayDeque<>();
+    private final List<Frame> frames = new ArrayList<>();
     private final List<Reference> references = new ArrayList<>();
-    private final Set<String> frontier = new HashSet<>();
-    private final Set<String> declared = new HashSet<>();
+    /**
+     * The time of the last declaration of each name, which {@code \k} also reads to know that a name exists at all.
+     */
+    private final Map<String, Integer> declared = new HashMap<>();
+
     private int position;
     private int captures;
+
+    /**
+     * The clock of the pattern: it advances at every group opened, every {@code |} read and every name declared, so that the declaration of a name and the
+     * alternatives of the frames that hold it are ordered without walking anything.
+     */
+    private int time;
 
     private EcmaParser(String pattern) {
         this.codePoints = pattern.codePoints().toArray();
@@ -93,7 +100,7 @@ public final class EcmaParser {
     }
 
     private EcmaNode run() {
-        frames.push(new Frame(0, 0, false, 0, null, EcmaNode.Modifiers.NONE, null));
+        frames.add(new Frame(0, 0, false, 0, null, EcmaNode.Modifiers.NONE, null, 0, 0));
         while (position < length) {
             final int character = codePoints[position];
             switch (character) {
@@ -120,8 +127,8 @@ public final class EcmaParser {
                 }
             }
         }
-        if (frames.size() > 1) throw syntax("(", frames.peek().index, "a group is not closed");
-        final Frame root = frames.pop();
+        if (frames.size() > 1) throw syntax("(", frame().index, "a group is not closed");
+        final Frame root = frames.removeLast();
         finishAlternative(root);
         validate();
         return new EcmaNode.Disjunction(0, List.copyOf(root.alternatives));
@@ -547,36 +554,68 @@ public final class EcmaParser {
     }
 
     private void pushGroup(int start, boolean capturing, int number, String name, int nameIndex, EcmaNode.Modifiers modifiers) {
-        final Frame frame = frame();
-        if (name != null) declare(name, nameIndex, frame);
-        frames.push(new Frame(start, position, capturing, number, name, modifiers, null));
+        final int barPrefix = frame().barPrefix;
+        if (name != null) declare(name, nameIndex);
+        frames.add(new Frame(start, position, capturing, number, name, modifiers, null, ++time, barPrefix));
     }
 
     private void push(int start, EcmaNode.AssertionKind assertion) {
-        frames.push(new Frame(start, position, false, 0, null, frame().modifiers, assertion));
+        final Frame enclosing = frame();
+        frames.add(new Frame(start, position, false, 0, null, enclosing.modifiers, assertion, ++time, enclosing.barPrefix));
     }
 
     /**
-     * Declares the name of a group in the alternative its frame is reading: the frontier holds the names of that alternative, of the groups their closed
-     * alternatives left there, and of every enclosing alternative, so a name the frontier already holds is one that a value can match twice.
+     * Declares the name of a group: a value can match the group and the group that last declared the same name only when both sit on one path, which
+     * {@link #conflicts(int)} answers for the earlier declaration.
      *
      * @param name the decoded name
      * @param nameIndex the index of its first code point in the pattern
-     * @param frame the frame the group is written in
      */
-    private void declare(String name, int nameIndex, Frame frame) {
-        if (!frontier.add(name)) throw syntax(name, nameIndex, "a group name is used twice on one path");
-        declared.add(name);
-        frame.addName(name);
+    private void declare(String name, int nameIndex) {
+        final Integer earlier = declared.get(name);
+        if (earlier != null && conflicts(earlier)) throw syntax(name, nameIndex, "a group name is used twice on one path");
+        declared.put(name, ++time);
+    }
+
+    /**
+     * Tells whether a name declared at a time still matches the value that the parser is reading: no frame that the declaration and the parser share has
+     * started another alternative since, so the group of the declaration and the group being read both take part in one match.
+     *
+     * @param declaredAt the time of the earlier declaration
+     * @return whether the two groups conflict
+     */
+    private boolean conflicts(int declaredAt) {
+        final int level = commonDepth(declaredAt);
+        return level < 0 || frames.get(level).barPrefix < declaredAt;
+    }
+
+    /**
+     * The deepest frame that was open when the name was declared, since the frames above it were opened later and the ones below the root are gone. The frames
+     * are ordered by the time they opened, so a binary search finds it.
+     *
+     * @param declaredAt the time of the declaration
+     * @return the level of that frame, or -1 when no frame is older than the declaration
+     */
+    private int commonDepth(int declaredAt) {
+        int low = 0;
+        int high = frames.size() - 1;
+        while (low <= high) {
+            final int middle = (low + high) >>> 1;
+            if (frames.get(middle).openTime < declaredAt) {
+                low = middle + 1;
+            } else {
+                high = middle - 1;
+            }
+        }
+        return high;
     }
 
     private void closeGroup() {
         if (frames.size() == 1) throw syntax(")", position, "a group is closed without being opened");
-        final Frame frame = frames.pop();
+        final Frame frame = frames.removeLast();
         finishAlternative(frame);
         final EcmaNode.Disjunction body = new EcmaNode.Disjunction(frame.bodyIndex, List.copyOf(frame.alternatives));
         position++;
-        frame().absorb(frame, frontier);
         if (frame.assertion != null) {
             append(new EcmaNode.Assertion(frame.index, frame.assertion, body));
         } else {
@@ -588,7 +627,7 @@ public final class EcmaParser {
         final Frame frame = frame();
         finishAlternative(frame);
         frame.alternativeStart = position + 1;
-        frame.release(frontier);
+        frame.barPrefix = ++time;
         frame.quantifiable = false;
         frame.lazyAllowed = false;
         position++;
@@ -700,7 +739,9 @@ public final class EcmaParser {
     private void validate() {
         for (Reference reference : references) {
             if (reference.name != null) {
-                if (!declared.contains(reference.name)) throw syntax(reference.source, reference.index, "a named backreference names a group of the pattern");
+                if (!declared.containsKey(reference.name)) {
+                    throw syntax(reference.source, reference.index, "a named backreference names a group of the pattern");
+                }
             } else if (reference.number > captures) {
                 throw syntax(reference.source, reference.index, "a backreference names a group of the pattern");
             }
@@ -708,7 +749,7 @@ public final class EcmaParser {
     }
 
     private Frame frame() {
-        return frames.peek();
+        return frames.getLast();
     }
 
     private String string(int from, int to) {
@@ -818,16 +859,19 @@ public final class EcmaParser {
         private final EcmaNode.Modifiers modifiers;
         private final EcmaNode.AssertionKind assertion;
         private final List<EcmaNode.Alternative> alternatives = new ArrayList<>();
-        private final Set<String> own = new HashSet<>();
-        private final Set<String> retired = new HashSet<>();
+        private final int openTime;
         private List<EcmaNode> terms = new ArrayList<>();
         private int alternativeStart;
         private boolean quantifiable;
         private boolean lazyAllowed;
-        private Names current = Names.EMPTY;
-        private Names everything = Names.EMPTY;
 
-        private Frame(int index, int bodyIndex, boolean capturing, int number, String name, EcmaNode.Modifiers modifiers, EcmaNode.AssertionKind assertion) {
+        /**
+         * The time of the last {@code |} that this frame or a frame that contains it has read.
+         */
+        private int barPrefix;
+
+        private Frame(int index, int bodyIndex, boolean capturing, int number, String name, EcmaNode.Modifiers modifiers, EcmaNode.AssertionKind assertion,
+                int openTime, int barPrefix) {
             this.index = index;
             this.bodyIndex = bodyIndex;
             this.capturing = capturing;
@@ -836,91 +880,8 @@ public final class EcmaParser {
             this.modifiers = modifiers;
             this.assertion = assertion;
             this.alternativeStart = bodyIndex;
-        }
-
-        /**
-         * Records a name that a group of this alternative declares.
-         */
-        private void addName(String name) {
-            own.add(name);
-        }
-
-        /**
-         * Takes the names a closed group leaves in this alternative: the group matches nothing without them, whatever branch it took, so a name of a branch it
-         * does not take still conflicts with one that follows the group.
-         */
-        private void absorb(Frame body, Set<String> frontier) {
-            body.retired.forEach(frontier::add);
-            final Names names = body.names();
-            current = Names.concat(current, names);
-            everything = Names.concat(everything, names);
-        }
-
-        /**
-         * The names of every alternative of the frame, and of every group it holds.
-         */
-        private Names names() {
-            return Names.concat(Names.of(own), Names.concat(Names.of(retired), everything));
-        }
-
-        /**
-         * Forgets the names of the alternative this frame has just finished, since a value that takes another branch of the frame matches none of them, and
-         * keeps them for the groups that follow: a value that follows the frame can still match a group of a branch the frame abandons.
-         */
-        private void release(Set<String> frontier) {
-            own.forEach(frontier::remove);
-            retired.addAll(own);
-            own.clear();
-            current.forEach(name -> {
-                frontier.remove(name);
-                retired.add(name);
-            });
-            everything = Names.concat(everything, current);
-            current = Names.EMPTY;
-        }
-    }
-
-    /**
-     * An immutable concatenation of name sets: a group hands every name it holds to its parent in constant time, however deep the pattern nests.
-     */
-    private static final class Names {
-
-        private static final Names EMPTY = new Names(Set.of(), null, null);
-
-        private final Set<String> names;
-        private final Names left;
-        private final Names right;
-
-        private Names(Set<String> names, Names left, Names right) {
-            this.names = names;
-            this.left = left;
-            this.right = right;
-        }
-
-        private static Names of(Set<String> names) {
-            return names.isEmpty() ? EMPTY : new Names(Set.copyOf(names), null, null);
-        }
-
-        private static Names concat(Names left, Names right) {
-            if (left == EMPTY) return right;
-            if (right == EMPTY) return left;
-            return new Names(Set.of(), left, right);
-        }
-
-        /**
-         * Visits every name once, without recursion, since the concatenation of a pattern that nests is as deep as the pattern.
-         */
-        private void forEach(Consumer<String> action) {
-            final Deque<Names> pending = new ArrayDeque<>();
-            pending.push(this);
-            while (!pending.isEmpty()) {
-                final Names names = pending.pop();
-                if (names.left != null) {
-                    pending.push(names.right);
-                    pending.push(names.left);
-                }
-                names.names.forEach(action);
-            }
+            this.openTime = openTime;
+            this.barPrefix = barPrefix;
         }
     }
 

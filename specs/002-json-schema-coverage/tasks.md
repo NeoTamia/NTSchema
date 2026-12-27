@@ -637,7 +637,7 @@ that was red before it, checked against `GraalJs` as the reference:
 - **R-e, identifier rules of a group name.** `Character.isUnicodeIdentifierStart` and `isUnicodeIdentifierPart`
   admit the identifier ignorable characters, which `(?<a\u0001>x)`, `(?<a\u00AD>x)`, `(?<a\u200B>x)`,
   `(?<a\uFEFF>x)`, `(?<a\u007F>x)` and `(?<a\u{E0001}>x)` used, and the vertical tilde U+2E2F, a letter of
-  Pattern_Syntax. The predicate is now ID_Start and ID_Continue of UCD 15.0.0: `$`, `_`, ZWNJ, ZWJ,
+  Pattern_Syntax. The predicate is now ID_Start and ID_Continue of UCD 16.0.0 (G5): `$`, `_`, ZWNJ, ZWJ,
   Other_ID_Start and Other_ID_Continue added, U+2E2F and the ignorable characters excluded.
 - **R-f, `\p{space}`.** Refused, while ECMA-262 2025 names it as an alias of `White_Space`. The binary table is
   rebuilt from the database (R-g) from every field of `PropertyAliases.txt`, which adds `space` and nothing
@@ -645,7 +645,7 @@ that was red before it, checked against `GraalJs` as the reference:
 - **R-g, provenance of the property tables.** `PropertyAliases.txt`, `PropertyValueAliases.txt` and
   `DerivedCoreProperties.txt` of UCD 16.0.0 are committed under `modules/core/src/test/resources/ucd/`, with
   the licence header they are published with (the version follows G5). `EcmaPropertiesTest` rebuilds the three tables from them and compares, and checks every name
-  of every table against `GraalJs`, in both directions: the nineteen properties that ECMA-262 2025 does not
+  of every table against `GraalJs`, in both directions: the twenty-five properties that ECMA-262 2025 does not
   name, and the script of scripts `Hrkt` and `Katakana_Or_Hiragana`, are refused by the engine too.
 - **R-h, quantifier counts.** `a{99999999999999999999,99999999999999999998}` was accepted, since both counts
   saturate before the order check. They are compared as digit strings with the leading zeros removed, so
@@ -659,8 +659,31 @@ that was red before it, checked against `GraalJs` as the reference:
   longer follows the `java.lang.Character` of the JDK. The seven scripts of 16.0 are accepted, the five of
   17.0 refused, `(?<\u{10D50}>x)` is valid, and `EcmaIdentifierTest` rebuilds the two range tables from
   `DerivedCoreProperties.txt` and compares them with the engine on the characters of the edition.
+- **R-l, the clock of the names (re-review).** The per-frame name sets of R-a cost 2^depth on one name under a nest
+  of groups that each write an alternative and close right after it: a pattern of about a hundred code points took
+  26 s, and since `format: "regex"` reads instance data, a client string hung the validation. Each name now keeps
+  only the time of its last declaration, and a clock advances at every group opened and every `|` read; a
+  declaration conflicts exactly when no frame that both declarations sit in has started another alternative
+  since, which is one binary search over the frames that were open at the earlier time. Every earlier declaration
+  of a name sits in a different alternative from the last one, so the last answers for all of them: 60,000
+  patterns of the differential of the round and 200,000 name-dense patterns, one third of them with named groups,
+  agree with the engine with no disagreement. `EcmaParserTest` holds the four shapes of the refusal at depth 30
+  within 150 ms, and at 100,000 levels within the budget of a linear pass.
+- **R-m, the identifier tables against the engine.** `EcmaIdentifierTest` checks the bounds of every range of both
+  tables, the first three planes and a fixed sample, each as the start of a name, as the rest of a name and as a
+  literal, which is 21,000 code points and no disagreement with the engine.
+- **R-n, the assertion of the engine.** GraalJS 25.0.1 raises an `AssertionError` in
+  `JSRegexParser.canBothParticipate`, its duplicate name check, on some valid patterns that repeat a name across
+  the alternatives of a quantified group: `GraalJs` reports it with a message that names the bug, so a row of the
+  corpus cannot hide one behind a crash of the oracle, and `GraalJsTest` holds the case. `syntax.json` also holds
+  an escape inside a reference, `(?<a>x)\k<\x{61}>` and `(?<a>x)\k<\q{61}>`, refused as the engine refuses
+  them.
 
-**Commit (review round)**: `fix(core): decide the group names of a pattern in one pass`.
+**Commits of the round**: `19f747e fix(core): decide the group names of a pattern in one pass`,
+`89ded93 fix(core): build the property tables from the Unicode database`,
+`a2e2966 fix(core): read the syntax of a pattern at Unicode 16.0`, and
+`fix(core): track the group names of a pattern with a clock`, which replaces the per-frame name sets of the first
+with the clock of the last declaration (an exponential cost, found by the re-review).
 
 ---
 

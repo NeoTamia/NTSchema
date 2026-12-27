@@ -2,6 +2,7 @@ package re.neotamia.schema.testing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Optional;
@@ -28,6 +29,16 @@ class GraalJsTest {
     void refusesWhatUnicodeModeRefuses() {
         assertFalse(GraalJs.isValid("\\a"), "an identity escape of a letter has no meaning in Unicode mode");
         assertFalse(GraalJs.isValid("(?<y>a)(?<y>b)"), "a group name twice on one path is a syntax error");
+    }
+
+    @Test
+    void reportsTheAssertionOfTheEngineRatherThanHidingIt() {
+        final String pattern = "(?=x(?<a>)*|x(?<!(?:(?:xx|))|))||x(?<a>|)*";
+
+        final AssertionError failure = assertThrows(AssertionError.class, () -> GraalJs.isValid(pattern), "the engine asserts on this valid pattern");
+
+        assertTrue(failure.getMessage().contains("JSRegexParser.canBothParticipate"), "the message names the check that fails: " + failure.getMessage());
+        assertTrue(failure.getMessage().contains(pattern), "the message names the pattern: " + failure.getMessage());
     }
 
     @Test

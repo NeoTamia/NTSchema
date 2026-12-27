@@ -272,6 +272,8 @@
     {"pattern": "\\k<a", "valid": false, "construct": "\\k<a", "index": 0},
     {"pattern": "\\k<a>", "valid": false, "construct": "\\k<a>", "index": 0},
     {"pattern": "(?<a>a)\\k<b>", "valid": false, "construct": "\\k<b>", "index": 7},
+    {"pattern": "(?<a>x)\\k<\\x{61}>", "valid": false, "construct": "\\x", "index": 10},
+    {"pattern": "(?<a>x)\\k<\\q{61}>", "valid": false, "construct": "\\q", "index": 10},
     {"pattern": "\\1", "valid": false, "construct": "\\1", "index": 0},
     {"pattern": "(a)\\2", "valid": false, "construct": "\\2", "index": 3},
     {"pattern": "(a)(b)\\10", "valid": false, "construct": "\\10", "index": 6},

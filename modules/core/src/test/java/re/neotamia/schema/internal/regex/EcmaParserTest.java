@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntFunction;
 import org.junit.jupiter.api.Test;
 import re.neotamia.schema.testing.GraalJs;
 import re.neotamia.schema.testing.JsonFixtures;
@@ -39,6 +40,18 @@ class EcmaParserTest {
      * The time a pattern of {@link #NAMED} named groups may take, which is the budget of a linear pass over it.
      */
     private static final long NAMED_BUDGET_MILLIS = 1_500;
+
+    /**
+     * The depth of the groups that one name, and one alternative per level, once made the parser exponential: the pattern holds about a hundred code points,
+     * which a client string reaches without meaning to.
+     */
+    private static final int BAR_DEPTH = 30;
+
+    /**
+     * The time such a pattern may take. The parser read one of them in 26 seconds before the clock of the names, so a few dozen milliseconds is the budget of a
+     * pass that costs one comparison per group.
+     */
+    private static final long BAR_BUDGET_MILLIS = 150;
 
     @Test
     void namesTheConstructAndItsIndexOfEveryRefusal() {
@@ -181,6 +194,72 @@ class EcmaParserTest {
         final EcmaNode tree = assertParsesWithin(pattern.toString(), NAMED_BUDGET_MILLIS);
 
         assertEquals(2 * NAMED, assertInstanceOf(EcmaNode.Disjunction.class, tree).alternatives().getFirst().terms().size(), "every group and every reference");
+    }
+
+    @Test
+    void readsOneNameUnderAnUnnamedGroupAndOneBarPerLevelInLinearTime() {
+        assertParsesWithin(oneNameLevels("(?:", BAR_DEPTH), BAR_BUDGET_MILLIS);
+        assertParsesWithin(oneNameLevels("(?:", NAMED), NAMED_BUDGET_MILLIS);
+    }
+
+    @Test
+    void readsOneNameUnderACapturingGroupAndOneBarPerLevelInLinearTime() {
+        assertParsesWithin(oneNameLevels("(", BAR_DEPTH), BAR_BUDGET_MILLIS);
+        assertParsesWithin(oneNameLevels("(", NAMED), NAMED_BUDGET_MILLIS);
+    }
+
+    @Test
+    void readsOneNamePerLevelAndOneBarPerLevelInLinearTime() {
+        assertParsesWithin(oneNameAbove(EcmaParserTest::namedLevels, BAR_DEPTH, "|)"), BAR_BUDGET_MILLIS);
+        assertParsesWithin(oneNameAbove(EcmaParserTest::namedLevels, NAMED, "|)"), NAMED_BUDGET_MILLIS);
+    }
+
+    @Test
+    void readsThreeBarsPerLevelInLinearTime() {
+        assertParsesWithin(oneNameLevels("(?:", BAR_DEPTH, "|||)"), BAR_BUDGET_MILLIS);
+        assertParsesWithin(oneNameLevels("(?:", NAMED, "|||)"), NAMED_BUDGET_MILLIS);
+    }
+
+    /**
+     * Builds the pattern that one name, and one alternative per level, once made exponential: the name sits at the bottom of a nest of groups, and every level
+     * writes an alternative and closes right after it.
+     *
+     * @param opening the text of one level that opens a group
+     * @param depth the number of levels
+     * @return the pattern
+     */
+    private static String oneNameLevels(String opening, int depth) {
+        return oneNameLevels(opening, depth, "|)");
+    }
+
+    private static String oneNameLevels(String opening, int depth, String closing) {
+        return oneNameAbove(levels -> opening.repeat(levels), depth, closing);
+    }
+
+    /**
+     * Puts one name at the bottom of the groups that {@code opening} builds for the depth.
+     *
+     * @param opening the groups of the nest, for the depth
+     * @param depth the number of levels
+     * @param closing the text of one level that closes its group
+     * @return the pattern
+     */
+    private static String oneNameAbove(IntFunction<String> opening, int depth, String closing) {
+        return opening.apply(depth) + "(?<a>x)" + closing.repeat(depth);
+    }
+
+    /**
+     * Builds one named group per level, each holding the next.
+     *
+     * @param depth the number of levels
+     * @return the pattern
+     */
+    private static String namedLevels(int depth) {
+        final StringBuilder pattern = new StringBuilder();
+        for (int index = 0; index < depth; index++) {
+            pattern.append("(?<n").append(index).append('>');
+        }
+        return pattern.toString();
     }
 
     @Test

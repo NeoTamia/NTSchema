@@ -20,8 +20,8 @@ import java.util.Arrays;
  *
  * <p>
  * The tables were checked against the engine of the tests, name by name: every name below is accepted by {@code new RegExp} in Unicode mode, and the names that
- * ECMA-262 does not hold, the two scripts that name no single script, {@code Hrkt} and {@code Katakana_Or_Hiragana}, and the aliases of the nineteen properties
- * above, are refused by it too.
+ * ECMA-262 does not hold, the two scripts that name no single script, {@code Hrkt} and {@code Katakana_Or_Hiragana}, and the aliases of the twenty-five
+ * properties above, are refused by it too.
  *
  * <p>
  * Every name is case sensitive, as ECMA-262 reads them: {@code \p{lu}} and {@code \p{Script=latn}} are syntax errors.

@@ -12,6 +12,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 import org.junit.jupiter.api.Test;
 import re.neotamia.schema.testing.GraalJs;
 
@@ -58,11 +59,49 @@ class EcmaIdentifierTest {
     }
 
     @Test
-    void agreesWithTheEngineOnTheCharactersOfTheEdition() {
-        for (int codePoint : new int[]{0x10D50, 0x1E5D0, 0x16D40, 0x11BC0, 0x0041, 0x00E9, 0x2118, 0x2E2F}) {
-            assertEquals(GraalJs.isValid("(?<" + escape(codePoint) + ">x)"), EcmaIdentifier.isStart(codePoint),
-                    "the engine and the table agree on the character U+" + Integer.toHexString(codePoint).toUpperCase() + " of a name");
+    void agreesWithTheEngineOnTheBoundsOfEveryRange() {
+        int checked = 0;
+        for (int[] table : new int[][]{EcmaIdentifier.START, EcmaIdentifier.CONTINUE}) {
+            for (int value : table) {
+                for (int delta = -1; delta <= 1; delta++) {
+                    final int codePoint = value + delta;
+                    if (codePoint < 0 || codePoint > 0x10FFFF) continue;
+                    assertSameVerdict(codePoint);
+                    checked++;
+                }
+            }
         }
+        assertTrue(checked > 8_000, "both tables are checked on the bounds of every range, " + checked + " code points");
+    }
+
+    @Test
+    void agreesWithTheEngineOnTheFirstPlanesAndASample() {
+        for (int codePoint = 0; codePoint < 0x3000; codePoint++) {
+            assertSameVerdict(codePoint);
+        }
+        final Random random = new Random(20261228L);
+        for (int draw = 0; draw < 4_096; draw++) {
+            assertSameVerdict(random.nextInt(0x110000));
+        }
+    }
+
+    /**
+     * Checks one code point as the start of a name, as the rest of a name, and as the literal character of a name, against the engine of the tests.
+     *
+     * @param codePoint the code point to check
+     */
+    private static void assertSameVerdict(int codePoint) {
+        if (codePoint >= 0xD800 && codePoint <= 0xDFFF) return;
+        final String escaped = escape(codePoint);
+        final String literal = new String(Character.toChars(codePoint));
+        final String name = "U+" + Integer.toHexString(codePoint).toUpperCase();
+        assertEquals(GraalJs.isValid("(?<" + escaped + ">x)"), EcmaIdentifier.isStart(codePoint),
+                "the engine and the table agree that " + name + " starts a name");
+        assertEquals(GraalJs.isValid("(?<a" + escaped + ">x)"), EcmaIdentifier.isPart(codePoint),
+                "the engine and the table agree that " + name + " continues a name");
+        final String literalForm = "(?<a" + literal + ">x)";
+        assertEquals(GraalJs.isValid(literalForm), EcmaParser.isValid(literalForm),
+                "the parser and the engine agree on the literal " + name + ", which a structural character turns into another pattern");
     }
 
     private static String escape(int codePoint) {

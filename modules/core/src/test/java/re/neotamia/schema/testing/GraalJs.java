@@ -2,7 +2,9 @@ package re.neotamia.schema.testing;
 
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.graalvm.polyglot.Context;
+import org.graalvm.polyglot.PolyglotException;
 import org.graalvm.polyglot.Source;
 import org.graalvm.polyglot.Value;
 
@@ -47,6 +49,14 @@ public final class GraalJs {
     private static final Value COMPILE = CONTEXT
             .eval(Source.create("js", "(pattern) => { const regexp = new RegExp(pattern, 'u'); return (text) => regexp.test(text); }"));
 
+    /**
+     * The assertion that the engine raises on a valid pattern, which is a bug of the engine and not a verdict: it names what the reader of a failure has to
+     * know, so that a corpus row never hides one behind a crash of the oracle.
+     */
+    private static final String ASSERTION = "GraalJS 25.0.1 raised an AssertionError in JSRegexParser.canBothParticipate, its duplicate name check, on this valid "
+            + "pattern, which repeats a group name across the alternatives of a quantified group. The bug is the engine's, so the case belongs to the tests of the "
+            + "engine and never to a row of the corpus: ";
+
     static {
         Runtime.getRuntime().addShutdownHook(new Thread(GraalJs::close, "graal-js"));
     }
@@ -61,9 +71,11 @@ public final class GraalJs {
      */
     public static boolean isValid(String pattern) {
         Objects.requireNonNull(pattern, "The pattern must not be null.");
-        synchronized (CONTEXT) {
-            return IS_VALID.execute(pattern).asBoolean();
-        }
+        return run(pattern, () -> {
+            synchronized (CONTEXT) {
+                return IS_VALID.execute(pattern).asBoolean();
+            }
+        });
     }
 
     /**
@@ -76,10 +88,12 @@ public final class GraalJs {
     public static Optional<String> find(String pattern, String text) {
         Objects.requireNonNull(pattern, "The pattern must not be null.");
         Objects.requireNonNull(text, "The text must not be null.");
-        synchronized (CONTEXT) {
-            final Value found = SEARCH.execute(pattern, text);
-            return found.isNull() ? Optional.empty() : Optional.of(found.asString());
-        }
+        return run(pattern, () -> {
+            synchronized (CONTEXT) {
+                final Value found = SEARCH.execute(pattern, text);
+                return found.isNull() ? Optional.empty() : Optional.of(found.asString());
+            }
+        });
     }
 
     /**
@@ -90,9 +104,39 @@ public final class GraalJs {
      */
     public static EcmaRegExp compile(String pattern) {
         Objects.requireNonNull(pattern, "The pattern must not be null.");
-        synchronized (CONTEXT) {
-            return new EcmaRegExp(COMPILE.execute(pattern));
+        return run(pattern, () -> {
+            synchronized (CONTEXT) {
+                return new EcmaRegExp(COMPILE.execute(pattern));
+            }
+        });
+    }
+
+    /**
+     * Runs a call of the engine, and reports the assertion it raises on some valid patterns as the bug of the engine that it is.
+     *
+     * @param pattern the pattern of the call, for the message
+     * @param call the call of the engine
+     * @param <T> the result of the call
+     * @return the result of the call
+     */
+    private static <T> T run(String pattern, Supplier<T> call) {
+        try {
+            return call.get();
+        } catch (PolyglotException cause) {
+            if (!isAssertionOfTheEngine(cause)) throw cause;
+            throw new AssertionError(ASSERTION + pattern, cause);
         }
+    }
+
+    /**
+     * Tells whether the engine failed with the assertion of its duplicate name check, which is a bug of the engine: an internal error whose message names the
+     * assertion, since the guest sees it as a {@link PolyglotException}.
+     *
+     * @param cause the failure of the engine
+     * @return whether it is the assertion of the engine
+     */
+    private static boolean isAssertionOfTheEngine(PolyglotException cause) {
+        return cause.isInternalError() && String.valueOf(cause.getMessage()).contains("AssertionError");
     }
 
     /**
