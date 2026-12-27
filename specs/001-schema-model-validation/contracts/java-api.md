@@ -8,7 +8,10 @@ General conventions:
 
 - No public parameter nor return is `null`, unless explicitly mentioned (`@Nullable` in the Javadoc). A
   forbidden `null` argument throws `NullPointerException` (programming error).
-- The returned collections are unmodifiable. The collections passed as arguments are copied.
+- The returned collections are unmodifiable. The collections passed as arguments are copied: at the call, or at
+  `build()` for a JSON value given to a schema builder (a default value, an example, an extension, a constant), so a
+  change made to it before `build()` is kept. The value given to `Validator.validate` is the exception: it is
+  read in place and must not be modified during the call.
 - The built objects are immutable and thread-safe; the builders are not.
 - A model inconsistency throws `InvalidSchemaException` (at the `build()` of a shape or of the document). A
   non-conforming value **never** throws an exception.
@@ -242,7 +245,7 @@ Output rules: [json-schema-output.md](json-schema-output.md).
 public final class Validator {
     public static Validator of(SchemaDocument document);
     public static Validator of(SchemaDocument document, ValidationOptions options);
-    /** Never throws an exception because of data. */
+    /** Never throws an exception because of data, as long as it is not modified during the call. */
     public ValidationReport validate(@Nullable Object data);
 }
 
