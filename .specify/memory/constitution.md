@@ -67,8 +67,9 @@ The schema model and the format of the validation report are the contract consum
 
 ## Development flow
 
-- One branch per spec, starting from `dev`, and every PR targets `dev`; release-please opens the release PR on
-  `dev`, and its merge brings the release into `main`. Conventional commits.
+- One branch per spec, starting from `dev`, and every PR targets `dev`, except a hotfix, which starts from
+  `main` and is merged into `main` and `dev`; release-please opens the release PR on `dev`, and its merge brings
+  the release into `main`. Conventional commits.
 - In 0.x, a break of the contract is allowed if it is marked `!` and announced to the integrators (NTConfig)
   by an update of their spec or of their roadmap.
 - The specs live in `specs/`. The roadmap that links NTSchema, NTConfig and night-config is

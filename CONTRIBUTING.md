@@ -653,6 +653,7 @@ git push origin feature/newfeature
 ```
 
 Once you've committed and pushed all of your changes to GitHub, go to the page for your fork on GitHub, select your development branch, and click the pull request button.
+Select `dev` as the base branch: every pull request targets `dev`, except a hotfix (see "Branches usage" above).
 If you need to make any adjustments to your pull request, just push the updates to your branch.
 Your pull request will automatically track the changes on your development branch and update.
 
@@ -674,17 +675,17 @@ If a maintainer asks you to "rebase" your PR, they're saying that a lot of code 
 To update your forked repository, follow these steps:
 
 ```bash
-# Fetch upstream main and merge with your repo's main branch
+# Fetch upstream dev and merge with your repo's dev branch
 git fetch upstream
-git checkout main
-git merge upstream/main
+git checkout dev
+git merge upstream/dev
 
 # If there were any new commits, rebase your development branch
 git checkout feature/newfeature
-git rebase main
+git rebase dev
 ```
 
-If too much code has changed for git to automatically apply your branches changes to the new **main**, you will need to manually resolve the merge conflicts yourself.
+If too much code has changed for git to automatically apply your branches changes to the new **dev**, you will need to manually resolve the merge conflicts yourself.
 
 Once your new branch has no conflicts and works correctly, you can override your old branch using this command:
 
