@@ -1,7 +1,8 @@
 # Contract: core Java API (additions of spec 002)
 
 Extends [the API contract of spec 001](../../001-schema-model-validation/contracts/java-api.md), whose general
-conventions hold (no `null` unless marked `@Nullable`, unmodifiable returned collections, copied arguments,
+conventions hold (no `null` unless marked `@Nullable`, unmodifiable returned collections, copied arguments
+except the value `Validator.validate` reads in place,
 immutable built objects, `InvalidSchemaException` at `build()`, a setter called twice keeps its last value,
 a list-valued method appends). The signatures below are normative; everything else, `internal` included, is
 not an API. Decisions: [research.md](../research.md) R1 to R5, R7, R13, R15.
