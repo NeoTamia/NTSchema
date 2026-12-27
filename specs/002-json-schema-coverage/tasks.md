@@ -78,6 +78,16 @@ Found while preparing this list. None awaits a decision.
   `internal/Patterns`, which keeps the whitelist of spec 001 until phase 5. Decision: phase 4 tests use
   patterns inside that whitelist; the translator of phase 5 (T098), stacked on phase 4, widens `pattern` and `patternProperties` at once
   through that entry point.
+- **G5, the Unicode version of the `regex` syntax (user decision, 2026-12-28).** R16 and R21 pinned every
+  table to UCD 15.0.0, the version of the JDK 21 toolchain, while the oracle of the syntax, GraalJS 25.0.1,
+  implements Unicode 16.0: a verdict on a property name or on a group name would then have depended on the
+  runtime. Decision of the user: the **syntax** level follows Unicode 16.0, the version of the reference
+  engine. `EcmaProperties` and the new `EcmaIdentifier` are generated from the 16.0.0
+  `PropertyAliases.txt`, `PropertyValueAliases.txt` and `DerivedCoreProperties.txt`, committed under the test
+  resources with the licence header they are published with, so the verdict of `regex` no longer depends on
+  the JDK; the seven scripts of 16.0 are accepted and the five of 17.0 stay refused. The **membership** tables
+  of the translator (R18, phase 5) stay at UCD 15.0.0, and a property the translator has no table for is
+  refused by the translator, which the patterns contract allows. Recorded in R24.
 - **G4, the `xn--` hostname cases.** Suite 1.041 tests A-labels in `hostname.json`; phase 3b does not decode
   them (plan, phase 3b). Decision: T056 lists those case descriptions as "deferred to 3c" in
   `FormatsTest`, and T071 removes the list.
@@ -632,9 +642,9 @@ that was red before it, checked against `GraalJs` as the reference:
 - **R-f, `\p{space}`.** Refused, while ECMA-262 2025 names it as an alias of `White_Space`. The binary table is
   rebuilt from the database (R-g) from every field of `PropertyAliases.txt`, which adds `space` and nothing
   else: the other ECMA alias is not missing.
-- **R-g, provenance of the property tables.** `PropertyAliases.txt` and `PropertyValueAliases.txt` of UCD
-  15.0.0 are committed under `modules/core/src/test/resources/ucd/`, with the licence header they are
-  published with. `EcmaPropertiesTest` rebuilds the three tables from them and compares, and checks every name
+- **R-g, provenance of the property tables.** `PropertyAliases.txt`, `PropertyValueAliases.txt` and
+  `DerivedCoreProperties.txt` of UCD 16.0.0 are committed under `modules/core/src/test/resources/ucd/`, with
+  the licence header they are published with (the version follows G5). `EcmaPropertiesTest` rebuilds the three tables from them and compares, and checks every name
   of every table against `GraalJs`, in both directions: the nineteen properties that ECMA-262 2025 does not
   name, and the script of scripts `Hrkt` and `Katakana_Or_Hiragana`, are refused by the engine too.
 - **R-h, quantifier counts.** `a{99999999999999999999,99999999999999999998}` was accepted, since both counts
@@ -644,6 +654,11 @@ that was red before it, checked against `GraalJs` as the reference:
   `\h`, `\G`, `\Z`, `\N{x}` and `(?<a>x)|\k<a>` are rows of `syntax.json` now, with every case of R-b to R-f.
 - **R-j, Javadoc and wording.** `{@code \\p{...}}` rendered two backslashes in `EcmaParser` and
   `EcmaProperty`; the three em dashes of `DslMetadataTest.kt` are gone.
+- **R-k, the Unicode version of the syntax (G5, R24).** The tables of `EcmaProperties` and the new
+  `EcmaIdentifier` are the 16.0.0 ones, the version of the reference engine, so the verdict of a pattern no
+  longer follows the `java.lang.Character` of the JDK. The seven scripts of 16.0 are accepted, the five of
+  17.0 refused, `(?<\u{10D50}>x)` is valid, and `EcmaIdentifierTest` rebuilds the two range tables from
+  `DerivedCoreProperties.txt` and compares them with the engine on the characters of the edition.
 
 **Commit (review round)**: `fix(core): decide the group names of a pattern in one pass`.
 

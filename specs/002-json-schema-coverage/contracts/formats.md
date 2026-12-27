@@ -41,7 +41,7 @@ FR-050, listed in the plan with its RFC rule.
 | `URI_TEMPLATE` | `uri-template` | RFC 6570 §2 (level 4 grammar) | literals without the excluded characters (unless percent-encoded), expressions with an optional operator (`op-reserve` included, as the ABNF allows), variable names of `varchar` with `.` separators, prefix modifier 1 to 9999 without leading zero or explode `*` |
 | `JSON_POINTER` | `json-pointer` | RFC 6901 §3 | `~0` and `~1` the only escapes; the empty text is valid |
 | `RELATIVE_JSON_POINTER` | `relative-json-pointer` | draft-bhutton-relative-json-pointer-00 §3 | a non-negative integer without leading zero, an optional index manipulation (`+n` or `-n`, `n` positive), then a JSON pointer or `#`; in both dialects (research.md R15: a grammar per dialect would make the meaning of a model depend on the dialect; the draft-07 grammar, draft-handrews-relative-json-pointer-01, is a subset, and accepting the index manipulation in draft-07 is a named exception of FR-050) |
-| `REGEX` | `regex` | ECMA-262 2025, `Pattern` in Unicode mode, with its early errors | syntax only: a pattern the translator refuses is still a valid `regex` text ([patterns.md](patterns.md)) |
+| `REGEX` | `regex` | ECMA-262 2025, `Pattern` in Unicode mode, with its early errors, at the Unicode version of the reference engine, 16.0 (research.md R24) | syntax only: a pattern the translator refuses is still a valid `regex` text ([patterns.md](patterns.md)) |
 
 ## Unicode data
 

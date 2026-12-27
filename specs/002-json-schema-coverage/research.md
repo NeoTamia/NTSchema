@@ -589,7 +589,9 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
   invalid escape in Unicode mode, a duplicate group name in one alternative, a quantifier on an assertion).
   It produces a syntax tree with the position of every node (an index in code points). The `regex` format
   (R15) is "the parser accepts the text"; the patterns (R18) are "the parser accepts it and the translator
-  can express every node".
+  can express every node". The Unicode version of the syntax is the one of the reference engine, 16.0 (R24):
+  the property names and the characters a group name holds come from tables of that version, not from the
+  JDK.
 - **Rationale**: the edge case of the spec ("a valid ECMA-262 expression that FR-031 cannot translate is
   still a valid `regex` text") needs a syntax check independent of the translation, and a tree lets the
   translator name the construct and its position (FR-031).
@@ -758,8 +760,10 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
     files themselves. One engine serves three oracles: the matches of SC-005 (a pattern and a text
     corpus, compared with the translation of R18 for every accepted pattern, and a refusal by R18 checked to
     name a construct), the `regex` format (`new RegExp(p, "u")` throws exactly when R17 refuses), and the
-    patterns of networknt. The differential corpora only use code points whose properties are the same in
-    UCD 15.0.0 and in the Unicode version of GraalJS. Refused: Rhino and Nashorn (incomplete ES2018+ regular expressions: lookbehind,
+    patterns of networknt. The syntax tables (the names of the properties, the characters of a group name)
+    are generated from UCD 16.0.0, the version of the engine (R24), so the oracle and R17 agree by
+    construction; the differential corpora of the memberships only use code points whose properties are the
+    same in UCD 15.0.0 (R18) and in 16.0.0, the version of GraalJS. Refused: Rhino and Nashorn (incomplete ES2018+ regular expressions: lookbehind,
     property escapes, named groups), Joni (Oniguruma semantics, ECMAScript syntax only approximated),
     J2V8/Javet (native V8 binaries per platform), an external Node.js process (not reproducible offline).
   - **Format corpora (SC-004)**: per format, the valid and invalid examples of its RFC (copied with the
@@ -865,10 +869,26 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
 - **Rationale**: the brief ("the 002 design does not block spec 003").
 - **Alternatives**: none; this entry is a check, not a choice.
 
-## R24. Unicode versions and the toolchain
+## R24. Unicode versions: the syntax level and the membership level
 
-- **Decision**: the tests run on the JDK 21 toolchain (Unicode 15.0), and every embedded table is generated
-  from UCD 15.0.0. A test asserts the Unicode version the JDK reports (through a code point assigned in 15.0
-  and not before) so that a toolchain change makes the drift visible instead of silent.
-- **Rationale**: R16 and R18 combine JDK data and embedded data; they agree only on one version.
-- **Alternatives**: following the newest UCD (refused: it would disagree with the JDK 21 data the core reads).
+- **Decision (user, 2026-12-28)**: the **syntax** level of a pattern follows **Unicode 16.0**, the version of
+  the reference engine (R21: GraalJS 25.0.1). The verdict of the `regex` format, the patterns the reader
+  accepts and the early errors of R17 depend on that version and on nothing else: the names of `\p{…}` are
+  the tables of `EcmaProperties` and the characters a group name holds are the ranges of `EcmaIdentifier`,
+  both generated from the 16.0.0 files of the Unicode Character Database committed under the test resources.
+  A verdict is therefore the same whatever JDK the application runs on (JDK 21 assigns Unicode 15.0, JDK 25
+  assigns 16.0, and a validator cannot depend on that). The seven scripts of 16.0 (`Garay`, `Gurung_Khema`,
+  `Kirat_Rai`, `Ol_Onal`, `Sunuwar`, `Todhri`, `Tulu_Tigalari`, with their short names) are accepted; the five
+  of 17.0 (`Sidt`, `Tols`, `Berf`, `Tayo`, `Chis`) are refused, as the engine refuses them.
+- **The membership is a separate matter**: which code points a property covers belongs to the translator of
+  R18, which reads the data of its milestone (UCD 15.0.0 today) and may refuse a property it has no table
+  for. The patterns contract reads that refusal as the "refused" outcome, not as a syntax error, so a
+  `regex` text can be valid while the same text as a `pattern` is refused with the construct named.
+- **Rationale**: the oracle of the syntax is the engine, and a syntax verdict that followed the JDK would
+  change with the runtime of the application.
+- **The toolchain** stays JDK 21, and the tables the IDN formats read (R16) stay at UCD 15.0.0: a test asserts
+  the Unicode version the JDK reports (through a code point assigned in 15.0 and not before), so that a
+  toolchain change makes the drift of the *membership* data visible instead of silent.
+- **Alternatives**: following the JDK (refused: a `regex` text would be valid on one machine and refused on
+  another); keeping the syntax at 15.0.0 and refusing the scripts of 16.0 (refused by the user: the reference
+  engine is the oracle).

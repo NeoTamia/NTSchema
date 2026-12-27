@@ -30,6 +30,11 @@ import java.util.function.Consumer;
  * is the rule of ECMA-262 2025, and a pattern of a hundred thousand named groups costs a hundred thousand steps.
  *
  * <p>
+ * The Unicode version of the verdict is the one of the reference engine, 16.0.0 (research.md R24): the property names are the tables of {@link EcmaProperties}
+ * and the characters of a group name the ranges of {@link EcmaIdentifier}, both generated from that version of the Unicode Character Database, so a pattern
+ * reads the same whatever JDK the application runs on.
+ *
+ * <p>
  * The parser accepts a text as it is, without translating anything: a pattern that is valid ECMA-262 but that {@code java.util.regex} cannot express with the
  * same meaning is valid here, and the translation reports it.
  */
@@ -44,24 +49,6 @@ public final class EcmaParser {
      * The characters that an identity escape may name in Unicode mode.
      */
     private static final String SYNTAX_CHARACTERS = "^$\\.*+?()[]{}|";
-
-    private static final int ZERO_WIDTH_NON_JOINER = 0x200C;
-    private static final int ZERO_WIDTH_JOINER = 0x200D;
-
-    /**
-     * The vertical tilde, a letter of the general category Lm that ECMA-262 2025 does not admit in a name, since it is also a Pattern_Syntax character.
-     */
-    private static final int VERTICAL_TILDE = 0x2E2F;
-
-    /**
-     * The code points of Other_ID_Start, the ones that UCD 15.0.0 adds to the start of an identifier beyond the letters and the letter numbers.
-     */
-    private static final int[] OTHER_ID_START = {0x1885, 0x1886, 0x2118, 0x212E, 0x309B, 0x309C};
-
-    /**
-     * The code points of Other_ID_Continue, the ones that UCD 15.0.0 adds to the rest of an identifier beyond the marks and the connector punctuation.
-     */
-    private static final int[] OTHER_ID_CONTINUE = {0x00B7, 0x0387, 0x1369, 0x136A, 0x136B, 0x136C, 0x136D, 0x136E, 0x136F, 0x1370, 0x1371, 0x19DA};
 
     private final int[] codePoints;
 
@@ -372,7 +359,7 @@ public final class EcmaParser {
                 codePoint = character;
                 next = cursor + 1;
             }
-            if (first ? !isIdentifierStart(codePoint) : !isIdentifierPart(codePoint)) {
+            if (first ? !EcmaIdentifier.isStart(codePoint) : !EcmaIdentifier.isPart(codePoint)) {
                 final int close = indexOf('>', cursor);
                 throw syntax(close < 0 ? string(cursor, length) : string(cursor, close), cursor, "a group name is an identifier");
             }
@@ -767,42 +754,6 @@ public final class EcmaParser {
 
     private static boolean isSyntaxCharacter(int codePoint) {
         return SYNTAX_CHARACTERS.indexOf(codePoint) >= 0 || codePoint == '/';
-    }
-
-    /**
-     * Tells whether a code point starts an {@code ID_Start} name of ECMA-262 2025: a letter, {@code $}, {@code _}, or one of the six code points of
-     * Other_ID_Start. The vertical tilde is a letter, but a name refuses it, since it is also a Pattern_Syntax character.
-     *
-     * <p>
-     * The predicate of a Java identifier is close to the one of ECMA-262, but it also admits the identifier ignorable characters, which a name refuses.
-     *
-     * @param codePoint the code point to test
-     * @return whether the code point starts a name
-     */
-    private static boolean isIdentifierStart(int codePoint) {
-        if (codePoint == '$' || codePoint == '_') return true;
-        if (codePoint == VERTICAL_TILDE) return false;
-        if (contains(OTHER_ID_START, codePoint)) return true;
-        return Character.isUnicodeIdentifierStart(codePoint) && !Character.isIdentifierIgnorable(codePoint);
-    }
-
-    /**
-     * Tells whether a code point continues an {@code ID_Continue} name of ECMA-262 2025: a code point that starts a name, a digit, a mark, a connector
-     * punctuation, a zero width non joiner or joiner, or one of the twelve code points of Other_ID_Continue.
-     *
-     * @param codePoint the code point to test
-     * @return whether the code point continues a name
-     */
-    private static boolean isIdentifierPart(int codePoint) {
-        return isIdentifierStart(codePoint) || codePoint == ZERO_WIDTH_NON_JOINER || codePoint == ZERO_WIDTH_JOINER || contains(OTHER_ID_CONTINUE, codePoint)
-                || (Character.isUnicodeIdentifierPart(codePoint) && !Character.isIdentifierIgnorable(codePoint));
-    }
-
-    private static boolean contains(int[] codePoints, int codePoint) {
-        for (int candidate : codePoints) {
-            if (candidate == codePoint) return true;
-        }
-        return false;
     }
 
     private static boolean isDigit(int codePoint) {

@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
 import re.neotamia.schema.testing.GraalJs;
 
 /**
- * Checks the three tables of {@link EcmaProperties} against the Unicode Character Database 15.0.0 they are built from, and against the engine of the tests.
+ * Checks the three tables of {@link EcmaProperties} against the Unicode Character Database 16.0.0 they are built from, and against the engine of the tests.
  *
  * <p>
  * The files {@code PropertyAliases.txt} and {@code PropertyValueAliases.txt} of the database are committed next to this test, with the licence header they are
@@ -37,13 +37,15 @@ class EcmaPropertiesTest {
     private static final Set<String> SCRIPT_OF_SCRIPTS = Set.of("Hrkt", "Katakana_Or_Hiragana");
 
     /**
-     * The nineteen binary properties of the database that ECMA-262 2025 does not name: the deprecated ones, {@code Hyphen} and {@code Gr_Link}, the ones whose
-     * value the database derives from other properties, {@code CE}, {@code Comp_Ex}, {@code NFD_QC}, {@code NFKD_QC} and {@code XO_*}, and the contributory
-     * ones of the general categories, {@code O*} and {@code Other_*}. The engine refuses them too, which {@link #refusesTheBinaryPropertyThatNoTableNames()}
-     * checks.
+     * The twenty-five binary properties of the database that ECMA-262 2025 does not name: the deprecated ones, {@code Hyphen}, {@code Gr_Link}, {@code IDSU},
+     * {@code ID_Compat_Math_Start} and {@code ID_Compat_Math_Continue}, the ones whose value the database derives from other properties, {@code CE},
+     * {@code Comp_Ex}, {@code NFD_QC}, {@code NFKD_QC}, {@code MCM} and {@code XO_*}, the contributory ones of the general categories, {@code O*} and
+     * {@code Other_*}, and the two tags of the Unihan database, {@code kEH_NoMirror} and {@code kEH_NoRotate}. The engine refuses them too, which
+     * {@link #refusesTheBinaryPropertiesThatNoTableNames()} checks.
      */
-    private static final Set<String> NOT_BINARY_IN_ECMA262 = Set.of("CE", "Comp_Ex", "Gr_Link", "Hyphen", "NFD_QC", "NFKD_QC", "OAlpha", "ODI", "OGr_Ext",
-            "OIDC", "OIDS", "OLower", "OMath", "OUpper", "PCM", "XO_NFC", "XO_NFD", "XO_NFKC", "XO_NFKD");
+    private static final Set<String> NOT_BINARY_IN_ECMA262 = Set.of("CE", "Comp_Ex", "Gr_Link", "Hyphen", "IDSU", "ID_Compat_Math_Continue",
+            "ID_Compat_Math_Start", "MCM", "NFD_QC", "NFKD_QC", "OAlpha", "ODI", "OGr_Ext", "OIDC", "OIDS", "OLower", "OMath", "OUpper", "PCM", "XO_NFC",
+            "XO_NFD", "XO_NFKC", "XO_NFKD", "kEH_NoMirror", "kEH_NoRotate");
 
     /**
      * The three properties that ECMA-262 2025 names and the database does not, since they are properties of the language, not of the characters.
@@ -123,7 +125,7 @@ class EcmaPropertiesTest {
                 refused++;
             }
         }
-        assertEquals(37, refused, "the nineteen properties ECMA-262 does not name hold 37 aliases, which the tables leave out");
+        assertEquals(45, refused, "the twenty-five properties ECMA-262 does not name hold 45 aliases, which the tables leave out");
     }
 
     @Test
