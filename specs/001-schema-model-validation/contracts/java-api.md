@@ -9,7 +9,7 @@ General conventions:
 - No public parameter nor return is `null`, unless explicitly mentioned (`@Nullable` in the Javadoc). A
   forbidden `null` argument throws `NullPointerException` (programming error).
 - The returned collections are unmodifiable. The collections passed as arguments are copied: at the call, or at
-  `build()` for a JSON value given to a builder (a default value, an example, an extension, a constant), so a
+  `build()` for a JSON value given to a schema builder (a default value, an example, an extension, a constant), so a
   change made to it before `build()` is kept. The value given to `Validator.validate` is the exception: it is
   read in place and must not be modified during the call.
 - The built objects are immutable and thread-safe; the builders are not.
