@@ -286,7 +286,7 @@ public final class Anomaly {
     public static final class Builder {
         public Builder alternative(int index, List<Anomaly> anomalies); // appends; indexes strictly increasing
         public Builder selection(Selection selection);
-        public Builder keyword(String keyword);                         // not null nor empty; line breaks become spaces
+        public Builder keyword(String keyword);                         // not null nor blank; line breaks become spaces
     }
 }
 
