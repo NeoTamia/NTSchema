@@ -105,7 +105,7 @@ class DslMetadataTest {
      * of the block that contains it. The shadowing is a compilation rule and cannot be asserted here:
      * `obj { property("a", schema { nullable = true; string() }) }` does not compile, the compiler answering
      * that `var nullable` cannot be called with an implicit receiver. What is asserted is the way the metadata
-     * of an inner shape is written — the trailing block of its factory — and that it stays on that shape.
+     * of an inner shape is written in the trailing block of its factory, and that it stays on that shape.
      */
     @Test
     fun writesTheMetadataOfAnInnerShapeOnThatShapeOnly() {
@@ -118,8 +118,8 @@ class DslMetadataTest {
     /**
      * The guard of the scoping the test above cannot assert: the compiler only hides the members of an outer
      * scope from a receiver whose class carries a marker, so each scope of the contract must carry
-     * [SchemaDsl], and [SchemaDsl] must itself be a marker. The compile-time rule — a block does not see the
-     * members of an outer scope — is then guaranteed by `@DslMarker`, which the compiler enforces; this test
+     * [SchemaDsl], and [SchemaDsl] must itself be a marker. The compile-time rule, that a block does not see
+     * the members of an outer scope, is then guaranteed by `@DslMarker`, which the compiler enforces; this test
      * only guards the annotations it relies on.
      *
      * `@DslMarker` has a binary retention: it is written in the class file of [SchemaDsl] as an invisible

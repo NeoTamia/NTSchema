@@ -4,7 +4,7 @@ package re.neotamia.schema.internal.regex;
  * The Unicode property that a property escape names.
  *
  * <p>
- * Not an API. {@code \\p{General_Category=Lu}}, {@code \\p{sc=Latn}}, {@code \\p{scx=Greek}} and {@code \\p{Alphabetic}} name three kinds of property, and the
+ * Not an API. {@code \p{General_Category=Lu}}, {@code \p{sc=Latn}}, {@code \p{scx=Greek}} and {@code \p{Alphabetic}} name three kinds of property, and the
  * value is kept as the pattern writes it, an alias included: the translator resolves it against the tables of the Unicode Character Database, and the parser
  * refuses an unknown name before that (research.md R17).
  *
@@ -18,7 +18,7 @@ public record EcmaProperty(Kind kind, String value) {
      */
     public enum Kind {
 
-        /** {@code General_Category}, which the bare form {@code \\p{Lu}} also names. */
+        /** {@code General_Category}, which the bare form {@code \p{Lu}} also names. */
         GENERAL_CATEGORY,
 
         /** {@code Script}. */

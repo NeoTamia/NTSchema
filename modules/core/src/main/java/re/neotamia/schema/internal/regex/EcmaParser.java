@@ -3,8 +3,11 @@ package re.neotamia.schema.internal.regex;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * The parser of the ECMA-262 2025 {@code Pattern} grammar in Unicode mode, which decides the syntax of a JSON Schema pattern and of a {@code regex} text.
@@ -19,6 +22,12 @@ import java.util.Objects;
  * The grammar is read iteratively: groups nest through an explicit stack, so a pattern nested a hundred thousand levels deep is read in constant stack space,
  * which a JSON Schema author can reach without meaning to. The positions are indexes in code points, not in UTF-16 units, and an escape is decoded as it is
  * read: a surrogate pair names one code point.
+ *
+ * <p>
+ * A group name is decided in one pass. The names that the alternative being read declares, the ones its closed groups left there, and the ones its enclosing
+ * alternatives hold, form a frontier that a set answers in constant time; a name leaves it when the alternative it sits in starts another branch, and the
+ * pattern is refused when a name joins a frontier that already holds it. Two groups of one name therefore conflict exactly when a value can match both, which
+ * is the rule of ECMA-262 2025, and a pattern of a hundred thousand named groups costs a hundred thousand steps.
  *
  * <p>
  * The parser accepts a text as it is, without translating anything: a pattern that is valid ECMA-262 but that {@code java.util.regex} cannot express with the
@@ -39,15 +48,30 @@ public final class EcmaParser {
     private static final int ZERO_WIDTH_NON_JOINER = 0x200C;
     private static final int ZERO_WIDTH_JOINER = 0x200D;
 
+    /**
+     * The vertical tilde, a letter of the general category Lm that ECMA-262 2025 does not admit in a name, since it is also a Pattern_Syntax character.
+     */
+    private static final int VERTICAL_TILDE = 0x2E2F;
+
+    /**
+     * The code points of Other_ID_Start, the ones that UCD 15.0.0 adds to the start of an identifier beyond the letters and the letter numbers.
+     */
+    private static final int[] OTHER_ID_START = {0x1885, 0x1886, 0x2118, 0x212E, 0x309B, 0x309C};
+
+    /**
+     * The code points of Other_ID_Continue, the ones that UCD 15.0.0 adds to the rest of an identifier beyond the marks and the connector punctuation.
+     */
+    private static final int[] OTHER_ID_CONTINUE = {0x00B7, 0x0387, 0x1369, 0x136A, 0x136B, 0x136C, 0x136D, 0x136E, 0x136F, 0x1370, 0x1371, 0x19DA};
+
     private final int[] codePoints;
+
     private final int length;
     private final Deque<Frame> frames = new ArrayDeque<>();
-    private final List<Step> path = new ArrayList<>();
     private final List<Reference> references = new ArrayList<>();
-    private final List<NameUse> names = new ArrayList<>();
+    private final Set<String> frontier = new HashSet<>();
+    private final Set<String> declared = new HashSet<>();
     private int position;
     private int captures;
-    private int disjunctions;
 
     private EcmaParser(String pattern) {
         this.codePoints = pattern.codePoints().toArray();
@@ -82,8 +106,7 @@ public final class EcmaParser {
     }
 
     private EcmaNode run() {
-        frames.push(new Frame(0, 0, 0, false, 0, null, EcmaNode.Modifiers.NONE, null));
-        path.add(new Step(0, 0));
+        frames.push(new Frame(0, 0, false, 0, null, EcmaNode.Modifiers.NONE, null));
         while (position < length) {
             final int character = codePoints[position];
             switch (character) {
@@ -112,7 +135,6 @@ public final class EcmaParser {
         }
         if (frames.size() > 1) throw syntax("(", frames.peek().index, "a group is not closed");
         final Frame root = frames.pop();
-        path.removeLast();
         finishAlternative(root);
         validate();
         return new EcmaNode.Disjunction(0, List.copyOf(root.alternatives));
@@ -268,7 +290,7 @@ public final class EcmaParser {
     }
 
     /**
-     * Reads a Unicode property escape, {@code \\p{…}} or {@code \\P{…}}.
+     * Reads a Unicode property escape, {@code \p{…}} or {@code \P{…}}.
      */
     private EcmaProperty readProperty(int start) {
         if (start + 2 >= length || codePoints[start + 2] != '{') {
@@ -309,7 +331,7 @@ public final class EcmaParser {
     }
 
     /**
-     * Reads {@code \\k<name>}: the name may name a group that the pattern has not read yet.
+     * Reads {@code \k<name>}: the name may name a group that the pattern has not read yet.
      */
     private void readNamedReference(int start) {
         if (start + 2 >= length || codePoints[start + 2] != '<') throw syntax("\\k", start, "a named backreference is written with a braced name");
@@ -340,6 +362,9 @@ public final class EcmaParser {
             final int codePoint;
             final int next;
             if (character == '\\') {
+                if (cursor + 1 >= length || codePoints[cursor + 1] != 'u') {
+                    throw syntax(string(cursor, Math.min(cursor + 2, length)), cursor, "a group name escapes a code point with `u`");
+                }
                 final UnicodeEscape escape = readUnicodeEscape(cursor);
                 codePoint = escape.codePoint;
                 next = escape.next;
@@ -371,7 +396,7 @@ public final class EcmaParser {
     }
 
     /**
-     * Reads the letter of a {@code \\c} escape and returns the control character it names.
+     * Reads the letter of a {@code \c} escape and returns the control character it names.
      */
     private int controlEscape(int start) {
         final int letter = start + 2;
@@ -383,7 +408,7 @@ public final class EcmaParser {
     }
 
     /**
-     * Reads the two hexadecimal digits of a {@code \\x} escape.
+     * Reads the two hexadecimal digits of a {@code \x} escape.
      */
     private int hexadecimalEscape(int start) {
         final int first = start + 2;
@@ -499,7 +524,7 @@ public final class EcmaParser {
         while (cursor < length) {
             final int character = codePoints[cursor];
             if (character == ':') {
-                if (removing && !removedIgnoreCase && !removedMultiline && !removedDotAll) {
+                if (removing && !ignoreCase && !multiline && !dotAll && !removedIgnoreCase && !removedMultiline && !removedDotAll) {
                     throw new EcmaSyntaxException(construct.toString(), start, "a `-` removes at least one modifier");
                 }
                 position = cursor + 1;
@@ -535,24 +560,36 @@ public final class EcmaParser {
     }
 
     private void pushGroup(int start, boolean capturing, int number, String name, int nameIndex, EcmaNode.Modifiers modifiers) {
-        final int disjunction = disjunctions++;
-        if (name != null) names.add(new NameUse(name, List.copyOf(path), nameIndex));
-        frames.push(new Frame(start, disjunction, position, capturing, number, name, modifiers, null));
-        path.add(new Step(disjunction, 0));
+        final Frame frame = frame();
+        if (name != null) declare(name, nameIndex, frame);
+        frames.push(new Frame(start, position, capturing, number, name, modifiers, null));
     }
 
     private void push(int start, EcmaNode.AssertionKind assertion) {
-        frames.push(new Frame(start, disjunctions++, position, false, 0, null, frame().modifiers, assertion));
-        path.add(new Step(frames.peek().disjunction, 0));
+        frames.push(new Frame(start, position, false, 0, null, frame().modifiers, assertion));
+    }
+
+    /**
+     * Declares the name of a group in the alternative its frame is reading: the frontier holds the names of that alternative, of the groups their closed
+     * alternatives left there, and of every enclosing alternative, so a name the frontier already holds is one that a value can match twice.
+     *
+     * @param name the decoded name
+     * @param nameIndex the index of its first code point in the pattern
+     * @param frame the frame the group is written in
+     */
+    private void declare(String name, int nameIndex, Frame frame) {
+        if (!frontier.add(name)) throw syntax(name, nameIndex, "a group name is used twice on one path");
+        declared.add(name);
+        frame.addName(name);
     }
 
     private void closeGroup() {
         if (frames.size() == 1) throw syntax(")", position, "a group is closed without being opened");
         final Frame frame = frames.pop();
-        path.removeLast();
         finishAlternative(frame);
         final EcmaNode.Disjunction body = new EcmaNode.Disjunction(frame.bodyIndex, List.copyOf(frame.alternatives));
         position++;
+        frame().absorb(frame, frontier);
         if (frame.assertion != null) {
             append(new EcmaNode.Assertion(frame.index, frame.assertion, body));
         } else {
@@ -563,9 +600,8 @@ public final class EcmaParser {
     private void nextAlternative() {
         final Frame frame = frame();
         finishAlternative(frame);
-        frame.alternative++;
         frame.alternativeStart = position + 1;
-        path.set(path.size() - 1, new Step(frame.disjunction, frame.alternative));
+        frame.release(frontier);
         frame.quantifiable = false;
         frame.lazyAllowed = false;
         position++;
@@ -636,51 +672,52 @@ public final class EcmaParser {
         final int first = cursor;
         while (cursor < length && isDigit(codePoints[cursor])) cursor++;
         if (cursor == first) throw syntax("{", start, "a quantifier is written with digits between braces");
-        final long minimum = decimal(string(first, cursor));
-        long maximum = minimum;
+        final String minimum = string(first, cursor);
+        String maximum = minimum;
         if (cursor < length && codePoints[cursor] == ',') {
             cursor++;
             final int second = cursor;
             while (cursor < length && isDigit(codePoints[cursor])) cursor++;
-            maximum = cursor == second ? UNBOUNDED : decimal(string(second, cursor));
+            maximum = cursor == second ? null : string(second, cursor);
         }
         if (cursor >= length || codePoints[cursor] != '}') throw syntax("{", start, "a quantifier is written with digits between braces");
         final String construct = string(start, cursor + 1);
-        if (maximum != UNBOUNDED && maximum < minimum) throw syntax(construct, start, "a quantifier count is out of order");
-        quantifier(start, cursor + 1, minimum, maximum, construct);
+        if (maximum != null && compareDigits(maximum, minimum) < 0) throw syntax(construct, start, "a quantifier count is out of order");
+        quantifier(start, cursor + 1, decimal(minimum), maximum == null ? UNBOUNDED : decimal(maximum), construct);
     }
 
     /**
-     * Checks the references and the group names of the whole pattern: a reference may precede the group it names, so both are decided once the pattern is read.
+     * Compares two runs of decimal digits by the value they write: the counts saturate before the pattern is checked, so a count is compared as the pattern
+     * writes it, and a leading zero does not change its value.
+     *
+     * @param first the digits of the first count
+     * @param second the digits of the second count
+     * @return a negative number when the first count is the smaller, zero when they are equal, a positive number otherwise
+     */
+    private static int compareDigits(String first, String second) {
+        final String left = withoutLeadingZeros(first);
+        final String right = withoutLeadingZeros(second);
+        if (left.length() != right.length()) return left.length() < right.length() ? -1 : 1;
+        return left.compareTo(right);
+    }
+
+    private static String withoutLeadingZeros(String digits) {
+        int index = 0;
+        while (index + 1 < digits.length() && digits.charAt(index) == '0') index++;
+        return digits.substring(index);
+    }
+
+    /**
+     * Checks the references of the whole pattern: a reference may precede the group it names, so it is decided once every group is read.
      */
     private void validate() {
         for (Reference reference : references) {
             if (reference.name != null) {
-                if (names.stream().noneMatch(name -> name.text.equals(reference.name))) {
-                    throw syntax(reference.source, reference.index, "a named backreference names a group of the pattern");
-                }
+                if (!declared.contains(reference.name)) throw syntax(reference.source, reference.index, "a named backreference names a group of the pattern");
             } else if (reference.number > captures) {
                 throw syntax(reference.source, reference.index, "a backreference names a group of the pattern");
             }
         }
-        for (int later = 1; later < names.size(); later++) {
-            for (int earlier = 0; earlier < later; earlier++) {
-                if (!names.get(later).text.equals(names.get(earlier).text)) continue;
-                if (!conflicts(names.get(earlier).path, names.get(later).path)) continue;
-                throw syntax(names.get(later).text, names.get(later).index, "a group name is used twice on one path");
-            }
-        }
-    }
-
-    /**
-     * Tells whether two paths reach the same alternative of every disjunction they share, in which case a value can match both groups.
-     */
-    private static boolean conflicts(List<Step> first, List<Step> second) {
-        final int shared = Math.min(first.size(), second.size());
-        for (int index = 0; index < shared; index++) {
-            if (first.get(index).alternative != second.get(index).alternative) return false;
-        }
-        return true;
     }
 
     private Frame frame() {
@@ -732,13 +769,40 @@ public final class EcmaParser {
         return SYNTAX_CHARACTERS.indexOf(codePoint) >= 0 || codePoint == '/';
     }
 
+    /**
+     * Tells whether a code point starts an {@code ID_Start} name of ECMA-262 2025: a letter, {@code $}, {@code _}, or one of the six code points of
+     * Other_ID_Start. The vertical tilde is a letter, but a name refuses it, since it is also a Pattern_Syntax character.
+     *
+     * <p>
+     * The predicate of a Java identifier is close to the one of ECMA-262, but it also admits the identifier ignorable characters, which a name refuses.
+     *
+     * @param codePoint the code point to test
+     * @return whether the code point starts a name
+     */
     private static boolean isIdentifierStart(int codePoint) {
-        return codePoint == '$' || codePoint == '_' || Character.isUnicodeIdentifierStart(codePoint);
+        if (codePoint == '$' || codePoint == '_') return true;
+        if (codePoint == VERTICAL_TILDE) return false;
+        if (contains(OTHER_ID_START, codePoint)) return true;
+        return Character.isUnicodeIdentifierStart(codePoint) && !Character.isIdentifierIgnorable(codePoint);
     }
 
+    /**
+     * Tells whether a code point continues an {@code ID_Continue} name of ECMA-262 2025: a code point that starts a name, a digit, a mark, a connector
+     * punctuation, a zero width non joiner or joiner, or one of the twelve code points of Other_ID_Continue.
+     *
+     * @param codePoint the code point to test
+     * @return whether the code point continues a name
+     */
     private static boolean isIdentifierPart(int codePoint) {
-        return codePoint == '$' || codePoint == '_' || codePoint == ZERO_WIDTH_NON_JOINER || codePoint == ZERO_WIDTH_JOINER
-                || Character.isUnicodeIdentifierPart(codePoint);
+        return isIdentifierStart(codePoint) || codePoint == ZERO_WIDTH_NON_JOINER || codePoint == ZERO_WIDTH_JOINER || contains(OTHER_ID_CONTINUE, codePoint)
+                || (Character.isUnicodeIdentifierPart(codePoint) && !Character.isIdentifierIgnorable(codePoint));
+    }
+
+    private static boolean contains(int[] codePoints, int codePoint) {
+        for (int candidate : codePoints) {
+            if (candidate == codePoint) return true;
+        }
+        return false;
     }
 
     private static boolean isDigit(int codePoint) {
@@ -796,7 +860,6 @@ public final class EcmaParser {
     private static final class Frame {
 
         private final int index;
-        private final int disjunction;
         private final int bodyIndex;
         private final boolean capturing;
         private final int number;
@@ -804,16 +867,17 @@ public final class EcmaParser {
         private final EcmaNode.Modifiers modifiers;
         private final EcmaNode.AssertionKind assertion;
         private final List<EcmaNode.Alternative> alternatives = new ArrayList<>();
+        private final Set<String> own = new HashSet<>();
+        private final Set<String> retired = new HashSet<>();
         private List<EcmaNode> terms = new ArrayList<>();
-        private int alternative;
         private int alternativeStart;
         private boolean quantifiable;
         private boolean lazyAllowed;
+        private Names current = Names.EMPTY;
+        private Names everything = Names.EMPTY;
 
-        private Frame(int index, int disjunction, int bodyIndex, boolean capturing, int number, String name, EcmaNode.Modifiers modifiers,
-                EcmaNode.AssertionKind assertion) {
+        private Frame(int index, int bodyIndex, boolean capturing, int number, String name, EcmaNode.Modifiers modifiers, EcmaNode.AssertionKind assertion) {
             this.index = index;
-            this.disjunction = disjunction;
             this.bodyIndex = bodyIndex;
             this.capturing = capturing;
             this.number = number;
@@ -822,15 +886,91 @@ public final class EcmaParser {
             this.assertion = assertion;
             this.alternativeStart = bodyIndex;
         }
+
+        /**
+         * Records a name that a group of this alternative declares.
+         */
+        private void addName(String name) {
+            own.add(name);
+        }
+
+        /**
+         * Takes the names a closed group leaves in this alternative: the group matches nothing without them, whatever branch it took, so a name of a branch it
+         * does not take still conflicts with one that follows the group.
+         */
+        private void absorb(Frame body, Set<String> frontier) {
+            body.retired.forEach(frontier::add);
+            final Names names = body.names();
+            current = Names.concat(current, names);
+            everything = Names.concat(everything, names);
+        }
+
+        /**
+         * The names of every alternative of the frame, and of every group it holds.
+         */
+        private Names names() {
+            return Names.concat(Names.of(own), Names.concat(Names.of(retired), everything));
+        }
+
+        /**
+         * Forgets the names of the alternative this frame has just finished, since a value that takes another branch of the frame matches none of them, and
+         * keeps them for the groups that follow: a value that follows the frame can still match a group of a branch the frame abandons.
+         */
+        private void release(Set<String> frontier) {
+            own.forEach(frontier::remove);
+            retired.addAll(own);
+            own.clear();
+            current.forEach(name -> {
+                frontier.remove(name);
+                retired.add(name);
+            });
+            everything = Names.concat(everything, current);
+            current = Names.EMPTY;
+        }
     }
 
     /**
-     * One step of the path from the root of the pattern to an alternative: the disjunction met, and the alternative taken in it.
-     *
-     * @param disjunction the identity of the disjunction
-     * @param alternative the alternative taken in it
+     * An immutable concatenation of name sets: a group hands every name it holds to its parent in constant time, however deep the pattern nests.
      */
-    private record Step(int disjunction, int alternative) {
+    private static final class Names {
+
+        private static final Names EMPTY = new Names(Set.of(), null, null);
+
+        private final Set<String> names;
+        private final Names left;
+        private final Names right;
+
+        private Names(Set<String> names, Names left, Names right) {
+            this.names = names;
+            this.left = left;
+            this.right = right;
+        }
+
+        private static Names of(Set<String> names) {
+            return names.isEmpty() ? EMPTY : new Names(Set.copyOf(names), null, null);
+        }
+
+        private static Names concat(Names left, Names right) {
+            if (left == EMPTY) return right;
+            if (right == EMPTY) return left;
+            return new Names(Set.of(), left, right);
+        }
+
+        /**
+         * Visits every name once, without recursion, since the concatenation of a pattern that nests is as deep as the pattern.
+         */
+        private void forEach(Consumer<String> action) {
+            final Deque<Names> pending = new ArrayDeque<>();
+            pending.push(this);
+            while (!pending.isEmpty()) {
+                final Names names = pending.pop();
+                if (names.left != null) {
+                    pending.push(names.right);
+                    pending.push(names.left);
+                }
+                names.names.forEach(action);
+            }
+        }
     }
 
     /**
@@ -840,16 +980,6 @@ public final class EcmaParser {
      * @param close the index of the {@code >} that closes it, or -1 when the name is not closed
      */
     private record Name(String text, int close) {
-    }
-
-    /**
-     * The name of a group, and the alternative it sits in, which decides whether two groups of one name can match the same value.
-     *
-     * @param text the decoded name
-     * @param path the disjunctions and alternatives that lead to it
-     * @param index the index of its first code point in the pattern
-     */
-    private record NameUse(String text, List<Step> path, int index) {
     }
 
     /**

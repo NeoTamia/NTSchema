@@ -30,6 +30,16 @@ class EcmaParserTest {
      */
     private static final int DEEP = 100_000;
 
+    /**
+     * The number of named groups, and of references to them, that a pattern may hold without a quadratic cost.
+     */
+    private static final int NAMED = 100_000;
+
+    /**
+     * The time a pattern of {@link #NAMED} named groups may take, which is the budget of a linear pass over it.
+     */
+    private static final long NAMED_BUDGET_MILLIS = 1_500;
+
     @Test
     void namesTheConstructAndItsIndexOfEveryRefusal() {
         for (Map<?, ?> row : corpus()) {
@@ -133,6 +143,47 @@ class EcmaParserTest {
     }
 
     @Test
+    void readsAHundredThousandNestedNamedGroupsInOnePass() {
+        final StringBuilder pattern = new StringBuilder();
+        for (int index = 0; index < NAMED; index++) pattern.append("(?<n").append(index).append('>');
+        pattern.append('a');
+        pattern.append(")".repeat(NAMED));
+
+        final EcmaNode tree = assertParsesWithin(pattern.toString(), NAMED_BUDGET_MILLIS);
+        EcmaNode node = tree;
+        int found = 0;
+        while (node instanceof EcmaNode.Disjunction disjunction) {
+            final EcmaNode atom = assertInstanceOf(EcmaNode.Term.class, disjunction.alternatives().getFirst().terms().getFirst()).atom();
+            if (!(atom instanceof EcmaNode.Group group)) break;
+            found++;
+            node = group.body();
+        }
+        assertEquals(NAMED, found, "every named group of the nest is read");
+    }
+
+    @Test
+    void readsAHundredThousandFlatNamedGroupsInOnePass() {
+        final StringBuilder pattern = new StringBuilder();
+        for (int index = 0; index < NAMED; index++) pattern.append("(?<n").append(index).append(">)");
+
+        final EcmaNode tree = assertParsesWithin(pattern.toString(), NAMED_BUDGET_MILLIS);
+
+        assertEquals(NAMED, assertInstanceOf(EcmaNode.Disjunction.class, tree).alternatives().getFirst().terms().size(),
+                "every named group of the alternative is read");
+    }
+
+    @Test
+    void readsAHundredThousandNamedReferencesInOnePass() {
+        final StringBuilder pattern = new StringBuilder("(?<n0>)");
+        for (int index = 1; index < NAMED; index++) pattern.append("(?<n").append(index).append(">)");
+        for (int index = 0; index < NAMED; index++) pattern.append("\\k<n").append(index).append('>');
+
+        final EcmaNode tree = assertParsesWithin(pattern.toString(), NAMED_BUDGET_MILLIS);
+
+        assertEquals(2 * NAMED, assertInstanceOf(EcmaNode.Disjunction.class, tree).alternatives().getFirst().terms().size(), "every group and every reference");
+    }
+
+    @Test
     void parsesADeepNestingWithoutRecursing() {
         final String pattern = "(".repeat(DEEP) + ")".repeat(DEEP);
 
@@ -148,6 +199,18 @@ class EcmaParserTest {
             node = group.body();
         }
         assertEquals(DEEP - 1, depth, "every group of the nest is read");
+    }
+
+    /**
+     * Reads a pattern, and asserts that it took no longer than a budget: a duplicate name is decided in one pass over the pattern, never by comparing the
+     * groups pairwise, so a pattern with a hundred thousand of them costs a hundred thousand steps.
+     */
+    private static EcmaNode assertParsesWithin(String pattern, long budgetMillis) {
+        final long start = System.nanoTime();
+        final EcmaNode tree = EcmaParser.parse(pattern);
+        final long elapsed = (System.nanoTime() - start) / 1_000_000;
+        assertTrue(elapsed < budgetMillis, "the parse of " + pattern.length() + " code points took " + elapsed + " ms, the budget is " + budgetMillis + " ms");
+        return tree;
     }
 
     private static List<Map<?, ?>> corpus() {
