@@ -548,58 +548,61 @@ spec 001 on the same data.
 (both dialects); `modules/core/src/test/resources/patterns/syntax.json` (every construct of contract patterns,
 valid and invalid). **Draft-07 refusals added**: none.
 
-- [X] T043 Add to `gradle/libs.versions.toml` the version `graaljs = "25.0.1"` and the libraries `graalSdk`
+- [x] T043 Add to `gradle/libs.versions.toml` the version `graaljs = "25.0.1"` and the libraries `graalSdk`
   (`org.graalvm.sdk:graal-sdk`), `graalJsLanguage` (`org.graalvm.js:js-language`), `graalTruffleRuntime`
   (`org.graalvm.truffle:truffle-runtime`); add them as `testImplementation` to
   `modules/core/build.gradle.kts`, with the system property `polyglot.engine.WarnInterpreterOnly=false` on every
   `Test` task. **Done when**: `./gradlew :modules:core:dependencies --configuration testRuntimeClasspath | grep -c 'org.graalvm'`
   is above 0 and `./gradlew :modules:core:verifyNoRuntimeDependencies` passes (FR-061).
-- [X] T044 Write `modules/core/src/test/java/re/neotamia/schema/testing/GraalJsTest.java`: a context with
+- [x] T044 Write `modules/core/src/test/java/re/neotamia/schema/testing/GraalJsTest.java`: a context with
   `js.ecmascript-version=2025` compiles `(?i:a)` and `(?<y>a)|(?<y>b)` with the `u` flag, refuses `\a` with
   `u`, matches `/\p{L}/u` on `é`; one shared context, closed at the end of the JVM. **Expected red**: does not
   compile.
-- [X] T045 Create `modules/core/src/test/java/re/neotamia/schema/testing/GraalJs.java` (`isValid(pattern)`,
+- [x] T045 Create `modules/core/src/test/java/re/neotamia/schema/testing/GraalJs.java` (`isValid(pattern)`,
   `find(pattern, text)`, the shared context). **Done when**: `./gradlew :modules:core:test --tests '*GraalJs*'`.
-- [X] T046 Write `modules/core/src/test/java/re/neotamia/schema/testing/UnicodeRegularExpressionFactoryTest.java`
+- [x] T046 Write `modules/core/src/test/java/re/neotamia/schema/testing/UnicodeRegularExpressionFactoryTest.java`
   (R21): networknt, through `NetworkntReferenceValidator`, validates a **draft-07** schema
   `{"pattern": "^\\p{L}$"}` against `"é"` (valid), `{"pattern": "^\\u{1F600}$"}` and `^.$` against `"😀"`
   (valid), which its own factory gets wrong in draft-07. **Expected red**: those draft-07 cases fail with the
-  default JDK engine.
-- [X] T047 Create `modules/core/src/test/java/re/neotamia/schema/testing/UnicodeRegularExpressionFactory.java`
+  default JDK engine. Observed: only the code point escape fails there with a `PatternSyntaxException`; the two
+  others pass with the JDK engine, which reads `.` as a code point and `\p{L}` as a property, so the case of `^.$`
+  documents the target instead of failing. The factory still has to handle it, as the property escape of a
+  pattern it reads in draft-07 proves.
+- [x] T047 Create `modules/core/src/test/java/re/neotamia/schema/testing/UnicodeRegularExpressionFactory.java`
   (a networknt `RegularExpressionFactory` compiling `new RegExp(p, "u")` through `GraalJs`) and give it to the
   registry in `modules/core/src/test/java/re/neotamia/schema/testing/NetworkntReferenceValidator.java`.
   **Done when**: `./gradlew :modules:core:test --tests '*UnicodeRegularExpressionFactory*' --tests '*ReferenceVerdict*' --tests '*ReferenceValidator*'`.
   **Commit (T043 to T047)**: `test(core): compare patterns with an ECMA-262 engine in Unicode mode`.
-- [ ] T048 [P] [US3] Copy the suite `optional/format/regex.json` of both dialects and write
+- [x] T048 [P] [US3] Copy the suite `optional/format/regex.json` of both dialects and write
   `modules/core/src/test/resources/patterns/syntax.json` (each row of contract patterns: a pattern, valid or
   not, the construct and its code point index when refused).
-- [ ] T049 [US3] Write `modules/core/src/test/java/re/neotamia/schema/internal/regex/EcmaParserTest.java` (R17,
+- [x] T049 [US3] Write `modules/core/src/test/java/re/neotamia/schema/internal/regex/EcmaParserTest.java` (R17,
   contract patterns "Three outcomes", "Syntax errors"): every pattern of `syntax.json` is accepted or refused
   as listed, a refusal naming the construct and its index in code points; for every pattern of the file, the
   parser accepts it exactly when `GraalJs.isValid` does; the tree of `(?<year>\d{4})-\k<year>` holds a named
   group and a backreference with their positions. **Expected red**: does not compile.
-- [ ] T050 [US3] Create `modules/core/src/main/java/re/neotamia/schema/internal/regex/EcmaNode.java` (sealed
+- [x] T050 [US3] Create `modules/core/src/main/java/re/neotamia/schema/internal/regex/EcmaNode.java` (sealed
   internal tree with code point positions) and
   `modules/core/src/main/java/re/neotamia/schema/internal/regex/EcmaParser.java` (iterative where a nesting can be
   deep, early errors of ECMA-262 2025), with `package-info.java` ("not an API"). **Done when**:
   `./gradlew :modules:core:test --tests '*EcmaParser*'`.
-- [ ] T051 [US3] Write the `regex` and annotation-mode cases (US3 sc. 4, 5; FR-022; data-model.md
+- [x] T051 [US3] Write the `regex` and annotation-mode cases (US3 sc. 4, 5; FR-022; data-model.md
   `ValidationOptions.checkFormats`): in `modules/core/src/test/java/re/neotamia/schema/internal/FormatsTest.java`,
   the suite file `regex.json` of both dialects and a text that is valid ECMA-262 but refused by the
   translator still valid; in `modules/core/src/test/java/re/neotamia/schema/validate/ValidationOptionsTest.java`,
   `checkFormats(false)` gives no `invalid-format` for `date`, `uri`, `regex`, and still one for a local
   format; `checksFormats()` defaults to `true`; golden files `formats-regex` (`format: "regex"`).
   **Expected red**: does not compile (`StringFormat.REGEX`, `checkFormats` absent).
-- [ ] T052 [US3] Add `REGEX` to `modules/core/src/main/java/re/neotamia/schema/StringFormat.java` (Javadoc: ECMA-262
+- [x] T052 [US3] Add `REGEX` to `modules/core/src/main/java/re/neotamia/schema/StringFormat.java` (Javadoc: ECMA-262
   2025, syntax only), its check in `modules/core/src/main/java/re/neotamia/schema/internal/Formats.java`
   through `EcmaParser` and its name in `Formats.byJsonName` (every later format task adds its names there too), `checkFormats`/`checksFormats` in
   `modules/core/src/main/java/re/neotamia/schema/validate/ValidationOptions.java`, honoured by `Traversal` for
   every format written as `format`. **Done when**:
   `./gradlew :modules:core:test --tests '*Format*' --tests '*ValidationOptions*'`.
-- [ ] T053 [US3] Kotlin: `validationOptions { checkFormats(false) }` and `string(format = StringFormat.REGEX)` in
+- [x] T053 [US3] Kotlin: `validationOptions { checkFormats(false) }` and `string(format = StringFormat.REGEX)` in
   `DslEquivalenceTest.kt` and `DslMetadataTest.kt` (no new DSL symbol). **Done when**: `./gradlew :modules:kotlin:check`.
   **Commit (T048 to T053)**: `feat(core): check the regex format and allow formats as annotations`.
-- [ ] T054 Gate of phase 3a. **Done when**: the gate passes.
+- [x] T054 Gate of phase 3a. **Done when**: the gate passes.
 
 ---
 

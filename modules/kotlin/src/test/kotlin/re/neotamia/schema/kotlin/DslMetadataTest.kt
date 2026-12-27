@@ -342,6 +342,37 @@ class DslMetadataTest {
     }
 
     /**
+     * The formats are annotations when the options of the DSL turn them off: a `date` of the model is then a
+     * hint for the reader, and the local formats of the core stay checked, being written as a pattern.
+     */
+    @Test
+    fun turnsTheFormatsOffWithTheOptionsOfTheDsl() {
+        val document = schemaDocument {
+            root(
+                obj {
+                    property("date", string(format = StringFormat.DATE))
+                    property("when", string(format = StringFormat.LOCAL_DATE_TIME))
+                }
+            )
+        }
+        val annotations = validationOptions { checkFormats(false) }
+
+        assertFalse(annotations.checksFormats(), "the option the DSL writes reaches the core")
+        assertTrue(
+            document.validate(mapOf("date" to "not a date"), annotations).isSuccess,
+            "an invalid date is left to the reader"
+        )
+        assertFalse(
+            document.validate(mapOf("when" to "not a date-time"), annotations).isSuccess,
+            "the local format is written as a pattern and stays checked"
+        )
+        assertFalse(
+            document.validate(mapOf("date" to "not a date")).isSuccess,
+            "the defaults of the core check the formats"
+        )
+    }
+
+    /**
      * The options are optional: without them the validation runs with the defaults of the core, which refuse
      * an unknown key.
      */

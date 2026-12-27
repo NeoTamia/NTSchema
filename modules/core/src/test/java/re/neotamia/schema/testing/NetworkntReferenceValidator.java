@@ -46,8 +46,10 @@ public final class NetworkntReferenceValidator implements ReferenceValidator {
         final Map<String, String> schemas = new HashMap<>();
         DOCUMENTS.forEach((uri, resource) -> schemas.put(uri, JsonFixtures.readText(resource)));
         this.registry = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_7,
-                builder -> builder.schemaRegistryConfig(SchemaRegistryConfig.builder().formatAssertionsEnabled(Boolean.TRUE)
-                        .regularExpressionFactory(UnicodeRegularExpressionFactory.INSTANCE).build()).schemas(schemas).schemaLoader(loader -> loader.fetchRemoteResources(false)));
+                builder -> builder
+                        .schemaRegistryConfig(SchemaRegistryConfig.builder().formatAssertionsEnabled(Boolean.TRUE)
+                                .regularExpressionFactory(UnicodeRegularExpressionFactory.INSTANCE).build())
+                        .schemas(schemas).schemaLoader(loader -> loader.fetchRemoteResources(false)));
     }
 
     @Override

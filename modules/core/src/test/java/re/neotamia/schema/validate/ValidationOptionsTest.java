@@ -1,15 +1,21 @@
 package re.neotamia.schema.validate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
+import re.neotamia.schema.SchemaDocument;
+import re.neotamia.schema.Schemas;
+import re.neotamia.schema.StringFormat;
 
 /**
- * The options of a validation: the default severities, and the replacement of the severity of a category, core or integrator (data-model.md
- * {@code ValidationOptions}; FR-029).
+ * The options of a validation: the default severities, the replacement of the severity of a category, core or integrator, and the check of the formats as
+ * annotations (data-model.md {@code ValidationOptions}; FR-022, FR-029).
  */
 class ValidationOptionsTest {
 
@@ -60,10 +66,57 @@ class ValidationOptionsTest {
     }
 
     @Test
+    void checksTheFormatsByDefault() {
+        assertTrue(ValidationOptions.defaults().checksFormats(), "the formats of the model are checked by default");
+        assertTrue(ValidationOptions.builder().build().checksFormats());
+        assertTrue(ValidationOptions.builder().severity(Category.UNKNOWN_KEY, Severity.WARNING).build().checksFormats(),
+                "a severity leaves the formats checked");
+        assertFalse(ValidationOptions.builder().checkFormats(false).build().checksFormats());
+        assertTrue(ValidationOptions.builder().checkFormats(false).checkFormats(true).build().checksFormats(), "the last call wins");
+    }
+
+    @Test
+    void turnsTheStandardFormatsOffAndKeepsTheLocalOnesChecked() {
+        final SchemaDocument document = formats();
+        final ValidationOptions options = ValidationOptions.builder().checkFormats(false).build();
+
+        for (String format : List.of("date", "uri", "regex")) {
+            assertFalse(reports(document, options, format), format + " is not checked when the formats are annotations");
+            assertTrue(reports(document, ValidationOptions.defaults(), format), format + " is checked by default");
+        }
+        for (String local : List.of("when", "at")) {
+            assertTrue(reports(document, options, local), local + " is written as a pattern, which every validation asserts");
+        }
+    }
+
+    @Test
     void refusesANullArgument() {
         assertThrows(NullPointerException.class, () -> ValidationOptions.defaults().severityOf(null));
         assertThrows(NullPointerException.class, () -> ValidationOptions.builder().severity(null, Severity.ERROR));
         assertThrows(NullPointerException.class, () -> ValidationOptions.builder().severity(Category.UNKNOWN_KEY, null));
+    }
+
+    /**
+     * One document with a text of each format the check of {@code format} covers, and the two local formats of spec 001, which are written as a pattern.
+     */
+    private static SchemaDocument formats() {
+        return SchemaDocument.builder()
+                .root(Schemas.object().property("date", Schemas.string().format(StringFormat.DATE)).property("uri", Schemas.string().format(StringFormat.URI))
+                        .property("regex", Schemas.string().format(StringFormat.REGEX)).property("when", Schemas.string().format(StringFormat.LOCAL_DATE_TIME))
+                        .property("at", Schemas.string().format(StringFormat.LOCAL_TIME)))
+                .build();
+    }
+
+    /**
+     * A text that each property of {@link #formats()} refuses.
+     */
+    private static final Map<String, String> INVALID = Map.of("date", "2026-13-01", "uri", "/relative", "regex", "[", "when", "2026-01-01", "at", "10:00Z");
+
+    /**
+     * Tells whether the validation of a text that fails the format of a property reports an anomaly.
+     */
+    private static boolean reports(SchemaDocument document, ValidationOptions options, String property) {
+        return !Validator.of(document, options).validate(Map.of(property, INVALID.get(property))).isSuccess();
     }
 
     private static List<Category> coreCategories() {
