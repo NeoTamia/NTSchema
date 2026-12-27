@@ -448,7 +448,7 @@ class FrameTest {
         synchronized (segment) {
             other.start();
             assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
-                while (other.getState() != Thread.State.BLOCKED) Thread.onSpinWait();
+                while (other.getState() != Thread.State.BLOCKED) Thread.sleep(1);
             });
             made = segment.view();
         }

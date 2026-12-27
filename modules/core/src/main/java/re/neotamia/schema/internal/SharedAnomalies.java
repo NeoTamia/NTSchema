@@ -17,12 +17,14 @@ import re.neotamia.schema.validate.Anomaly;
  * <p>
  * Not an API. A failing composition holds the anomalies of each alternative; when an alternative restates a recursive property, those anomalies hold every
  * level below, and a flat copy per level would be quadratic in the depth. This list keeps the items of the frame (anomalies and shared segments) and reads
- * through them: iterating it is linear in its size, and never copies. A read by {@link #get(int)} descends the segments by their counts, a cost that grows with
- * the nesting and no memory. Once the reads of one list have visited {@value #STEPS_PER_ANOMALY_BEFORE_COPY} items per anomaly it holds, it copies itself once
- * into an array, linear in its size and kept as long as the list, and every later read takes constant time. The memory a list keeps is then at most an eighth
- * of the work its reads already did: a few reads near the start of each list of a deep report copy nothing, and reading every anomaly by index costs a bounded
- * number of steps per anomaly. A consumer that reads deep into every list of a deeply nested report still keeps one copy per list, quadratic in the depth: it
- * should iterate them instead. {@code Anomaly.Alternative} keeps the list as it is, since it never changes.
+ * through them: iterating it by {@link #iterator()} (a for-each loop, a stream) is linear in its size, and never copies; the methods of {@link AbstractList}
+ * that read by index ({@code listIterator}, {@code subList}, {@code indexOf}, {@code equals}) count as reads by index. A read by {@link #get(int)} descends the
+ * segments by their counts, a cost that grows with the nesting and no memory. Once the reads of one list have visited {@value #STEPS_PER_ANOMALY_BEFORE_COPY}
+ * items per anomaly it holds, it copies itself once into an array, linear in its size and kept as long as the list, and every later read takes constant time.
+ * The memory a list keeps is then at most an eighth of the work its reads already did: a few reads near the start of each list of a deep report copy nothing,
+ * and reading every anomaly by index costs a bounded number of steps per anomaly. A consumer that reads deep into every list of a deeply nested report still
+ * keeps one copy per list, quadratic in the depth: it should iterate them instead. Two threads that reach the copy together may each make one: the peak is one
+ * copy per such thread, and only one is kept. {@code Anomaly.Alternative} keeps the list as it is, since it never changes.
  */
 public final class SharedAnomalies extends AbstractList<Anomaly> {
 
