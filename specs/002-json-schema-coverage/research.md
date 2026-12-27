@@ -451,7 +451,7 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
   - **`format()`**: a line of spec 001 per top-level anomaly, then, for an anomaly that holds some, one
     header line per alternative (`  anyOf alternative 2:`, `  oneOf alternative 2 (selected by "type"):`, or
     `  oneOf key "type":` for the anomaly of an unselected key, each starting with the keyword of the
-    composition, tasks.md F7) and the held lines indented by four more spaces, recursively. A report
+    composition when the anomaly has one, tasks.md F7) and the held lines indented by four more spaces, recursively. A report
     without composition anomaly formats exactly as in spec 001.
   - **Order of the anomalies of one value** and **identical anomalies**: R9, written down in the contract.
   - **Integrators** build such anomalies with `Anomaly.Builder.alternative(index, anomalies)`,
