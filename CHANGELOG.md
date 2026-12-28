@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.2.0](https://github.com/NeoTamia/NTSchema/compare/v0.1.0...v0.2.0) (2026-12-28)
+
+
+### ✨ Features
+
+* **core:** Check the regex format against ECMA-262 (spec 002, phase 3a) ([2f61993](https://github.com/NeoTamia/NTSchema/commit/2f619934f35340f556c39d75f11994866bfd04e5))
+
+
+### 🐛 Bug Fixes
+
+* **core:** Cover every branch of the pattern parser ([3f1b487](https://github.com/NeoTamia/NTSchema/commit/3f1b48753dcf1913af8dd9f744ea21af755ac37a))
+* **core:** Pin the duplicate name rule against the engine and report its two bugs ([52626e3](https://github.com/NeoTamia/NTSchema/commit/52626e34b7af94247399e472146a25a5941a8dda))
+* **core:** Track the group names of a pattern with a clock ([f04aeb7](https://github.com/NeoTamia/NTSchema/commit/f04aeb76d2c2635698054712f810220ad30adfb8))
+
+
+### 📚 Documentation
+
+* **constitution:** Start every branch from dev and release from it ([747da2e](https://github.com/NeoTamia/NTSchema/commit/747da2ef5a88358008c2cc6506af5cf9ec2d8dec))
+* **contributing:** Open and rebase pull requests on dev, hotfixes excepted ([d7365db](https://github.com/NeoTamia/NTSchema/commit/d7365db11f4a5dfb2fac1b5da7a109aca63ab492))
+* **contributing:** The release PR targets dev ([8c3d46d](https://github.com/NeoTamia/NTSchema/commit/8c3d46d425f17af1235cff2896b5cabfbf3c87ba))
+* **spec:** Name the four scripts of Unicode 17.0 ([f0bd258](https://github.com/NeoTamia/NTSchema/commit/f0bd258b8d2e92a47d453281742af8891dc8dce8))
+
+
+### 🧪 Tests
+
+* **core:** Fail the differential on every pattern the engine misreads ([9266634](https://github.com/NeoTamia/NTSchema/commit/9266634b8a52447939b6b0ca5674128221982cda))
+
+
+### 👷 Continuous Integration
+
+* **build:** Publish on release tags and manual runs ([7adda15](https://github.com/NeoTamia/NTSchema/commit/7adda15a3238cc81c5631f21649ecffb3b7df52a))
+* **build:** Publish on release tags and manual runs ([29df569](https://github.com/NeoTamia/NTSchema/commit/29df569f8140e6b90b3598f31d7aa6581c76c01e))
+
 ## [0.1.0](https://github.com/NeoTamia/NTSchema/compare/v0.0.1...v0.1.0) (2026-12-27)
 
 
