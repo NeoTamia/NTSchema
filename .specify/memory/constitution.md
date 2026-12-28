@@ -67,7 +67,9 @@ The schema model and the format of the validation report are the contract consum
 
 ## Development flow
 
-- One branch per spec, starting from `main`; conventional commits.
+- One branch per spec, starting from `dev`, and every PR targets `dev`, except a hotfix, which starts from
+  `main` and is merged into `main` and `dev`; release-please opens the release PR on `dev`, and its merge brings
+  the release into `main`. Conventional commits.
 - In 0.x, a break of the contract is allowed if it is marked `!` and announced to the integrators (NTConfig)
   by an update of their spec or of their roadmap.
 - The specs live in `specs/`. The roadmap that links NTSchema, NTConfig and night-config is
@@ -85,4 +87,4 @@ Amendment: modification of this file through a dedicated PR, with an update of t
 SemVer (MAJOR: principle removed or redefined in an incompatible way; MINOR: principle or section added, or
 rule notably extended; PATCH: clarification). `AGENTS.md` MUST stay consistent with this constitution.
 
-**Version**: 1.2.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-23
+**Version**: 1.3.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-28
