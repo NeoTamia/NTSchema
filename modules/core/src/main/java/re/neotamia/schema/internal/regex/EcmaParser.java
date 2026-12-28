@@ -25,7 +25,8 @@ import java.util.Objects;
  * and at every {@code |} it reads. A new declaration of a name reaches the declaration before it on the same path exactly when no frame that both of them sit
  * in has started another alternative in between, which is one comparison over the frames that were open at the earlier time. Every earlier declaration of the
  * name is in a different alternative from that one, so the last declaration answers for all of them. Two groups of one name therefore conflict exactly when a
- * value can match both, which is the rule of ECMA-262 2025, and a pattern of a hundred thousand named groups costs a hundred thousand steps and no copy.
+ * value can match both, which is the rule of ECMA-262 2025. The cost is a binary search over the frames open at the declaration for each repetition of a name,
+ * which is a step for a pattern whose names are all distinct, and a pattern of a hundred thousand named groups costs a hundred thousand searches at most.
  *
  * <p>
  * The Unicode version of the verdict is the one of the reference engine, 16.0.0 (research.md R24): the property names are the tables of {@link EcmaProperties}
@@ -100,7 +101,7 @@ public final class EcmaParser {
     }
 
     private EcmaNode run() {
-        frames.add(new Frame(0, 0, false, 0, null, EcmaNode.Modifiers.NONE, null, 0, 0));
+        frames.add(new Frame(0, 0, false, 0, null, EcmaNode.Modifiers.NONE, null, 0));
         while (position < length) {
             final int character = codePoints[position];
             switch (character) {
@@ -554,14 +555,12 @@ public final class EcmaParser {
     }
 
     private void pushGroup(int start, boolean capturing, int number, String name, int nameIndex, EcmaNode.Modifiers modifiers) {
-        final int barPrefix = frame().barPrefix;
         if (name != null) declare(name, nameIndex);
-        frames.add(new Frame(start, position, capturing, number, name, modifiers, null, ++time, barPrefix));
+        frames.add(new Frame(start, position, capturing, number, name, modifiers, null, ++time));
     }
 
     private void push(int start, EcmaNode.AssertionKind assertion) {
-        final Frame enclosing = frame();
-        frames.add(new Frame(start, position, false, 0, null, enclosing.modifiers, assertion, ++time, enclosing.barPrefix));
+        frames.add(new Frame(start, position, false, 0, null, frame().modifiers, assertion, ++time));
     }
 
     /**
@@ -578,23 +577,22 @@ public final class EcmaParser {
     }
 
     /**
-     * Tells whether a name declared at a time still matches the value that the parser is reading: no frame that the declaration and the parser share has
-     * started another alternative since, so the group of the declaration and the group being read both take part in one match.
+     * Tells whether a name declared at a time still matches the value that the parser is reading: the deepest frame that both the declaration and the parser
+     * sit in must not have started another alternative since, or the group of the declaration and the group being read both take part in one match.
      *
      * @param declaredAt the time of the earlier declaration
      * @return whether the two groups conflict
      */
     private boolean conflicts(int declaredAt) {
-        final int level = commonDepth(declaredAt);
-        return level < 0 || frames.get(level).barPrefix < declaredAt;
+        return frames.get(commonDepth(declaredAt)).lastBar < declaredAt;
     }
 
     /**
-     * The deepest frame that was open when the name was declared, since the frames above it were opened later and the ones below the root are gone. The frames
-     * are ordered by the time they opened, so a binary search finds it.
+     * The deepest frame that was open when the name was declared: the frames above it opened later, and the frames that closed since are no longer on the
+     * stack. The frames are ordered by the time they opened, and the root opened before every declaration, so a binary search finds one.
      *
      * @param declaredAt the time of the declaration
-     * @return the level of that frame, or -1 when no frame is older than the declaration
+     * @return the level of that frame
      */
     private int commonDepth(int declaredAt) {
         int low = 0;
@@ -627,7 +625,7 @@ public final class EcmaParser {
         final Frame frame = frame();
         finishAlternative(frame);
         frame.alternativeStart = position + 1;
-        frame.barPrefix = ++time;
+        frame.lastBar = ++time;
         frame.quantifiable = false;
         frame.lazyAllowed = false;
         position++;
@@ -866,12 +864,12 @@ public final class EcmaParser {
         private boolean lazyAllowed;
 
         /**
-         * The time of the last {@code |} that this frame or a frame that contains it has read.
+         * The time of the last {@code |} this frame has read, or zero before the first one.
          */
-        private int barPrefix;
+        private int lastBar;
 
         private Frame(int index, int bodyIndex, boolean capturing, int number, String name, EcmaNode.Modifiers modifiers, EcmaNode.AssertionKind assertion,
-                int openTime, int barPrefix) {
+                int openTime) {
             this.index = index;
             this.bodyIndex = bodyIndex;
             this.capturing = capturing;
@@ -881,7 +879,6 @@ public final class EcmaParser {
             this.assertion = assertion;
             this.alternativeStart = bodyIndex;
             this.openTime = openTime;
-            this.barPrefix = barPrefix;
         }
     }
 

@@ -50,12 +50,11 @@ public final class GraalJs {
             .eval(Source.create("js", "(pattern) => { const regexp = new RegExp(pattern, 'u'); return (text) => regexp.test(text); }"));
 
     /**
-     * The assertion that the engine raises on a valid pattern, which is a bug of the engine and not a verdict: it names what the reader of a failure has to
-     * know, so that a corpus row never hides one behind a crash of the oracle.
+     * The message that reports the assertion of the engine, which is a bug of the engine and not a verdict: it says what a failure means, so that no pattern of
+     * the corpus meets one by accident.
      */
-    private static final String ASSERTION = "GraalJS 25.0.1 raised an AssertionError in JSRegexParser.canBothParticipate, its duplicate name check, on this valid "
-            + "pattern, which repeats a group name across the alternatives of a quantified group. The bug is the engine's, so the case belongs to the tests of the "
-            + "engine and never to a row of the corpus: ";
+    private static final String ASSERTION = "GraalJS 25.0.1 raised an AssertionError in JSRegexParser.canBothParticipate, its duplicate name check, on this pattern "
+            + "of the duplicate name rule, valid or not. That is a bug of the engine, so the case belongs to the tests of the engine and never to a row of the corpus: ";
 
     static {
         Runtime.getRuntime().addShutdownHook(new Thread(GraalJs::close, "graal-js"));
@@ -124,19 +123,23 @@ public final class GraalJs {
             return call.get();
         } catch (PolyglotException cause) {
             if (!isAssertionOfTheEngine(cause)) throw cause;
-            throw new AssertionError(ASSERTION + pattern, cause);
+            throw new AssertionError(ASSERTION + pattern + ", and the engine said: " + cause.getMessage(), cause);
         }
     }
 
     /**
-     * Tells whether the engine failed with the assertion of its duplicate name check, which is a bug of the engine: an internal error whose message names the
-     * assertion, since the guest sees it as a {@link PolyglotException}.
+     * Tells whether the engine failed inside the assertion of its duplicate name check, which is a bug of the engine: an internal error whose stack names the
+     * check, since the guest sees the assertion as a {@link PolyglotException}.
      *
      * @param cause the failure of the engine
      * @return whether it is the assertion of the engine
      */
     private static boolean isAssertionOfTheEngine(PolyglotException cause) {
-        return cause.isInternalError() && String.valueOf(cause.getMessage()).contains("AssertionError");
+        if (!cause.isInternalError()) return false;
+        for (PolyglotException.StackFrame frame : cause.getPolyglotStackTrace()) {
+            if (frame.getRootName().endsWith(".canBothParticipate") || frame.getRootName().equals("canBothParticipate")) return true;
+        }
+        return false;
     }
 
     /**

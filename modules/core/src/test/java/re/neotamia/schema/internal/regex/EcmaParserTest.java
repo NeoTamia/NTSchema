@@ -5,13 +5,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.IntFunction;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import re.neotamia.schema.testing.GraalJs;
 import re.neotamia.schema.testing.JsonFixtures;
@@ -37,9 +40,9 @@ class EcmaParserTest {
     private static final int NAMED = 100_000;
 
     /**
-     * The time a pattern of {@link #NAMED} named groups may take, which is the budget of a linear pass over it.
+     * The time a pattern of {@link #NAMED} named groups may take, which is the budget of a pass that costs a step per group.
      */
-    private static final long NAMED_BUDGET_MILLIS = 1_500;
+    private static final Duration NAMED_BUDGET = Duration.ofMillis(1_500);
 
     /**
      * The depth of the groups that one name, and one alternative per level, once made the parser exponential: the pattern holds about a hundred code points,
@@ -49,9 +52,9 @@ class EcmaParserTest {
 
     /**
      * The time such a pattern may take. The parser read one of them in 26 seconds before the clock of the names, so a few dozen milliseconds is the budget of a
-     * pass that costs one comparison per group.
+     * pass that costs a step per group, plus a binary search per repeated name.
      */
-    private static final long BAR_BUDGET_MILLIS = 150;
+    private static final Duration BAR_BUDGET = Duration.ofMillis(150);
 
     @Test
     void namesTheConstructAndItsIndexOfEveryRefusal() {
@@ -156,13 +159,14 @@ class EcmaParserTest {
     }
 
     @Test
+    @Tag("performance")
     void readsAHundredThousandNestedNamedGroupsInOnePass() {
         final StringBuilder pattern = new StringBuilder();
         for (int index = 0; index < NAMED; index++) pattern.append("(?<n").append(index).append('>');
         pattern.append('a');
         pattern.append(")".repeat(NAMED));
 
-        final EcmaNode tree = assertParsesWithin(pattern.toString(), NAMED_BUDGET_MILLIS);
+        final EcmaNode tree = assertParsesWithin(pattern.toString(), NAMED_BUDGET);
         EcmaNode node = tree;
         int found = 0;
         while (node instanceof EcmaNode.Disjunction disjunction) {
@@ -175,49 +179,55 @@ class EcmaParserTest {
     }
 
     @Test
+    @Tag("performance")
     void readsAHundredThousandFlatNamedGroupsInOnePass() {
         final StringBuilder pattern = new StringBuilder();
         for (int index = 0; index < NAMED; index++) pattern.append("(?<n").append(index).append(">)");
 
-        final EcmaNode tree = assertParsesWithin(pattern.toString(), NAMED_BUDGET_MILLIS);
+        final EcmaNode tree = assertParsesWithin(pattern.toString(), NAMED_BUDGET);
 
         assertEquals(NAMED, assertInstanceOf(EcmaNode.Disjunction.class, tree).alternatives().getFirst().terms().size(),
                 "every named group of the alternative is read");
     }
 
     @Test
+    @Tag("performance")
     void readsAHundredThousandNamedReferencesInOnePass() {
         final StringBuilder pattern = new StringBuilder("(?<n0>)");
         for (int index = 1; index < NAMED; index++) pattern.append("(?<n").append(index).append(">)");
         for (int index = 0; index < NAMED; index++) pattern.append("\\k<n").append(index).append('>');
 
-        final EcmaNode tree = assertParsesWithin(pattern.toString(), NAMED_BUDGET_MILLIS);
+        final EcmaNode tree = assertParsesWithin(pattern.toString(), NAMED_BUDGET);
 
         assertEquals(2 * NAMED, assertInstanceOf(EcmaNode.Disjunction.class, tree).alternatives().getFirst().terms().size(), "every group and every reference");
     }
 
     @Test
+    @Tag("performance")
     void readsOneNameUnderAnUnnamedGroupAndOneBarPerLevelInLinearTime() {
-        assertParsesWithin(oneNameLevels("(?:", BAR_DEPTH), BAR_BUDGET_MILLIS);
-        assertParsesWithin(oneNameLevels("(?:", NAMED), NAMED_BUDGET_MILLIS);
+        assertParsesWithin(oneNameLevels("(?:", BAR_DEPTH), BAR_BUDGET);
+        assertParsesWithin(oneNameLevels("(?:", NAMED), NAMED_BUDGET);
     }
 
     @Test
+    @Tag("performance")
     void readsOneNameUnderACapturingGroupAndOneBarPerLevelInLinearTime() {
-        assertParsesWithin(oneNameLevels("(", BAR_DEPTH), BAR_BUDGET_MILLIS);
-        assertParsesWithin(oneNameLevels("(", NAMED), NAMED_BUDGET_MILLIS);
+        assertParsesWithin(oneNameLevels("(", BAR_DEPTH), BAR_BUDGET);
+        assertParsesWithin(oneNameLevels("(", NAMED), NAMED_BUDGET);
     }
 
     @Test
+    @Tag("performance")
     void readsOneNamePerLevelAndOneBarPerLevelInLinearTime() {
-        assertParsesWithin(oneNameAbove(EcmaParserTest::namedLevels, BAR_DEPTH, "|)"), BAR_BUDGET_MILLIS);
-        assertParsesWithin(oneNameAbove(EcmaParserTest::namedLevels, NAMED, "|)"), NAMED_BUDGET_MILLIS);
+        assertParsesWithin(oneNameAbove(EcmaParserTest::namedLevels, BAR_DEPTH, "|)"), BAR_BUDGET);
+        assertParsesWithin(oneNameAbove(EcmaParserTest::namedLevels, NAMED, "|)"), NAMED_BUDGET);
     }
 
     @Test
+    @Tag("performance")
     void readsThreeBarsPerLevelInLinearTime() {
-        assertParsesWithin(oneNameLevels("(?:", BAR_DEPTH, "|||)"), BAR_BUDGET_MILLIS);
-        assertParsesWithin(oneNameLevels("(?:", NAMED, "|||)"), NAMED_BUDGET_MILLIS);
+        assertParsesWithin(oneNameLevels("(?:", BAR_DEPTH, "|||)"), BAR_BUDGET);
+        assertParsesWithin(oneNameLevels("(?:", NAMED, "|||)"), NAMED_BUDGET);
     }
 
     /**
@@ -263,6 +273,32 @@ class EcmaParserTest {
     }
 
     @Test
+    void refusesARepeatedNameOfADeepNestAndOfTheFrameThatFollowsIt() {
+        final String pattern = "(?:".repeat(1_000) + "(?<a>x)" + ")".repeat(1_000) + "(?<a>y)";
+        final int secondName = pattern.indexOf("a>y");
+
+        final EcmaSyntaxException failure = assertThrows(EcmaSyntaxException.class, () -> EcmaParser.parse(pattern), "one value reaches both groups");
+
+        assertEquals("a", failure.construct(), "the refusal names the repeated name");
+        assertEquals(secondName, failure.index(), "and the index of its second group, in code points");
+    }
+
+    /**
+     * The frame that decides a repeated name is the one the first declaration was open in, not the innermost one: a nest of a thousand groups, entered after
+     * the first name and given an alternative before the second, shares the root with the first declaration only, and the root has read no alternative.
+     */
+    @Test
+    void refusesARepeatedNameBelowADeepNestThatReadAnAlternative() {
+        final String pattern = "(?<a>x)" + "(?:".repeat(1_000) + "y|(?<a>z)" + ")".repeat(1_000);
+        final int secondName = pattern.indexOf("a>z");
+
+        final EcmaSyntaxException failure = assertThrows(EcmaSyntaxException.class, () -> EcmaParser.parse(pattern), "one value reaches both groups");
+
+        assertEquals("a", failure.construct(), "the refusal names the repeated name");
+        assertEquals(secondName, failure.index(), "and the index of its second group, in code points");
+    }
+
+    @Test
     void parsesADeepNestingWithoutRecursing() {
         final String pattern = "(".repeat(DEEP) + ")".repeat(DEEP);
 
@@ -282,13 +318,21 @@ class EcmaParserTest {
 
     /**
      * Reads a pattern, and asserts that it took no longer than a budget: a duplicate name is decided in one pass over the pattern, never by comparing the
-     * groups pairwise, so a pattern with a hundred thousand of them costs a hundred thousand steps.
+     * groups pairwise, so a pattern with a hundred thousand of them costs a hundred thousand steps, and the repetitions of a name add one binary search each.
+     *
+     * <p>
+     * The read runs in its own thread, so that a regression fails the test instead of hanging the build.
+     *
+     * @param pattern the pattern to read
+     * @param budget the time the read may take
+     * @return the tree of the pattern
      */
-    private static EcmaNode assertParsesWithin(String pattern, long budgetMillis) {
+    private static EcmaNode assertParsesWithin(String pattern, Duration budget) {
         final long start = System.nanoTime();
-        final EcmaNode tree = EcmaParser.parse(pattern);
+        final EcmaNode tree = assertTimeoutPreemptively(budget, () -> EcmaParser.parse(pattern), () -> "the parse of " + pattern.length() + " code points");
         final long elapsed = (System.nanoTime() - start) / 1_000_000;
-        assertTrue(elapsed < budgetMillis, "the parse of " + pattern.length() + " code points took " + elapsed + " ms, the budget is " + budgetMillis + " ms");
+        assertTrue(elapsed < budget.toMillis(),
+                "the parse of " + pattern.length() + " code points took " + elapsed + " ms, the budget is " + budget.toMillis() + " ms");
         return tree;
     }
 

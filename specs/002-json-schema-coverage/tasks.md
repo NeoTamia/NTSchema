@@ -672,18 +672,47 @@ that was red before it, checked against `GraalJs` as the reference:
 - **R-m, the identifier tables against the engine.** `EcmaIdentifierTest` checks the bounds of every range of both
   tables, the first three planes and a fixed sample, each as the start of a name, as the rest of a name and as a
   literal, which is 21,000 code points and no disagreement with the engine.
-- **R-n, the assertion of the engine.** GraalJS 25.0.1 raises an `AssertionError` in
-  `JSRegexParser.canBothParticipate`, its duplicate name check, on some valid patterns that repeat a name across
-  the alternatives of a quantified group: `GraalJs` reports it with a message that names the bug, so a row of the
-  corpus cannot hide one behind a crash of the oracle, and `GraalJsTest` holds the case. `syntax.json` also holds
-  an escape inside a reference, `(?<a>x)\k<\x{61}>` and `(?<a>x)\k<\q{61}>`, refused as the engine refuses
+- **R-n, the two bugs of the engine (second re-review).** GraalJS 25.0.1 misjudges patterns of the duplicate
+  name rule in both directions, and `GraalJs` reports each one instead of hiding it.
+  - It raises an `AssertionError` in `JSRegexParser.canBothParticipate`, its own duplicate name check, on
+    patterns that repeat a name across the alternatives of a quantified group, and it does so on patterns this
+    parser refuses as well as on valid ones: `x(?<a>\k<a>|(?<a>)+)*|x` is invalid for ECMA-262 2025 and for
+    this parser, and the engine asserts on it. `GraalJs.isAssertionOfTheEngine` matches a frame of the polyglot
+    stack whose method is `canBothParticipate`, the failure names that frame and repeats the message of the
+    engine, and `GraalJsTest` asserts on the cause's stack trace rather than on a text this code writes.
+  - It silently refuses the valid `x|x(?<a>)?|(?<a>)` with a plain `SyntaxError`, while V8 and this parser accept
+    it; `x|(?<a>)?|(?<a>)` and `(?<a>)?|(?<a>)`, its own shorter forms, are accepted by the engine, which is how
+    the case was narrowed. `GraalJsTest` pins the refusal as a bug of the engine.
+  - `EcmaParserDifferentialTest` reads 2,000 seeded name-dense patterns with the engine and skips only those two
+    bugs, so the "no disagreement" claim of R-l has a reproducible test. `syntax.json` also holds an escape inside
+    a reference, `(?<a>x)\k<\x{61}>` and `(?<a>x)\k<\q{61}>`, refused as the engine refuses them.
+- **R-o, the search for the shared frame (second re-review).** Nothing pinned the binary search for the deepest
+  frame open at the earlier declaration of a name: reaching for the innermost frame instead of that one still
+  passed the whole suite, while it accepts `(?<a>x)(?:y|(?<a>z))`, which the engine refuses. `syntax.json` now
+  holds five refusals that reach the rule `(?<a>x)(?:y|(?<a>z))`, `(?:(?<a>x)(?:y|(?<a>z)))`,
+  `(?=(?<a>x))(?:y|(?<a>z))`, `(?:(?<a>x)|(?<a>y))(?<a>z)` and `((((?<a>x)|)|)|)(?<a>y)`, and four valid patterns
+  that keep the rule from being too strict, among them `((((?<a>x)|)|)|(?<a>y))`. Two refusals also cover a
+  deep nest: `refusesARepeatedNameOfADeepNestAndOfTheFrameThatFollowsIt`, where a name is written again after a
+  thousand groups have closed, and `refusesARepeatedNameBelowADeepNestThatReadAnAlternative`, where the second
+  name sits below a thousand groups entered after the first one and given an alternative, which is the shape the
+  innermost frame gets wrong. With the innermost frame substituted for the shared one, the corpus test, the index
+  test, the second refusal and the differential fail.
+- **R-p, wording and timing (second re-review).** `barPrefix` was threaded from the parent frame and never used,
+  since the frame the search returns was opened before the declaration and only its own `|` reads matter: it is
+  `lastBar`, read as 0 on open. The branch `level < 0` of the search could not happen, as the root opens at time
+  0 and the false answer of the search decides that case. The Javadoc of the class and of the test say one
+  binary search per repeated name, O(n log depth), instead of a comparison per group. The timed tests carry the
+  `performance` tag and `assertTimeoutPreemptively`, so a regression fails instead of hanging the `test` task
+  under JaCoCo. `GraalJsTest` documents its two engine-bug tests as canaries that must go when GraalJS fixes
   them.
 
 **Commits of the round**: `19f747e fix(core): decide the group names of a pattern in one pass`,
 `89ded93 fix(core): build the property tables from the Unicode database`,
-`a2e2966 fix(core): read the syntax of a pattern at Unicode 16.0`, and
-`fix(core): track the group names of a pattern with a clock`, which replaces the per-frame name sets of the first
-with the clock of the last declaration (an exponential cost, found by the re-review).
+`a2e2966 fix(core): read the syntax of a pattern at Unicode 16.0`,
+`f04aeb7 fix(core): track the group names of a pattern with a clock`, which replaces the per-frame name sets of
+the first with the clock of the last declaration (an exponential cost, found by the re-review),
+`6d6658f Merge remote-tracking branch 'origin/dev' into feat/002-3a`, and
+`fix(core): pin the duplicate name rule against the engine and report its two bugs`, which holds R-n to R-p.
 
 ---
 
