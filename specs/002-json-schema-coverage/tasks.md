@@ -683,9 +683,17 @@ that was red before it, checked against `GraalJs` as the reference:
   - It silently refuses the valid `x|x(?<a>)?|(?<a>)` with a plain `SyntaxError`, while V8 and this parser accept
     it; `x|(?<a>)?|(?<a>)` and `(?<a>)?|(?<a>)`, its own shorter forms, are accepted by the engine, which is how
     the case was narrowed. `GraalJsTest` pins the refusal as a bug of the engine.
-  - `EcmaParserDifferentialTest` reads 2,000 seeded name-dense patterns with the engine and skips only those two
-    bugs, so the "no disagreement" claim of R-l has a reproducible test. `syntax.json` also holds an escape inside
-    a reference, `(?<a>x)\k<\x{61}>` and `(?<a>x)\k<\q{61}>`, refused as the engine refuses them.
+  - `EcmaParserDifferentialTest` reads 2,000 seeded name-dense patterns with the engine, so the "no disagreement"
+    claim of R-l has a reproducible test. A disagreement fails it, and the two patterns above are the only ones
+    it tolerates: an allowlist keyed by the exact pattern, each with the verdict of V8 taken through
+    `node -e 'new RegExp(pattern, "u")'` (Node 26, V8 14), the engine being wrong on both. A second test,
+    `allowsOnlyThePatternsWhereTheEngineIsWrong`, makes the allowlist self-checking: it asserts that the parser
+    follows V8 on each entry and that the engine disagrees with V8 there, so a fixed engine fails it instead of
+    silently widening the tolerance. The first version of the test tolerated every disagreement on a pattern with
+    two `(?<`, which counts a negative lookbehind `(?<!` and would have masked a parser regression; the sample
+    itself disagrees on no pattern (it refuses 1,437 of 2,000 and the engine refuses exactly those). `syntax.json`
+    also holds an escape inside a reference, `(?<a>x)\k<\x{61}>` and `(?<a>x)\k<\q{61}>`, refused as the engine
+    refuses them.
 - **R-o, the search for the shared frame (second re-review).** Nothing pinned the binary search for the deepest
   frame open at the earlier declaration of a name: reaching for the innermost frame instead of that one still
   passed the whole suite, while it accepts `(?<a>x)(?:y|(?<a>z))`, which the engine refuses. `syntax.json` now

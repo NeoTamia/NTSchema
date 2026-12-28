@@ -1,9 +1,11 @@
 package re.neotamia.schema.internal.regex;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -18,9 +20,9 @@ import re.neotamia.schema.testing.GraalJs;
  * in a validation.
  *
  * <p>
- * The two bugs of GraalJS 25.0.1 in its duplicate name check (research.md R24) are skipped, and only those: the engine asserts on some patterns, which
- * {@link GraalJs} reports as an {@link AssertionError}, and it refuses some valid ones with a plain {@code SyntaxError}. A disagreement where the engine is the
- * stricter of the two is therefore tolerated on a repeated name only; the other direction fails the test.
+ * A disagreement fails the test, except on the patterns of {@link #ENGINE_BUGS}: GraalJS 25.0.1 misreads a few patterns of the duplicate name rule in both
+ * directions (research.md R24, tasks.md R-n), and each one is written here with the verdict of V8, which is the rule. The sample is seeded, so a disagreement
+ * is the same on every machine, and the allowlist cannot hide a pattern that the sample does not hold today.
  */
 class EcmaParserDifferentialTest {
 
@@ -34,6 +36,17 @@ class EcmaParserDifferentialTest {
      */
     private static final long SEED = 20261228L;
 
+    /**
+     * The patterns where GraalJS 25.0.1 is confirmed wrong, and the verdict of V8 for each one, which the parser follows.
+     *
+     * <p>
+     * The verdicts were taken with {@code node -e 'new RegExp(pattern, "u")'} on Node 26 (V8 14) on 2026-12-28. The first pattern is valid and the engine
+     * refuses it with a plain {@code SyntaxError}; on the second the engine raises its {@code AssertionError} in {@code JSRegexParser.canBothParticipate},
+     * while V8 and this parser refuse the pattern as a group name used twice. No other pattern of the sample disagrees with the engine, and
+     * {@link #allowsOnlyThePatternsWhereTheEngineIsWrong} keeps these two from going stale.
+     */
+    private static final Map<String, Boolean> ENGINE_BUGS = Map.of("x|x(?<a>)?|(?<a>)", true, "x(?<a>\\k<a>|(?<a>)+)*|x", false);
+
     private static final String[] OPENERS = {"(?<a>", "(?<b>", "(?<c>", "(?<a>", "(?:", "(", "(?=", "(?<!", "(?:", "("};
 
     private static final String[] ATOMS = {"x", "y", "\\k<a>", "\\k<b>", "x"};
@@ -45,29 +58,40 @@ class EcmaParserDifferentialTest {
         final Random random = new Random(SEED);
         int checked = 0;
         int refusals = 0;
-        int bugs = 0;
         for (String pattern : sample(random)) {
+            if (ENGINE_BUGS.containsKey(pattern)) continue;
             final boolean parser = EcmaParser.isValid(pattern);
+            final boolean engine = engineVerdict(pattern);
+            checked++;
+            if (!parser) refusals++;
+            if (parser != engine) {
+                fail("the parser reads " + readable(pattern) + " as " + word(parser) + " and the engine as " + word(engine) + ". Either the parser is wrong, or"
+                        + " the engine is and the pattern belongs to ENGINE_BUGS with the verdict of V8");
+            }
+        }
+        assertTrue(checked > 1_800, "most of the sample is compared, " + checked + " patterns");
+        assertTrue(refusals > 100, "and a good part of it is refused, " + refusals + " patterns");
+    }
+
+    /**
+     * Keeps {@link #ENGINE_BUGS} honest: the parser reads each pattern as V8 does, and the engine disagrees with V8 on it, either by a verdict of its own or by
+     * the assertion of its duplicate name check. A fixed engine makes this test fail, which is the signal to empty the allowlist.
+     */
+    @Test
+    void allowsOnlyThePatternsWhereTheEngineIsWrong() {
+        for (Map.Entry<String, Boolean> entry : ENGINE_BUGS.entrySet()) {
+            final String pattern = entry.getKey();
+            final boolean v8 = entry.getValue();
+            assertEquals(v8, EcmaParser.isValid(pattern), "the parser reads " + readable(pattern) + " as V8 reads it");
             final boolean engine;
             try {
                 engine = GraalJs.isValid(pattern);
             } catch (AssertionError assertion) {
-                bugs++;
+                assertTrue(assertion.getMessage().contains("canBothParticipate"), "the assertion comes from the duplicate name check of the engine");
                 continue;
             }
-            checked++;
-            if (!parser) refusals++;
-            if (parser == engine) continue;
-            if (!engine) {
-                assertTrue(names(pattern) > 1, "the engine refuses a pattern that holds one group name: " + pattern);
-                bugs++;
-                continue;
-            }
-            fail("the parser refuses what the engine reads: " + pattern);
+            assertEquals(!v8, engine, "the engine is wrong on " + readable(pattern) + ", which is why the allowlist holds it");
         }
-        assertTrue(checked > 1_800, "most of the sample is compared, " + checked + " patterns");
-        assertTrue(refusals > 100, "and a good part of it is refused, " + refusals + " patterns");
-        assertTrue(bugs < 200, "the bugs of the engine stay rare, " + bugs + " patterns");
     }
 
     private static Set<String> sample(Random random) {
@@ -103,16 +127,26 @@ class EcmaParserDifferentialTest {
     }
 
     /**
-     * Counts the group names of a pattern.
+     * The verdict of the engine on a pattern, which fails the comparison when the engine raises its assertion instead: that is its bug, and the pattern belongs
+     * to {@link #ENGINE_BUGS} once V8 has confirmed the verdict.
      *
      * @param pattern the pattern
-     * @return the number of {@code (?<} it holds
+     * @return {@code true} when the engine reads the pattern
      */
-    private static int names(String pattern) {
-        int names = 0;
-        for (int index = pattern.indexOf("(?<"); index >= 0; index = pattern.indexOf("(?<", index + 3)) {
-            names++;
+    private static boolean engineVerdict(String pattern) {
+        try {
+            return GraalJs.isValid(pattern);
+        } catch (AssertionError assertion) {
+            throw new AssertionError("the engine asserts on " + readable(pattern)
+                    + ", which is its bug: add the pattern to ENGINE_BUGS with the verdict of V8. " + assertion.getMessage(), assertion);
         }
-        return names;
+    }
+
+    private static String word(boolean valid) {
+        return valid ? "valid" : "refused";
+    }
+
+    private static String readable(String pattern) {
+        return '"' + pattern.replace("\\", "\\\\") + '"';
     }
 }
