@@ -285,7 +285,7 @@
     {"pattern": "\\p{gc=Nope}", "valid": false, "construct": "\\p{gc=Nope}", "index": 0},
     {"pattern": "\\p{sc=Sidt}", "valid": false, "construct": "\\p{sc=Sidt}", "index": 0},
     {"pattern": "\\p{Script=Tols}", "valid": false, "construct": "\\p{Script=Tols}", "index": 0},
-    {"pattern": "\\p{scx=Chis}", "valid": false, "construct": "\\p{scx=Chis}", "index": 0},
+    {"pattern": "\\p{scx=Tayo}", "valid": false, "construct": "\\p{scx=Tayo}", "index": 0},
     {"pattern": "\\p{sc=Berf}", "valid": false, "construct": "\\p{sc=Berf}", "index": 0},
     {"pattern": "\\p{lu}", "valid": false, "construct": "\\p{lu}", "index": 0},
     {"pattern": "\\p{Gc=L}", "valid": false, "construct": "\\p{Gc=L}", "index": 0},

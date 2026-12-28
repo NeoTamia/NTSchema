@@ -85,7 +85,7 @@ Found while preparing this list. None awaits a decision.
   engine. `EcmaProperties` and the new `EcmaIdentifier` are generated from the 16.0.0
   `PropertyAliases.txt`, `PropertyValueAliases.txt` and `DerivedCoreProperties.txt`, committed under the test
   resources with the licence header they are published with, so the verdict of `regex` no longer depends on
-  the JDK; the seven scripts of 16.0 are accepted and the five of 17.0 stay refused. The **membership** tables
+  the JDK; the seven scripts of 16.0 are accepted and the four of 17.0 stay refused. The **membership** tables
   of the translator (R18, phase 5) stay at UCD 15.0.0, and a property the translator has no table for is
   refused by the translator, which the patterns contract allows. Recorded in R24.
 - **G4, the `xn--` hostname cases.** Suite 1.041 tests A-labels in `hostname.json`; phase 3b does not decode
@@ -656,8 +656,10 @@ that was red before it, checked against `GraalJs` as the reference:
   `EcmaProperty`; the three em dashes of `DslMetadataTest.kt` are gone.
 - **R-k, the Unicode version of the syntax (G5, R24).** The tables of `EcmaProperties` and the new
   `EcmaIdentifier` are the 16.0.0 ones, the version of the reference engine, so the verdict of a pattern no
-  longer follows the `java.lang.Character` of the JDK. The seven scripts of 16.0 are accepted, the five of
-  17.0 refused, `(?<\u{10D50}>x)` is valid, and `EcmaIdentifierTest` rebuilds the two range tables from
+  longer follows the `java.lang.Character` of the JDK. The seven scripts of 16.0 are accepted, the four of
+  17.0 refused (`Sidetic`, `Tolong_Siki`, `Beria_Erfe` and `Tai_Yo`, the 172 entries of 16.0.0 becoming 176 in
+  the 17.0.0 `PropertyValueAliases.txt`; the short name `Chis` of the corpus was no name of either edition,
+  and `\p{scx=Tayo}` took its place), `(?<\u{10D50}>x)` is valid, and `EcmaIdentifierTest` rebuilds the two range tables from
   `DerivedCoreProperties.txt` and compares them with the engine on the characters of the edition.
 - **R-l, the clock of the names (re-review).** The per-frame name sets of R-a cost 2^depth on one name under a nest
   of groups that each write an alternative and close right after it: a pattern of about a hundred code points took
@@ -735,7 +737,10 @@ that was red before it, checked against `GraalJs` as the reference:
 the first with the clock of the last declaration (an exponential cost, found by the re-review),
 `6d6658f Merge remote-tracking branch 'origin/dev' into feat/002-3a`,
 `52626e3 fix(core): pin the duplicate name rule against the engine and report its two bugs`, which holds
-R-n to R-p, and `fix(core): cover every branch of the pattern parser`, which holds R-q.
+R-n to R-p, `3f1b487 fix(core): cover every branch of the pattern parser`, which holds R-q, and
+`test(core): fail the differential on every pattern the engine misreads` and
+`docs(spec): name the four scripts of Unicode 17.0`, which hold the two findings of the CodeRabbit review of the
+pull request.
 
 ---
 

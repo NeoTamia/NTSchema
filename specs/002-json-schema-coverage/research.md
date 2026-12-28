@@ -878,8 +878,10 @@ entry of spec 001 is written "001-R8". No clarification stays open in the Techni
   both generated from the 16.0.0 files of the Unicode Character Database committed under the test resources.
   A verdict is therefore the same whatever JDK the application runs on (JDK 21 assigns Unicode 15.0, JDK 25
   assigns 16.0, and a validator cannot depend on that). The seven scripts of 16.0 (`Garay`, `Gurung_Khema`,
-  `Kirat_Rai`, `Ol_Onal`, `Sunuwar`, `Todhri`, `Tulu_Tigalari`, with their short names) are accepted; the five
-  of 17.0 (`Sidt`, `Tols`, `Berf`, `Tayo`, `Chis`) are refused, as the engine refuses them.
+  `Kirat_Rai`, `Ol_Onal`, `Sunuwar`, `Todhri`, `Tulu_Tigalari`, with their short names) are accepted; the four
+  of 17.0 (`Sidetic`, `Tolong_Siki`, `Beria_Erfe`, `Tai_Yo`, with their short names) are refused, as the engine
+  refuses them. The 172 script entries of the 16.0.0 `PropertyValueAliases.txt` become 176 there, and those
+  four are the difference.
 - **The membership is a separate matter**: which code points a property covers belongs to the translator of
   R18, which reads the data of its milestone (UCD 15.0.0 today) and may refuse a property it has no table
   for. The patterns contract reads that refusal as the "refused" outcome, not as a syntax error, so a
