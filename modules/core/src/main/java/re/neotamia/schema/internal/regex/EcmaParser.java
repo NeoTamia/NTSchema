@@ -491,11 +491,11 @@ public final class EcmaParser {
     }
 
     /**
-     * Reads the name of a group, {@code <name>}, which must not be empty and must be an identifier.
+     * Reads the name of a group, {@code <name>}, which must not be empty and must be an identifier. The caller has read the three code points of {@code (?<}
+     * and refused a pattern that ends there.
      */
     private Name readGroupName(int start) {
         final int open = start + 2;
-        if (start + 3 >= length) throw syntax("(?<", start, "a group name is not closed");
         if (codePoints[start + 3] == '>') throw syntax("<>", open, "a group name is empty");
         final Name name = readName(start + 3, start);
         if (name.close < 0) throw syntax("(?<", start, "a group name is not closed");

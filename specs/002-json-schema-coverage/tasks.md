@@ -705,14 +705,29 @@ that was red before it, checked against `GraalJs` as the reference:
   `performance` tag and `assertTimeoutPreemptively`, so a regression fails instead of hanging the `test` task
   under JaCoCo. `GraalJsTest` documents its two engine-bug tests as canaries that must go when GraalJS fixes
   them.
+- **R-q, every branch of the parser (Codecov).** `codecov/patch` read 95.36 % of the diff, all of it partial
+  branches of `EcmaParser` and `EcmaNode$Modifiers`. Fifty rows join `syntax.json`, each verdict checked against
+  the engine by the corpus test: an escape at the end of a pattern (`a\0`, `a\0b`, `a\01`, `a\x4`, `a\u`,
+  `a\u12`, `\x:0`, `\x4g`, `\xg0`, `\xG0`), the four forms of a surrogate escape (`\u0041`, `\uD800a`,
+  `\uD800abcdefg`, `\uD800\\`, `\uD800\\abcdefg`, `\uD800\u0041`, `\uD800\u12Z4`, `\u{FFFFFFFFFFFFFFFFFFFF}`),
+  a name and a reference that are not closed (`a\k`, `a\kx`, `[\k`, `[\x`, `[\u`, `[\c`, `[\c{`, `[\0`, `[\1`),
+  the controls of a class (`\c{`, `\c[`), the modifier groups that remove a modifier or write one twice
+  (`(?m-:a)`, `(?s-:a)`, `(?-m:a)`, `(?-s:a)`, `(?-ms:a)`, `(?-im:a)`, `(?-ii:a)`, `(?m-m:a)`, `(?s-s:a)`,
+  `(?mm:a)`, `(?ss:a)`, `(?iim:a)`), and the counts of a quantifier (`a{5,120}`, `a{120,5}`, `a{,5}`, `a{1,`,
+  `a{1,x}`). `EcmaNodeTest` covers the eighteen branches of `EcmaNode.Modifiers.applied` with the table of the
+  scopes that add and remove a modifier. One guard went away instead of being covered: `readGroupName` repeated
+  the check of `openGroup` that a `(?<` has a fourth code point, so its refusal was unreachable; `openGroup` is
+  the only caller. `EcmaParser` is at 458 of 458 lines and 418 of 418 branches, `EcmaNode` and every other class
+  of the package at 100 % of their instructions, lines and branches, with no exclusion and no target lowered.
 
 **Commits of the round**: `19f747e fix(core): decide the group names of a pattern in one pass`,
 `89ded93 fix(core): build the property tables from the Unicode database`,
 `a2e2966 fix(core): read the syntax of a pattern at Unicode 16.0`,
 `f04aeb7 fix(core): track the group names of a pattern with a clock`, which replaces the per-frame name sets of
 the first with the clock of the last declaration (an exponential cost, found by the re-review),
-`6d6658f Merge remote-tracking branch 'origin/dev' into feat/002-3a`, and
-`fix(core): pin the duplicate name rule against the engine and report its two bugs`, which holds R-n to R-p.
+`6d6658f Merge remote-tracking branch 'origin/dev' into feat/002-3a`,
+`52626e3 fix(core): pin the duplicate name rule against the engine and report its two bugs`, which holds
+R-n to R-p, and `fix(core): cover every branch of the pattern parser`, which holds R-q.
 
 ---
 
