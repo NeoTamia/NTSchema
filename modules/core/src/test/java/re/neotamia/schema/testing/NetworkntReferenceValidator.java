@@ -21,7 +21,8 @@ import java.util.Set;
  * <p>
  * Everything is local: the documents of the two dialects are the copies of {@code metaschemas/}, registered by their canonical URI, and the fetcher of remote
  * resources is disabled, so a schema that refers to a URI absent from the resources fails instead of opening a connection. The assertion of {@code format} is
- * enabled in both dialects, which is not the default in 2020-12.
+ * enabled in both dialects, which is not the default in 2020-12. The patterns are read by {@link UnicodeRegularExpressionFactory}, so that {@code pattern},
+ * {@code patternProperties} and the {@code regex} format follow ECMA-262 in Unicode mode in draft-07 too (research.md R21).
  */
 public final class NetworkntReferenceValidator implements ReferenceValidator {
 
@@ -45,8 +46,10 @@ public final class NetworkntReferenceValidator implements ReferenceValidator {
         final Map<String, String> schemas = new HashMap<>();
         DOCUMENTS.forEach((uri, resource) -> schemas.put(uri, JsonFixtures.readText(resource)));
         this.registry = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_7,
-                builder -> builder.schemaRegistryConfig(SchemaRegistryConfig.builder().formatAssertionsEnabled(Boolean.TRUE).build()).schemas(schemas)
-                        .schemaLoader(loader -> loader.fetchRemoteResources(false)));
+                builder -> builder
+                        .schemaRegistryConfig(SchemaRegistryConfig.builder().formatAssertionsEnabled(Boolean.TRUE)
+                                .regularExpressionFactory(UnicodeRegularExpressionFactory.INSTANCE).build())
+                        .schemas(schemas).schemaLoader(loader -> loader.fetchRemoteResources(false)));
     }
 
     @Override

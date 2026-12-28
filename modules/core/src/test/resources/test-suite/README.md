@@ -9,8 +9,9 @@ R7) and of the semantics of patterns (research.md R8) of spec 001, and of the cu
 - Commit: `245a45abc90190c0bff04d97e6d2b541b4bb9f12` (gap E5: the `main` branch has since been reorganized,
   so the tag is pinned)
 - Copied on 2026-12-14; the keyword files of spec 002 (phase 1 onwards: `required`, `dependencies`,
-  `dependentRequired`, `dependentSchemas`, `minProperties`, `maxProperties`) on 2026-12-25, and those of phase 2 (`allOf`,
-  `anyOf`, `oneOf`, `not`, `if-then-else`, `const`, `enum`, `ref`, `infinite-loop-detection`) on 2026-12-25 too, from the same commit.
+  `dependentRequired`, `dependentSchemas`, `minProperties`, `maxProperties`) on 2026-12-25, those of phase 2 (`allOf`,
+  `anyOf`, `oneOf`, `not`, `if-then-else`, `const`, `enum`, `ref`, `infinite-loop-detection`) on 2026-12-25 too, and the
+  `regex` format of phase 3a on 2026-12-27, from the same commit.
 
 | File | Original path in the repository |
 |---|---|
@@ -27,6 +28,8 @@ R7) and of the semantics of patterns (research.md R8) of spec 001, and of the cu
 | `draft2020-12/optional/format/email.json` | `tests/draft2020-12/optional/format/email.json` |
 | `draft2020-12/optional/format/uuid.json` | `tests/draft2020-12/optional/format/uuid.json` |
 | `draft2020-12/optional/ecmascript-regex.json` | `tests/draft2020-12/optional/ecmascript-regex.json` |
+| `draft7/optional/format/regex.json` | `tests/draft7/optional/format/regex.json` |
+| `draft2020-12/optional/format/regex.json` | `tests/draft2020-12/optional/format/regex.json` |
 | `draft7/required.json` | `tests/draft7/required.json` |
 | `draft7/dependencies.json` | `tests/draft7/dependencies.json` |
 | `draft7/minProperties.json` | `tests/draft7/minProperties.json` |

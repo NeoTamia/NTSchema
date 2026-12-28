@@ -268,7 +268,9 @@ public final class Traversal {
             return;
         }
         final Optional<StringFormat> format = schema.format();
-        if (format.isPresent() && !Formats.matches(format.get(), text)) {
+        // A format written as a `format` is an annotation, which the options leave to the reader (FR-022); the two local formats of spec 001 are written as a
+        // pattern instead, and stay checked.
+        if (format.isPresent() && (options.checksFormats() || Formats.isLocal(format.get())) && !Formats.matches(format.get(), text)) {
             report(check, anomaly(path, Category.INVALID_FORMAT, Formats.expected(format.get()), value));
         }
         final Optional<String> declared = schema.pattern();

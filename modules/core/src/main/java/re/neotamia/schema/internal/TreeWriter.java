@@ -297,6 +297,7 @@ public final class TreeWriter {
                 case URI -> out.put("format", "uri");
                 case EMAIL -> out.put("format", "email");
                 case UUID -> out.put("format", "uuid");
+                case REGEX -> out.put("format", "regex");
             }
         });
         schema.pattern().ifPresent(pattern -> out.put("pattern", pattern));

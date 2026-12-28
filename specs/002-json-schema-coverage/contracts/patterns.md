@@ -23,6 +23,13 @@ Edition: pinned to **ECMA-262 2025** (16th edition), `Pattern[+UnicodeMode, +Nam
 construct of that grammar appears below. A JSON Schema pattern carries no flags: the `i`, `m` and `s` below
 can only come from the pattern modifiers `(?ims-ims:…)` of that edition.
 
+Unicode version: the **syntax** follows **Unicode 16.0**, the version of the reference engine (research.md
+R24). The names of `\p{…}` and the characters a group name may hold are read from tables of that version, so
+a verdict does not depend on the JDK. The membership of a property, the code points it covers, is the
+translator's business (research.md R18) and stays at the version of its data; a property the translator has no
+table for is refused by the translator, at the location of the pattern, which is the "refused" outcome of the
+table above and not a syntax error.
+
 ### Kept as is
 
 | Construct | Note |
@@ -88,7 +95,9 @@ an octal escape, `\0` followed by a digit, `\c` without a letter, `\x{…}`, a l
 after an assertion or another quantifier (possessive `*+` included), `(?>…)`, inline flags other than the
 modifiers above (`(?x)`, `(?i)` without a group), an unknown property name or value, `\k` without a group of
 that name, a backreference number above the number of groups, a class range out of order or bounded by a class
-escape, a duplicate group name in one alternative, an unclosed group or class.
+escape, a duplicate group name in one alternative, a group name that is not an `ID_Start` followed by
+`ID_Continue` of Unicode 16.0.0 with `$`, `_`, ZWNJ and ZWJ added, an escape of a group name that is not
+`\u`, an unclosed group or class.
 
 ## Replacing 001-R8 (SC-005)
 
