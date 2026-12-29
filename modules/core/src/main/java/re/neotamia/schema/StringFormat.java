@@ -4,8 +4,9 @@ package re.neotamia.schema;
  * The text formats that a string shape can require.
  *
  * <p>
- * The first six formats are written as a JSON Schema {@code format} and checked strictly against their RFC. The two local formats are not RFC 3339: they are
- * written as a strict {@code pattern} and validated by that same pattern, so that an editor and this library agree on the verdict.
+ * The standard formats are written as a JSON Schema {@code format} and checked strictly against their reference, their RFC or, for {@code regex}, the syntax of
+ * ECMA-262. The two local formats are not RFC 3339: they are written as a strict {@code pattern} and validated by that same pattern, so that an editor and this
+ * library agree on the verdict, and they stay checked when the standard ones are left to the editors ({@code ValidationOptions.checkFormats(false)}).
  */
 public enum StringFormat {
 
@@ -48,5 +49,14 @@ public enum StringFormat {
     /**
      * A time of day without an offset, for example {@code 10:00}: bounded fields, optional seconds and fraction, no calendar check.
      */
-    LOCAL_TIME
+    LOCAL_TIME,
+
+    /**
+     * An ECMA-262 2025 regular expression, in Unicode mode (the {@code u} flag), its early errors included: the syntax of a JSON Schema {@code pattern}.
+     *
+     * <p>
+     * The check is that of the syntax alone. A pattern that ECMA-262 accepts is valid here even where this library cannot translate it to
+     * {@code java.util.regex} with the same meaning, since the format asks what a regular expression is, not what this library can match (research.md R17).
+     */
+    REGEX
 }

@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.SequencedMap;
 import re.neotamia.schema.SchemaDocument;
 import re.neotamia.schema.Schemas;
+import re.neotamia.schema.StringFormat;
 
 /**
  * The models of spec 002 that the goldens, the data sets and the DSL equivalence share, one per golden case.
@@ -37,7 +38,18 @@ public final class CoverageModels {
         cases.put("recursive-logic", recursiveLogic());
         cases.put("key-selection", keySelection());
         cases.put("reference-forms", referenceForms());
+        cases.put("formats-regex", formatsRegex());
         return Collections.unmodifiableSequencedMap(cases);
+    }
+
+    /**
+     * The {@code regex} format, an annotation of the model that the writer writes as a {@code format} in both dialects and that the validator checks as the
+     * syntax of ECMA-262 2025 in Unicode mode (US3 scenarios 4 and 5, FR-021, FR-022).
+     *
+     * @return the document
+     */
+    public static SchemaDocument formatsRegex() {
+        return SchemaDocument.builder().root(Schemas.object().property("regex", Schemas.string().format(StringFormat.REGEX))).build();
     }
 
     /**

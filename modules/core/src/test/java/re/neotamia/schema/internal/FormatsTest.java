@@ -14,13 +14,19 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import re.neotamia.schema.StringFormat;
+import re.neotamia.schema.fixtures.CoverageModels;
+import re.neotamia.schema.testing.Golden;
 import re.neotamia.schema.testing.JsonFixtures;
+import re.neotamia.schema.write.Dialect;
+import re.neotamia.schema.write.SchemaWriter;
 import java.net.URISyntaxException;
 import java.net.URL;
 
 /**
- * The strict checks of the six standard formats, and the two local ones (FR-004, FR-009; research.md R7).
+ * The strict checks of the standard formats, and the two local ones (FR-004, FR-009; research.md R7 and R17).
  *
  * <p>
  * The reference is the JSON-Schema-Test-Suite, copied into the test resources: for each case whose data is a text, the verdict of {@link Formats} must be the
@@ -65,7 +71,7 @@ class FormatsTest {
         }
 
         assertTrue(failures.isEmpty(), "the suite decides:\n" + String.join("\n", failures));
-        assertEquals(569, checked, "the number of text cases of the suite");
+        assertEquals(593, checked, "the number of text cases of the suite");
     }
 
     @Test
@@ -76,6 +82,7 @@ class FormatsTest {
         assertEquals(Optional.of(StringFormat.URI), Formats.byJsonName("uri"));
         assertEquals(Optional.of(StringFormat.EMAIL), Formats.byJsonName("email"));
         assertEquals(Optional.of(StringFormat.UUID), Formats.byJsonName("uuid"));
+        assertEquals(Optional.of(StringFormat.REGEX), Formats.byJsonName("regex"));
         assertEquals(Optional.empty(), Formats.byJsonName("local-date-time"));
         assertEquals(Optional.empty(), Formats.byJsonName("duration"));
 
@@ -85,6 +92,7 @@ class FormatsTest {
         assertTrue(Formats.expected(StringFormat.URI).contains("uri"));
         assertTrue(Formats.expected(StringFormat.EMAIL).contains("email"));
         assertTrue(Formats.expected(StringFormat.UUID).contains("uuid"));
+        assertTrue(Formats.expected(StringFormat.REGEX).contains("regex"));
         assertTrue(Formats.expected(StringFormat.LOCAL_DATE_TIME).contains("date"));
     }
 
@@ -151,6 +159,35 @@ class FormatsTest {
         assertTrue(Formats.matches(StringFormat.URI, "a://[v1.x]"), "the flag of RFC 3986 is the quoted string \"v\"");
         assertTrue(Formats.matches(StringFormat.URI, "a://[V1.x]"), "and a quoted string of RFC 5234 ignores the case");
         assertFalse(Formats.matches(StringFormat.URI, "a://[w1.x]"), "another letter is no flag");
+    }
+
+    @Test
+    void checksTheRegexFormatOnItsSyntaxAlone() {
+        assertTrue(Formats.matches(StringFormat.REGEX, ""));
+        assertTrue(Formats.matches(StringFormat.REGEX, "([abc])+\\s+$"));
+        assertTrue(Formats.matches(StringFormat.REGEX, "(?<year>\\d{4})-\\k<year>"), "the named group of ECMA-262 2025");
+        assertTrue(Formats.matches(StringFormat.REGEX, "(?i:a)"), "a modifier group");
+        assertTrue(Formats.matches(StringFormat.REGEX, "\\p{L}"), "a property escape, which needs Unicode mode");
+        assertTrue(Formats.matches(StringFormat.REGEX, "\\u{1F600}"), "a code point escape");
+        assertFalse(Formats.matches(StringFormat.REGEX, "^(abc]"), "an unclosed group");
+        assertFalse(Formats.matches(StringFormat.REGEX, "*a"), "a quantifier with nothing to repeat");
+        assertFalse(Formats.matches(StringFormat.REGEX, "[z-a]"), "a class range out of order");
+        assertFalse(Formats.matches(StringFormat.REGEX, "\\"), "a trailing backslash");
+        assertFalse(Formats.matches(StringFormat.REGEX, "a)"), "an unmatched parenthesis");
+        assertFalse(Formats.matches(StringFormat.REGEX, "\\a"), "an identity escape of a letter in Unicode mode");
+
+        // The syntax only: a text that ECMA-262 accepts is valid, even where the translation of the patterns refuses the construct.
+        assertTrue(Formats.matches(StringFormat.REGEX, "(?<=\\d+\\.\\d+)x"), "a lookbehind that the translation refuses still writes a valid regex");
+        assertTrue(Formats.matches(StringFormat.REGEX, "x{99999999999}"), "a count beyond the one of the translator");
+        assertTrue(Formats.matches(StringFormat.REGEX, "(?i:(a)\\1)"), "a backreference inside an i scope, which the translation refuses");
+    }
+
+    @ParameterizedTest
+    @EnumSource(Dialect.class)
+    void writesTheRegexFormatAsItsGolden(Dialect dialect) {
+        final String suffix = dialect == Dialect.DRAFT_07 ? "draft-07" : "2020-12";
+
+        Golden.assertMatches(SchemaWriter.of(dialect).toJson(CoverageModels.formatsRegex()), "formats-regex." + suffix + ".json");
     }
 
     @Test

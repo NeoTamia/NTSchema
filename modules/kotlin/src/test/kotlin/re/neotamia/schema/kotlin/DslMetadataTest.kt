@@ -105,7 +105,7 @@ class DslMetadataTest {
      * of the block that contains it. The shadowing is a compilation rule and cannot be asserted here:
      * `obj { property("a", schema { nullable = true; string() }) }` does not compile, the compiler answering
      * that `var nullable` cannot be called with an implicit receiver. What is asserted is the way the metadata
-     * of an inner shape is written — the trailing block of its factory — and that it stays on that shape.
+     * of an inner shape is written in the trailing block of its factory, and that it stays on that shape.
      */
     @Test
     fun writesTheMetadataOfAnInnerShapeOnThatShapeOnly() {
@@ -118,8 +118,8 @@ class DslMetadataTest {
     /**
      * The guard of the scoping the test above cannot assert: the compiler only hides the members of an outer
      * scope from a receiver whose class carries a marker, so each scope of the contract must carry
-     * [SchemaDsl], and [SchemaDsl] must itself be a marker. The compile-time rule — a block does not see the
-     * members of an outer scope — is then guaranteed by `@DslMarker`, which the compiler enforces; this test
+     * [SchemaDsl], and [SchemaDsl] must itself be a marker. The compile-time rule, that a block does not see
+     * the members of an outer scope, is then guaranteed by `@DslMarker`, which the compiler enforces; this test
      * only guards the annotations it relies on.
      *
      * `@DslMarker` has a binary retention: it is written in the class file of [SchemaDsl] as an invisible
@@ -338,6 +338,37 @@ class DslMetadataTest {
         assertTrue(
             document.validate(mapOf("b" to 1), options).isSuccess,
             "an unknown key downgraded to a warning is a success"
+        )
+    }
+
+    /**
+     * The formats are annotations when the options of the DSL turn them off: a `date` of the model is then a
+     * hint for the reader, and the local formats of the core stay checked, being written as a pattern.
+     */
+    @Test
+    fun turnsTheFormatsOffWithTheOptionsOfTheDsl() {
+        val document = schemaDocument {
+            root(
+                obj {
+                    property("date", string(format = StringFormat.DATE))
+                    property("when", string(format = StringFormat.LOCAL_DATE_TIME))
+                }
+            )
+        }
+        val annotations = validationOptions { checkFormats(false) }
+
+        assertFalse(annotations.checksFormats(), "the option the DSL writes reaches the core")
+        assertTrue(
+            document.validate(mapOf("date" to "not a date"), annotations).isSuccess,
+            "an invalid date is left to the reader"
+        )
+        assertFalse(
+            document.validate(mapOf("when" to "not a date-time"), annotations).isSuccess,
+            "the local format is written as a pattern and stays checked"
+        )
+        assertFalse(
+            document.validate(mapOf("date" to "not a date")).isSuccess,
+            "the defaults of the core check the formats"
         )
     }
 

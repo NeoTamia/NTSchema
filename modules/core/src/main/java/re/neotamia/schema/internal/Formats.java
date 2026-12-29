@@ -5,15 +5,20 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import re.neotamia.schema.StringFormat;
+import re.neotamia.schema.internal.regex.EcmaParser;
 
 /**
- * The strict checks of the eight formats of the model.
+ * The strict checks of the nine formats of the model.
  *
  * <p>
  * Not an API. The six standard formats are the ones of JSON Schema and are checked by the grammars of research.md R7: RFC 3339 full-date with the calendar
  * check, RFC 3339 full-time with a mandatory offset and the leap second at 23:59:60 UTC, RFC 3339 date-time, RFC 3986 absolute URI with a mandatory scheme, RFC
  * 5321 mailbox and RFC 4122 UUID. The reference of the verdicts is the JSON-Schema-Test-Suite, copied into the test resources: where it and this class would
  * diverge, the suite decides.
+ *
+ * <p>
+ * The {@code regex} format is the syntax of an ECMA-262 2025 pattern in Unicode mode, decided by {@link EcmaParser}: it asks what a regular expression is, not
+ * what this library can translate (research.md R17).
  *
  * <p>
  * The two local formats have no RFC: {@link LocalPatterns} holds the pattern, which is also the one the writer emits, so that an editor and this library agree.
@@ -107,6 +112,7 @@ public final class Formats {
             case UUID -> UUID_PATTERN.matcher(text).matches();
             case LOCAL_DATE_TIME -> LOCAL_DATE_TIME_PATTERN.matcher(text).find();
             case LOCAL_TIME -> LOCAL_TIME_PATTERN.matcher(text).find();
+            case REGEX -> EcmaParser.isValid(text);
         };
     }
 
@@ -125,6 +131,7 @@ public final class Formats {
             case "uri" -> Optional.of(StringFormat.URI);
             case "email" -> Optional.of(StringFormat.EMAIL);
             case "uuid" -> Optional.of(StringFormat.UUID);
+            case "regex" -> Optional.of(StringFormat.REGEX);
             default -> Optional.empty();
         };
     }
@@ -146,7 +153,23 @@ public final class Formats {
             case UUID -> "uuid (RFC 4122 UUID)";
             case LOCAL_DATE_TIME -> "local date-time (YYYY-MM-DDThh:mm[:ss[.fraction]])";
             case LOCAL_TIME -> "local time (hh:mm[:ss[.fraction]])";
+            case REGEX -> "regex (ECMA-262 2025 pattern in Unicode mode)";
         };
+    }
+
+    /**
+     * Tells whether a format is one of the two local formats of spec 001, which are written as a {@code pattern} instead of a {@code format}.
+     *
+     * <p>
+     * The distinction decides what {@code ValidationOptions.Builder.checkFormats(false)} turns off: the formats written as an annotation, never the local ones,
+     * since an editor does not check a pattern and this library does ({@code contracts/formats.md}, FR-022).
+     *
+     * @param format the format, never {@code null}
+     * @return {@code true} for a local date-time and a local time
+     */
+    public static boolean isLocal(StringFormat format) {
+        Objects.requireNonNull(format, "The format must not be null.");
+        return format == StringFormat.LOCAL_DATE_TIME || format == StringFormat.LOCAL_TIME;
     }
 
     /**

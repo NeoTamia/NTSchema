@@ -164,7 +164,8 @@ class DslEquivalenceTest {
             Case("const", dslConst(), javaConst()),
             Case("recursive-logic", dslRecursiveLogic(), javaRecursiveLogic()),
             Case("key-selection", dslKeySelection(), javaKeySelection()),
-            Case("reference-forms", dslReferenceForms(), javaReferenceForms())
+            Case("reference-forms", dslReferenceForms(), javaReferenceForms()),
+            Case("formats-regex", dslFormatsRegex(), javaFormatsRegex())
         )
 
     // ---------------------------------------------------------------- example
@@ -508,6 +509,19 @@ class DslEquivalenceTest {
                     property("at", string(format = StringFormat.LOCAL_TIME))
                 }
             )
+        }
+
+    // --------------------------------------------------------- formats-regex
+
+    private fun javaFormatsRegex(): SchemaDocument =
+        SchemaDocument
+            .builder()
+            .root(Schemas.`object`().property("regex", Schemas.string().format(StringFormat.REGEX)))
+            .build()
+
+    private fun dslFormatsRegex(): SchemaDocument =
+        schemaDocument {
+            root(obj { property("regex", string(format = StringFormat.REGEX)) })
         }
 
     // --------------------------------------------------------- ref-neighbors

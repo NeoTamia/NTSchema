@@ -58,6 +58,7 @@ live in `specs/`.
   - Nothing is published by default. A module publishes only when it applies `ntschema-publish`;
     with no opt-in, `publish` fails with `Task 'publish' not found`.
   - Spotless, on Unix line endings, with the steps that are actually configured: Java gets
+<<<<<<< dest
     `removeUnusedImports`, `forbidWildcardImports`, `cleanthat`, `formatAnnotations`,
     `shortenFullyQualifiedTypes`, `tableTestFormatter` and the Eclipse formatter. `eclipse()` reads
     `config/eclipse-formatter.xml`, an Eclipse formatter profile that carries the values of
@@ -79,6 +80,30 @@ live in `specs/`.
     the root `spotlessApply` formats it.
   - OpenRewrite, applied by `ntschema-java`: `check` runs `rewriteDryRun` with the `UpgradeToJava21`
     recipes (constitution, "Technical constraints").
+=======
+    `removeUnusedImports`, then `cleanthat`, `formatAnnotations` and the Eclipse formatter;
+    Kotlin and the Gradle scripts (`*.gradle.kts`) get `ktlint`.
+    `eclipse()` reads `config/eclipse-formatter.xml`, a formatter profile carrying the values of
+    `.editorconfig` Eclipse does not read by itself (160 columns for the code and the comments, a
+    4-space indent, an 8-space continuation) and the wrapping of what the sources write on one
+    line. The same file imports in an Eclipse IDE, and the editor does not fight it: `.editorconfig`
+    turns its own Javadoc formatting off and sets its import thresholds to 999, so it never turns a
+    list of imports into a wildcard that the check would then have to expand.
+  - `check` is the gate, and it carries the modernisation too: it runs the format check of Spotless,
+    `rewriteDryRun` and the tests. A red `rewriteDryRun` is a patch `UpgradeToJava21` would apply,
+    written to `build/reports/rewrite/rewrite.patch` -- a cast replaced by a pattern variable,
+    `get(0)` by `getFirst()`, an `instanceof` chain by a `switch`. Fix it with `./gradlew rewriteRun`,
+    which writes the code, then `./gradlew spotlessApply`, which writes the layout `rewriteRun` leaves
+    behind. Only `modules/core-java` carries the OpenRewrite plugin: a Kotlin module has no Java source
+    to migrate.
+  - The git hooks are a setting of the clone, not of the repository, so no build writes that setting:
+    a fresh clone runs `./gradlew installGitHooks` once. Nothing else ever wires it. The task refuses
+    a work tree whose root is not this build (a vendored copy, an `includeBuild`) and fails rather
+    than replace another `core.hooksPath`, unless `-Pforce` is given. The value is relative on
+    purpose, so each worktree runs the hook of its own branch instead of the one of the clone it
+    borrows. `.githooks/pre-push` runs `./gradlew --quiet check`, the same gate as the build, so a
+    push cannot slip past a red one.
+>>>>>>> template
 
 ## Module Conventions
 
@@ -108,6 +133,7 @@ Never apply the convention to an application or a standalone library: consumers 
 `NoClassDefFoundError: kotlin/jvm/internal/Intrinsics`.
 
 ## Development Rules
+<<<<<<< dest
 1. **Code Style**:
    - Follow the steps configured in Spotless (`removeUnusedImports`, `forbidWildcardImports`,
      `cleanthat`, `formatAnnotations`, `shortenFullyQualifiedTypes`, `tableTestFormatter`,
@@ -118,6 +144,12 @@ Never apply the convention to an application or a standalone library: consumers 
      not in the convention.
    - Never write a wildcard import: the check refuses it, and `.editorconfig` asks the editor for
      one import per type.
+=======
+1. **Code Style**: 
+   - Strictly follow the styles enforced by Spotless (`removeUnusedImports`, `cleanthat`,
+     `formatAnnotations` and the Eclipse profile of `config/eclipse-formatter.xml` for Java,
+     `ktlint` for Kotlin and `*.gradle.kts`).
+>>>>>>> template
    - Always run `./gradlew spotlessApply` after any code modification.
    - `check` also runs `rewriteDryRun`, which fails while the `UpgradeToJava21` recipes have something
      to rewrite (a `get(0)` that should be `getFirst()`, a cast that a pattern variable replaces, an

@@ -78,6 +78,16 @@ Found while preparing this list. None awaits a decision.
   `internal/Patterns`, which keeps the whitelist of spec 001 until phase 5. Decision: phase 4 tests use
   patterns inside that whitelist; the translator of phase 5 (T098), stacked on phase 4, widens `pattern` and `patternProperties` at once
   through that entry point.
+- **G5, the Unicode version of the `regex` syntax (user decision, 2026-12-28).** R16 and R21 pinned every
+  table to UCD 15.0.0, the version of the JDK 21 toolchain, while the oracle of the syntax, GraalJS 25.0.1,
+  implements Unicode 16.0: a verdict on a property name or on a group name would then have depended on the
+  runtime. Decision of the user: the **syntax** level follows Unicode 16.0, the version of the reference
+  engine. `EcmaProperties` and the new `EcmaIdentifier` are generated from the 16.0.0
+  `PropertyAliases.txt`, `PropertyValueAliases.txt` and `DerivedCoreProperties.txt`, committed under the test
+  resources with the licence header they are published with, so the verdict of `regex` no longer depends on
+  the JDK; the seven scripts of 16.0 are accepted and the four of 17.0 stay refused. The **membership** tables
+  of the translator (R18, phase 5) stay at UCD 15.0.0, and a property the translator has no table for is
+  refused by the translator, which the patterns contract allows. Recorded in R24.
 - **G4, the `xn--` hostname cases.** Suite 1.041 tests A-labels in `hostname.json`; phase 3b does not decode
   them (plan, phase 3b). Decision: T056 lists those case descriptions as "deferred to 3c" in
   `FormatsTest`, and T071 removes the list.
@@ -548,58 +558,189 @@ spec 001 on the same data.
 (both dialects); `modules/core/src/test/resources/patterns/syntax.json` (every construct of contract patterns,
 valid and invalid). **Draft-07 refusals added**: none.
 
-- [ ] T043 Add to `gradle/libs.versions.toml` the version `graaljs = "25.0.1"` and the libraries `graalSdk`
+- [x] T043 Add to `gradle/libs.versions.toml` the version `graaljs = "25.0.1"` and the libraries `graalSdk`
   (`org.graalvm.sdk:graal-sdk`), `graalJsLanguage` (`org.graalvm.js:js-language`), `graalTruffleRuntime`
   (`org.graalvm.truffle:truffle-runtime`); add them as `testImplementation` to
   `modules/core/build.gradle.kts`, with the system property `polyglot.engine.WarnInterpreterOnly=false` on every
   `Test` task. **Done when**: `./gradlew :modules:core:dependencies --configuration testRuntimeClasspath | grep -c 'org.graalvm'`
   is above 0 and `./gradlew :modules:core:verifyNoRuntimeDependencies` passes (FR-061).
-- [ ] T044 Write `modules/core/src/test/java/re/neotamia/schema/testing/GraalJsTest.java`: a context with
+- [x] T044 Write `modules/core/src/test/java/re/neotamia/schema/testing/GraalJsTest.java`: a context with
   `js.ecmascript-version=2025` compiles `(?i:a)` and `(?<y>a)|(?<y>b)` with the `u` flag, refuses `\a` with
   `u`, matches `/\p{L}/u` on `é`; one shared context, closed at the end of the JVM. **Expected red**: does not
   compile.
-- [ ] T045 Create `modules/core/src/test/java/re/neotamia/schema/testing/GraalJs.java` (`isValid(pattern)`,
+- [x] T045 Create `modules/core/src/test/java/re/neotamia/schema/testing/GraalJs.java` (`isValid(pattern)`,
   `find(pattern, text)`, the shared context). **Done when**: `./gradlew :modules:core:test --tests '*GraalJs*'`.
-- [ ] T046 Write `modules/core/src/test/java/re/neotamia/schema/testing/UnicodeRegularExpressionFactoryTest.java`
+- [x] T046 Write `modules/core/src/test/java/re/neotamia/schema/testing/UnicodeRegularExpressionFactoryTest.java`
   (R21): networknt, through `NetworkntReferenceValidator`, validates a **draft-07** schema
   `{"pattern": "^\\p{L}$"}` against `"é"` (valid), `{"pattern": "^\\u{1F600}$"}` and `^.$` against `"😀"`
   (valid), which its own factory gets wrong in draft-07. **Expected red**: those draft-07 cases fail with the
-  default JDK engine.
-- [ ] T047 Create `modules/core/src/test/java/re/neotamia/schema/testing/UnicodeRegularExpressionFactory.java`
+  default JDK engine. Observed: only the code point escape fails there with a `PatternSyntaxException`; the two
+  others pass with the JDK engine, which reads `.` as a code point and `\p{L}` as a property, so the case of `^.$`
+  documents the target instead of failing. The factory still has to handle it, as the property escape of a
+  pattern it reads in draft-07 proves.
+- [x] T047 Create `modules/core/src/test/java/re/neotamia/schema/testing/UnicodeRegularExpressionFactory.java`
   (a networknt `RegularExpressionFactory` compiling `new RegExp(p, "u")` through `GraalJs`) and give it to the
   registry in `modules/core/src/test/java/re/neotamia/schema/testing/NetworkntReferenceValidator.java`.
   **Done when**: `./gradlew :modules:core:test --tests '*UnicodeRegularExpressionFactory*' --tests '*ReferenceVerdict*' --tests '*ReferenceValidator*'`.
   **Commit (T043 to T047)**: `test(core): compare patterns with an ECMA-262 engine in Unicode mode`.
-- [ ] T048 [P] [US3] Copy the suite `optional/format/regex.json` of both dialects and write
+- [x] T048 [P] [US3] Copy the suite `optional/format/regex.json` of both dialects and write
   `modules/core/src/test/resources/patterns/syntax.json` (each row of contract patterns: a pattern, valid or
   not, the construct and its code point index when refused).
-- [ ] T049 [US3] Write `modules/core/src/test/java/re/neotamia/schema/internal/regex/EcmaParserTest.java` (R17,
+- [x] T049 [US3] Write `modules/core/src/test/java/re/neotamia/schema/internal/regex/EcmaParserTest.java` (R17,
   contract patterns "Three outcomes", "Syntax errors"): every pattern of `syntax.json` is accepted or refused
   as listed, a refusal naming the construct and its index in code points; for every pattern of the file, the
   parser accepts it exactly when `GraalJs.isValid` does; the tree of `(?<year>\d{4})-\k<year>` holds a named
   group and a backreference with their positions. **Expected red**: does not compile.
-- [ ] T050 [US3] Create `modules/core/src/main/java/re/neotamia/schema/internal/regex/EcmaNode.java` (sealed
+- [x] T050 [US3] Create `modules/core/src/main/java/re/neotamia/schema/internal/regex/EcmaNode.java` (sealed
   internal tree with code point positions) and
   `modules/core/src/main/java/re/neotamia/schema/internal/regex/EcmaParser.java` (iterative where a nesting can be
   deep, early errors of ECMA-262 2025), with `package-info.java` ("not an API"). **Done when**:
   `./gradlew :modules:core:test --tests '*EcmaParser*'`.
-- [ ] T051 [US3] Write the `regex` and annotation-mode cases (US3 sc. 4, 5; FR-022; data-model.md
+- [x] T051 [US3] Write the `regex` and annotation-mode cases (US3 sc. 4, 5; FR-022; data-model.md
   `ValidationOptions.checkFormats`): in `modules/core/src/test/java/re/neotamia/schema/internal/FormatsTest.java`,
   the suite file `regex.json` of both dialects and a text that is valid ECMA-262 but refused by the
   translator still valid; in `modules/core/src/test/java/re/neotamia/schema/validate/ValidationOptionsTest.java`,
   `checkFormats(false)` gives no `invalid-format` for `date`, `uri`, `regex`, and still one for a local
   format; `checksFormats()` defaults to `true`; golden files `formats-regex` (`format: "regex"`).
   **Expected red**: does not compile (`StringFormat.REGEX`, `checkFormats` absent).
-- [ ] T052 [US3] Add `REGEX` to `modules/core/src/main/java/re/neotamia/schema/StringFormat.java` (Javadoc: ECMA-262
+- [x] T052 [US3] Add `REGEX` to `modules/core/src/main/java/re/neotamia/schema/StringFormat.java` (Javadoc: ECMA-262
   2025, syntax only), its check in `modules/core/src/main/java/re/neotamia/schema/internal/Formats.java`
   through `EcmaParser` and its name in `Formats.byJsonName` (every later format task adds its names there too), `checkFormats`/`checksFormats` in
   `modules/core/src/main/java/re/neotamia/schema/validate/ValidationOptions.java`, honoured by `Traversal` for
   every format written as `format`. **Done when**:
   `./gradlew :modules:core:test --tests '*Format*' --tests '*ValidationOptions*'`.
-- [ ] T053 [US3] Kotlin: `validationOptions { checkFormats(false) }` and `string(format = StringFormat.REGEX)` in
+- [x] T053 [US3] Kotlin: `validationOptions { checkFormats(false) }` and `string(format = StringFormat.REGEX)` in
   `DslEquivalenceTest.kt` and `DslMetadataTest.kt` (no new DSL symbol). **Done when**: `./gradlew :modules:kotlin:check`.
   **Commit (T048 to T053)**: `feat(core): check the regex format and allow formats as annotations`.
-- [ ] T054 Gate of phase 3a. **Done when**: the gate passes.
+- [x] T054 Gate of phase 3a. **Done when**: the gate passes.
+
+**Review round (Opus), after the two commits of the phase.** Each fix has a row of `syntax.json` or a test
+that was red before it, checked against `GraalJs` as the reference:
+
+- **R-a, duplicate group names in one pass.** `EcmaParser` copied the path of the pattern for every named
+  group and compared every pair of names, so twenty thousand nested named groups ran out of memory, and fifty
+  thousand groups, flat, in alternatives, or with fifty thousand references, took 4.5 s to 7.0 s. The names of
+  the alternative being read, of the groups that closed in it, and of every enclosing alternative now form a
+  set (`EcmaParser.frontier`): a name joins it in constant time, and leaves it when its alternative starts
+  another branch. A closed group gives its names back, since a value that follows the group can still match a
+  branch it did not take (`(?:(?<a>x)|y)(?<a>z)` is refused, as the engine refuses it), which the retired names
+  of a frame restore when the frame closes. The names a frame holds are an immutable concatenation
+  (`EcmaParser.Names`), so a group hands them to its parent in constant time however deep the pattern nests.
+  `EcmaParserTest` holds the three timings: 100k nested named groups, 100k flat, 100k references.
+- **R-b, duplicate names of sibling groups.** The comparison of the two paths ignored the disjunction of a
+  step, so `(?:x|(?<a>y))(?:(?<a>z)|w)` was accepted. The frontier refuses it, and `syntax.json` holds it with
+  the six shapes of the engine that the rule covers.
+- **R-c, `(?i-:a)`.** Refused, while ECMA-262 2025 refuses a `-` only when it writes nothing at all (`(?-:a)`).
+- **R-d, escapes of a group name.** `readUnicodeEscape` was called for any `\` of a name, so `(?<\x{41}>x)`,
+  `(?<a\a0041>x)` and `(?<\q{41}>x)` were accepted. An escape of a name must be `\u`, for a group and for a
+  reference alike.
+- **R-e, identifier rules of a group name.** `Character.isUnicodeIdentifierStart` and `isUnicodeIdentifierPart`
+  admit the identifier ignorable characters, which `(?<a\u0001>x)`, `(?<a\u00AD>x)`, `(?<a\u200B>x)`,
+  `(?<a\uFEFF>x)`, `(?<a\u007F>x)` and `(?<a\u{E0001}>x)` used, and the vertical tilde U+2E2F, a letter of
+  Pattern_Syntax. The predicate is now ID_Start and ID_Continue of UCD 16.0.0 (G5): `$`, `_`, ZWNJ, ZWJ,
+  Other_ID_Start and Other_ID_Continue added, U+2E2F and the ignorable characters excluded.
+- **R-f, `\p{space}`.** Refused, while ECMA-262 2025 names it as an alias of `White_Space`. The binary table is
+  rebuilt from the database (R-g) from every field of `PropertyAliases.txt`, which adds `space` and nothing
+  else: the other ECMA alias is not missing.
+- **R-g, provenance of the property tables.** `PropertyAliases.txt`, `PropertyValueAliases.txt` and
+  `DerivedCoreProperties.txt` of UCD 16.0.0 are committed under `modules/core/src/test/resources/ucd/`, with
+  the licence header they are published with (the version follows G5). `EcmaPropertiesTest` rebuilds the three tables from them and compares, and checks every name
+  of every table against `GraalJs`, in both directions: the twenty-five properties that ECMA-262 2025 does not
+  name, and the script of scripts `Hrkt` and `Katakana_Or_Hiragana`, are refused by the engine too.
+- **R-h, quantifier counts.** `a{99999999999999999999,99999999999999999998}` was accepted, since both counts
+  saturate before the order check. They are compared as digit strings with the leading zeros removed, so
+  `a{00012,00013}` is accepted and that one refused.
+- **R-i, error paths and rows.** An unclosed `\p{L`, an unclosed `\u{41`, a second `-` in `(?i-m-s:a)`, `\e`,
+  `\h`, `\G`, `\Z`, `\N{x}` and `(?<a>x)|\k<a>` are rows of `syntax.json` now, with every case of R-b to R-f.
+- **R-j, Javadoc and wording.** `{@code \\p{...}}` rendered two backslashes in `EcmaParser` and
+  `EcmaProperty`; the three em dashes of `DslMetadataTest.kt` are gone.
+- **R-k, the Unicode version of the syntax (G5, R24).** The tables of `EcmaProperties` and the new
+  `EcmaIdentifier` are the 16.0.0 ones, the version of the reference engine, so the verdict of a pattern no
+  longer follows the `java.lang.Character` of the JDK. The seven scripts of 16.0 are accepted, the four of
+  17.0 refused (`Sidetic`, `Tolong_Siki`, `Beria_Erfe` and `Tai_Yo`, the 172 entries of 16.0.0 becoming 176 in
+  the 17.0.0 `PropertyValueAliases.txt`; the short name `Chis` of the corpus was no name of either edition,
+  and `\p{scx=Tayo}` took its place), `(?<\u{10D50}>x)` is valid, and `EcmaIdentifierTest` rebuilds the two range tables from
+  `DerivedCoreProperties.txt` and compares them with the engine on the characters of the edition.
+- **R-l, the clock of the names (re-review).** The per-frame name sets of R-a cost 2^depth on one name under a nest
+  of groups that each write an alternative and close right after it: a pattern of about a hundred code points took
+  26 s, and since `format: "regex"` reads instance data, a client string hung the validation. Each name now keeps
+  only the time of its last declaration, and a clock advances at every group opened and every `|` read; a
+  declaration conflicts exactly when no frame that both declarations sit in has started another alternative
+  since, which is one binary search over the frames that were open at the earlier time. Every earlier declaration
+  of a name sits in a different alternative from the last one, so the last answers for all of them: 60,000
+  patterns of the differential of the round and 200,000 name-dense patterns, one third of them with named groups,
+  agree with the engine with no disagreement. `EcmaParserTest` holds the four shapes of the refusal at depth 30
+  within 150 ms, and at 100,000 levels within the budget of a linear pass.
+- **R-m, the identifier tables against the engine.** `EcmaIdentifierTest` checks the bounds of every range of both
+  tables, the first three planes and a fixed sample, each as the start of a name, as the rest of a name and as a
+  literal, which is 21,000 code points and no disagreement with the engine.
+- **R-n, the two bugs of the engine (second re-review).** GraalJS 25.0.1 misjudges patterns of the duplicate
+  name rule in both directions, and `GraalJs` reports each one instead of hiding it.
+  - It raises an `AssertionError` in `JSRegexParser.canBothParticipate`, its own duplicate name check, on
+    patterns that repeat a name across the alternatives of a quantified group, and it does so on patterns this
+    parser refuses as well as on valid ones: `x(?<a>\k<a>|(?<a>)+)*|x` is invalid for ECMA-262 2025 and for
+    this parser, and the engine asserts on it. `GraalJs.isAssertionOfTheEngine` matches a frame of the polyglot
+    stack whose method is `canBothParticipate`, the failure names that frame and repeats the message of the
+    engine, and `GraalJsTest` asserts on the cause's stack trace rather than on a text this code writes.
+  - It silently refuses the valid `x|x(?<a>)?|(?<a>)` with a plain `SyntaxError`, while V8 and this parser accept
+    it; `x|(?<a>)?|(?<a>)` and `(?<a>)?|(?<a>)`, its own shorter forms, are accepted by the engine, which is how
+    the case was narrowed. `GraalJsTest` pins the refusal as a bug of the engine.
+  - `EcmaParserDifferentialTest` reads 2,000 seeded name-dense patterns with the engine, so the "no disagreement"
+    claim of R-l has a reproducible test. A disagreement fails it, and the two patterns above are the only ones
+    it tolerates: an allowlist keyed by the exact pattern, each with the verdict of V8 taken through
+    `node -e 'new RegExp(pattern, "u")'` (Node 26, V8 14), the engine being wrong on both. A second test,
+    `allowsOnlyThePatternsWhereTheEngineIsWrong`, makes the allowlist self-checking: it asserts that the parser
+    follows V8 on each entry and that the engine disagrees with V8 there, so a fixed engine fails it instead of
+    silently widening the tolerance. The first version of the test tolerated every disagreement on a pattern with
+    two `(?<`, which counts a negative lookbehind `(?<!` and would have masked a parser regression; the sample
+    itself disagrees on no pattern (it refuses 1,437 of 2,000 and the engine refuses exactly those). `syntax.json`
+    also holds an escape inside a reference, `(?<a>x)\k<\x{61}>` and `(?<a>x)\k<\q{61}>`, refused as the engine
+    refuses them.
+- **R-o, the search for the shared frame (second re-review).** Nothing pinned the binary search for the deepest
+  frame open at the earlier declaration of a name: reaching for the innermost frame instead of that one still
+  passed the whole suite, while it accepts `(?<a>x)(?:y|(?<a>z))`, which the engine refuses. `syntax.json` now
+  holds five refusals that reach the rule `(?<a>x)(?:y|(?<a>z))`, `(?:(?<a>x)(?:y|(?<a>z)))`,
+  `(?=(?<a>x))(?:y|(?<a>z))`, `(?:(?<a>x)|(?<a>y))(?<a>z)` and `((((?<a>x)|)|)|)(?<a>y)`, and four valid patterns
+  that keep the rule from being too strict, among them `((((?<a>x)|)|)|(?<a>y))`. Two refusals also cover a
+  deep nest: `refusesARepeatedNameOfADeepNestAndOfTheFrameThatFollowsIt`, where a name is written again after a
+  thousand groups have closed, and `refusesARepeatedNameBelowADeepNestThatReadAnAlternative`, where the second
+  name sits below a thousand groups entered after the first one and given an alternative, which is the shape the
+  innermost frame gets wrong. With the innermost frame substituted for the shared one, the corpus test, the index
+  test, the second refusal and the differential fail.
+- **R-p, wording and timing (second re-review).** `barPrefix` was threaded from the parent frame and never used,
+  since the frame the search returns was opened before the declaration and only its own `|` reads matter: it is
+  `lastBar`, read as 0 on open. The branch `level < 0` of the search could not happen, as the root opens at time
+  0 and the false answer of the search decides that case. The Javadoc of the class and of the test say one
+  binary search per repeated name, O(n log depth), instead of a comparison per group. The timed tests carry the
+  `performance` tag and `assertTimeoutPreemptively`, so a regression fails instead of hanging the `test` task
+  under JaCoCo. `GraalJsTest` documents its two engine-bug tests as canaries that must go when GraalJS fixes
+  them.
+- **R-q, every branch of the parser (Codecov).** `codecov/patch` read 95.36 % of the diff, all of it partial
+  branches of `EcmaParser` and `EcmaNode$Modifiers`. Fifty rows join `syntax.json`, each verdict checked against
+  the engine by the corpus test: an escape at the end of a pattern (`a\0`, `a\0b`, `a\01`, `a\x4`, `a\u`,
+  `a\u12`, `\x:0`, `\x4g`, `\xg0`, `\xG0`), the four forms of a surrogate escape (`\u0041`, `\uD800a`,
+  `\uD800abcdefg`, `\uD800\\`, `\uD800\\abcdefg`, `\uD800\u0041`, `\uD800\u12Z4`, `\u{FFFFFFFFFFFFFFFFFFFF}`),
+  a name and a reference that are not closed (`a\k`, `a\kx`, `[\k`, `[\x`, `[\u`, `[\c`, `[\c{`, `[\0`, `[\1`),
+  the controls of a class (`\c{`, `\c[`), the modifier groups that remove a modifier or write one twice
+  (`(?m-:a)`, `(?s-:a)`, `(?-m:a)`, `(?-s:a)`, `(?-ms:a)`, `(?-im:a)`, `(?-ii:a)`, `(?m-m:a)`, `(?s-s:a)`,
+  `(?mm:a)`, `(?ss:a)`, `(?iim:a)`), and the counts of a quantifier (`a{5,120}`, `a{120,5}`, `a{,5}`, `a{1,`,
+  `a{1,x}`). `EcmaNodeTest` covers the eighteen branches of `EcmaNode.Modifiers.applied` with the table of the
+  scopes that add and remove a modifier. One guard went away instead of being covered: `readGroupName` repeated
+  the check of `openGroup` that a `(?<` has a fourth code point, so its refusal was unreachable; `openGroup` is
+  the only caller. `EcmaParser` is at 458 of 458 lines and 418 of 418 branches, `EcmaNode` and every other class
+  of the package at 100 % of their instructions, lines and branches, with no exclusion and no target lowered.
+
+**Commits of the round**: `19f747e fix(core): decide the group names of a pattern in one pass`,
+`89ded93 fix(core): build the property tables from the Unicode database`,
+`a2e2966 fix(core): read the syntax of a pattern at Unicode 16.0`,
+`f04aeb7 fix(core): track the group names of a pattern with a clock`, which replaces the per-frame name sets of
+the first with the clock of the last declaration (an exponential cost, found by the re-review),
+`6d6658f Merge remote-tracking branch 'origin/dev' into feat/002-3a`,
+`52626e3 fix(core): pin the duplicate name rule against the engine and report its two bugs`, which holds
+R-n to R-p, `3f1b487 fix(core): cover every branch of the pattern parser`, which holds R-q, and
+`test(core): fail the differential on every pattern the engine misreads` and
+`docs(spec): name the four scripts of Unicode 17.0`, which hold the two findings of the CodeRabbit review of the
+pull request.
 
 ---
 
@@ -817,6 +958,10 @@ by name and position, the whitelist of spec 001 replaced without changing any pa
 FR-031).
 
 **Independent test**: [quickstart.md](quickstart.md) row "US5".
+
+**Deep trees**: an `EcmaNode` nests as deep as its pattern, and the `equals`, `hashCode` and `toString` of a
+record recurse over their components, so they overflow on a tree that a pattern of a hundred thousand groups
+builds. The translator (T098) walks the tree iteratively, and never calls one of them on a deep tree.
 
 **Golden files added**: `patterns-ecma` (both dialects; the patterns written as declared). **Corpora added**:
 `ucd/15.0.0/{PropList,DerivedBinaryProperties,DerivedNormalizationProps,emoji-data,Scripts,ScriptExtensions,DerivedGeneralCategory}.txt`;
