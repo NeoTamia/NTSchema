@@ -30,3 +30,8 @@ file("modules")
         println("Include modules:${module.name}")
         include(":modules:${module.name}")
     }
+
+// `core.hooksPath` is a setting of the clone, not of the repository, and nothing writes it here: a
+// build mutating `.git/config` to install the hooks made every invocation depend on the state of a
+// git it does not own, and it could not tell a clone of this project from a vendored copy. Install
+// the hooks once per clone instead, as `AGENTS.md` says.

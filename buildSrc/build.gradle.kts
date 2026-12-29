@@ -25,6 +25,14 @@ dependencies {
     // `<prefix>-java` applies it for every module, so the modernisation gate is the convention's
     // business and no module script names the plugin.
     implementation(libs.openRewriteGradlePlugin)
+<<<<<<< dest
+=======
+
+    // The leak detection of `<prefix>-kotlin-provided` is plain Kotlin, so it is unit tested here
+    // instead of being proven by hand on every build.
+    testImplementation(kotlin("test"))
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+>>>>>>> template
 }
 
 spotless {
