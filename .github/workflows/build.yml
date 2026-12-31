@@ -57,7 +57,7 @@ concurrency:
 jobs:
   build-and-publish:
     name: Build and Publish
-    uses: NeoTamia/actions/.github/workflows/jvm-build-and-publish.yml@2bd963bedf9c664e455bb541162bd5ea7fa104a6 # main
+    uses: NeoTamia/actions/.github/workflows/jvm-build-and-publish.yml@8b0afe8e7a20fe7bd6e2430c36bb2250ba2d965b # main
     with:
       # Publish on a release tag, or on a manual run (to snapshots unless `release` is ticked), as NTConfig does.
       publish: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' }}
